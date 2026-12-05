@@ -198,7 +198,8 @@ the same for the SE board's virtual ADB keyboard and mouse, `mac.adb=`, docs/08 
 the kernel rewrites any declaration ROM's screen for it, docs/10 "Any size"; the 'scrn' resource's
 rectangle must agree, docs/09 "Two screens"; `QEMU_EXTRA="-global bcm2835-fb.xres=W -global
 bcm2835-fb.yres=H"` starts QEMU's VideoCore at that size instead, as config.txt's HDMI mode does), `mac.vcswap=0|1` (red/blue order on the Pi's screen).
-`tools/vcshot.py out.png` photographs the
+On the owner's Mac, `tools/macapp/` (README there) wraps the solo board in an application, "Aurora68 Emulator": the 68k
+or the Power Macintosh, its settings, QEMU and pinet started by `aurora68-qemu.py`. `tools/vcshot.py out.png` photographs the
 Pi's own screen (the second display) through QEMU's monitor socket. The remote control (docs/13)
 drives the Mac from the host: `remote=on remote.token=T` with `PINET_KERNEL=18068 python3
 tools/pinet.py /tmp/psmac-net peer` makes the kernel's HTTP server `http://127.0.0.1:18068/`
