@@ -36,6 +36,15 @@ if ! xcrun --sdk macosx swiftc -O -parse-as-library -target "$(uname -m)-apple-m
     echo
     echo "the compile failed; the first errors (all of it in $log):"
     grep -m 8 -E "error:|cannot|not supported|compiled with" "$log" || head -20 "$log"
+    if grep -q "redefinition of module 'SwiftBridging'" "$log"; then
+        echo
+        echo "A known fault of the Command Line Tools 16 when they were installed over older ones: an old"
+        echo "usr/include/swift/module.modulemap is left beside the new bridging.modulemap, and both define SwiftBridging."
+        echo "Move the old one aside (it can be put back) and build again:"
+        echo "  sudo mv /Library/Developer/CommandLineTools/usr/include/swift/module.modulemap \\"
+        echo "          /Library/Developer/CommandLineTools/usr/include/swift/module.modulemap.old"
+        exit 1
+    fi
     if grep -q -E "this SDK is not supported by the compiler|compiled with Swift|failed to build module|swiftinterface" "$log"; then
         echo
         echo "This is the usual sign of a Swift compiler that does not match the macOS SDK beside it (the Command Line"
