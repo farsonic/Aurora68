@@ -36,6 +36,13 @@ tools/macapp/build-app.sh
 open "build/macapp/Aurora68 Emulator.app"
 ```
 
+Without a kernel built in the tree, give it a release instead; its `kernel8.img` and `aurora68.declrom` go inside
+(without arguments it looks for the newest `Aurora*-X.zip` or folder in `dist/` and `~/Downloads`):
+
+```
+tools/macapp/build-app.sh ~/Downloads/Aurora68-0.21.zip
+```
+
 `build-app.sh KERNEL DECLROM` puts another kernel (a release's `kernel8.img` will do: it is gzip, the runner
 unpacks it) and declaration ROM into the application as its defaults; the Advanced tab can point at any other
 kernel, so a fresh build is tried without rebuilding the application.
@@ -47,7 +54,7 @@ The first start fetches `bcm2710-rpi-3-b.dtb` (Raspberry Pi firmware, from the a
 
 | Setting | Kernel option or QEMU argument |
 |---|---|
-| 68k: IIci ROM | the initrd (the raw 512 KB ROM, 368CADFE) |
+| 68k: IIci ROM | the initrd (the raw 512 KB ROM, 368CADFE; the runner reads the checksum and refuses another ROM, naming it) |
 | 68k: declaration ROM | `mac.declrom=` (empty: the one inside the application) |
 | 68k: disks | `mac.scsi0=`, `mac.scsi1=` (System 6/7 images, read and written in place) |
 | 68k: memory | `mac.ram=` (Automatic: the kernel's choice, up to 128 MB) |

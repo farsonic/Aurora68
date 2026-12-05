@@ -131,6 +131,33 @@ def device_tree(work, resources, setting):
     return out
 
 
+# the first long of a Macintosh ROM is its checksum, the name ROMs go by
+KNOWN_ROMS = {0x368CADFE: ('68k', 'Macintosh IIci'), 0x79D68D63: ('ppc', 'Power Macintosh G3 (Beige)'),
+              0x78F57389: ('ppc', 'Power Macintosh G3 (Beige, later)'), 0x9FEB69B3: (None, 'Power Macintosh 6100'),
+              0xB2E362A8: (None, 'Macintosh SE'), 0x4D1EEEE1: (None, 'Macintosh Plus')}
+
+
+def check_rom(path, machine):
+    size = os.path.getsize(path)
+    with open(path, 'rb') as f:
+        cks = int.from_bytes(f.read(4), 'big')
+    kind, name = KNOWN_ROMS.get(cks, (None, None))
+    if machine == '68k':
+        if kind == 'ppc' or size == 4 * 1024 * 1024:
+            die('%s is a Power Macintosh ROM (%s%08X): choose it on the Power Macintosh side; the 68k machine wants '
+                'the Macintosh IIci ROM (368CADFE, 512 KB)' % (os.path.basename(path), (name + ', ') if name else '', cks))
+        if size != 512 * 1024 or cks != 0x368CADFE:
+            die('%s is not the Macintosh IIci ROM (it is %s, %d KB); the 68k machine wants 368CADFE, 512 KB'
+                % (os.path.basename(path), (name + ' ' if name else '') + '%08X' % cks, size // 1024))
+    else:
+        if size != 4 * 1024 * 1024:
+            die('%s is %d KB, not a Power Macintosh G3 ROM (the Beige G3 ROM is 4 MB: 79D68D63 or 78F57389)%s'
+                % (os.path.basename(path), size // 1024, ': it is the IIci ROM, for the 68k side' if cks == 0x368CADFE else ''))
+        if kind != 'ppc':
+            say('note: ROM checksum %08X%s is not one of the Beige G3 ROMs tried (79D68D63, 78F57389)'
+                % (cks, ' (' + name + ')' if name else ''))
+
+
 def main():
     args = sys.argv[1:]
     opts = {'--settings': None, '--resources': None, '--seconds': None, '--display': None}
@@ -152,6 +179,9 @@ def main():
         die('machine must be "68k" or "ppc"')
     qemu = find_qemu(st.get('qemu', ''))
     kernel = st.get('kernel') or os.path.join(res, 'kernel8.img')
+    if not os.path.isfile(os.path.expanduser(kernel)):
+        die('no kernel: choose a kernel8.img under Advanced (the one in Aurora68-0.21.zip will do), or build the '
+            'application with one inside: tools/macapp/build-app.sh ~/Downloads/Aurora68-0.21.zip')
     kernel = kernel_image(work, need_file(kernel, 'kernel (kernel8.img)'))
     dtb = device_tree(work, res, st.get('dtb', ''))
 
@@ -163,7 +193,9 @@ def main():
 
     tokens = ['enable_cache', 'debug', 'mac.board=solo', 'bt=off', 'wifi=off', 'mac.semihost=1']
     if machine == '68k':
-        rom = link(work, 'iici.rom', need_file(st.get('rom68k'), 'Macintosh IIci ROM'))
+        rom = need_file(st.get('rom68k'), 'Macintosh IIci ROM')
+        check_rom(rom, '68k')
+        rom = link(work, 'iici.rom', rom)
         decl = st.get('declrom') or os.path.join(res, 'aurora68.declrom')
         tokens.append('mac.declrom=' + link(work, 'aurora68.declrom', need_file(decl, 'declaration ROM')))
         tokens.append('mac.scsi0=' + link(work, 'scsi0.img', need_file(st.get('disk68k'), 'disk image')))
@@ -173,9 +205,9 @@ def main():
             tokens.append('mac.ram=%d' % int(st['ram68k']))
         extra = st.get('extra68k', '')
     else:
-        rom = link(work, 'g3.rom', need_file(st.get('romPPC'), 'Power Macintosh G3 ROM'))
-        if os.path.getsize(rom) != 4 * 1024 * 1024:
-            die('the Power Macintosh ROM must be 4 MB (the Beige G3 ROM, 79D68D63 or 78F57389)')
+        rom = need_file(st.get('romPPC'), 'Power Macintosh G3 ROM')
+        check_rom(rom, 'ppc')
+        rom = link(work, 'g3.rom', rom)
         tokens.append('mac.cpu=ppc')
         tokens.append('mac.hd=' + link(work, 'ppc-hd.img', need_file(st.get('diskPPC'), 'disk image')))
         if st.get('cdPPC'):
