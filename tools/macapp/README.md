@@ -64,6 +64,7 @@ The first start fetches `bcm2710-rpi-3-b.dtb` (Raspberry Pi firmware, from the a
 | PowerPC: translator | `mac.jit=on` |
 | PowerPC: NVRAM | `mac.nvram=~/.aurora68-emu/aurorappc-nvram.bin` (kept between runs, made empty the first time) |
 | Screen | `-global bcm2835-fb.xres=W -global bcm2835-fb.yres=H`: the Pi's HDMI mode, which both machines take |
+| Window | `-display cocoa,zoom-to-fit=on[,zoom-interpolation=on][,full-screen=on]`: the Mac's window can be resized and its picture is scaled to it (the Mac's own resolution stays the Screen setting), smoothly with QEMU 9.0 or later, and started full screen if asked. In the QEMU window's own menus, View has Enter Fullscreen (Cmd-F) and Zoom To Fit at any time |
 | Network | `mac.net=` and `tools/pinet.py ... peer`: an Ethernet to a peer at 192.168.68.1 that hands out 192.168.68.2 by DHCP (no route to the internet) |
 | File sharing | `PINET_FORWARD=445=127.0.0.1:445,548=127.0.0.1:548`: Lagoon on the emulated Mac reaches this Mac's own File Sharing (System Settings, General, Sharing) at smb://192.168.68.1 or afp://192.168.68.1 |
 | Remote control | `remote=on remote.token=T` and `PINET_KERNEL=PORT`: the kernel's page at http://127.0.0.1:PORT/, and `tools/aurora68.py --url http://127.0.0.1:PORT --token T ...` (docs/13) |

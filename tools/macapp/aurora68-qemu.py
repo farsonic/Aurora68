@@ -20,6 +20,8 @@ Settings (all optional except the ROM and the disk of the machine chosen):
     rom68k, declrom, disk68k, disk68k2, ram68k (MB, 0 = the kernel's choice), extra68k
     romPPC, diskPPC, cdPPC, ramPPC (MB, 0 = the kernel's choice), jit (bool), extraPPC
     screen         "WxH": the Pi's HDMI frame buffer, which both machines take as their screen
+    zoom, smooth, fullScreen: the Mac's window can be resized, its picture scaled to fit (default on), scaled
+                   smoothly (default on, QEMU 9.0 and later), started full screen (default off)
     network        bool: the Mac's Ethernet through tools/pinet.py (a peer at 192.168.68.1 with DHCP)
     fileSharing    bool: TCP to 192.168.68.1 ports 445 (SMB) and 548 (AFP) goes to this Mac's own
                    File Sharing (System Settings, General, Sharing), for Lagoon on the emulated Mac
@@ -158,6 +160,28 @@ def check_rom(path, machine):
                 % (cks, ' (' + name + ')' if name else ''))
 
 
+def qemu_version(qemu):
+    try:
+        out = subprocess.run([qemu, '--version'], capture_output=True, text=True, timeout=10).stdout
+        m = re.search(r'version (\d+)\.(\d+)', out)
+        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    except (OSError, subprocess.SubprocessError):
+        return (0, 0)
+
+
+def window_options(qemu, display, st):
+    """the Mac's window: resizable with the picture scaled to it (zoom-to-fit), smooth scaling, full screen"""
+    o = ''
+    if st.get('zoom', True):
+        o += ',zoom-to-fit=on'
+        # cocoa's zoom-interpolation came with QEMU 9.0; an older QEMU refuses an option it does not know
+        if display == 'cocoa' and st.get('smooth', True) and qemu_version(qemu) >= (9, 0):
+            o += ',zoom-interpolation=on'
+    if st.get('fullScreen'):
+        o += ',full-screen=on'
+    return o
+
+
 def main():
     args = sys.argv[1:]
     opts = {'--settings': None, '--resources': None, '--seconds': None, '--display': None}
@@ -253,6 +277,8 @@ def main():
     tokens += extra.split()
 
     display = opts['--display'] or st.get('display') or ('cocoa' if sys.platform == 'darwin' else 'gtk')
+    if display in ('cocoa', 'gtk'):
+        display = display + window_options(qemu, display, st)
     mon = os.path.join(work, 'qemu-mon.sock')
     if os.path.exists(mon):
         os.remove(mon)

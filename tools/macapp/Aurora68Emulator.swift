@@ -47,6 +47,9 @@ final class Settings: ObservableObject {
     @Published var ramPPC: Int = Settings.d.object(forKey: "ramPPC") as? Int ?? 0 { didSet { Settings.d.set(ramPPC, forKey: "ramPPC") } }
     @Published var jit: Bool = Settings.d.object(forKey: "jit") as? Bool ?? true { didSet { Settings.d.set(jit, forKey: "jit") } }
     @Published var extraPPC: String = Settings.d.string(forKey: "extraPPC") ?? "" { didSet { Settings.d.set(extraPPC, forKey: "extraPPC") } }
+    @Published var zoom: Bool = Settings.d.object(forKey: "zoom") as? Bool ?? true { didSet { Settings.d.set(zoom, forKey: "zoom") } }
+    @Published var smooth: Bool = Settings.d.object(forKey: "smooth") as? Bool ?? true { didSet { Settings.d.set(smooth, forKey: "smooth") } }
+    @Published var fullScreen: Bool = Settings.d.object(forKey: "fullScreen") as? Bool ?? false { didSet { Settings.d.set(fullScreen, forKey: "fullScreen") } }
     @Published var network: Bool = Settings.d.object(forKey: "network") as? Bool ?? true { didSet { Settings.d.set(network, forKey: "network") } }
     @Published var fileSharing: Bool = Settings.d.object(forKey: "fileSharing") as? Bool ?? true { didSet { Settings.d.set(fileSharing, forKey: "fileSharing") } }
     @Published var remote: Bool = Settings.d.object(forKey: "remote") as? Bool ?? false { didSet { Settings.d.set(remote, forKey: "remote") } }
@@ -58,7 +61,7 @@ final class Settings: ObservableObject {
             "machine": machine, "kernel": kernel, "qemu": qemu, "screen": screen,
             "rom68k": rom68k, "declrom": declrom, "disk68k": disk68k, "disk68k2": disk68k2, "ram68k": ram68k,
             "extra68k": extra68k, "romPPC": romPPC, "diskPPC": diskPPC, "cdPPC": cdPPC, "ramPPC": ramPPC,
-            "jit": jit, "extraPPC": extraPPC, "network": network, "fileSharing": fileSharing, "remote": remote,
+            "jit": jit, "extraPPC": extraPPC, "zoom": zoom, "smooth": smooth, "fullScreen": fullScreen, "network": network, "fileSharing": fileSharing, "remote": remote,
             "remotePort": remotePort, "remoteToken": remoteToken,
         ]
     }
@@ -248,6 +251,12 @@ struct SharedView: View {
                 .labelsHidden()
                 .frame(width: 160)
                 Spacer()
+            }
+            HStack {
+                Text("Window:").frame(width: 130, alignment: .trailing)
+                Toggle("Resizable, the picture scaled to fit", isOn: $s.zoom)
+                Toggle("Smooth", isOn: $s.smooth).disabled(!s.zoom)
+                Toggle("Start full screen", isOn: $s.fullScreen)
             }
             HStack {
                 Text("Network:").frame(width: 130, alignment: .trailing)
