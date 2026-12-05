@@ -23,9 +23,32 @@ if [ -z "$kernel" ]; then
 fi
 declrom="${2:-$root/mac/build/psmac.declrom}"
 
-command -v swiftc >/dev/null || { echo "swiftc not found: install the Command Line Tools (xcode-select --install)"; exit 1; }
+xcrun --find swiftc >/dev/null 2>&1 || { echo "swiftc not found: install the Command Line Tools (xcode-select --install)"; exit 1; }
 
+# The program is compiled first, and the bundle made only when that worked: a failed compile used to leave an
+# application without its executable ("The application cannot be opened because its executable is missing").
 mkdir -p "$out"
+bin="$out/Aurora68Emulator.bin"
+log="$out/swiftc.log"
+echo "compiling the application ($(xcrun swiftc --version 2>&1 | head -1))"
+if ! xcrun --sdk macosx swiftc -O -parse-as-library -target "$(uname -m)-apple-macos12.0" \
+        -framework SwiftUI -framework AppKit -o "$bin" "$here/Aurora68Emulator.swift" > "$log" 2>&1; then
+    echo
+    echo "the compile failed; the first errors (all of it in $log):"
+    grep -m 8 -E "error:|cannot|not supported|compiled with" "$log" || head -20 "$log"
+    if grep -q -E "this SDK is not supported by the compiler|compiled with Swift|failed to build module|swiftinterface" "$log"; then
+        echo
+        echo "This is the usual sign of a Swift compiler that does not match the macOS SDK beside it (the Command Line"
+        echo "Tools after a macOS update, or Xcode and the Command Line Tools at different versions):"
+        echo "  compiler: $(xcrun swiftc --version 2>&1 | head -1)"
+        echo "  SDK:      $(xcrun --sdk macosx --show-sdk-version 2>&1) at $(xcrun --sdk macosx --show-sdk-path 2>&1)"
+        echo "  selected: $(xcode-select -p 2>&1)"
+        echo "Update the Command Line Tools (System Settings, General, Software Update; or softwareupdate --list), or"
+        echo "if Xcode is installed use it instead: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+    fi
+    exit 1
+fi
+
 if [ -e "$app" ]; then
     mv "$app" "$out/Aurora68 Emulator.old.$$.app"      # moved aside, not deleted
 fi
@@ -52,10 +75,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "compiling the application"
-swiftc -O -parse-as-library -target "$(uname -m)-apple-macos12.0" \
-    -framework SwiftUI -framework AppKit \
-    -o "$app/Contents/MacOS/Aurora68Emulator" "$here/Aurora68Emulator.swift"
+mv "$bin" "$app/Contents/MacOS/Aurora68Emulator"
 
 cp "$here/aurora68-qemu.py" "$root/tools/pinet.py" "$root/tools/get-firmware.sh" "$app/Contents/Resources/"
 if [ -n "$kernel" ] && [ -f "$kernel" ]; then
