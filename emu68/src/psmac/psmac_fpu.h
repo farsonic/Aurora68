@@ -38,7 +38,12 @@ extern int psmac_fpu_exact;         /* mac.fpu=exact (1, the default) or double 
 /* Carry out the FPU instruction at regs[PSMAC_FPU_X_PC]. Returns 0, or an exception for the JIT to take:
    (format << 12) | the vector's offset (vector * 4, as M68K_Exception takes it). regs[PSMAC_FPU_X_PC] is left at the next instruction, a branch's target, or the
    PC to stack with the exception (the instruction's own for F-line and privilege violations). */
+#ifdef PSMAC_FPU_HOST
 uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr);
+#else
+/* insn: the instruction's address as the translator saw it; the 68k PC must be the same (docs/08 item 180) */
+uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr, uint32_t insn);
+#endif
 
 /* The instruction's length in 16-bit words from its first three words (0: not an instruction this
    FPU knows, which psmac_fpu_exec turns into an F-line exception); *ends is set when it changes the

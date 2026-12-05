@@ -5039,13 +5039,15 @@ static uint32_t EMIT_FPU_exact(struct TranslatorContext *ctx)
         mov_reg(1, sr)
     );
     psmac_emit_frame_mark(ctx);                   /* uses x2, after sr is in x1; checked after the call (psmac_mmufault.c) */
+    /* w2: the instruction's own address, which the helper checks the 68k PC against (docs/08 item 180) */
+    EMIT_LoadImmediate(ctx, 2, insn);
     EMIT(ctx,
         add64_immed(0, 31, 0),                    /* x0 = sp: the saved registers */
-        mov64_immed_u16(2, u.u16[3], 0),
-        movk64_immed_u16(2, u.u16[2], 1),
-        movk64_immed_u16(2, u.u16[1], 2),
-        movk64_immed_u16(2, u.u16[0], 3),
-        blr(2)
+        mov64_immed_u16(3, u.u16[3], 0),
+        movk64_immed_u16(3, u.u16[2], 1),
+        movk64_immed_u16(3, u.u16[1], 2),
+        movk64_immed_u16(3, u.u16[0], 3),
+        blr(3)
     );
     psmac_emit_frame_check(ctx);
     EMIT(ctx, str64_offset(31, 0, ret * 8));      /* the result lands in ret when the registers come back */

@@ -8506,3 +8506,19 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
    parameter RAM has one). The two-screen setup (`mac.hdmi=screen` with
    `aurora68-se.declrom`) is unchanged: its slot 9 screen was already one bit, and HDMI keeps every depth. MAME's SE
    (`mac.board=se mac.console=hdmi`, the 512 x 342 declaration ROM): `slot $9's screen kept at 512x342, 1 depth`.
+
+180. **MacQuake68k stopped with an F-line at a MOVEA: the 68k PC lagged behind the exact FPU (5 December 2026).** A
+   tester's SE on 0.21: MacQuake68k 1.0.2 stopped with "bad F-line" at a PC that held `movea.l -360(a6),a0`; the
+   first FPU instruction (`fmove.s #5.0,fp0`) is 14 bytes on, after a `cmpa.l`, a `beq` and a `move.l`. The same with
+   `mac.jitcheck=1`, whose only reports were at other addresses, so not stale code. The exact FPU (`psmac_fpu_exec`)
+   reads its instruction from the 68k PC the translated code left in x18; a MOVEA there gives the F-line, so the PC
+   was still at the start of the block when the FPU instruction ran. `tools/jitrom/jitfpu.s` copies Quake's words to
+   RAM and runs them four ways (entered at the movea, with the instructions before it, in a loop, with the beq taken
+   once): all give 3 on the current kernel, so what puts the PC out of step depends on something in Quake's block
+   not yet seen. The translator knows the instruction's address: `EMIT_FPU_exact` now passes it (w2) and the helper
+   compares. When they differ it takes the translator's address, counts it (`psmac_fpu_pc_fixes`) and, the first
+   eight times and every 1024th, logs `[PSMAC:FPU] the 68k PC was ... at the FPU instruction at ...` with the
+   block that made the call (`psmac_unit_at`, its 68k range and the call's place in the ARM code) and the block's
+   first words, so the tester's log names the case. Tests: `tools/fpu_test.sh` (20273 checks), `tools/jitrom.sh`
+   with jitrom.s and jitfpu.s, System 7.1 to the Finder in the solo board, none of which log a mismatch. To be
+   confirmed: Quake on the tester's SE, and the `[PSMAC:FPU]` lines to find the translation that left the PC behind.

@@ -893,6 +893,28 @@ int psmac_frame_lost(uint64_t *ctx, uint64_t elr)
     return 0;
 }
 
+/* the unit whose code holds an ARM address, for a log line (psmac_fpu.c, docs/08 item 180): 0 when none does */
+int psmac_unit_at(uint64_t arm, uint32_t *m68k, uint32_t *offset, uint32_t *count, uint32_t *low, uint32_t *high)
+{
+    uint64_t want = arm & ~0x0000001000000000ull;
+    for (int h = 0; h < EMU68_HASHSIZE; h++) {
+        struct Node *n;
+        ForeachNode(&ICache[h], n) {
+            struct M68KTranslationUnit *u = (struct M68KTranslationUnit *)n;
+            uint64_t c = (uint64_t)(uintptr_t)&u->mt_ARMCode[0];
+            if (want >= c && want < c + 4ull * u->mt_ARMInsnCnt + 4) {
+                *m68k = u->mt_M68kAddress;
+                *offset = (uint32_t)(want - c) / 4;
+                *count = u->mt_ARMInsnCnt;
+                *low = u->mt_M68kLow;
+                *high = u->mt_M68kHigh;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /* ExecutionLoop.c (JITLoopWithCRC32): a unit whose entry is not the start of its code. Said, counted, and put right. */
 static uint32_t bad_entries;
 void psmac_bad_entry(void *unit, void *entry, uint32_t pc)

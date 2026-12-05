@@ -889,8 +889,43 @@ uint32_t psmac_mmu_helper_fault(uint64_t *regs, uint32_t sr, uint32_t pc);
    without its call frame, as the owner's SE once did, so that psmac_frame_lost's recovery can be seen to work */
 uint32_t psmac_frametest_n, psmac_frametest_pc;
 uint64_t psmac_frametest_arm;
-uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr)
+
+/* The 68k PC out of step with the instruction (docs/08 item 180): MacQuake68k 1.0.2 on a tester's SE reached its
+   "fmove.s #5.0,fp0" with the PC still 14 bytes back, at the start of its block, and the helper, reading the
+   instruction from the PC, found a MOVEA there and raised an F-line. The translator's address is the truth: the
+   PC is put right, and the first few times the block is described for the log. */
+void kprintf(const char *format, ...);
+uint32_t psmac_fpu_pc_fixes;
+int psmac_unit_at(uint64_t arm, uint32_t *m68k, uint32_t *offset, uint32_t *count, uint32_t *low, uint32_t *high);
+static void pc_out_of_step(uint64_t *regs, uint32_t insn, uint64_t ret)
 {
+    uint32_t pc = (uint32_t)regs[PSMAC_FPU_X_PC];
+    uint32_t n = ++psmac_fpu_pc_fixes;
+    if (n <= 8 || (n & 1023) == 0) {
+        uint32_t unit_pc = 0, off = 0, cnt = 0, lo = 0, hi = 0;
+        int found = psmac_unit_at(ret, &unit_pc, &off, &cnt, &lo, &hi);
+        kprintf("[PSMAC:FPU] the 68k PC was %08x at the FPU instruction at %08x (#%u): ", pc, insn, n);
+        if (found) {
+            kprintf("the block for 68k %08x (%08x-%08x), the call at ARM +%u of %u; the PC put right\n", unit_pc, lo, hi,
+                    off, cnt);
+        } else {
+            kprintf("no block holds the call's return %llx; the PC put right\n", (unsigned long long)ret);
+        }
+        if (n <= 8 && found && insn >= unit_pc && insn - unit_pc <= 64) {
+            kprintf("[PSMAC:FPU]   the block's words from its start:");
+            for (uint32_t a = unit_pc; a < insn + 4; a += 2) {
+                kprintf(" %04x", RD16(a));
+            }
+            kprintf("\n");
+        }
+    }
+    regs[PSMAC_FPU_X_PC] = insn;
+}
+
+uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr, uint32_t insn)
+{
+    if (__builtin_expect((uint32_t)regs[PSMAC_FPU_X_PC] != insn, 0))
+        pc_out_of_step(regs, insn, (uint64_t)(uintptr_t)__builtin_return_address(0));
     if (__builtin_expect(psmac_frametest_n != 0, 0) && --psmac_frametest_n == 0) {
         uint64_t entry = regs[12];
         psmac_frametest_arm = (uint64_t)(uintptr_t)__builtin_return_address(0);
