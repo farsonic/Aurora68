@@ -238,6 +238,19 @@ on the owner's Apple Silicon Mac.
     addresses, memory indirect, read-modify-write, bit and bitfield operations in memory): the three agree.
   - `compare.sh` with `host.swap=0` on the little-endian build: the IIci ROM's 262,144 blocks the same in both
     byte orders. Gate: `pigate.py`, the Pi kernel unchanged.
+  - `run_ops.s`: integer arithmetic and the condition codes, shifts and rotates (counts 0, 32 and more), multiply and
+    divide (64-bit forms, overflow), BCD, bit operations and bitfields on registers, Scc/DBcc/Bcc, subroutines
+    through registers and tables, link/unlk, movem, movep, cas, cas2, tas. Each result and the CCR are folded
+    into d7. `tests/tracecmp.py BUILD TEST` finds the first instruction after which the hosted build and qemu-m68k
+    differ (qemu one instruction per block with its CPU log; the hosted build with `host.depth=1 host.trace=1`;
+    pairs the translator joins even at depth 1, such as move then ext, are stepped over).
+  - It found a bug in the translator itself, on the Pi as well (commit 77a0402): `move.b #-128,d1` followed by
+    `extb.l d1` is fused, and N was taken from the 8-bit immediate read as a 32-bit number, so it stayed clear.
+    The only change in the Pi kernel this step makes, 2 bytes in `EMIT_move`; the gate's baseline moved with it.
+  - Not compared, and why: flags the 68040 leaves undefined (N and Z after a divide overflow, N and V after
+    abcd/sbcd/nbcd: the translator sets Z where qemu clears it) are cleared in the test before they are folded;
+    `cmp2`/`chk2` (qemu-m68k's 68040 does not decode them) and `pack`/`unpk` (qemu-m68k takes the register form as
+    one word and runs its adjustment word as the next instruction) are left out.
   - Still open for 1b: `svc`→`brk` and the exception path (`M68k_ExceptionEntry.c` uses x18 by name); LINE4's `mov
     x12, xzr` sites; `regs[12]` in `psmac_fpu.c` and `psmac_mmufault.c`; the C-call thunk (v19-v26 hold the context,
     and the system's libraries, unlike the kernel's code, do not keep them: AAPCS64 preserves none of v16-v31);
