@@ -540,7 +540,7 @@ static uint32_t deliver_from_save_area(uint64_t *regs, const struct bframe *b, c
     }
     if (user) setUSP(a7);
     *sa_reg(regs, 15) = f;
-    regs[18] = vec;
+    regs[REG_PC] = vec;
     psmac_view_for(SR_S);                       /* the handler runs in the supervisor's view */
     log_delivery(how, b->pc, b->write, b->addr, ssw, user, vec);
     utrace_event(b->ifetch ? 2 : 3, b->pc, ssw, a7, b->addr, b->sr, *sa_reg(regs, 14), f);
@@ -819,7 +819,7 @@ int psmac_mmu_fault(uint64_t *ctx, uint64_t elr, uint64_t esr, uint64_t far)
     if (user) setUSP(usp);
     setSR((sr_int | SR_S) & ~(SR_T0 | SR_T1));
     psmac_view_for(SR_S);                       /* the handler runs in the supervisor's view */
-    ctx[18] = vec;
+    ctx[REG_PC] = vec;
     __asm__ volatile("msr ELR_EL1, %0" :: "r"(lr));
     {   /* the block returns into the JIT loop with the stack pointer it had at the fault (the save area's top) */
         uint64_t sp_at = (uint64_t)(uintptr_t)ctx + 160;
@@ -879,7 +879,7 @@ int psmac_frame_lost(uint64_t *ctx, uint64_t elr)
                 frames_lost, (unsigned long long)elr, (unsigned long long)sp_at, (unsigned long long)psmac_spwatch.loop_sp,
                 (unsigned long long)x30, how, (void *)found, found ? found->mt_M68kAddress : 0,
                 found ? found->mt_ARMEntryPoint : NULL, found ? (void *)&found->mt_ARMCode[0] : NULL,
-                found ? found->mt_ARMInsnCnt : 0, (uint32_t)ctx[18], a7);
+                found ? found->mt_ARMInsnCnt : 0, (uint32_t)ctx[REG_PC], a7);
     if (via_loop && sp_at == psmac_spwatch.loop_sp) {
         if (found) found->mt_M68kAddress = 0xffffffffu;     /* not found again: the address is translated afresh */
         __asm__ volatile("msr ELR_EL1, %0" :: "r"(x30));

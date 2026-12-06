@@ -11,6 +11,7 @@
 #include "M68k.h"
 #include "RegisterAllocator.h"
 #include "cache.h"
+#include "hosted_emit.h"
 
 uint32_t EMIT_moveq(struct TranslatorContext *ctx)
 {
@@ -185,7 +186,7 @@ uint32_t EMIT_move(struct TranslatorContext *ctx)
                         EMIT(ctx, cmn_reg(31, src_reg_2, LSL, 0));
                     }
 
-                    EMIT(ctx, stp_preindex(addr_reg, src_reg_2, src_reg_1, -8));
+                    EMIT_G(ctx, stp_preindex, addr_reg, src_reg_2, src_reg_1, -8);
 
                     tmp_reg = src_reg_2;
                 
@@ -223,7 +224,7 @@ uint32_t EMIT_move(struct TranslatorContext *ctx)
                         EMIT(ctx, cmn_reg(31, src_reg_2, LSL, 0));
                     }
 
-                    EMIT(ctx, stp_postindex(addr_reg, src_reg_1, src_reg_2, 8));
+                    EMIT_G(ctx, stp_postindex, addr_reg, src_reg_1, src_reg_2, 8);
 
                     tmp_reg = src_reg_2;
                 
@@ -259,7 +260,7 @@ uint32_t EMIT_move(struct TranslatorContext *ctx)
                         /* Two subsequent register moves from (An)+ */
                         ctx->tc_M68kCodePtr+=2;
                         
-                        EMIT(ctx, ldp_postindex(addr_reg, dst_reg_1, dst_reg_2, 8));
+                        EMIT_G(ctx, ldp_postindex, addr_reg, dst_reg_1, dst_reg_2, 8);
 
                         if (!is_movea2) {
                             update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -310,7 +311,7 @@ uint32_t EMIT_move(struct TranslatorContext *ctx)
                         /* Two subsequent register moves to (An)+ */
                         ctx->tc_M68kCodePtr+=2;
 
-                        EMIT(ctx, ldp_preindex(addr_reg, dst_reg_2, dst_reg_1, -8));
+                        EMIT_G(ctx, ldp_preindex, addr_reg, dst_reg_2, dst_reg_1, -8);
 
                         if (!is_movea2) {
                             update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

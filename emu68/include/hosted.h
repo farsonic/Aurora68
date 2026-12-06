@@ -21,6 +21,10 @@
 
 extern uintptr_t emu68_guest_base;
 
+/* The Pi runs translated code from a read-only executable alias of the JIT memory, 64 GB above it (start.c); a
+   process runs it where it was written */
+#define JIT_EXEC_ALIAS  0
+
 #define GUEST_PTR(a)    ((void *)(emu68_guest_base + (uintptr_t)(uint32_t)(uintptr_t)(a)))
 
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
@@ -57,6 +61,7 @@ static inline uint128_t guest_swap128(uint128_t v)
 
 #else /* the Pi */
 
+#define JIT_EXEC_ALIAS  0x0000001000000000ULL
 #define GUEST_PTR(a)    ((void *)(uintptr_t)(a))
 #define GUEST_RD8(a)    (*(uint8_t *)(uintptr_t)(a))
 #define GUEST_RD16(a)   (*(uint16_t *)(uintptr_t)(a))

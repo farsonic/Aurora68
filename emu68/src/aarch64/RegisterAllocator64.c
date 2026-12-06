@@ -323,6 +323,9 @@ int RA_IsCCModified()
     return (mod_CC != 0);
 }
 
+#ifndef RA_RESERVED_MASK
+#define RA_RESERVED_MASK 15
+#endif
 /* Allocate register x0-x11 for JIT */
 static uint8_t __int_arm_alloc_reg()
 {
@@ -331,7 +334,7 @@ static uint8_t __int_arm_alloc_reg()
     {
         int reg = (last_allocated + i) % 12;
 
-        if (((register_pool | 15) & (1 << reg)) == 0)
+        if (((register_pool | RA_RESERVED_MASK) & (1 << reg)) == 0)
         {
             register_pool |= 1 << reg;
             changed_mask |= 1 << reg;

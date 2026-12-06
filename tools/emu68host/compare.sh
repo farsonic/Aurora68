@@ -8,7 +8,8 @@
 # builds under qemu-aarch64_be / qemu-aarch64 over each test program in BUILD/tests, then over each FILE given
 # (loaded at hex address LOAD; RANGE is START-END/STEP in hex, the whole file by default), once with the exact FPU
 # and once with mac.fpu=double, and compares the hashes the two print (host.words=1 for the test programs, so a
-# difference shows the instructions). Apple ROMs are inputs that are never committed: pass them by path.
+# difference shows the instructions). The little-endian build runs with host.swap=0: from step 1b it swaps bytes on
+# every access to 68k memory, and without the swaps its code must equal the big-endian build's. Apple ROMs are inputs that are never committed: pass them by path.
 
 set -u
 BUILD=${1:?usage: compare.sh BUILD [FILE LOAD [RANGE]]...}
@@ -25,7 +26,7 @@ run() {
     shift 4
     qemu-aarch64_be "$BE" "$file" "$load" "$range" "$@" > "$OUT/$name.be" 2> "$OUT/$name.be.log"
     rb=$?
-    qemu-aarch64 "$LE" "$file" "$load" "$range" "$@" > "$OUT/$name.le" 2> "$OUT/$name.le.log"
+    qemu-aarch64 "$LE" "$file" "$load" "$range" host.swap=0 "$@" > "$OUT/$name.le" 2> "$OUT/$name.le.log"
     rl=$?
     nb=$(wc -l < "$OUT/$name.be")
     if [ $rb -ne 0 ] || [ $rl -ne 0 ]; then

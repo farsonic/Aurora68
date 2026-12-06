@@ -25,6 +25,7 @@
 #include "cache.h"
 #include "config.h"
 #include "hosted.h"
+#include "hosted_emit.h"
 
 /* ---- Linux system calls (AArch64: the number in x8, the result in x0) ---- */
 
@@ -247,6 +248,25 @@ static void code_normalise(const uint32_t *code, uint32_t count, uint32_t *out)
     }
 }
 
+/* host.rawcheck=1: loads and stores whose base register is a 68k address register (x13-x17, x27-x29) still use it as
+   a host pointer, the Pi's way: an access the translator emits with EMIT where it needs EMIT_G (hosted_emit.h) */
+static uint32_t raw_accesses(const uint32_t *code, uint32_t count)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t w = LE32(code[i]);
+        if ((w & 0x0a000000u) != 0x08000000u) {
+            continue;
+        }
+        uint32_t rn = (w >> 5) & 31;
+        if ((rn >= 13 && rn <= 17) || (rn >= 27 && rn <= 29)) {
+            n++;
+            outf("  raw %08x at %u\n", w, i);
+        }
+    }
+    return n;
+}
+
 static uint32_t code_hash(const uint32_t *words, uint32_t count)
 {
     uint32_t h = 2166136261u;
@@ -278,6 +298,93 @@ static long load_file(const char *path, void *dst, long max)
    emu68_guest_base (hosted.h); the code it emits does not use it yet, so in phase 1a that code is not run. */
 #define GUEST_WINDOW_SIZE   (0x100000000ull + 0x10000ull)
 
+/* ---- step 1b: running translated code ---- */
+
+void host_run_block(struct M68KState *ctx, void *code, uint64_t vregs[16], uintptr_t guest_base);
+
+/* the offsets host_run.S uses */
+_Static_assert(__builtin_offsetof(struct M68KState, D) == 0, "host_run.S OFF_D");
+_Static_assert(__builtin_offsetof(struct M68KState, A) == 32, "host_run.S OFF_A");
+_Static_assert(__builtin_offsetof(struct M68KState, PC) == 76, "host_run.S OFF_PC");
+_Static_assert(__builtin_offsetof(struct M68KState, FP) == 104, "host_run.S OFF_FP");
+_Static_assert(__builtin_offsetof(struct M68KState, FP[1]) == 112, "host_run.S FP stride");
+
+/* v19-v26 as two 64-bit lanes each (vregs[2 * (n - 19) + lane]); the kernel's context registers by lane */
+#define VREG(n, lane)   vregs[2 * ((n) - 19) + (lane)]
+
+static void guest_wr32(uint32_t a, uint32_t v)
+{
+    uint8_t *p = GUEST_PTR(a);
+    p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v;
+}
+
+/* host.run=PC: run from PC with the stack at host.stack (default 0x80000) and a return address of host.sentinel
+   (default 0x00f00000) pushed, until the PC reaches the sentinel or host.blocks blocks (default 100000) have run.
+   Then the registers are printed, the same as the Pi kernel's test mode prints them. */
+static int host_run(struct M68KState *ctx, uint32_t entry)
+{
+    uint32_t stack = 0x80000, sentinel = 0x00f00000, max = 100000;
+    const char *o;
+    if ((o = psmac_option("host.stack"))) parse_hex(o, &stack);
+    if ((o = psmac_option("host.sentinel"))) parse_hex(o, &sentinel);
+    if ((o = psmac_option("host.blocks"))) parse_hex(o, &max);
+
+    /* host.depth=N: at most N 68k instructions per block, no branches inlined (host.depth=1 traces each one) */
+    if ((o = psmac_option("host.depth"))) {
+        uint32_t depth;
+        if (parse_hex(o, &depth)) {
+            ctx->JIT_CONTROL = (depth & JCCB_INSN_DEPTH_MASK) << JCCB_INSN_DEPTH;
+        }
+    }
+
+    static uint64_t vregs[16];
+    uint16_t sr = SR_S | SR_IPL;
+    stack -= 4;
+    guest_wr32(stack, sentinel);
+    for (int i = 0; i < 8; i++) {
+        ctx->D[i].u32 = 0;
+        ctx->A[i].u32 = 0;
+        ctx->FP[i].d = 0;
+    }
+    ctx->A[7].u32 = stack;
+    ctx->ISP.u32 = stack;
+    ctx->PC = entry;
+    /* v19: FPSR s[0], FPIAR s[1], FPCR h[4], SR h[5] (C and V swapped, as M68K_LoadContext), last PC s[3] */
+    VREG(19, 0) = 0;
+    VREG(19, 1) = (uint64_t)swapVC(sr) << 16;
+    /* v20: instruction count d[0], the context pointer d[1] */
+    VREG(20, 0) = 0;
+    VREG(20, 1) = (uint64_t)(uintptr_t)ctx;
+    /* v21: CACR s[0], USP s[1], ISP s[2], MSP s[3] */
+    VREG(21, 0) = 0;
+    VREG(21, 1) = stack;
+
+    const char *tr = psmac_option("host.trace");
+    const int trace = tr && tr[0] == '1';
+    uint32_t blocks = 0;
+    while (ctx->PC != sentinel && blocks < max) {
+        struct M68KTranslationUnit *unit = M68K_GetTranslationUnit((uint16_t *)(uintptr_t)ctx->PC);
+        if (trace) {    /* host.trace=1: each block's PC and the registers it starts with */
+            kprintf("[RUN] %08x D %08x %08x %08x %08x %08x %08x %08x %08x A %08x %08x %08x %08x %08x %08x %08x %08x\n",
+                    ctx->PC, ctx->D[0].u32, ctx->D[1].u32, ctx->D[2].u32, ctx->D[3].u32, ctx->D[4].u32,
+                    ctx->D[5].u32, ctx->D[6].u32, ctx->D[7].u32, ctx->A[0].u32, ctx->A[1].u32, ctx->A[2].u32,
+                    ctx->A[3].u32, ctx->A[4].u32, ctx->A[5].u32, ctx->A[6].u32, ctx->A[7].u32);
+        }
+        host_run_block(ctx, unit->mt_ARMEntryPoint, vregs, emu68_guest_base);
+        blocks++;
+    }
+    sr = swapVC((uint32_t)(VREG(19, 1) >> 16) & 0xffff);
+    outf("D0=%08x D1=%08x D2=%08x D3=%08x D4=%08x D5=%08x D6=%08x D7=%08x\n",
+         ctx->D[0].u32, ctx->D[1].u32, ctx->D[2].u32, ctx->D[3].u32,
+         ctx->D[4].u32, ctx->D[5].u32, ctx->D[6].u32, ctx->D[7].u32);
+    outf("A0=%08x A1=%08x A2=%08x A3=%08x A4=%08x A5=%08x A6=%08x A7=%08x\n",
+         ctx->A[0].u32, ctx->A[1].u32, ctx->A[2].u32, ctx->A[3].u32,
+         ctx->A[4].u32, ctx->A[5].u32, ctx->A[6].u32, ctx->A[7].u32);
+    outf("PC=%08x SR=%04x blocks=%u%s\n", ctx->PC, sr & 0xffff, blocks, ctx->PC == sentinel ? "" : " (stopped)");
+    out_flush(1);
+    return ctx->PC == sentinel ? 0 : 1;
+}
+
 static int host_main(int argc, char **argv)
 {
     /* mac.x=y arguments are options; the rest are FILE LOADADDR PC... */
@@ -296,8 +403,9 @@ static int host_main(int argc, char **argv)
     }
     argc = n;
 
-    if (argc < 4) {
-        kprintf("usage: emu68-hosted [mac.x=y...] FILE LOADADDR PC [PC...]\n");
+    if (argc < 4 && !(argc == 3 && psmac_option("host.run"))) {
+        kprintf("usage: emu68-hosted [mac.x=y...] FILE LOADADDR PC [PC...]\n"
+                "       emu68-hosted [mac.x=y...] host.run=PC FILE LOADADDR\n");
         return 2;
     }
 
@@ -345,8 +453,31 @@ static int host_main(int argc, char **argv)
     cache_setup();
     M68K_InitializeCache();
 
+    /* host.swap=0: no byte swaps on a little-endian host, so it translates as the big-endian build does */
+    {
+        const char *sw = psmac_option("host.swap");
+        if (sw && sw[0] == '0') {
+            host_emit_swap = 0;
+        }
+    }
+
+    {
+        const char *run = psmac_option("host.run");
+        uint32_t entry;
+        if (run) {
+            if (!parse_hex(run, &entry)) {
+                kprintf("[HOST] bad host.run=%s\n", run);
+                return 2;
+            }
+            return host_run(&state, entry);
+        }
+    }
+
     const char *wo = psmac_option("host.words");
     const int words = wo && wo[0] == '1';
+    const char *rc = psmac_option("host.rawcheck");
+    const int rawcheck = rc && rc[0] == '1';
+    uint32_t raw_blocks = 0, raw_total = 0;
     for (int i = 3; i < argc; i++) {
         uint32_t pc, end = 0, step = 0;
         if (!parse_range(argv[i], &pc, &end, &step)) {
@@ -366,6 +497,14 @@ static int host_main(int argc, char **argv)
             uint32_t *norm = tlsf_malloc(tlsf, count * 4);
             code_normalise(unit->mt_ARMCode, count, norm);
             outf("%08x %d %d %08x\n", pc, (int)unit->mt_M68kInsnCnt, (int)unit->mt_ARMInsnCnt, code_hash(norm, count));
+            if (rawcheck) {
+                uint32_t r = raw_accesses(unit->mt_ARMCode, count);
+                if (r) {
+                    raw_blocks++;
+                    raw_total += r;
+                    outf("  raw %u\n", r);
+                }
+            }
             if (words)      /* host.words=1: the code too, normalised as for the hash */
                 for (uint32_t k = 0; k < count; k++)
                     outf("  %08x\n", norm[k]);
@@ -378,6 +517,11 @@ static int host_main(int argc, char **argv)
             memset(unit->mt_ARMCode, 0, (unit->mt_ARMInsnCnt + 1) * 4);
             tlsf_free(jit_tlsf, unit);
         }
+    }
+    if (rawcheck) {
+        extern uint32_t host_emit_starved;
+        kprintf("[HOST] raw accesses: %u in %u blocks; accesses without a scratch register: %u\n",
+                raw_total, raw_blocks, host_emit_starved);
     }
     out_flush(1);
     return 0;

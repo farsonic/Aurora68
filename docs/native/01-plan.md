@@ -212,3 +212,34 @@ on the owner's Apple Silicon Mac.
     - `M68K_GetTranslationUnit` ORs `0x0000001000000000` (the Pi's executable alias) into the entry point;
     - `M68k_ExceptionEntry.c` reads the vector table with a plain pointer;
     - the instruction cache model's non-bypass reads are plain pointers too (not used with psmac).
+- 6 December 2026, step 1b, first part: translated code runs, in both byte orders.
+  - Register map of the hosted build (`M68k.h`): the PC in x11, taken from the allocator's temporaries
+    (`RA_RESERVED_MASK`), x18 left to the system; x12 holds the guest base (`REG_GUEST_BASE`, `-ffixed-x12`).
+  - Accesses to 68k memory (`emu68/include/hosted_emit.h`, `src/hosted/host_emit.c`): every load and store the
+    translator emits against 68k memory is marked, `EMIT_G(ctx, op, ...)` alone or `GA(op, ...)` inside an
+    `EMIT_S(...)` list. On the Pi these are the same tokens as `EMIT(ctx, op(...))`, so the kernel does not
+    change. Hosted, each becomes the address in 32 bits, `[x12, wA, uxtw]` (or the base added into a scratch
+    register for pairs, 64-bit, FP and exclusive forms) and the byte swaps on a little-endian host. A list's
+    branches with fixed offsets are re-aimed over the longer sequences. Accesses to host memory (stack,
+    context, tables) stay `EMIT`. Fourteen translator files converted; `host.rawcheck=1` finds no access left
+    through a 68k address register (the hits it still prints are debug strings in the code).
+  - Found and fixed on the way: the instruction words `host_emit_seq` decodes are in memory order (LE32 before
+    decoding, I32 when writing back); `M68K_GetTranslationUnit`'s executable alias is `JIT_EXEC_ALIAS` (0
+    hosted); memory-indirect reads use `ldr_regoffset` (a REG access kind); host-memory accesses (MOVEC's
+    globals, the FPU constants, `PPC_EE_FLAG`) must stay raw. The Makefile had no header dependencies: an
+    allocator object older than the new register map handed out x11, the PC, as a scratch register, and the
+    first run test jumped into the exception vectors. Now `-MMD`.
+  - Running: `host.run=PC FILE LOAD` calls `host_run_block` (`src/hosted/host_run.S`: the 68k registers and
+    the context in v19-v26 loaded, the block called with x12 the base, all stored back) block after block until
+    the return address `host.sentinel`; `host.trace=1`, `host.depth=N` for debugging.
+  - Test: `tools/emu68host/tests/run.sh` (part of `make test`) assembles each `tests/run_*.s`, runs it on
+    qemu-m68k's 68040 under Linux (`wrap_linux.s` calls it the same way and prints the registers) and on both
+    hosted builds, and compares D0-D7, A0-A7 and the CCR. `run_mem.s` (every addressing mode and size, odd
+    addresses, memory indirect, read-modify-write, bit and bitfield operations in memory): the three agree.
+  - `compare.sh` with `host.swap=0` on the little-endian build: the IIci ROM's 262,144 blocks the same in both
+    byte orders. Gate: `pigate.py`, the Pi kernel unchanged.
+  - Still open for 1b: `svc`→`brk` and the exception path (`M68k_ExceptionEntry.c` uses x18 by name); LINE4's `mov
+    x12, xzr` sites; `regs[12]` in `psmac_fpu.c` and `psmac_mmufault.c`; the C-call thunk (v19-v26 hold the context,
+    and the system's libraries, unlike the kernel's code, do not keep them: AAPCS64 preserves none of v16-v31);
+    `MAP_JIT`; more run tests (arithmetic, control flow, FPU, CAS/TAS, exceptions); the comparison with the Pi
+    kernel under QEMU.

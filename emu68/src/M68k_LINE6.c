@@ -12,6 +12,7 @@
 #include "M68k.h"
 #include "RegisterAllocator.h"
 #include "cache.h"
+#include "hosted_emit.h"
 
 extern struct M68KState *__m68k_state;
 extern uint16_t * m68k_entry_point;
@@ -67,9 +68,9 @@ uint32_t EMIT_BRA(struct TranslatorContext *ctx, uint16_t opcode)
         }
 
         if ((addend + abs_off))
-            EMIT(ctx, str_offset_preindex(sp, tmp, -4));
+            EMIT_G(ctx, str_offset_preindex, sp, tmp, -4);
         else
-            EMIT(ctx, str_offset_preindex(sp, REG_PC, -4));
+            EMIT_G(ctx, str_offset_preindex, sp, REG_PC, -4);
 
         bsr = 1;
 

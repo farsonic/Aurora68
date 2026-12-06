@@ -12,6 +12,7 @@
 #include "RegisterAllocator.h"
 #include "cache.h"
 #include "globals.h"
+#include "hosted_emit.h"
 
 static uint32_t EMIT_ASR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ASL_mem")));
 static uint32_t EMIT_ASL_mem(struct TranslatorContext *ctx, uint16_t opcode)
@@ -25,10 +26,10 @@ static uint32_t EMIT_ASL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 
     /* Pre-decrement mode */
     if ((opcode & 0x38) == 0x20) {
-        EMIT(ctx, ldrsh_offset_preindex(dest, tmp, -2));
+        EMIT_G(ctx, ldrsh_offset_preindex, dest, tmp, -2);
     }
     else {
-        EMIT(ctx, ldrsh_offset(dest, tmp, 0));
+        EMIT_G(ctx, ldrsh_offset, dest, tmp, 0);
     }
 
     if (update_mask & (SR_C | SR_X)) {
@@ -50,10 +51,10 @@ static uint32_t EMIT_ASL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     }
 
     if ((opcode & 0x38) == 0x18) {
-        EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+        EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
     }
     else {
-        EMIT(ctx, strh_offset(dest, tmp, 0));
+        EMIT_G(ctx, strh_offset, dest, tmp, 0);
     }
 
     EMIT_AdvancePC(ctx, 2 * (ext_words + 1));
@@ -126,10 +127,10 @@ static uint32_t EMIT_LSL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 
     /* Pre-decrement mode */
     if ((opcode & 0x38) == 0x20) {
-        EMIT(ctx, ldrh_offset_preindex(dest, tmp, -2));
+        EMIT_G(ctx, ldrh_offset_preindex, dest, tmp, -2);
     }
     else {
-        EMIT(ctx, ldrh_offset(dest, tmp, 0));
+        EMIT_G(ctx, ldrh_offset, dest, tmp, 0);
     }
 
     if (update_mask & (SR_C | SR_X)) {
@@ -151,10 +152,10 @@ static uint32_t EMIT_LSL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     }
 
     if ((opcode & 0x38) == 0x18) {
-        EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+        EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
     }
     else {
-        EMIT(ctx, strh_offset(dest, tmp, 0));
+        EMIT_G(ctx, strh_offset, dest, tmp, 0);
     }
         
     EMIT_AdvancePC(ctx, 2 * (ext_words + 1));
@@ -217,10 +218,10 @@ static uint32_t EMIT_ROXL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     uint8_t cc = RA_ModifyCC(ctx);
 
     if ((opcode & 0x38) == 0x20) {
-        EMIT(ctx, ldrh_offset_preindex(dest, tmp, -2));
+        EMIT_G(ctx, ldrh_offset_preindex, dest, tmp, -2);
     }
     else {
-        EMIT(ctx, ldrh_offset(dest, tmp, 0));
+        EMIT_G(ctx, ldrh_offset, dest, tmp, 0);
     }
 
     /* Test X flag, push the flag value into tmp register */
@@ -243,10 +244,10 @@ static uint32_t EMIT_ROXL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     }
 
     if ((opcode & 0x38) == 0x18) {
-        EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+        EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
     }
     else {
-        EMIT(ctx, strh_offset(dest, tmp, 0));
+        EMIT_G(ctx, strh_offset, dest, tmp, 0);
     }
 
     EMIT_AdvancePC(ctx, 2 * (ext_words + 1));
@@ -307,10 +308,10 @@ static uint32_t EMIT_ROL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     EMIT_LoadFromEffectiveAddress(ctx, 0, &dest, opcode & 0x3f, &ext_words, 1, NULL);
 
     if ((opcode & 0x38) == 0x20) {
-        EMIT(ctx, ldrh_offset_preindex(dest, tmp, -2));
+        EMIT_G(ctx, ldrh_offset_preindex, dest, tmp, -2);
     }
     else {
-        EMIT(ctx, ldrh_offset(dest, tmp, 0));
+        EMIT_G(ctx, ldrh_offset, dest, tmp, 0);
     }
     EMIT(ctx, bfi(tmp, tmp, 16, 16));
 
@@ -324,10 +325,10 @@ static uint32_t EMIT_ROL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     }
 
     if ((opcode & 0x38) == 0x18) {
-        EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+        EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
     }
     else {
-        EMIT(ctx, strh_offset(dest, tmp, 0));
+        EMIT_G(ctx, strh_offset, dest, tmp, 0);
     }
 
     EMIT_AdvancePC(ctx, 2 * (ext_words + 1));
@@ -2849,28 +2850,28 @@ static inline uint32_t EMIT_BFxxx_II(struct TranslatorContext *ctx, uint8_t base
     /* IF bit offset + width <= 8, fetch a byte */
     if ((bit_offset + width) <= 8)
     {
-        EMIT(ctx, ldurb_offset(base, data_reg, base_offset));
+        EMIT_G(ctx, ldurb_offset, base, data_reg, base_offset);
         fetched_size = 1;
         data_offset = 56;
     }
     /* bit offset + width <= 16: fetch a word */
     else if ((bit_offset + width) <= 16)
     {
-        EMIT(ctx, ldurh_offset(base, data_reg, base_offset));
+        EMIT_G(ctx, ldurh_offset, base, data_reg, base_offset);
         fetched_size = 2;
         data_offset = 48;
     }
     /* bit offset + width <= 32: fetch a long */
     else if ((bit_offset + width) <= 32)
     {
-        EMIT(ctx, ldur_offset(base, data_reg, base_offset));
+        EMIT_G(ctx, ldur_offset, base, data_reg, base_offset);
         fetched_size = 4;
         data_offset = 32;
     }
     /* Worst case otherwise - fetch 64bit */
     else
     {
-        EMIT(ctx, ldur64_offset(base, data_reg, base_offset));
+        EMIT_G(ctx, ldur64_offset, base, data_reg, base_offset);
         fetched_size = 8;
     }
 
@@ -2981,16 +2982,16 @@ static inline uint32_t EMIT_BFxxx_II(struct TranslatorContext *ctx, uint8_t base
             switch (fetched_size)
             {
                 case 1:
-                    EMIT(ctx, sturb_offset(base, data_reg, base_offset));
+                    EMIT_G(ctx, sturb_offset, base, data_reg, base_offset);
                     break;
                 case 2:
-                    EMIT(ctx, sturh_offset(base, data_reg, base_offset));
+                    EMIT_G(ctx, sturh_offset, base, data_reg, base_offset);
                     break;
                 case 4:
-                    EMIT(ctx, stur_offset(base, data_reg, base_offset));
+                    EMIT_G(ctx, stur_offset, base, data_reg, base_offset);
                     break;
                 case 8:
-                    EMIT(ctx, stur64_offset(base, data_reg, base_offset));
+                    EMIT_G(ctx, stur64_offset, base, data_reg, base_offset);
                     break;
             }
         }
@@ -3011,7 +3012,7 @@ static inline uint32_t EMIT_BFxxx_IR(struct TranslatorContext *ctx, uint8_t base
     uint8_t base_offset = Do >> 3;
     uint8_t bit_offset = Do & 7;
     
-    EMIT(ctx, 
+    EMIT_S(ctx, 
         /* Build up the mask from reg value */
         and_immed(width_reg, width_reg_orig, 5, 0),
         cbnz(width_reg, 2),
@@ -3027,22 +3028,22 @@ static inline uint32_t EMIT_BFxxx_IR(struct TranslatorContext *ctx, uint8_t base
         /* Width == 1? Fetch byte */
         cmp_immed(width_reg, 1),
         b_cc(A64_CC_NE, 4),
-        ldurb_offset(base, data_reg, base_offset),
+        GA(ldurb_offset, base, data_reg, base_offset),
         ror64(data_reg, data_reg, 8),
         b(12),
         /* Width <= 8? Fetch half word */
         cmp_immed(width_reg, 8),
         b_cc(A64_CC_GT, 4),
-        ldurh_offset(base, data_reg, base_offset),
+        GA(ldurh_offset, base, data_reg, base_offset),
         ror64(data_reg, data_reg, 16),
         b(7),
         /* Width <= 24? Fetch long word */
         cmp_immed(width_reg, 24),
         b_cc(A64_CC_GT, 4),
-        ldur_offset(base, data_reg, base_offset),
+        GA(ldur_offset, base, data_reg, base_offset),
         ror64(data_reg, data_reg, 32),
         b(2),
-        ldur64_offset(base, data_reg, base_offset)
+        GA(ldur64_offset, base, data_reg, base_offset)
     );
 
     /* In case of INS, prepare the source data accordingly */
@@ -3162,26 +3163,26 @@ static inline uint32_t EMIT_BFxxx_IR(struct TranslatorContext *ctx, uint8_t base
         if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
         {
             /* Store the data back */
-            EMIT(ctx, 
+            EMIT_S(ctx, 
                 /* Width == 1? Fetch byte */
                 cmp_immed(width_reg, 1),
                 b_cc(A64_CC_NE, 4),
                 ror64(data_reg, data_reg, 64 - 8),
-                sturb_offset(base, data_reg, base_offset),
+                GA(sturb_offset, base, data_reg, base_offset),
                 b(12),
                 /* Width <= 8? Fetch half word */
                 cmp_immed(width_reg, 8),
                 b_cc(A64_CC_GT, 4),
                 ror64(data_reg, data_reg, 64 - 16),
-                sturh_offset(base, data_reg, base_offset),
+                GA(sturh_offset, base, data_reg, base_offset),
                 b(7),
                 /* Width <= 24? Fetch long word */
                 cmp_immed(width_reg, 24),
                 b_cc(A64_CC_GT, 4),
                 ror64(data_reg, data_reg, 32),
-                stur_offset(base, data_reg, base_offset),
+                GA(stur_offset, base, data_reg, base_offset),
                 b(2),
-                stur64_offset(base, data_reg, base_offset)
+                GA(stur64_offset, base, data_reg, base_offset)
             );
         }
     }
@@ -3223,12 +3224,12 @@ static inline uint32_t EMIT_BFxxx_RI(struct TranslatorContext *ctx, uint8_t base
 
     if (width == 1)
     {
-        EMIT(ctx, 
+        EMIT_S(ctx, 
             // Build up a mask
             orr_immed(mask_reg, 31, width, 24 + width),
 
             // Load data 
-            ldrb_offset(base, tmp, 0),
+            GA(ldrb_offset, base, tmp, 0),
 
             // Shift mask to correct position
             lsrv(mask_reg, mask_reg, off_reg)
@@ -3373,18 +3374,18 @@ static inline uint32_t EMIT_BFxxx_RI(struct TranslatorContext *ctx, uint8_t base
             if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
             {
                 // Store back
-                EMIT(ctx, strb_offset(base, tmp, 0));
+                EMIT_G(ctx, strb_offset, base, tmp, 0);
             }
         }
     }
     else if (width <= 8)
     {
-        EMIT(ctx, 
+        EMIT_S(ctx, 
             // Build up a mask
             orr_immed(mask_reg, 31, width, 16 + width),
 
             // Load data 
-            ldrh_offset(base, tmp, 0)
+            GA(ldrh_offset, base, tmp, 0)
         );
 
         if (op == OP_INS)
@@ -3532,18 +3533,18 @@ static inline uint32_t EMIT_BFxxx_RI(struct TranslatorContext *ctx, uint8_t base
             if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
             {
                 // Store back
-                EMIT(ctx, strh_offset(base, tmp, 0));
+                EMIT_G(ctx, strh_offset, base, tmp, 0);
             }
         }
     }
     else if (width <= 24)
     {
-        EMIT(ctx, 
+        EMIT_S(ctx, 
             // Build up a mask
             orr_immed(mask_reg, 31, width, width),
 
             // Load data 
-            ldr_offset(base, tmp, 0)
+            GA(ldr_offset, base, tmp, 0)
         );
 
         if (op == OP_INS)
@@ -3684,18 +3685,18 @@ static inline uint32_t EMIT_BFxxx_RI(struct TranslatorContext *ctx, uint8_t base
             if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
             {
                 // Store back
-                EMIT(ctx, str_offset(base, tmp, 0));
+                EMIT_G(ctx, str_offset, base, tmp, 0);
             }
         }
     }
     else
     {
-        EMIT(ctx, 
+        EMIT_S(ctx, 
             // Build up a mask
             orr64_immed(mask_reg, 31, width, width, 1),
 
             // Load data and shift it left according to reminder in offset reg
-            ldr64_offset(base, tmp, 0)
+            GA(ldr64_offset, base, tmp, 0)
         );
 
         if (op == OP_INS)
@@ -3843,7 +3844,7 @@ static inline uint32_t EMIT_BFxxx_RI(struct TranslatorContext *ctx, uint8_t base
             if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
             {
                 // Store back
-                EMIT(ctx, str64_offset(base, tmp, 0));
+                EMIT_G(ctx, str64_offset, base, tmp, 0);
             }
         }
     }
@@ -3892,7 +3893,7 @@ static inline uint32_t EMIT_BFxxx_RR(struct TranslatorContext *ctx, uint8_t base
         base_allocated = 1;
     }
 
-    EMIT(ctx, 
+    EMIT_S(ctx, 
         /* If base was allocated, it will differ from base_orig so the adjustment will be correct in *any* case */
         add_reg(base, base_orig, off_reg_orig, ASR, 3),
         and_immed(off_reg, off_reg_orig, 3, 0),
@@ -3901,22 +3902,22 @@ static inline uint32_t EMIT_BFxxx_RR(struct TranslatorContext *ctx, uint8_t base
         /* Width == 1? Fetch byte */
         cmp_immed(width_reg, 1),
         b_cc(A64_CC_NE, 4),
-        ldrb_offset(base, data_reg, 0),
+        GA(ldrb_offset, base, data_reg, 0),
         ror64(data_reg, data_reg, 8),
         b(12),
         /* Width <= 8? Fetch half word */
         cmp_immed(width_reg, 8),
         b_cc(A64_CC_GT, 4),
-        ldrh_offset(base, data_reg, 0),
+        GA(ldrh_offset, base, data_reg, 0),
         ror64(data_reg, data_reg, 16),
         b(7),
         /* Width <= 24? Fetch long word */
         cmp_immed(width_reg, 24),
         b_cc(A64_CC_GT, 4),
-        ldr_offset(base, data_reg, 0),
+        GA(ldr_offset, base, data_reg, 0),
         ror64(data_reg, data_reg, 32),
         b(2),
-        ldr64_offset(base, data_reg, 0)
+        GA(ldr64_offset, base, data_reg, 0)
     );
 
     /* In case of INS, prepare the source data accordingly */
@@ -4044,27 +4045,27 @@ static inline uint32_t EMIT_BFxxx_RR(struct TranslatorContext *ctx, uint8_t base
 
         if (op != OP_EXTS && op != OP_EXTU && op != OP_FFO)
         {
-            EMIT(ctx, 
+            EMIT_S(ctx, 
                 /* Store the data back */
                 /* Width == 1? Fetch byte */
                 cmp_immed(width_reg, 1),
                 b_cc(A64_CC_NE, 4),
                 ror64(data_reg, data_reg, 64 - 8),
-                strb_offset(base, data_reg, 0),
+                GA(strb_offset, base, data_reg, 0),
                 b(12),
                 /* Width <= 8? Fetch half word */
                 cmp_immed(width_reg, 8),
                 b_cc(A64_CC_GT, 4),
                 ror64(data_reg, data_reg, 64 - 16),
-                strh_offset(base, data_reg, 0),
+                GA(strh_offset, base, data_reg, 0),
                 b(7),
                 /* Width <= 24? Fetch long word */
                 cmp_immed(width_reg, 24),
                 b_cc(A64_CC_GT, 4),
                 ror64(data_reg, data_reg, 32),
-                str_offset(base, data_reg, 0),
+                GA(str_offset, base, data_reg, 0),
                 b(2),
-                str64_offset(base, data_reg, 0)
+                GA(str64_offset, base, data_reg, 0)
             );
         }
     }

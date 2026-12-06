@@ -18,6 +18,7 @@
 #include "math/libm.h"
 #include "cache.h"
 #include "globals.h"
+#include "hosted_emit.h"
 
 extern uint8_t reg_Load96;
 extern uint8_t reg_Save96;
@@ -638,8 +639,8 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                     } else {
                         int8_t off = 4;
                         EMIT_GetOffsetPC(ctx, &off);
-                        EMIT(ctx, 
-                            flds(*reg, REG_PC, off),
+                        EMIT_S(ctx, 
+                            GA(flds, *reg, REG_PC, off),
                             fcvtds(*reg, *reg)
                         );
                     }
@@ -739,7 +740,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                     } else {
                         int8_t off = 4;
                         EMIT_GetOffsetPC(ctx, &off);
-                        EMIT(ctx, fldd(*reg, REG_PC, off));
+                        EMIT_G(ctx, fldd, *reg, REG_PC, off);
                     }
                     *ext_count += 4;
                     break;
@@ -756,7 +757,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                 switch(size)
                 {
                     case SIZE_D:
-                        EMIT(ctx, fldd(*reg, int_reg, 0));
+                        EMIT_G(ctx, fldd, *reg, int_reg, 0);
                         *ext_count += 4;
                         break;
 
@@ -777,9 +778,9 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
 
                         EMIT_SaveRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 7));
 
-                        EMIT(ctx, 
-                            ldr64_offset(int_reg, 0, 0),
-                            ldr64_offset(int_reg, 1, 8),
+                        EMIT_S(ctx, 
+                            GA(ldr64_offset, int_reg, 0, 0),
+                            GA(ldr64_offset, int_reg, 1, 8),
                         
                             mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
                             movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
@@ -866,9 +867,9 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
 
                         EMIT_SaveRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 7));
 
-                        EMIT(ctx, 
-                            ldur64_offset(int_reg, 0, imm_offset),
-                            ldur64_offset(int_reg, 1, imm_offset + 8),
+                        EMIT_S(ctx, 
+                            GA(ldur64_offset, int_reg, 0, imm_offset),
+                            GA(ldur64_offset, int_reg, 1, imm_offset + 8),
                         
                             mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
                             movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
@@ -940,19 +941,19 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                     {
                         if (pre_sz)
                         {
-                            EMIT(ctx, fldd_preindex(*reg, int_reg, pre_sz));
+                            EMIT_G(ctx, fldd_preindex, *reg, int_reg, pre_sz);
                         }
                         else if (post_sz)
                         {
-                            EMIT(ctx, fldd_postindex(*reg, int_reg, post_sz));
+                            EMIT_G(ctx, fldd_postindex, *reg, int_reg, post_sz);
                         }
                         else if (imm_offset >= -255 && imm_offset <= 255)
                         {
-                            EMIT(ctx, fldd(*reg, int_reg, imm_offset));
+                            EMIT_G(ctx, fldd, *reg, int_reg, imm_offset);
                         }
                         else if (imm_offset >= 0 && imm_offset < 32760 && !(imm_offset & 7))
                         {
-                            EMIT(ctx, fldd_pimm(*reg, int_reg, imm_offset >> 3));
+                            EMIT_G(ctx, fldd_pimm, *reg, int_reg, imm_offset >> 3);
                         }
                         else
                         {
@@ -970,7 +971,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                                 EMIT_LoadImmediate(ctx, off, imm_offset);
                                 EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                             }
-                            EMIT(ctx, fldd(*reg, off, 0));
+                            EMIT_G(ctx, fldd, *reg, off, 0);
                             RA_FreeARMRegister(ctx, off);
                         }
                     }
@@ -978,19 +979,19 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                 case SIZE_S:
                     if (pre_sz)
                     {
-                        EMIT(ctx, flds_preindex(*reg, int_reg, pre_sz));
+                        EMIT_G(ctx, flds_preindex, *reg, int_reg, pre_sz);
                     }
                     else if (post_sz)
                     {
-                        EMIT(ctx, flds_postindex(*reg, int_reg, post_sz));
+                        EMIT_G(ctx, flds_postindex, *reg, int_reg, post_sz);
                     }
                     else if (imm_offset >= -255 && imm_offset <= 255)
                     {
-                        EMIT(ctx, flds(*reg, int_reg, imm_offset));
+                        EMIT_G(ctx, flds, *reg, int_reg, imm_offset);
                     }
                     else if (imm_offset >= 0 && imm_offset < 16380 && !(imm_offset & 3))
                     {
-                        EMIT(ctx, flds_pimm(*reg, int_reg, imm_offset >> 2));
+                        EMIT_G(ctx, flds_pimm, *reg, int_reg, imm_offset >> 2);
                     }
                     else
                     {
@@ -1008,7 +1009,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             EMIT_LoadImmediate(ctx, off, imm_offset);
                             EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                         }
-                        EMIT(ctx, flds(*reg, off, 0));
+                        EMIT_G(ctx, flds, *reg, off, 0);
                         RA_FreeARMRegister(ctx, off);
                     }
                     EMIT(ctx, fcvtds(*reg, *reg));
@@ -1018,19 +1019,19 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
 
                     if (pre_sz)
                     {
-                        EMIT(ctx, ldr_offset_preindex(int_reg, val_reg, pre_sz));
+                        EMIT_G(ctx, ldr_offset_preindex, int_reg, val_reg, pre_sz);
                     }
                     else if (post_sz)
                     {
-                        EMIT(ctx, ldr_offset_postindex(int_reg, val_reg, post_sz));
+                        EMIT_G(ctx, ldr_offset_postindex, int_reg, val_reg, post_sz);
                     }
                     else if (imm_offset >= -255 && imm_offset <= 255)
                     {
-                        EMIT(ctx, ldur_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldur_offset, int_reg, val_reg, imm_offset);
                     }
                     else if (imm_offset >= 0 && imm_offset < 16380 && !(imm_offset & 3))
                     {
-                        EMIT(ctx, ldr_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldr_offset, int_reg, val_reg, imm_offset);
                     }
                     else
                     {
@@ -1048,7 +1049,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             EMIT_LoadImmediate(ctx, off, imm_offset);
                             EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                         }
-                        EMIT(ctx, ldr_offset(off, val_reg, 0));
+                        EMIT_G(ctx, ldr_offset, off, val_reg, 0);
                         RA_FreeARMRegister(ctx, off);
                     }
                     EMIT(ctx, scvtf_32toD(*reg, val_reg));
@@ -1058,19 +1059,19 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
 
                     if (pre_sz)
                     {
-                        EMIT(ctx, ldrsh_offset_preindex(int_reg, val_reg, pre_sz));
+                        EMIT_G(ctx, ldrsh_offset_preindex, int_reg, val_reg, pre_sz);
                     }
                     else if (post_sz)
                     {
-                        EMIT(ctx, ldrsh_offset_postindex(int_reg, val_reg, post_sz));
+                        EMIT_G(ctx, ldrsh_offset_postindex, int_reg, val_reg, post_sz);
                     }
                     else if (imm_offset >= -255 && imm_offset <= 255)
                     {
-                        EMIT(ctx, ldursh_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldursh_offset, int_reg, val_reg, imm_offset);
                     }
                     else if (imm_offset >= 0 && imm_offset < 8190 && !(imm_offset & 1))
                     {
-                        EMIT(ctx, ldrsh_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldrsh_offset, int_reg, val_reg, imm_offset);
                     }
                     else
                     {
@@ -1088,7 +1089,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             EMIT_LoadImmediate(ctx, off, imm_offset);
                             EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                         }
-                        EMIT(ctx, ldrsh_offset(off, val_reg, 0));
+                        EMIT_G(ctx, ldrsh_offset, off, val_reg, 0);
                         RA_FreeARMRegister(ctx, off);
                     }
                     EMIT(ctx, scvtf_32toD(*reg, val_reg));
@@ -1098,19 +1099,19 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
 
                     if (pre_sz)
                     {
-                        EMIT(ctx, ldrsb_offset_preindex(int_reg, val_reg, pre_sz));
+                        EMIT_G(ctx, ldrsb_offset_preindex, int_reg, val_reg, pre_sz);
                     }
                     else if (post_sz)
                     {
-                        EMIT(ctx, ldrsb_offset_postindex(int_reg, val_reg, post_sz));
+                        EMIT_G(ctx, ldrsb_offset_postindex, int_reg, val_reg, post_sz);
                     }
                     else if (imm_offset >= -255 && imm_offset <= 255)
                     {
-                        EMIT(ctx, ldursb_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldursb_offset, int_reg, val_reg, imm_offset);
                     }
                     else if (imm_offset >= 0 && imm_offset < 4096)
                     {
-                        EMIT(ctx, ldrsb_offset(int_reg, val_reg, imm_offset));
+                        EMIT_G(ctx, ldrsb_offset, int_reg, val_reg, imm_offset);
                     }
                     else
                     {
@@ -1128,7 +1129,7 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             EMIT_LoadImmediate(ctx, off, imm_offset);
                             EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                         }
-                        EMIT(ctx, ldrsb_offset(off, val_reg, 0));
+                        EMIT_G(ctx, ldrsb_offset, off, val_reg, 0);
                         RA_FreeARMRegister(ctx, off);
                     }
                     EMIT(ctx, scvtf_32toD(*reg, val_reg));
@@ -1300,7 +1301,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                 {
                     EMIT_SaveRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
 
-                    EMIT(ctx, 
+                    EMIT_S(ctx, 
                         mov_reg(19, int_reg),
                         mov_immed_s8(0, k),
                     
@@ -1312,8 +1313,8 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         blr(1),
                 
                         ror64(1, 1, 32),
-                        stur64_offset(19, 0, imm_offset),
-                        stur_offset(19, 1, imm_offset + 8)
+                        GA(stur64_offset, 19, 0, imm_offset),
+                        GA(stur_offset, 19, 1, imm_offset + 8)
                     );
 
                     EMIT_RestoreRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
@@ -1338,7 +1339,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
 
-                    EMIT(ctx, 
+                    EMIT_S(ctx, 
                         mov_immed_s8(0, k),
 
                         mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
@@ -1349,8 +1350,8 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         blr(1),
 
                         ror64(1, 1, 32),
-                        stur64_offset(19, 0, 0),
-                        stur_offset(19, 1, 8)
+                        GA(stur64_offset, 19, 0, 0),
+                        GA(stur_offset, 19, 1, 8)
                     );
 
                     EMIT_RestoreRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
@@ -1379,7 +1380,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                 {
                     EMIT_SaveRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
 
-                    EMIT(ctx, 
+                    EMIT_S(ctx, 
                         mov_reg(0, k),
                         mov_reg(19, int_reg),
 
@@ -1391,8 +1392,8 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         blr(1),
 
                         ror64(1, 1, 32),
-                        stur64_offset(19, 0, imm_offset),
-                        stur_offset(19, 1, imm_offset + 8)
+                        GA(stur64_offset, 19, 0, imm_offset),
+                        GA(stur_offset, 19, 1, imm_offset + 8)
                     );
 
                     EMIT_RestoreRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
@@ -1419,7 +1420,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
 
-                    EMIT(ctx, 
+                    EMIT_S(ctx, 
                         mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
                         movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
                         movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
@@ -1428,8 +1429,8 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         blr(1),
 
                         ror64(1, 1, 32),
-                        stur64_offset(19, 0, 0),
-                        stur_offset(19, 1, 8)
+                        GA(stur64_offset, 19, 0, 0),
+                        GA(stur_offset, 19, 1, 8)
                     );
 
                     EMIT_RestoreRegFrame(ctx, (RA_GetTempAllocMask() | REG_PROTECT | 3 | (1 << 19)));
@@ -1502,19 +1503,19 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                 {
                     if (pre_sz)
                     {
-                        EMIT(ctx, fstd_preindex(reg, int_reg, pre_sz));
+                        EMIT_G(ctx, fstd_preindex, reg, int_reg, pre_sz);
                     }
                     else if (post_sz)
                     {
-                        EMIT(ctx, fstd_postindex(reg, int_reg, post_sz));
+                        EMIT_G(ctx, fstd_postindex, reg, int_reg, post_sz);
                     }
                     else if (imm_offset >= -255 && imm_offset <= 255)
                     {
-                        EMIT(ctx, fstd(reg, int_reg, imm_offset));
+                        EMIT_G(ctx, fstd, reg, int_reg, imm_offset);
                     }
                     else if (imm_offset >= 0 && imm_offset < 32760 && !(imm_offset & 7))
                     {
-                        EMIT(ctx, fstd_pimm(reg, int_reg, imm_offset >> 3));
+                        EMIT_G(ctx, fstd_pimm, reg, int_reg, imm_offset >> 3);
                     }
                     else
                     {
@@ -1532,7 +1533,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                             EMIT_LoadImmediate(ctx, off, imm_offset);
                             EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                         }
-                        EMIT(ctx, fstd(reg, off, 0));
+                        EMIT_G(ctx, fstd, reg, off, 0);
                         RA_FreeARMRegister(ctx, off);
                     }
                 }
@@ -1541,19 +1542,19 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                 EMIT(ctx, fcvtsd(vfp_reg, reg));
                 if (pre_sz)
                 {
-                    EMIT(ctx, fsts_preindex(vfp_reg, int_reg, pre_sz));
+                    EMIT_G(ctx, fsts_preindex, vfp_reg, int_reg, pre_sz);
                 }
                 else if (post_sz)
                 {
-                    EMIT(ctx, fsts_postindex(vfp_reg, int_reg, post_sz));
+                    EMIT_G(ctx, fsts_postindex, vfp_reg, int_reg, post_sz);
                 }
                 else if (imm_offset >= -255 && imm_offset <= 255)
                 {
-                    EMIT(ctx, fsts(vfp_reg, int_reg, imm_offset));
+                    EMIT_G(ctx, fsts, vfp_reg, int_reg, imm_offset);
                 }
                 else if (imm_offset >= 0 && imm_offset < 16380 && !(imm_offset & 3))
                 {
-                    EMIT(ctx, fsts_pimm(vfp_reg, int_reg, imm_offset >> 2));
+                    EMIT_G(ctx, fsts_pimm, vfp_reg, int_reg, imm_offset >> 2);
                 }
                 else
                 {
@@ -1571,7 +1572,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT_LoadImmediate(ctx, off, imm_offset);
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
-                    EMIT(ctx, fsts(vfp_reg, off, 0));
+                    EMIT_G(ctx, fsts, vfp_reg, off, 0);
                     RA_FreeARMRegister(ctx, off);
                 }
                 break;
@@ -1584,19 +1585,19 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
 
                 if (pre_sz)
                 {
-                    EMIT(ctx, str_offset_preindex(int_reg, val_reg, pre_sz));
+                    EMIT_G(ctx, str_offset_preindex, int_reg, val_reg, pre_sz);
                 }
                 else if (post_sz)
                 {
-                    EMIT(ctx, str_offset_postindex(int_reg, val_reg, post_sz));
+                    EMIT_G(ctx, str_offset_postindex, int_reg, val_reg, post_sz);
                 }
                 else if (imm_offset >= -255 && imm_offset <= 255)
                 {
-                    EMIT(ctx, stur_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, stur_offset, int_reg, val_reg, imm_offset);
                 }
                 else if (imm_offset >= 0 && imm_offset < 16380 && !(imm_offset & 3))
                 {
-                    EMIT(ctx, str_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, str_offset, int_reg, val_reg, imm_offset);
                 }
                 else
                 {
@@ -1614,7 +1615,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT_LoadImmediate(ctx, off, imm_offset);
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
-                    EMIT(ctx, str_offset(off, val_reg, 0));
+                    EMIT_G(ctx, str_offset, off, val_reg, 0);
                     RA_FreeARMRegister(ctx, off);
                 }
                 break;
@@ -1635,19 +1636,19 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
 
                 if (pre_sz)
                 {
-                    EMIT(ctx, strh_offset_preindex(int_reg, val_reg, pre_sz));
+                    EMIT_G(ctx, strh_offset_preindex, int_reg, val_reg, pre_sz);
                 }
                 else if (post_sz)
                 {
-                    EMIT(ctx, strh_offset_postindex(int_reg, val_reg, post_sz));
+                    EMIT_G(ctx, strh_offset_postindex, int_reg, val_reg, post_sz);
                 }
                 else if (imm_offset >= -255 && imm_offset <= 255)
                 {
-                    EMIT(ctx, sturh_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, sturh_offset, int_reg, val_reg, imm_offset);
                 }
                 else if (imm_offset >= 0 && imm_offset < 8190 && !(imm_offset & 1))
                 {
-                    EMIT(ctx, strh_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, strh_offset, int_reg, val_reg, imm_offset);
                 }
                 else
                 {
@@ -1665,7 +1666,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT_LoadImmediate(ctx, off, imm_offset);
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
-                    EMIT(ctx, strh_offset(off, val_reg, 0));
+                    EMIT_G(ctx, strh_offset, off, val_reg, 0);
                     RA_FreeARMRegister(ctx, off);
                 }
                 break;
@@ -1686,19 +1687,19 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
 
                 if (pre_sz)
                 {
-                    EMIT(ctx, strb_offset_preindex(int_reg, val_reg, pre_sz));
+                    EMIT_G(ctx, strb_offset_preindex, int_reg, val_reg, pre_sz);
                 }
                 else if (post_sz)
                 {
-                    EMIT(ctx, strb_offset_postindex(int_reg, val_reg, post_sz));
+                    EMIT_G(ctx, strb_offset_postindex, int_reg, val_reg, post_sz);
                 }
                 else if (imm_offset >= -255 && imm_offset <= 255)
                 {
-                    EMIT(ctx, sturb_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, sturb_offset, int_reg, val_reg, imm_offset);
                 }
                 else if (imm_offset >= 0 && imm_offset < 4096)
                 {
-                    EMIT(ctx, strb_offset(int_reg, val_reg, imm_offset));
+                    EMIT_G(ctx, strb_offset, int_reg, val_reg, imm_offset);
                 }
                 else
                 {
@@ -1716,7 +1717,7 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         EMIT_LoadImmediate(ctx, off, imm_offset);
                         EMIT(ctx, add_reg(off, int_reg, off, LSL, 0));
                     }
-                    EMIT(ctx, strb_offset(off, val_reg, 0));
+                    EMIT_G(ctx, strb_offset, off, val_reg, 0);
                     RA_FreeARMRegister(ctx, off);
                 }
                 break;
@@ -4069,14 +4070,14 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
             {
                 reg = RA_GetFPCR(ctx);
                 
-                EMIT(ctx, str_offset(dst, reg, offset));
+                EMIT_G(ctx, str_offset, dst, reg, offset);
                 offset += 4;
             }
 
             if (opcode2 & 0x0800)
             {
                 reg = RA_GetFPSR(ctx);
-                EMIT(ctx, str_offset(dst, reg, offset));
+                EMIT_G(ctx, str_offset, dst, reg, offset);
                 offset += 4;
             }
 
@@ -4089,7 +4090,7 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
                 else {
                     EMIT(ctx, mov_simd_to_reg(reg, REG_FPIAR));
                 }
-                EMIT(ctx, str_offset(dst, reg, offset));
+                EMIT_G(ctx, str_offset, dst, reg, offset);
                 RA_FreeARMRegister(ctx, reg);
                 reg = 0xff;
             }
@@ -4191,8 +4192,8 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
                 uint8_t round = RA_AllocARMRegister(ctx);
                 reg = RA_ModifyFPCR(ctx);
                 
-                EMIT(ctx, 
-                    ldr_offset(src, tmp, offset),
+                EMIT_S(ctx, 
+                    GA(ldr_offset, src, tmp, offset),
                     mov_reg(reg, tmp),
 
                     get_fpcr(tmp),
@@ -4211,8 +4212,8 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
             if (opcode2 & 0x0800)
             {
                 reg = RA_ModifyFPSR(ctx);
-                EMIT(ctx, 
-                    ldr_offset(src, tmp, offset),
+                EMIT_S(ctx, 
+                    GA(ldr_offset, src, tmp, offset),
                     mov_reg(reg, tmp)
                 );
                 offset += 4;
@@ -4221,8 +4222,8 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
             if (opcode2 & 0x0400)
             {
                 val_FPIAR = 0xffffffff;
-                EMIT(ctx, 
-                    ldr_offset(src, tmp, offset),
+                EMIT_S(ctx, 
+                    GA(ldr_offset, src, tmp, offset),
                     mov_reg_to_simd(REG_FPIAR, tmp)
                 );
             }
@@ -4938,13 +4939,13 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         {
             uint8_t An = RA_MapM68kRegister(ctx, 8 + (opcode & 7));
             RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
-            EMIT(ctx,
+            EMIT_S(ctx,
                 sub_immed(An, An, 4 + 0x38),
                 mov_immed_u16(tmp, 0x1f38, 1),
-                str_offset(An, tmp, 0)
+                GA(str_offset, An, tmp, 0)
             );
             for (int off = 4; off < 4 + 0x38; off += 8)
-                EMIT(ctx, stur64_offset(An, 31, off));
+                EMIT_G(ctx, stur64_offset, An, 31, off);
         }
         else
         {
@@ -5312,12 +5313,12 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
         uint8_t aligned_src = RA_AllocARMRegister(ctx);
         uint8_t aligned_dst = RA_AllocARMRegister(ctx);
 
-        EMIT(ctx, 
+        EMIT_S(ctx, 
             bic_immed(aligned_src, src, 4, 0),
             bic_immed(aligned_dst, dst, 4, 0),
-            ldp64(aligned_src, buf1, buf2, 0),
+            GA(ldp64, aligned_src, buf1, buf2, 0),
             add_immed(src, src, 16),
-            stp64(aligned_dst, buf1, buf2, 0)
+            GA(stp64, aligned_dst, buf1, buf2, 0)
         );
 
         // Update dst only if it is not the same as src!
@@ -5355,12 +5356,12 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
         EMIT(ctx, bic_immed(aligned_reg, reg, 4, 0));
 
         if (opcode & 8) {
-            EMIT(ctx, ldp64(aligned_mem, buf1, buf2, 0));
-            EMIT(ctx, stp64(aligned_reg, buf1, buf2, 0));
+            EMIT_G(ctx, ldp64, aligned_mem, buf1, buf2, 0);
+            EMIT_G(ctx, stp64, aligned_reg, buf1, buf2, 0);
         }
         else {
-            EMIT(ctx, ldp64(aligned_reg, buf1, buf2, 0));
-            EMIT(ctx, stp64(aligned_mem, buf1, buf2, 0));
+            EMIT_G(ctx, ldp64, aligned_reg, buf1, buf2, 0);
+            EMIT_G(ctx, stp64, aligned_mem, buf1, buf2, 0);
         }
 
         if (!(opcode & 0x10))

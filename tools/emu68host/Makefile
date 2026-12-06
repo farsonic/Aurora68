@@ -25,6 +25,7 @@ CFLAGS := -std=gnu2x -ffreestanding -O3 -march=armv8-a+crc -fomit-frame-pointer 
           $(foreach r,19 20 21 22 23 24 25 26,-ffixed-q$(r) -ffixed-v$(r) -ffixed-d$(r))
 DEFS   := -DRASPI -DPISTORM_ANY_MODEL -DPISTORM -DPSMAC -DEMU68_VERSION_MAJOR=1 -DEMU68_VERSION_MINOR=1 \
           -DEMU68_HOSTED
+DEFS   += $(EXTRA_DEFS)          # e.g. make EXTRA_DEFS=-DSOMETHING BUILD=../../build/emu68host-x
 INCS   := -I$(EMU68)/include -I$(BUILD)/include -I$(EMU68)/src/psmac
 # Linked above 4 GB, as on a Mac (__PAGEZERO), so that the low 4 GB are free for the 68k
 LDFLAGS := -nostdlib -nostartfiles -nodefaultlibs -static -Wl,--build-id=none -Wl,-e,_start -Wl,-Ttext-segment=0x200000000
@@ -41,7 +42,8 @@ MATH       := $(patsubst $(EMU68)/src/%,%,$(wildcard $(EMU68)/src/math/*.c))
 # The Macintosh's parts the translator emits code for: the exact FPU and the helper-call frame (psmac_mmufault.c)
 PSMAC      := psmac/psmac_mmufault.c psmac/psmac_fpu.c psmac/psmac_fpu_math.c
 SOFTFLOAT  := $(shell sed -n 's|^    src/\(psmac/third_party/softfloat/.*\.c\)$$|\1|p' $(EMU68)/src/psmac/third_party/softfloat/files.cmake)
-HOSTED     := hosted/host_main.c hosted/host_stubs.c
+HOSTED     := hosted/host_main.c hosted/host_stubs.c hosted/host_emit.c
+HOSTED_ASM := hosted/host_run.S
 SRCS       := $(TRANSLATOR) $(BASE) $(MATH) $(PSMAC) $(SOFTFLOAT) $(HOSTED)
 
 SF_INCS    := -I$(EMU68)/src/psmac/third_party/softfloat -I$(EMU68)/src/psmac/third_party/softfloat/include \
@@ -59,15 +61,22 @@ $(foreach f,$(SOFTFLOAT),$(eval FLAGS_$(f) := -mgeneral-regs-only -Wno-unused-la
 define variant
 $(BUILD)/$(1)/%.o: $(EMU68)/src/%.c $(BUILD)/include/version.h
 	@mkdir -p $$(dir $$@)
-	$(CC) $(CFLAGS) -m$(2)-endian $(DEFS) $(INCS) $$(FLAGS_$$*.c) -c -o $$@ $$<
+	$(CC) $(CFLAGS) -m$(2)-endian $(DEFS) $(INCS) $$(FLAGS_$$*.c) -MMD -MP -c -o $$@ $$<
 
-$(BUILD)/$(1)/emu68-hosted: $(addprefix $(BUILD)/$(1)/,$(SRCS:.c=.o))
+$(BUILD)/$(1)/%.o: $(EMU68)/src/%.S
+	@mkdir -p $$(dir $$@)
+	$(CC) -m$(2)-endian -MMD -MP -c -o $$@ $$<
+
+$(BUILD)/$(1)/emu68-hosted: $(addprefix $(BUILD)/$(1)/,$(SRCS:.c=.o) $(HOSTED_ASM:.S=.o))
 	$(CC) -m$(2)-endian $(LDFLAGS) $(3) -o $$@ $$^
 endef
 
 BE_LDFLAGS := -Wl,-EB
 $(eval $(call variant,be,big,$(BE_LDFLAGS)))
 $(eval $(call variant,le,little,))
+
+# the headers each object was compiled from (-MMD), so that a changed header rebuilds what uses it
+-include $(shell find $(BUILD)/be $(BUILD)/le -name '*.d' 2>/dev/null)
 
 all: $(BUILD)/be/emu68-hosted $(BUILD)/le/emu68-hosted
 
@@ -77,8 +86,9 @@ $(BUILD)/include/version.h: $(EMU68)/include/version.h.in
 	    -e 's/@CMAKE_PROJECT_VERSION_MAJOR@/1/' -e 's/@CMAKE_PROJECT_VERSION_MINOR@/1/' \
 	    -e 's/@CMAKE_PROJECT_VERSION_PATCH@/0/' $< > $@
 
-# The test programs (m68k-linux-gnu binutils), flat binaries loaded at 0x10000
-TESTS := $(patsubst tests/%.s,$(BUILD)/tests/%.bin,$(wildcard tests/*.s))
+# The translation tests (m68k-linux-gnu binutils), flat binaries loaded at 0x10000. The run tests (tests/run_*.s,
+# with wrap_linux.s for the reference) are built by tests/run.sh.
+TESTS := $(patsubst tests/%.s,$(BUILD)/tests/%.bin,$(filter-out tests/run_%.s tests/wrap_%.s,$(wildcard tests/*.s)))
 
 $(BUILD)/tests/%.bin: tests/%.s
 	@mkdir -p $(dir $@)
@@ -88,5 +98,6 @@ $(BUILD)/tests/%.bin: tests/%.s
 
 test: all $(TESTS)
 	./compare.sh $(BUILD)
+	tests/run.sh $(BUILD)
 
 .PHONY: all test

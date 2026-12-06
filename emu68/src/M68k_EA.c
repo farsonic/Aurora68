@@ -13,6 +13,7 @@
 #include "hosted.h"
 #include "RegisterAllocator.h"
 #include "cache.h"
+#include "hosted_emit.h"
 
 static inline __attribute__((always_inline)) void load_s16_ext32(struct TranslatorContext *ctx, uint8_t reg, int16_t s16)
 {
@@ -39,11 +40,11 @@ static inline __attribute__((always_inline)) void load_reg_from_addr_offset(stru
     {
         case 4:
             if (offset == 0)
-                EMIT(ctx, ldr_offset(base, reg, 0));
+                EMIT_G(ctx, ldr_offset, base, reg, 0);
             else if (offset > -256 && offset < 256)
-                EMIT(ctx, ldur_offset(base, reg, offset & 0x1ff));
+                EMIT_G(ctx, ldur_offset, base, reg, offset & 0x1ff);
             else if (offset > 0 && offset < 16384 && (offset & 3) == 0)
-                EMIT(ctx, ldr_offset(base, reg, offset));
+                EMIT_G(ctx, ldr_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -54,23 +55,23 @@ static inline __attribute__((always_inline)) void load_reg_from_addr_offset(stru
                     else
                         EMIT(ctx, movn_immed_u16(reg_d16, -offset - 1, 0));
                 }
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(reg_d16, base, reg_d16, LSL, 0),
-                    ldr_offset(reg_d16, reg, 0)
+                    GA(ldr_offset, reg_d16, reg, 0)
                 );
             }
             break;
         case 2:
             if (offset > -256 && offset < 256)
                 if (sign_ext)
-                    EMIT(ctx, ldursh_offset(base, reg, offset & 0x1ff));
+                    EMIT_G(ctx, ldursh_offset, base, reg, offset & 0x1ff);
                 else
-                    EMIT(ctx, ldurh_offset(base, reg, offset & 0x1ff));
+                    EMIT_G(ctx, ldurh_offset, base, reg, offset & 0x1ff);
             else if (offset >= 0 && offset < 8192 && (offset & 1) == 0)
                 if (sign_ext)
-                    EMIT(ctx, ldrsh_offset(base, reg, offset));
+                    EMIT_G(ctx, ldrsh_offset, base, reg, offset);
                 else
-                    EMIT(ctx, ldrh_offset(base, reg, offset));
+                    EMIT_G(ctx, ldrh_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -82,22 +83,22 @@ static inline __attribute__((always_inline)) void load_reg_from_addr_offset(stru
                 }
                 EMIT(ctx, add_reg(reg_d16, base, reg_d16, LSL, 0));
                 if (sign_ext)
-                    EMIT(ctx, ldrsh_offset(reg_d16, reg, 0));
+                    EMIT_G(ctx, ldrsh_offset, reg_d16, reg, 0);
                 else
-                    EMIT(ctx, ldrh_offset(reg_d16, reg, 0));
+                    EMIT_G(ctx, ldrh_offset, reg_d16, reg, 0);
             }
             break;
         case 1:
             if (offset > -256 && offset < 256)
                 if (sign_ext)
-                    EMIT(ctx, ldursb_offset(base, reg, offset));
+                    EMIT_G(ctx, ldursb_offset, base, reg, offset);
                 else
-                    EMIT(ctx, ldurb_offset(base, reg, offset));
+                    EMIT_G(ctx, ldurb_offset, base, reg, offset);
             else if (offset >= 0 && offset < 4096)
                 if (sign_ext)
-                    EMIT(ctx, ldrsb_offset(base, reg, offset));
+                    EMIT_G(ctx, ldrsb_offset, base, reg, offset);
                 else
-                    EMIT(ctx, ldrb_offset(base, reg, offset));
+                    EMIT_G(ctx, ldrb_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -109,9 +110,9 @@ static inline __attribute__((always_inline)) void load_reg_from_addr_offset(stru
                 }
                 EMIT(ctx, add_reg(reg_d16, base, reg_d16, LSL, 0));
                 if (sign_ext)
-                    EMIT(ctx, ldrsb_offset(reg_d16, reg, 0));
+                    EMIT_G(ctx, ldrsb_offset, reg_d16, reg, 0);
                 else
-                    EMIT(ctx, ldrb_offset(reg_d16, reg, 0));
+                    EMIT_G(ctx, ldrb_offset, reg_d16, reg, 0);
             }
             break;
         case 0:
@@ -162,19 +163,19 @@ static inline __attribute__((always_inline)) void load_reg_from_addr(struct Tran
         switch (size)
         {
             case 4:
-                EMIT(ctx, ldr_offset(base, reg, 0));
+                EMIT_G(ctx, ldr_offset, base, reg, 0);
                 break;
             case 2:
                 if (sign_ext)
-                    EMIT(ctx, ldrsh_offset(base, reg, 0));
+                    EMIT_G(ctx, ldrsh_offset, base, reg, 0);
                 else
-                    EMIT(ctx, ldrh_offset(base, reg, 0));
+                    EMIT_G(ctx, ldrh_offset, base, reg, 0);
                 break;
             case 1:
                 if (sign_ext)
-                    EMIT(ctx, ldrsb_offset(base, reg, 0));
+                    EMIT_G(ctx, ldrsb_offset, base, reg, 0);
                 else
-                    EMIT(ctx, ldrb_offset(base, reg, 0));
+                    EMIT_G(ctx, ldrb_offset, base, reg, 0);
                 break;
             case 0:
                 EMIT(ctx, mov_reg(reg, base));
@@ -190,24 +191,24 @@ static inline __attribute__((always_inline)) void load_reg_from_addr(struct Tran
         switch (size)
         {
             case 4:
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(tmp, base, index, LSL, shift),
-                    ldr_offset(tmp, reg, 0)
+                    GA(ldr_offset, tmp, reg, 0)
                 );
                 break;
             case 2:
                 EMIT(ctx, add_reg(tmp, base, index, LSL, shift));
                 if (sign_ext)
-                    EMIT(ctx, ldrsh_offset(tmp, reg, 0));
+                    EMIT_G(ctx, ldrsh_offset, tmp, reg, 0);
                 else
-                    EMIT(ctx, ldrh_offset(tmp, reg, 0));
+                    EMIT_G(ctx, ldrh_offset, tmp, reg, 0);
                 break;
             case 1:
                 EMIT(ctx, add_reg(tmp, base, index, LSL, shift));
                 if (sign_ext)
-                    EMIT(ctx, ldrsb_offset(tmp, reg, 0));
+                    EMIT_G(ctx, ldrsb_offset, tmp, reg, 0);
                 else
-                    EMIT(ctx, ldrb_offset(tmp, reg, 0));
+                    EMIT_G(ctx, ldrb_offset, tmp, reg, 0);
                 break;
             case 0:
                 EMIT(ctx, add_reg(reg, base, index, LSL, shift));
@@ -239,11 +240,11 @@ static inline __attribute__((always_inline)) void store_reg_to_addr_offset(struc
     {
         case 4:
             if (offset == 0)
-                EMIT(ctx, str_offset(base, reg, 0));
+                EMIT_G(ctx, str_offset, base, reg, 0);
             else if (offset > -256 && offset < 256)
-                EMIT(ctx, stur_offset(base, reg, offset & 0x1ff));
+                EMIT_G(ctx, stur_offset, base, reg, offset & 0x1ff);
             else if (offset > 0 && offset < 16384 && (offset & 3) == 0)
-                EMIT(ctx, str_offset(base, reg, offset));
+                EMIT_G(ctx, str_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -254,17 +255,17 @@ static inline __attribute__((always_inline)) void store_reg_to_addr_offset(struc
                     else
                         EMIT(ctx, movn_immed_u16(reg_d16, -offset - 1, 0));
                 }
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(reg_d16, base, reg_d16, LSL, 0),
-                    str_offset(reg_d16, reg, 0)
+                    GA(str_offset, reg_d16, reg, 0)
                 );
             }
             break;
         case 2:
             if (offset > -256 && offset < 256)
-                EMIT(ctx, sturh_offset(base, reg, offset & 0x1ff));
+                EMIT_G(ctx, sturh_offset, base, reg, offset & 0x1ff);
             else if (offset >= 0 && offset < 8192 && (offset & 1) == 0)
-                EMIT(ctx, strh_offset(base, reg, offset));
+                EMIT_G(ctx, strh_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -274,17 +275,17 @@ static inline __attribute__((always_inline)) void store_reg_to_addr_offset(struc
                     else
                         EMIT(ctx, movn_immed_u16(reg_d16, -offset - 1, 0));
                 }
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(reg_d16, base, reg_d16, LSL, 0),
-                    strh_offset(reg_d16, reg, 0)
+                    GA(strh_offset, reg_d16, reg, 0)
                 );
             }
             break;
         case 1:
             if (offset > -256 && offset < 256)
-                EMIT(ctx, sturb_offset(base, reg, offset));
+                EMIT_G(ctx, sturb_offset, base, reg, offset);
             else if (offset >= 0 && offset < 4096)
-                EMIT(ctx, strb_offset(base, reg, offset));
+                EMIT_G(ctx, strb_offset, base, reg, offset);
             else {
                 if (offset_32bit) {
                     EMIT_LoadImmediate(ctx, reg_d16, offset);
@@ -294,9 +295,9 @@ static inline __attribute__((always_inline)) void store_reg_to_addr_offset(struc
                     else
                         EMIT(ctx, movn_immed_u16(reg_d16, -offset - 1, 0));
                 }
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(reg_d16, base, reg_d16, LSL, 0),
-                    strb_offset(reg_d16, reg, 0)
+                    GA(strb_offset, reg_d16, reg, 0)
                 );
             }
             break;
@@ -348,13 +349,13 @@ static inline __attribute__((always_inline)) void store_reg_to_addr(struct Trans
         switch (size)
         {
             case 4:
-                EMIT(ctx, str_offset(base, reg, 0));
+                EMIT_G(ctx, str_offset, base, reg, 0);
                 break;
             case 2:
-                EMIT(ctx, strh_offset(base, reg, 0));
+                EMIT_G(ctx, strh_offset, base, reg, 0);
                 break;
             case 1:
-                EMIT(ctx, strb_offset(base, reg, 0));
+                EMIT_G(ctx, strb_offset, base, reg, 0);
                 break;
             case 0:
                 EMIT(ctx, mov_reg(reg, base));
@@ -370,21 +371,21 @@ static inline __attribute__((always_inline)) void store_reg_to_addr(struct Trans
         switch (size)
         {
             case 4:
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(tmp, base, index, LSL, shift),
-                    str_offset(tmp, reg, 0)
+                    GA(str_offset, tmp, reg, 0)
                 );
                 break;
             case 2:
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(tmp, base, index, LSL, shift),
-                    strh_offset(tmp, reg, 0)
+                    GA(strh_offset, tmp, reg, 0)
                 );
                 break;
             case 1:
-                EMIT(ctx, 
+                EMIT_S(ctx, 
                     add_reg(tmp, base, index, LSL, shift),
-                    strb_offset(tmp, reg, 0)
+                    GA(strb_offset, tmp, reg, 0)
                 );
                 break;
             case 0:
@@ -553,19 +554,19 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                 switch (size)
                 {
                     case 4:
-                        EMIT(ctx, ldr_offset(reg_An, *arm_reg, 0));
+                        EMIT_G(ctx, ldr_offset, reg_An, *arm_reg, 0);
                         break;
                     case 2:
                         if (sign_ext)
-                            EMIT(ctx, ldrsh_offset(reg_An, *arm_reg, 0));
+                            EMIT_G(ctx, ldrsh_offset, reg_An, *arm_reg, 0);
                         else
-                            EMIT(ctx, ldrh_offset(reg_An, *arm_reg, 0));
+                            EMIT_G(ctx, ldrh_offset, reg_An, *arm_reg, 0);
                         break;
                     case 1:
                         if (sign_ext)
-                            EMIT(ctx, ldrsb_offset(reg_An, *arm_reg, 0));
+                            EMIT_G(ctx, ldrsb_offset, reg_An, *arm_reg, 0);
                         else
-                            EMIT(ctx, ldrb_offset(reg_An, *arm_reg, 0));
+                            EMIT_G(ctx, ldrb_offset, reg_An, *arm_reg, 0);
                         break;
                     default:
                         kprintf("Unknown size opcode\n");
@@ -587,32 +588,32 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
 
                 /* Rare case where source and dest are the same register and size == 4 */
                 if (size == 4 && reg_An == *arm_reg) {
-                    EMIT(ctx, ldr_offset(reg_An, *arm_reg, 0));
+                    EMIT_G(ctx, ldr_offset, reg_An, *arm_reg, 0);
                 }
                 else
                 {
                     switch (size)
                     {
                         case 4:
-                            EMIT(ctx, ldr_offset_postindex(reg_An, *arm_reg, 4));
+                            EMIT_G(ctx, ldr_offset_postindex, reg_An, *arm_reg, 4);
                             break;
                         case 2:
                             if (sign_ext)
-                                EMIT(ctx, ldrsh_offset_postindex(reg_An, *arm_reg, 2));
+                                EMIT_G(ctx, ldrsh_offset_postindex, reg_An, *arm_reg, 2);
                             else
-                                EMIT(ctx, ldrh_offset_postindex(reg_An, *arm_reg, 2));
+                                EMIT_G(ctx, ldrh_offset_postindex, reg_An, *arm_reg, 2);
                             break;
                         case 1:
                             if (src_reg == 7)
                                 if (sign_ext)
-                                    EMIT(ctx, ldrsb_offset_postindex(reg_An, *arm_reg, 2));
+                                    EMIT_G(ctx, ldrsb_offset_postindex, reg_An, *arm_reg, 2);
                                 else
-                                    EMIT(ctx, ldrb_offset_postindex(reg_An, *arm_reg, 2));
+                                    EMIT_G(ctx, ldrb_offset_postindex, reg_An, *arm_reg, 2);
                             else
                                 if (sign_ext)
-                                    EMIT(ctx, ldrsb_offset_postindex(reg_An, *arm_reg, 1));
+                                    EMIT_G(ctx, ldrsb_offset_postindex, reg_An, *arm_reg, 1);
                                 else
-                                    EMIT(ctx, ldrb_offset_postindex(reg_An, *arm_reg, 1));
+                                    EMIT_G(ctx, ldrb_offset_postindex, reg_An, *arm_reg, 1);
                             break;
                         default:
                             kprintf("Unknown size opcode\n");
@@ -634,32 +635,32 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
 
                 /* Rare case where source and dest are the same register and size == 4 */
                 if (size == 4 && reg_An == *arm_reg) {
-                    EMIT(ctx, ldur_offset(reg_An, *arm_reg, -4));
+                    EMIT_G(ctx, ldur_offset, reg_An, *arm_reg, -4);
                 }
                 else
                 {
                     switch (size)
                     {
                         case 4:
-                            EMIT(ctx, ldr_offset_preindex(reg_An, *arm_reg, -4));
+                            EMIT_G(ctx, ldr_offset_preindex, reg_An, *arm_reg, -4);
                             break;
                         case 2:
                             if (sign_ext)
-                                EMIT(ctx, ldrsh_offset_preindex(reg_An, *arm_reg, -2));
+                                EMIT_G(ctx, ldrsh_offset_preindex, reg_An, *arm_reg, -2);
                             else
-                                EMIT(ctx, ldrh_offset_preindex(reg_An, *arm_reg, -2));
+                                EMIT_G(ctx, ldrh_offset_preindex, reg_An, *arm_reg, -2);
                             break;
                         case 1:
                             if (src_reg == 7)
                                 if (sign_ext)
-                                    EMIT(ctx, ldrsb_offset_preindex(reg_An, *arm_reg, -2));
+                                    EMIT_G(ctx, ldrsb_offset_preindex, reg_An, *arm_reg, -2);
                                 else
-                                    EMIT(ctx, ldrb_offset_preindex(reg_An, *arm_reg, -2));
+                                    EMIT_G(ctx, ldrb_offset_preindex, reg_An, *arm_reg, -2);
                             else
                                 if (sign_ext)
-                                    EMIT(ctx, ldrsb_offset_preindex(reg_An, *arm_reg, -1));
+                                    EMIT_G(ctx, ldrsb_offset_preindex, reg_An, *arm_reg, -1);
                                 else
-                                    EMIT(ctx, ldrb_offset_preindex(reg_An, *arm_reg, -1));
+                                    EMIT_G(ctx, ldrb_offset_preindex, reg_An, *arm_reg, -1);
                             break;
                         default:
                             kprintf("Unknown size opcode\n");
@@ -845,9 +846,9 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                     {
                         /* Fetch data from base reg */
                         if (base_reg == 0xff)
-                            EMIT(ctx, ldr_offset(bd_reg, bd_reg, 0));
+                            EMIT_G(ctx, ldr_offset, bd_reg, bd_reg, 0);
                         else
-                            EMIT(ctx, ldr_regoffset(bd_reg, bd_reg, base_reg, UXTW, 0));
+                            EMIT_G(ctx, ldr_regoffset, bd_reg, bd_reg, base_reg, UXTW, 0);
                         
                         if (outer_reg != 0xff)
                             EMIT(ctx, add_reg(bd_reg, bd_reg, outer_reg, LSL, 0));
@@ -861,7 +862,7 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                         {
                             if (bd_reg == 0xff) {
                                 bd_reg = RA_AllocARMRegister(ctx);
-                                EMIT(ctx, ldr_offset(base_reg, bd_reg, 0));
+                                EMIT_G(ctx, ldr_offset, base_reg, bd_reg, 0);
                             }
                             else
                                 load_reg_from_addr(ctx, 4, base_reg, bd_reg, bd_reg, 0, 0);
@@ -1016,15 +1017,15 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                     {
                         case 2: /* Word displacement */
                             bd_reg = RA_AllocARMRegister(ctx);
-                            EMIT(ctx, ldrsh_offset(REG_PC, bd_reg, pc_off));
+                            EMIT_G(ctx, ldrsh_offset, REG_PC, bd_reg, pc_off);
                             (*ext_words)++;
                             break;
                         case 3: /* Long displacement */
                             bd_reg = RA_AllocARMRegister(ctx);
                             if (pc_off & 2) {
-                                EMIT(ctx, ldur_offset(REG_PC, bd_reg, pc_off));
+                                EMIT_G(ctx, ldur_offset, REG_PC, bd_reg, pc_off);
                             } else {
-                                EMIT(ctx, ldr_offset(REG_PC, bd_reg, pc_off));
+                                EMIT_G(ctx, ldr_offset, REG_PC, bd_reg, pc_off);
                             }
                             (*ext_words) += 2;
                             break;
@@ -1038,16 +1039,16 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                     {
                         case 2: /* Word outer displacement */
                             outer_reg = RA_AllocARMRegister(ctx);
-                            EMIT(ctx, ldrsh_offset(REG_PC, outer_reg, pc_off));
+                            EMIT_G(ctx, ldrsh_offset, REG_PC, outer_reg, pc_off);
                             (*ext_words)++;
                             break;
                         case 3: /* Long outer displacement */
                             outer_reg = RA_AllocARMRegister(ctx);
                             if (pc_off & 2) {
-                                EMIT(ctx, ldur_offset(REG_PC, outer_reg, pc_off));
+                                EMIT_G(ctx, ldur_offset, REG_PC, outer_reg, pc_off);
                             }
                             else
-                                EMIT(ctx, ldr_offset(REG_PC, outer_reg, pc_off));
+                                EMIT_G(ctx, ldr_offset, REG_PC, outer_reg, pc_off);
                             (*ext_words) += 2;
                             break;
                     }
@@ -1087,9 +1088,9 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                         {
                             /* Fetch data from base reg */
                             if (base_reg == 0xff)
-                                EMIT(ctx, ldr_offset(bd_reg, bd_reg, 0));
+                                EMIT_G(ctx, ldr_offset, bd_reg, bd_reg, 0);
                             else
-                                EMIT(ctx, ldr_regoffset(bd_reg, bd_reg, base_reg, UXTW, 0));
+                                EMIT_G(ctx, ldr_regoffset, bd_reg, bd_reg, base_reg, UXTW, 0);
 
                             if (outer_reg != 0xff)
                                 EMIT(ctx, add_reg(bd_reg, bd_reg, outer_reg, LSL, 0));
@@ -1103,20 +1104,20 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                             {
                                 if (bd_reg == 0xff) {
                                     bd_reg = RA_AllocARMRegister(ctx);
-                                    EMIT(ctx, ldr_offset(base_reg, bd_reg, 0));
+                                    EMIT_G(ctx, ldr_offset, base_reg, bd_reg, 0);
                                 }
                                 else
                                 {
                                     if (base_reg == 0xff) {
                                         uint8_t t = RA_AllocARMRegister(ctx);
-                                        EMIT(ctx, 
+                                        EMIT_S(ctx, 
                                             mov_reg(t, 31),
-                                            ldr_regoffset(t, bd_reg, bd_reg, UXTW, 0)
+                                            GA(ldr_regoffset, t, bd_reg, bd_reg, UXTW, 0)
                                         );
                                         RA_FreeARMRegister(ctx, t);
                                     }
                                     else {
-                                        EMIT(ctx, ldr_regoffset(base_reg, bd_reg, bd_reg, UXTW, 0));
+                                        EMIT_G(ctx, ldr_regoffset, base_reg, bd_reg, bd_reg, UXTW, 0);
                                     }
                                 }
                             }
@@ -1181,19 +1182,19 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                     switch (size)
                     {
                         case 4:
-                            EMIT(ctx, ldr_offset(tmp_reg, *arm_reg, 0));
+                            EMIT_G(ctx, ldr_offset, tmp_reg, *arm_reg, 0);
                             break;
                         case 2:
                             if (sign_ext)
-                                EMIT(ctx, ldrsh_offset(tmp_reg, *arm_reg, 0));
+                                EMIT_G(ctx, ldrsh_offset, tmp_reg, *arm_reg, 0);
                             else
-                                EMIT(ctx, ldrh_offset(tmp_reg, *arm_reg, 0));
+                                EMIT_G(ctx, ldrh_offset, tmp_reg, *arm_reg, 0);
                             break;
                         case 1:
                             if (sign_ext)
-                                EMIT(ctx, ldrsb_offset(tmp_reg, *arm_reg, 0));
+                                EMIT_G(ctx, ldrsb_offset, tmp_reg, *arm_reg, 0);
                             else
-                                EMIT(ctx, ldrb_offset(tmp_reg, *arm_reg, 0));
+                                EMIT_G(ctx, ldrb_offset, tmp_reg, *arm_reg, 0);
                             break;
                     }
                     RA_FreeARMRegister(ctx, tmp_reg);
@@ -1367,16 +1368,16 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                 switch (size)
                 {
                     case 4:
-                        EMIT(ctx, str_offset_postindex(reg_An, *arm_reg, 4));
+                        EMIT_G(ctx, str_offset_postindex, reg_An, *arm_reg, 4);
                         break;
                     case 2:
-                        EMIT(ctx, strh_offset_postindex(reg_An, *arm_reg, 2));
+                        EMIT_G(ctx, strh_offset_postindex, reg_An, *arm_reg, 2);
                         break;
                     case 1:
                         if (src_reg == 7)
-                            EMIT(ctx, strb_offset_postindex(reg_An, *arm_reg, 2));
+                            EMIT_G(ctx, strb_offset_postindex, reg_An, *arm_reg, 2);
                         else
-                            EMIT(ctx, strb_offset_postindex(reg_An, *arm_reg, 1));
+                            EMIT_G(ctx, strb_offset_postindex, reg_An, *arm_reg, 1);
                         break;
                     default:
                         kprintf("Unknown size opcode\n");
@@ -1399,16 +1400,16 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                 switch (size)
                 {
                     case 4:
-                        EMIT(ctx, str_offset_preindex(reg_An, *arm_reg, -4));
+                        EMIT_G(ctx, str_offset_preindex, reg_An, *arm_reg, -4);
                         break;
                     case 2:
-                        EMIT(ctx, strh_offset_preindex(reg_An, *arm_reg, -2));
+                        EMIT_G(ctx, strh_offset_preindex, reg_An, *arm_reg, -2);
                         break;
                     case 1:
                         if (src_reg == 7)
-                            EMIT(ctx, strb_offset_preindex(reg_An, *arm_reg, -2));
+                            EMIT_G(ctx, strb_offset_preindex, reg_An, *arm_reg, -2);
                         else
-                            EMIT(ctx, strb_offset_preindex(reg_An, *arm_reg, -1));
+                            EMIT_G(ctx, strb_offset_preindex, reg_An, *arm_reg, -1);
                         break;
                     default:
                         kprintf("Unknown size opcode\n");
@@ -1581,9 +1582,9 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                     {
                         /* Fetch data from base reg */
                         if (base_reg == 0xff)
-                            EMIT(ctx, ldr_offset(bd_reg, bd_reg, 0));
+                            EMIT_G(ctx, ldr_offset, bd_reg, bd_reg, 0);
                         else
-                            EMIT(ctx, ldr_regoffset(bd_reg, bd_reg, base_reg, UXTW, 0));
+                            EMIT_G(ctx, ldr_regoffset, bd_reg, bd_reg, base_reg, UXTW, 0);
                         
                         if (outer_reg != 0xff)
                             EMIT(ctx, add_reg(bd_reg, bd_reg, outer_reg, LSL, 0));
@@ -1598,20 +1599,20 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                             if (bd_reg == 0xff)
                             {
                                 bd_reg = RA_AllocARMRegister(ctx);
-                                EMIT(ctx, ldr_offset(base_reg, bd_reg, 0));
+                                EMIT_G(ctx, ldr_offset, base_reg, bd_reg, 0);
                             }
                             else
                             {
                                 if (base_reg == 0xff) {
                                     uint8_t t = RA_AllocARMRegister(ctx);
-                                    EMIT(ctx, 
+                                    EMIT_S(ctx, 
                                         mov_reg(t, 31),
-                                        ldr_regoffset(t, bd_reg, bd_reg, UXTW, 0)
+                                        GA(ldr_regoffset, t, bd_reg, bd_reg, UXTW, 0)
                                     );
                                     RA_FreeARMRegister(ctx, t);
                                 }
                                 else
-                                    EMIT(ctx, ldr_regoffset(base_reg, bd_reg, bd_reg, UXTW, 0));
+                                    EMIT_G(ctx, ldr_regoffset, base_reg, bd_reg, bd_reg, UXTW, 0);
                             }
                         }
                         else
@@ -1816,7 +1817,7 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                         {
                             /* Fetch data from base reg */
                             if (base_reg == 0xff)
-                                EMIT(ctx, ldr_offset(bd_reg, bd_reg, 0));
+                                EMIT_G(ctx, ldr_offset, bd_reg, bd_reg, 0);
                             else
                                 load_reg_from_addr(ctx, 4, bd_reg, bd_reg, base_reg, 0, 0);
 
@@ -1832,7 +1833,7 @@ void EMIT_StoreToEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, u
                             {
                                 if (bd_reg == 0xff) {
                                     bd_reg = RA_AllocARMRegister(ctx);
-                                    EMIT(ctx, ldr_offset(base_reg, bd_reg, 0));
+                                    EMIT_G(ctx, ldr_offset, base_reg, bd_reg, 0);
                                 }
                                 else
                                     load_reg_from_addr(ctx, 4, base_reg, bd_reg, bd_reg, 0, 0);

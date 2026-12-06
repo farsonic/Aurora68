@@ -13,6 +13,7 @@
 #include "cache.h"
 #include "tlsf.h"
 #include "globals.h"
+#include "hosted_emit.h"
 
 extern uint32_t insn_count;
 
@@ -276,59 +277,59 @@ uint32_t EMIT_NOT(struct TranslatorContext *ctx, uint16_t opcode)
             case 4:
                 if (mode == 4)
                 {
-                    EMIT(ctx, ldr_offset_preindex(dest, tmp, -4));
+                    EMIT_G(ctx, ldr_offset_preindex, dest, tmp, -4);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, ldr_offset(dest, tmp, 0));
+                    EMIT_G(ctx, ldr_offset, dest, tmp, 0);
 
                 EMIT(ctx, mvn_reg(tmp, tmp, LSL, 0));
 
                 if (mode == 3)
                 {
-                    EMIT(ctx, str_offset_postindex(dest, tmp, 4));
+                    EMIT_G(ctx, str_offset_postindex, dest, tmp, 4);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, str_offset(dest, tmp, 0));
+                    EMIT_G(ctx, str_offset, dest, tmp, 0);
                 break;
             case 2:
                 if (mode == 4)
                 {
-                    EMIT(ctx, ldrh_offset_preindex(dest, tmp, -2));
+                    EMIT_G(ctx, ldrh_offset_preindex, dest, tmp, -2);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, ldrh_offset(dest, tmp, 0));
+                    EMIT_G(ctx, ldrh_offset, dest, tmp, 0);
 
                 EMIT(ctx, mvn_reg(tmp, tmp, LSL, 0));
 
                 if (mode == 3)
                 {
-                    EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+                    EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, strh_offset(dest, tmp, 0));
+                    EMIT_G(ctx, strh_offset, dest, tmp, 0);
                 break;
             case 1:
                 if (mode == 4)
                 {
-                    EMIT(ctx, ldrb_offset_preindex(dest, tmp, (opcode & 7) == 7 ? -2 : -1));
+                    EMIT_G(ctx, ldrb_offset_preindex, dest, tmp, (opcode & 7) == 7 ? -2 : -1);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, ldrb_offset(dest, tmp, 0));
+                    EMIT_G(ctx, ldrb_offset, dest, tmp, 0);
 
                 EMIT(ctx, mvn_reg(tmp, tmp, LSL, 0));
 
                 if (mode == 3)
                 {
-                    EMIT(ctx, strb_offset_postindex(dest, tmp, (opcode & 7) == 7 ? 2 : 1));
+                    EMIT_G(ctx, strb_offset_postindex, dest, tmp, (opcode & 7) == 7 ? 2 : 1);
                     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
                 }
                 else
-                    EMIT(ctx, strb_offset(dest, tmp, 0));
+                    EMIT_G(ctx, strb_offset, dest, tmp, 0);
                 break;
         }
     }
@@ -461,11 +462,11 @@ uint32_t EMIT_NEG(struct TranslatorContext *ctx, uint16_t opcode)
         case 4:
             if (mode == 4)
             {
-                EMIT(ctx, ldr_offset_preindex(dest, tmp, -4));
+                EMIT_G(ctx, ldr_offset_preindex, dest, tmp, -4);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldr_offset(dest, tmp, 0));
+                EMIT_G(ctx, ldr_offset, dest, tmp, 0);
 
             if (update_mask == 0)
                 EMIT(ctx, neg_reg(tmp, tmp, LSL, 0));
@@ -474,20 +475,20 @@ uint32_t EMIT_NEG(struct TranslatorContext *ctx, uint16_t opcode)
 
             if (mode == 3)
             {
-                EMIT(ctx, str_offset_postindex(dest, tmp, 4));
+                EMIT_G(ctx, str_offset_postindex, dest, tmp, 4);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, str_offset(dest, tmp, 0));
+                EMIT_G(ctx, str_offset, dest, tmp, 0);
             break;
         case 2:
             if (mode == 4)
             {
-                EMIT(ctx, ldrh_offset_preindex(dest, tmp, -2));
+                EMIT_G(ctx, ldrh_offset_preindex, dest, tmp, -2);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldrh_offset(dest, tmp, 0));
+                EMIT_G(ctx, ldrh_offset, dest, tmp, 0);
 
             if (update_mask == 0) {
                 EMIT(ctx, neg_reg(tmp, tmp, LSL, 0));
@@ -501,20 +502,20 @@ uint32_t EMIT_NEG(struct TranslatorContext *ctx, uint16_t opcode)
 
             if (mode == 3)
             {
-                EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+                EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, strh_offset(dest, tmp, 0));
+                EMIT_G(ctx, strh_offset, dest, tmp, 0);
             break;
         case 1:
             if (mode == 4)
             {
-                EMIT(ctx, ldrb_offset_preindex(dest, tmp, (opcode & 7) == 7 ? -2 : -1));
+                EMIT_G(ctx, ldrb_offset_preindex, dest, tmp, (opcode & 7) == 7 ? -2 : -1);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldrb_offset(dest, tmp, 0));
+                EMIT_G(ctx, ldrb_offset, dest, tmp, 0);
 
             if (update_mask == 0) {
                 EMIT(ctx, neg_reg(tmp, tmp, LSL, 0));
@@ -528,11 +529,11 @@ uint32_t EMIT_NEG(struct TranslatorContext *ctx, uint16_t opcode)
 
             if (mode == 3)
             {
-                EMIT(ctx, strb_offset_postindex(dest, tmp, (opcode & 7) == 7 ? 2 : 1));
+                EMIT_G(ctx, strb_offset_postindex, dest, tmp, (opcode & 7) == 7 ? 2 : 1);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, strb_offset(dest, tmp, 0));
+                EMIT_G(ctx, strb_offset, dest, tmp, 0);
             break;
         }
 
@@ -766,30 +767,30 @@ uint32_t EMIT_NEGX(struct TranslatorContext *ctx, uint16_t opcode)
         case 4:
             if (mode == 4)
             {
-                EMIT(ctx, ldr_offset_preindex(dest, src, -4));
+                EMIT_G(ctx, ldr_offset_preindex, dest, src, -4);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldr_offset(dest, src, 0));
+                EMIT_G(ctx, ldr_offset, dest, src, 0);
 
             EMIT(ctx, ngcs(tmp, src));
 
             if (mode == 3)
             {
-                EMIT(ctx, str_offset_postindex(dest, tmp, 4));
+                EMIT_G(ctx, str_offset_postindex, dest, tmp, 4);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, str_offset(dest, tmp, 0));
+                EMIT_G(ctx, str_offset, dest, tmp, 0);
             break;
         case 2:
             if (mode == 4)
             {
-                EMIT(ctx, ldrh_offset_preindex(dest, src, -2));
+                EMIT_G(ctx, ldrh_offset_preindex, dest, src, -2);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldrh_offset(dest, src, 0));
+                EMIT_G(ctx, ldrh_offset, dest, src, 0);
 
             EMIT(ctx, 
                 neg_reg(tmp, src, LSL, 0),     // negate
@@ -845,20 +846,20 @@ uint32_t EMIT_NEGX(struct TranslatorContext *ctx, uint16_t opcode)
 
             if (mode == 3)
             {
-                EMIT(ctx, strh_offset_postindex(dest, tmp, 2));
+                EMIT_G(ctx, strh_offset_postindex, dest, tmp, 2);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, strh_offset(dest, tmp, 0));
+                EMIT_G(ctx, strh_offset, dest, tmp, 0);
             break;
         case 1:
             if (mode == 4)
             {
-                EMIT(ctx, ldrb_offset_preindex(dest, src, (opcode & 7) == 7 ? -2 : -1));
+                EMIT_G(ctx, ldrb_offset_preindex, dest, src, (opcode & 7) == 7 ? -2 : -1);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, ldrb_offset(dest, src, 0));
+                EMIT_G(ctx, ldrb_offset, dest, src, 0);
 
             EMIT(ctx, 
                 neg_reg(tmp, src, LSL, 0),     // negate
@@ -914,11 +915,11 @@ uint32_t EMIT_NEGX(struct TranslatorContext *ctx, uint16_t opcode)
 
             if (mode == 3)
             {
-                EMIT(ctx, strb_offset_postindex(dest, tmp, (opcode & 7) == 7 ? 2 : 1));
+                EMIT_G(ctx, strb_offset_postindex, dest, tmp, (opcode & 7) == 7 ? 2 : 1);
                 RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
             }
             else
-                EMIT(ctx, strb_offset(dest, tmp, 0));
+                EMIT_G(ctx, strb_offset, dest, tmp, 0);
             break;
         }
 
@@ -1092,10 +1093,10 @@ uint32_t EMIT_TAS(struct TranslatorContext *ctx, uint16_t opcode)
             RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
         }
 
-        EMIT(ctx, 
-            ldxrb(dest, tmpresult),
+        EMIT_S(ctx, 
+            GA(ldxrb, dest, tmpresult),
             orr_immed(tmpreg, tmpresult, 1, 25),
-            stxrb(dest, tmpreg, tmpstate),
+            GA(stxrb, dest, tmpreg, tmpstate),
             cmp_reg(31, tmpstate, LSL, 0),
             b_cc(A64_CC_NE, -4)
         );
@@ -1436,8 +1437,8 @@ static uint32_t EMIT_LINK32(struct TranslatorContext *ctx, uint16_t opcode)
     else {
         reg = RA_MapM68kRegister(ctx, 8 + (opcode & 7));
     }
-    EMIT(ctx, 
-        str_offset_preindex(sp, reg, -4),  /* SP = SP - 4; An -> (SP) */
+    EMIT_S(ctx, 
+        GA(str_offset_preindex, sp, reg, -4),  /* SP = SP - 4; An -> (SP) */
         mov_reg(reg, sp)
     );
     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
@@ -1472,8 +1473,8 @@ static uint32_t EMIT_LINK16(struct TranslatorContext *ctx, uint16_t opcode)
     else {
         reg = RA_MapM68kRegister(ctx, 8 + (opcode & 7));
     }
-    EMIT(ctx, 
-        str_offset_preindex(sp, reg, -4),  /* SP = SP - 4; An -> (SP) */
+    EMIT_S(ctx, 
+        GA(str_offset_preindex, sp, reg, -4),  /* SP = SP - 4; An -> (SP) */
         mov_reg(reg, sp)
     );
     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
@@ -1573,9 +1574,9 @@ static uint32_t EMIT_UNLK(struct TranslatorContext *ctx, uint16_t opcode)
     sp = RA_MapM68kRegisterForWrite(ctx, 15);
     reg = RA_MapM68kRegister(ctx, 8 + (opcode & 7));
 
-    EMIT(ctx, 
+    EMIT_S(ctx, 
         mov_reg(sp, reg),
-        ldr_offset_postindex(sp, reg, 4)
+        GA(ldr_offset_postindex, sp, reg, 4)
     );
 
     RA_SetDirtyM68kRegister(ctx, 8 + (opcode & 7));
@@ -1824,8 +1825,8 @@ static uint32_t EMIT_RTE(struct TranslatorContext *ctx, uint16_t opcode)
     branch_privilege = ctx->tc_CodePtr++;
 
     // Now check frame format
-    EMIT(ctx, 
-        ldrh_offset(sp, tmp, 6),
+    EMIT_S(ctx, 
+        GA(ldrh_offset, sp, tmp, 6),
         lsr(tmp, tmp, 12)
     );
 
@@ -1853,11 +1854,11 @@ static uint32_t EMIT_RTE(struct TranslatorContext *ctx, uint16_t opcode)
         for (int i = 0; i < 5; i++)
             *ok[i] = b_cc(A64_CC_EQ, ctx->tc_CodePtr - ok[i]);
 
-        EMIT(ctx,
-            ldrh_offset_postindex(sp, changed, 2),
+        EMIT_S(ctx,
+            GA(ldrh_offset_postindex, sp, changed, 2),
             rbit(orig, changed),
             bfxil(changed, orig, 30, 2),
-            ldr_offset_postindex(sp, REG_PC, 6)
+            GA(ldr_offset_postindex, sp, REG_PC, 6)
         );
         for (int i = 1; i < 5; i++)
         {
@@ -1890,14 +1891,14 @@ static uint32_t EMIT_RTE(struct TranslatorContext *ctx, uint16_t opcode)
     tmpptr += 2;
     *tmpptr = b_cc(A64_CC_EQ, ctx->tc_CodePtr - tmpptr);
 
-    EMIT(ctx, 
+    EMIT_S(ctx, 
         /* Fetch sr from stack */
-        ldrh_offset_postindex(sp, changed, 2),
+        GA(ldrh_offset_postindex, sp, changed, 2),
         /* Reverse C and V */
         rbit(orig, changed),
         bfxil(changed, orig, 30, 2),
         /* Fetch PC from stack, advance sp so that format word is skipped */
-        ldr_offset_postindex(sp, REG_PC, 6),
+        GA(ldr_offset_postindex, sp, REG_PC, 6),
 
         /* In case of format 2, skip subsequent longword on stack */
         cmp_immed(tmp, 2),
@@ -1974,7 +1975,7 @@ static uint32_t EMIT_RTD(struct TranslatorContext *ctx, uint16_t opcode)
     int16_t addend = cache_read_16(ICACHE, (uintptr_t)ctx->tc_M68kCodePtr);
 
     /* Fetch return address from stack */
-    EMIT(ctx, ldr_offset_postindex(sp, tmp2, 4));
+    EMIT_G(ctx, ldr_offset_postindex, sp, tmp2, 4);
 
     if (addend > -4096 && addend < 4096)
     {
@@ -2017,7 +2018,7 @@ static uint32_t EMIT_RTS(struct TranslatorContext *ctx, uint16_t opcode)
     uint8_t sp = RA_MapM68kRegister(ctx, 15);
 
     /* Fetch return address from stack */
-    EMIT(ctx, ldr_offset_postindex(sp, REG_PC, 4));
+    EMIT_G(ctx, ldr_offset_postindex, sp, REG_PC, 4);
     EMIT_ResetOffsetPC(ctx);
     RA_SetDirtyM68kRegister(ctx, 15);
 
@@ -2089,9 +2090,9 @@ static uint32_t EMIT_RTR(struct TranslatorContext *ctx, uint16_t opcode)
     uint8_t mask = RA_AllocARMRegister(ctx);
     uint8_t sp = RA_MapM68kRegister(ctx, 15);
 
-    EMIT(ctx, 
+    EMIT_S(ctx, 
         /* Fetch status byte from stack */
-        ldrh_offset_postindex(sp, tmp, 2),
+        GA(ldrh_offset_postindex, sp, tmp, 2),
         /* Reverse C and V */
         rbit(0, tmp),
         bfxil(tmp, 0, 30, 2)
@@ -2103,7 +2104,7 @@ static uint32_t EMIT_RTR(struct TranslatorContext *ctx, uint16_t opcode)
     host_flags = 0;
     
     /* Fetch return address from stack */
-    EMIT(ctx, ldr_offset_postindex(sp, REG_PC, 4));
+    EMIT_G(ctx, ldr_offset_postindex, sp, REG_PC, 4);
     EMIT_ResetOffsetPC(ctx);
     RA_SetDirtyM68kRegister(ctx, 15);
     EMIT(ctx, INSN_TO_LE(0xffffffff));
@@ -2692,7 +2693,7 @@ static uint32_t EMIT_JSR(struct TranslatorContext *ctx, uint16_t opcode)
     EMIT_LoadFromEffectiveAddress(ctx, 0, &ea, opcode & 0x3f, &ext_words, 1, NULL);
     EMIT_AdvancePC(ctx, 2 * (ext_words + 1));
     EMIT_FlushPC(ctx);
-    EMIT(ctx, str_offset_preindex(sp, REG_PC, -4));
+    EMIT_G(ctx, str_offset_preindex, sp, REG_PC, -4);
     RA_SetDirtyM68kRegister(ctx, 15);
     EMIT_ResetOffsetPC(ctx);
     EMIT(ctx, mov_reg(REG_PC, ea));
@@ -2750,14 +2751,14 @@ static uint32_t EMIT_NBCD(struct TranslatorContext *ctx, uint16_t opcode)
         if ((opcode & 0x38) == 0x20)
         {
             if ((opcode & 7) == 7) {
-                EMIT(ctx, ldrb_offset_preindex(ea, t, -2));
+                EMIT_G(ctx, ldrb_offset_preindex, ea, t, -2);
             }
             else {
-                EMIT(ctx, ldrb_offset_preindex(ea, t, -1));
+                EMIT_G(ctx, ldrb_offset_preindex, ea, t, -1);
             }
         }
         else {
-            EMIT(ctx, ldrb_offset(ea, t, 0));
+            EMIT_G(ctx, ldrb_offset, ea, t, 0);
         }
 
         EMIT(ctx, 
@@ -2849,14 +2850,14 @@ static uint32_t EMIT_NBCD(struct TranslatorContext *ctx, uint16_t opcode)
         if ((opcode & 0x38) == 0x18)
         {
             if ((opcode & 7) == 7) {
-                EMIT(ctx, strb_offset_postindex(ea, result, 2));
+                EMIT_G(ctx, strb_offset_postindex, ea, result, 2);
             }
             else {
-                EMIT(ctx, strb_offset_postindex(ea, result, 1));
+                EMIT_G(ctx, strb_offset_postindex, ea, result, 1);
             }
         }
         else {
-            EMIT(ctx, strb_offset(ea, result, 0));
+            EMIT_G(ctx, strb_offset, ea, result, 0);
         }
     }
 
@@ -2884,7 +2885,7 @@ static uint32_t EMIT_PEA(struct TranslatorContext *ctx, uint16_t opcode)
     sp = RA_MapM68kRegister(ctx, 15);
     RA_SetDirtyM68kRegister(ctx, 15);
 
-    EMIT(ctx, str_offset_preindex(sp, ea, -4));
+    EMIT_G(ctx, str_offset_preindex, sp, ea, -4);
 
     RA_FreeARMRegister(ctx, sp);
     RA_FreeARMRegister(ctx, ea);
@@ -2948,9 +2949,9 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                             rt1 = reg;
                         else {
                             if (offset == 0)
-                                EMIT(ctx, stp_preindex(base, rt1, reg, -block_size));
+                                EMIT_G(ctx, stp_preindex, base, rt1, reg, -block_size);
                             else
-                                EMIT(ctx, stp(base, rt1, reg, offset));
+                                EMIT_G(ctx, stp, base, rt1, reg, offset);
                             offset += 8;
                             rt1 = 0xff;
                         }
@@ -2958,9 +2959,9 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                     else
                     {
                         if (offset == 0)
-                            EMIT(ctx, strh_offset_preindex(base, reg, -block_size));
+                            EMIT_G(ctx, strh_offset_preindex, base, reg, -block_size);
                         else
-                            EMIT(ctx, strh_offset(base, reg, offset));
+                            EMIT_G(ctx, strh_offset, base, reg, offset);
 
                         offset += 2;
                     }
@@ -2968,9 +2969,9 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
             }
             if (rt1 != 0xff) {
                 if (offset == 0)
-                    EMIT(ctx, str_offset_preindex(base, rt1, -block_size));
+                    EMIT_G(ctx, str_offset_preindex, base, rt1, -block_size);
                 else
-                    EMIT(ctx, str_offset(base, rt1, offset));
+                    EMIT_G(ctx, str_offset, base, rt1, offset);
             }
 
             RA_FreeARMRegister(ctx, tmp_base_reg);
@@ -2989,20 +2990,20 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                         if (rt1 == 0xff)
                             rt1 = reg;
                         else {
-                            EMIT(ctx, stp(base, rt1, reg, offset));
+                            EMIT_G(ctx, stp, base, rt1, reg, offset);
                             offset += 8;
                             rt1 = 0xff;
                         }
                     }
                     else
                     {
-                        EMIT(ctx, strh_offset(base, reg, offset));
+                        EMIT_G(ctx, strh_offset, base, reg, offset);
                         offset += 2;
                     }
                 }
             }
             if (rt1 != 0xff)
-                EMIT(ctx, str_offset(base, rt1, offset));
+                EMIT_G(ctx, str_offset, base, rt1, offset);
         }
 
         RA_FreeARMRegister(ctx, base);
@@ -3028,7 +3029,7 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                     if ((((opcode & 0x38) == 0x18) && (i == (opcode & 7) + 8))) {
                         /* If rt1 was set, flush it now and reset, skip the base register */
                         if (rt1 != 0xff) {
-                            EMIT(ctx, ldr_offset(base, rt1, offset));
+                            EMIT_G(ctx, ldr_offset, base, rt1, offset);
                             rt1 = 0xff;
                             offset += 4;
                         }
@@ -3040,9 +3041,9 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                         rt1 = reg;
                     else {
                         if (block_size == 8 && (opcode & 0x38) == 0x18)
-                            EMIT(ctx, ldp_postindex(base, rt1, reg, 8));
+                            EMIT_G(ctx, ldp_postindex, base, rt1, reg, 8);
                         else 
-                            EMIT(ctx, ldp(base, rt1, reg, offset));
+                            EMIT_G(ctx, ldp, base, rt1, reg, offset);
                         offset += 8;
                         rt1 = 0xff;
                     }
@@ -3050,13 +3051,13 @@ static uint32_t EMIT_MOVEM(struct TranslatorContext *ctx, uint16_t opcode)
                 else
                 {
                     if (!(((opcode & 0x38) == 0x18) && (i == (opcode & 7) + 8)))
-                        EMIT(ctx, ldrsh_offset(base, reg, offset));
+                        EMIT_G(ctx, ldrsh_offset, base, reg, offset);
                     offset += 2;
                 }
             }
         }
         if (rt1 != 0xff) {
-            EMIT(ctx, ldr_offset(base, rt1, offset));
+            EMIT_G(ctx, ldr_offset, base, rt1, offset);
         }
 
         /* Post-increment mode? Increase the base now */

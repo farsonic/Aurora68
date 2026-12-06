@@ -49,6 +49,7 @@ int32_t _pc_rel = 0;
 
 #ifdef PSMAC
 #include "psmac/psmac.h"
+#include "hosted_emit.h"
 /* Aurora68, mac.mmu=full: the translator's fault table (psmac/psmac_mmufault.c, docs/23-mmu.md) */
 extern int psmac_mmu_full;
 void psmac_mmu_jit_begin(void);
@@ -174,7 +175,7 @@ static inline uint32_t EmitINSN(struct TranslatorContext *ctx)
         {
             int8_t off = 0;
             EMIT_GetOffsetPC(ctx, &off);
-            EMIT(ctx, ldurh_offset(REG_PC, 0, off));
+            EMIT_G(ctx, ldurh_offset, REG_PC, 0, off);
         }
     }
 
@@ -1127,7 +1128,7 @@ struct M68KTranslationUnit *M68K_GetTranslationUnit(uint16_t *m68kcodeptr)
 
     /* Set-up entry point */
     unit->mt_ARMEntryPoint = &unit->mt_ARMCode[0];
-    unit->mt_ARMEntryPoint = (void *)((uintptr_t)unit->mt_ARMEntryPoint | 0x0000001000000000ULL);
+    unit->mt_ARMEntryPoint = (void *)((uintptr_t)unit->mt_ARMEntryPoint | JIT_EXEC_ALIAS);
 
     /* Copy the code to the new location */
 //    DuffCopy(&unit->mt_ARMCode[0], temporary_arm_code, line_length/4);

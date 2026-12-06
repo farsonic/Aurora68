@@ -497,7 +497,15 @@ struct TranslatorContext {
 #define VECTOR_OVERFLOW             0xD4
 #define VECTOR_SIGNALING_NAN        0xD8
 
+#ifdef EMU68_HOSTED
+/* A process (docs/native/01-plan.md): x18 is the platform's register on macOS, so the PC lives in x11, taken
+   from the allocator's temporaries, and x12 (the JIT loop's entry register on the Pi) holds the guest base */
+#define REG_PC    11
+#define REG_GUEST_BASE 12
+#define RA_RESERVED_MASK (15 | (1 << REG_PC))
+#else
 #define REG_PC    18
+#endif
 
 #define REG_D0    19
 #define REG_D1    20
