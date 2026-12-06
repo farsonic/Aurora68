@@ -58,6 +58,13 @@ and still true of the 68k machine, which the kernel remains without `mac.cpu=ppc
 - DingusPPC, QemuMacDrivers and SheepShaver are GPL: read them as documentation of the hardware, copy nothing.
 - The README keeps the form of Aurora68's (the owner's requirement).
 
+## Aurora68 on macOS (native, in progress)
+The solo board and the Power Macintosh as a native Apple Silicon program, without QEMU: Emu68's own translator
+built as a second target (`TARGET=hosted`) of the same `emu68/` sources, not a fork, with `ppcsys` beside it.
+`docs/native/01-plan.md` is the plan and the record (what a Mac process cannot do that the Pi kernel does: big-endian
+memory, guest memory at address 0, x18, global register variables). Rule: no hosted commit changes the Pi kernel's
+code; hosted-only code sits behind `EMU68_HOSTED`. Work happens on the branch `native`.
+
 ## What this is
 A Raspberry Pi in a Macintosh SE's 68000 socket (a PiStorm) runs Emu68, presents a 68040 (which Mac software sees as a 68030: the ROM's CPUFlag is 3, docs/08 "Note on the CPU model"), boots
 Apple's Macintosh IIci ROM (32-bit clean, Slot Manager) instead of the SE's, keeps the SE's own
