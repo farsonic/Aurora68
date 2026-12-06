@@ -14,9 +14,9 @@
 #include "globals.h"
 #include "hosted_emit.h"
 
-static uint32_t EMIT_CMPA(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMPA_reg")));
-static uint32_t EMIT_CMPA_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMPA_mem")));
-static uint32_t EMIT_CMPA_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMPA_ext")));
+EMIT_ALIAS(static, EMIT_CMPA, static, EMIT_CMPA_reg);
+EMIT_ALIAS(static, EMIT_CMPA_reg, static, EMIT_CMPA_mem);
+EMIT_ALIAS(static, EMIT_CMPA_mem, static, EMIT_CMPA_ext);
 static uint32_t EMIT_CMPA_ext(struct TranslatorContext *ctx, uint16_t opcode)
  {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -121,9 +121,9 @@ static uint32_t EMIT_CMPM(struct TranslatorContext *ctx, uint16_t opcode)
 }
 
 
-static uint32_t EMIT_CMP(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMP_reg")));
-static uint32_t EMIT_CMP_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMP_mem")));
-static uint32_t EMIT_CMP_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CMP_ext")));
+EMIT_ALIAS(static, EMIT_CMP, static, EMIT_CMP_reg);
+EMIT_ALIAS(static, EMIT_CMP_reg, static, EMIT_CMP_mem);
+EMIT_ALIAS(static, EMIT_CMP_mem, static, EMIT_CMP_ext);
 static uint32_t EMIT_CMP_ext(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -183,9 +183,9 @@ static uint32_t EMIT_CMP_ext(struct TranslatorContext *ctx, uint16_t opcode)
 }
 
 
-static uint32_t EMIT_EOR(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_EOR_reg")));
-static uint32_t EMIT_EOR_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_EOR_mem")));
-static uint32_t EMIT_EOR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_EOR_ext")));
+EMIT_ALIAS(static, EMIT_EOR, static, EMIT_EOR_reg);
+EMIT_ALIAS(static, EMIT_EOR_reg, static, EMIT_EOR_mem);
+EMIT_ALIAS(static, EMIT_EOR_mem, static, EMIT_EOR_ext);
 static uint32_t EMIT_EOR_ext(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

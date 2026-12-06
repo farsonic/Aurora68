@@ -32,8 +32,8 @@
 * the src and which is the dest, and which is the operand size.             *
 ****************************************************************************/
 
-uint32_t EMIT_SUB_ext(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUB_reg")));
-uint32_t EMIT_SUB_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUB_reg")));
+EMIT_ALIAS(, EMIT_SUB_ext, , EMIT_SUB_reg);
+EMIT_ALIAS(, EMIT_SUB_mem, , EMIT_SUB_reg);
 uint32_t EMIT_SUB_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -327,8 +327,8 @@ uint32_t EMIT_SUB_reg(struct TranslatorContext *ctx, uint16_t opcode)
 * sign extended to long.                                                    *
 ****************************************************************************/
 
-uint32_t EMIT_SUBA_ext(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUBA_reg")));
-uint32_t EMIT_SUBA_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUBA_reg")));
+EMIT_ALIAS(, EMIT_SUBA_ext, , EMIT_SUBA_reg);
+EMIT_ALIAS(, EMIT_SUBA_mem, , EMIT_SUBA_reg);
 uint32_t EMIT_SUBA_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t ext_words = 0;
@@ -416,8 +416,8 @@ uint32_t EMIT_SUBA_reg(struct TranslatorContext *ctx, uint16_t opcode)
 * operation, and which is the operand size.                                 *
 ****************************************************************************/
 
-uint32_t EMIT_SUBX_ext(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUBX_reg")));
-uint32_t EMIT_SUBX_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_SUBX_reg")));
+EMIT_ALIAS(, EMIT_SUBX_ext, , EMIT_SUBX_reg);
+EMIT_ALIAS(, EMIT_SUBX_mem, , EMIT_SUBX_reg);
 uint32_t EMIT_SUBX_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

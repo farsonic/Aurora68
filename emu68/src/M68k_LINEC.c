@@ -17,9 +17,9 @@
 uint32_t EMIT_MULU(struct TranslatorContext *ctx, uint16_t opcode);
 uint32_t EMIT_MULS(struct TranslatorContext *ctx, uint16_t opcode);
 
-uint32_t EMIT_AND(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_AND_reg")));
-static uint32_t EMIT_AND_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_AND_mem")));
-static uint32_t EMIT_AND_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_AND_ext")));
+EMIT_ALIAS(, EMIT_AND, static, EMIT_AND_reg);
+EMIT_ALIAS(static, EMIT_AND_reg, static, EMIT_AND_mem);
+EMIT_ALIAS(static, EMIT_AND_mem, static, EMIT_AND_ext);
 static uint32_t EMIT_AND_ext(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

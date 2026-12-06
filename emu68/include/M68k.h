@@ -808,6 +808,22 @@ void LRU_MarkForVerify(uint32_t *addr);
 
 extern uint8_t host_flags;
 
+/* One opcode handler under a second name. On the Pi it is an alias of the same code. Mach-O has no aliases (GCC refuses
+   them on macOS), so there the second name is a function that calls the first (docs/native/01-plan.md).
+   EMIT_ALIAS(storage, name, storage of target, target) */
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+#define EMIT_ALIAS(st, name, tst, target) \
+    tst uint32_t target(struct TranslatorContext *ctx, uint16_t opcode); \
+    __attribute__((unused)) st uint32_t name(struct TranslatorContext *ctx, uint16_t opcode) \
+    { \
+        return target(ctx, opcode); \
+    } \
+    _Static_assert(1, #name)
+#else
+#define EMIT_ALIAS(st, name, tst, target) \
+    st uint32_t name(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias(#target)))
+#endif
+
 #ifdef __cplusplus
 }
 #endif

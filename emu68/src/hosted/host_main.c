@@ -4,7 +4,8 @@
 
     This is the driver. It is built freestanding, with the kernel's own flags and its own support.c
     (kprintf, memcpy, the TLSF allocator), so that the translator runs exactly as it does in the kernel.
-    The only difference is what is underneath: Linux system calls instead of the Pi. It is built twice
+    The only difference is what is underneath: the system instead of the Pi, through host_os.h (host_linux.c for
+    the development builds, host_darwin.c for the Mac). On Linux it is built twice
     by tools/emu68host/Makefile, big-endian (as the kernel is) and little-endian (as a Mac process is), and
     the two must emit the same AArch64 code for the same 68k code.
 
@@ -13,8 +14,8 @@
             and the block's AArch64 words are written to standard output, one per line, as the CPU reads
             them (the first byte in memory is the low byte).
 
-    Phase 1a only translates. Running the code comes next (the guest base register in the emitted code, the
-    byte swaps of its loads and stores).
+            emu68-hosted [mac.x=y...] host.run=PC FILE LOADADDR
+            runs the program from PC until it returns, then prints the 68k's registers (step 1b).
 */
 
 #include <stdint.h>
@@ -27,62 +28,13 @@
 #include "hosted.h"
 #include "hosted_emit.h"
 #include "globals.h"
-
-/* ---- Linux system calls (AArch64: the number in x8, the result in x0) ---- */
-
-static long host_syscall6(long n, long a, long b, long c, long d, long e, long f)
-{
-    register long x8 asm("x8") = n;
-    register long x0 asm("x0") = a;
-    register long x1 asm("x1") = b;
-    register long x2 asm("x2") = c;
-    register long x3 asm("x3") = d;
-    register long x4 asm("x4") = e;
-    register long x5 asm("x5") = f;
-    asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
-    return x0;
-}
-
-#define SYS_openat      56
-#define SYS_close       57
-#define SYS_read        63
-#define SYS_write       64
-#define SYS_exit_group  94
-#define SYS_mmap        222
-
-#define HOST_AT_FDCWD   -100
-#define HOST_PROT_RW    3
-#define HOST_PROT_RWX   7
-#define HOST_MAP_PRIVATE_ANON_NORESERVE 0x4022  /* MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE */
-#define HOST_MAP_PRIVATE_ANON       0x22
-
-static void host_exit(int code) { host_syscall6(SYS_exit_group, code, 0, 0, 0, 0, 0); for (;;) { } }
+#include "host_os.h"
 
 static void out_flush(int fd);
 void __attribute__((noreturn)) host_exit_now(int code)
 {
     out_flush(1);
     host_exit(code);
-    for (;;) { }
-}
-
-static void host_write(int fd, const char *buf, long len)
-{
-    while (len > 0) {
-        long n = host_syscall6(SYS_write, fd, (long)buf, len, 0, 0, 0);
-        if (n <= 0)
-            return;
-        buf += n;
-        len -= n;
-    }
-}
-
-static void *host_mmap(uintptr_t addr, uintptr_t size, int prot, int flags)
-{
-    long r = host_syscall6(SYS_mmap, (long)addr, (long)size, prot, flags, -1, 0);
-    if (r < 0 && r > -4096)
-        return NULL;
-    return (void *)r;
 }
 
 /* ---- kprintf: the kernel's formatter (support.c), into a line buffer written to standard error ---- */
@@ -200,9 +152,10 @@ static int parse_range(char *s, uint32_t *start, uint32_t *end, uint32_t *step)
    A string in the code (EMIT_InjectDebugString) is bytes, not words: each word is read in the 68k's order, and the
    bytes after its zero, whatever that memory held before, become 0. The two words after brk #0x102 and #0x103 (the
    kernel's memory dumps, vectors.c) are data in the host's order: they are read as numbers. */
-extern char __executable_start[], _end[];
 static void code_normalise(const uint32_t *code, uint32_t count, uint32_t *out)
 {
+    uintptr_t image_lo, image_hi;
+    host_image_range(&image_lo, &image_hi);
     for (uint32_t i = 0; i < count; i++) {
         uint32_t w = LE32(code[i]);
         out[i] = w;
@@ -215,7 +168,7 @@ static void code_normalise(const uint32_t *code, uint32_t count, uint32_t *out)
                     break;
                 v |= (uint64_t)((m >> 5) & 0xffff) << (16 * k);
             }
-            if (k == 4 && v >= (uintptr_t)__executable_start && v < (uintptr_t)_end) {
+            if (k == 4 && v >= image_lo && v < image_hi) {
                 for (k = 0; k < 4; k++)
                     out[i + k] = LE32(code[i + k]) & ~(0xffffu << 5);
                 i += 3;
@@ -277,22 +230,6 @@ static uint32_t code_hash(const uint32_t *words, uint32_t count)
     return h;
 }
 
-static long load_file(const char *path, void *dst, long max)
-{
-    long fd = host_syscall6(SYS_openat, HOST_AT_FDCWD, (long)path, 0, 0, 0, 0);
-    if (fd < 0)
-        return -1;
-    long total = 0;
-    while (total < max) {
-        long n = host_syscall6(SYS_read, fd, (long)((char *)dst + total), max - total, 0, 0, 0);
-        if (n <= 0)
-            break;
-        total += n;
-    }
-    host_syscall6(SYS_close, fd, 0, 0, 0, 0, 0);
-    return total;
-}
-
 /* Guest memory: the 68k's whole 4 GB, wherever the system puts it (a Mac reserves the low 4 GB of a process
    for itself), reserved without backing, and 64 KB more so that a read running off the top stays inside. The
    translator follows branches anywhere and reads zeros where nothing was loaded. Its reads go through
@@ -319,27 +256,13 @@ static void guest_wr32(uint32_t a, uint32_t v)
     p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v;
 }
 
-/* The translator's debug traps (A64.h: svc() is brk in a process): the kernel's SVC handler (aarch64/vectors.c) as a
-   SIGTRAP handler. #0x100 dumps the AArch64 registers, #0x101 the 68k's, #0x102/#0x103 the 68k memory named by the two
-   words after the trap (bytes or words), #0x2nn one register. The brk itself is stepped over (a brk's pc is its own
-   address, an svc's the next one). Any other brk stops the program. Linux's frame (arch/arm64 uapi): the ucontext's
-   sigcontext at offset 176, regs[31] then sp, pc. */
-#define SYS_rt_sigaction    134
-#define SYS_rt_sigreturn    139
-#define HOST_SIGTRAP        5
-#define HOST_SA_SIGINFO     0x00000004u
-#define HOST_SA_RESTORER    0x04000000u
-#define UC_REGS             (176 + 8)
-
-struct host_sigaction { void (*handler)(int, void *, void *); unsigned long flags; void (*restorer)(void); uint64_t mask; };
-void host_sigreturn(void);
-asm(".globl host_sigreturn\nhost_sigreturn:\n    mov x8, #139\n    svc #0\n");
-
-static void host_trap(int sig, void *info, void *uc)
+/* The translator's debug traps (A64.h: svc() is brk in a process): the kernel's SVC handler (aarch64/vectors.c), called
+   from the system layer's SIGTRAP handler (host_linux.c, host_darwin.c). #0x100 dumps the AArch64 registers, #0x101 the
+   68k's, #0x102/#0x103 the 68k memory named by the two words after the trap (bytes or words), #0x2nn one register.
+   The brk itself is stepped over (a brk's pc is its own address, an svc's the next one). Any other brk stops the
+   program. x[0..30], x[31] = sp, x[32] = pc; sr is the 68k's SR as v19 held it. */
+static void host_trap(uint64_t *x, uint32_t sr)
 {
-    (void)sig;
-    (void)info;
-    uint64_t *x = (uint64_t *)((char *)uc + UC_REGS);
     uint64_t *pc = &x[32];
     uint32_t insn = LE32(*(uint32_t *)(uintptr_t)*pc);
     uint32_t code = (insn >> 5) & 0xffff;
@@ -359,8 +282,6 @@ static void host_trap(int sig, void *info, void *uc)
     else if (code == 0x101) {
         static const int dn[8] = { REG_D0, REG_D1, REG_D2, REG_D3, REG_D4, REG_D5, REG_D6, REG_D7 };
         static const int an[8] = { REG_A0, REG_A1, REG_A2, REG_A3, REG_A4, REG_A5, REG_A6, REG_A7 };
-        uint32_t sr;
-        __asm__ volatile("umov %w0, "REG_SR_ASM : "=r"(sr));
         kprintf("[JIT:SYS] M68k RegDump:\n[JIT] ");
         for (int i = 0; i < 8; i++) {
             kprintf("    D%d = 0x%08x", i, (uint32_t)x[dn[i]]);
@@ -400,12 +321,6 @@ static void host_trap(int sig, void *info, void *uc)
     *pc += 4;
 }
 
-static void host_trap_install(void)
-{
-    struct host_sigaction sa = { host_trap, HOST_SA_SIGINFO | HOST_SA_RESTORER, host_sigreturn, 0 };
-    host_syscall6(SYS_rt_sigaction, HOST_SIGTRAP, (long)&sa, 0, sizeof(sa.mask), 0, 0);
-}
-
 /* host.run=PC: run from PC with the stack at host.stack (default 0x80000) and a return address of host.sentinel
    (default 0x00f00000) pushed, until the PC reaches the sentinel or host.blocks blocks (default 100000) have run.
    Then the registers are printed, the same as the Pi kernel's test mode prints them. */
@@ -425,7 +340,7 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
         }
     }
 
-    host_trap_install();
+    host_trap_install(host_trap);
     static uint64_t vregs[16];
     uint16_t sr = SR_S | SR_IPL;
     stack -= 4;
@@ -459,7 +374,9 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
                     ctx->D[5].u32, ctx->D[6].u32, ctx->D[7].u32, ctx->A[0].u32, ctx->A[1].u32, ctx->A[2].u32,
                     ctx->A[3].u32, ctx->A[4].u32, ctx->A[5].u32, ctx->A[6].u32, ctx->A[7].u32);
         }
+        host_jit_executable(1);     /* the Mac: the code memory is executable or writable, one at a time */
         host_run_block(ctx, unit->mt_ARMEntryPoint, vregs, emu68_guest_base);
+        host_jit_executable(0);
         blocks++;
     }
     sr = swapVC((uint32_t)(VREG(19, 1) >> 16) & 0xffff);
@@ -474,7 +391,7 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
     return ctx->PC == sentinel ? 0 : 1;
 }
 
-static int host_main(int argc, char **argv)
+int host_main(int argc, char **argv)
 {
     /* mac.x=y arguments are options; the rest are FILE LOADADDR PC... */
     int n = 1;
@@ -498,9 +415,9 @@ static int host_main(int argc, char **argv)
         return 2;
     }
 
-    void *heap = host_mmap(0, HOST_HEAP_SIZE, HOST_PROT_RW, HOST_MAP_PRIVATE_ANON);
-    void *jit = host_mmap(0, HOST_JIT_SIZE, HOST_PROT_RWX, HOST_MAP_PRIVATE_ANON);
-    void *guest = host_mmap(0, GUEST_WINDOW_SIZE, HOST_PROT_RW, HOST_MAP_PRIVATE_ANON_NORESERVE);
+    void *heap = host_map(HOST_HEAP_SIZE, HOST_MEM_HEAP);
+    void *jit = host_map(HOST_JIT_SIZE, HOST_MEM_JIT);
+    void *guest = host_map(GUEST_WINDOW_SIZE, HOST_MEM_GUEST);
     if (!heap || !jit || !guest) {
         kprintf("[HOST] could not map memory (heap %p, jit %p, guest %p)\n", heap, jit, guest);
         return 1;
@@ -514,7 +431,7 @@ static int host_main(int argc, char **argv)
         kprintf("[HOST] bad load address %s\n", argv[2]);
         return 2;
     }
-    long size = load_file(argv[1], GUEST_PTR(load), 0x100000000ll - load);
+    long size = host_read_file(argv[1], GUEST_PTR(load), 0x100000000ll - load);
     if (size <= 0) {
         kprintf("[HOST] could not read %s\n", argv[1]);
         return 1;
@@ -624,18 +541,3 @@ static int host_main(int argc, char **argv)
     out_flush(1);
     return 0;
 }
-
-/* The entry point: the stack holds argc, then the argv pointers. */
-void host_start_c(uintptr_t *sp)
-{
-    int argc = (int)sp[0];
-    char **argv = (char **)&sp[1];
-    host_exit(host_main(argc, argv));
-}
-
-asm(".globl _start\n"
-    "_start:\n"
-    "    mov x0, sp\n"
-    "    and sp, x0, #~15\n"
-    "    bl host_start_c\n"
-    "    b .\n");

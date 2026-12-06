@@ -2537,7 +2537,7 @@ uint32_t EMIT_BSET(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-uint32_t EMIT_CAS2(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_CAS")));
+EMIT_ALIAS(, EMIT_CAS2, , EMIT_CAS);
 uint32_t EMIT_CAS(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

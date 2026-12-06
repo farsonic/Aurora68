@@ -22,7 +22,7 @@
 #define EMIT_DIVS_mem EMIT_MUL_DIV
 #define EMIT_DIVS_ext EMIT_MUL_DIV
 
-uint32_t EMIT_PACK_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_PACK_reg")));
+EMIT_ALIAS(, EMIT_PACK_mem, , EMIT_PACK_reg);
 uint32_t EMIT_PACK_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint16_t addend = cache_read_16(ICACHE, (uintptr_t)ctx->tc_M68kCodePtr);
@@ -79,7 +79,7 @@ uint32_t EMIT_PACK_reg(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-uint32_t EMIT_UNPK_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_UNPK_reg")));
+EMIT_ALIAS(, EMIT_UNPK_mem, , EMIT_UNPK_reg);
 uint32_t EMIT_UNPK_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint16_t addend = cache_read_16(ICACHE, (uintptr_t)ctx->tc_M68kCodePtr);
@@ -139,8 +139,8 @@ uint32_t EMIT_UNPK_reg(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-uint32_t EMIT_OR_ext(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_OR_reg")));
-uint32_t EMIT_OR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_OR_reg")));
+EMIT_ALIAS(, EMIT_OR_ext, , EMIT_OR_reg);
+EMIT_ALIAS(, EMIT_OR_mem, , EMIT_OR_reg);
 uint32_t EMIT_OR_reg(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

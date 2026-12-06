@@ -7,6 +7,8 @@
 #   build/emu68host/be/emu68-hosted   big-endian, as the kernel is      (run with qemu-aarch64_be)
 #   build/emu68host/le/emu68-hosted   little-endian, as a Mac process   (run with qemu-aarch64)
 # `make test` translates the test programs with both and requires the same AArch64 code from each.
+# On the Mac itself: `make mac` builds build/emu68host/mac/emu68-hosted natively with Homebrew's GCC (brew install
+# gcc), and `make mac-test` checks it against the results the Linux builds give (tests/mac/, made by `make mac-kit`).
 
 .DEFAULT_GOAL := all
 
@@ -45,7 +47,7 @@ PSMAC      := psmac/psmac_mmufault.c psmac/psmac_fpu.c psmac/psmac_fpu_math.c
 SOFTFLOAT  := $(shell sed -n 's|^    src/\(psmac/third_party/softfloat/.*\.c\)$$|\1|p' $(EMU68)/src/psmac/third_party/softfloat/files.cmake)
 HOSTED     := hosted/host_main.c hosted/host_stubs.c hosted/host_emit.c
 HOSTED_ASM := hosted/host_run.S
-SRCS       := $(TRANSLATOR) $(BASE) $(MATH) $(PSMAC) $(SOFTFLOAT) $(HOSTED)
+SRCS       := $(TRANSLATOR) $(BASE) $(MATH) $(PSMAC) $(SOFTFLOAT) $(HOSTED) hosted/host_linux.c
 
 SF_INCS    := -I$(EMU68)/src/psmac/third_party/softfloat -I$(EMU68)/src/psmac/third_party/softfloat/include \
               -I$(EMU68)/src/psmac/third_party/softfloat/68881
@@ -76,8 +78,33 @@ BE_LDFLAGS := -Wl,-EB
 $(eval $(call variant,be,big,$(BE_LDFLAGS)))
 $(eval $(call variant,le,little,))
 
+# The Mac: the same sources and options, built on the Mac by Homebrew's GCC (Apple's Clang cannot reserve v19-v26),
+# with host_darwin.c for host_linux.c. Mach-O is position-independent and has no -static, -Ttext or _start.
+MAC_CC     ?= $(lastword $(shell ls /opt/homebrew/bin/gcc-[0-9]* /usr/local/bin/gcc-[0-9]* 2>/dev/null | sort -t- -k2 -n))
+# Apple's ABI makes a plain char signed; the kernel's (and Linux's) AArch64 ABI makes it unsigned, as the code expects.
+MAC_CFLAGS := $(filter-out -fno-pic -fno-pie,$(CFLAGS)) -funsigned-char
+MAC_SRCS   := $(filter-out hosted/host_linux.c,$(SRCS)) hosted/host_darwin.c
+
+$(BUILD)/mac/%.o: $(EMU68)/src/%.c $(BUILD)/include/version.h
+	@mkdir -p $(dir $@)
+	$(MAC_CC) $(MAC_CFLAGS) $(DEFS) $(INCS) $(FLAGS_$*.c) -MMD -MP -c -o $@ $<
+
+$(BUILD)/mac/%.o: $(EMU68)/src/%.S
+	@mkdir -p $(dir $@)
+	$(MAC_CC) -MMD -MP -c -o $@ $<
+
+$(BUILD)/mac/emu68-hosted: $(addprefix $(BUILD)/mac/,$(MAC_SRCS:.c=.o) $(HOSTED_ASM:.S=.o))
+	$(MAC_CC) -o $@ $^
+
+mac:
+	@test -n "$(MAC_CC)" || { echo "no GCC found: brew install gcc (or make mac MAC_CC=gcc-15)"; exit 1; }
+	$(MAKE) $(BUILD)/mac/emu68-hosted
+
+mac-test: mac
+	tests/mac-test.sh $(BUILD)/mac/emu68-hosted tests/mac
+
 # the headers each object was compiled from (-MMD), so that a changed header rebuilds what uses it
--include $(shell find $(BUILD)/be $(BUILD)/le -name '*.d' 2>/dev/null)
+-include $(shell find $(BUILD)/be $(BUILD)/le $(BUILD)/mac -name '*.d' 2>/dev/null)
 
 all: $(BUILD)/be/emu68-hosted $(BUILD)/le/emu68-hosted
 
@@ -100,5 +127,11 @@ $(BUILD)/tests/%.bin: tests/%.s
 test: all $(TESTS)
 	./compare.sh $(BUILD)
 	tests/run.sh $(BUILD)
+	tests/mac-kit.sh $(BUILD) tests/mac --check
 
-.PHONY: all test
+# the Mac's expected results (tests/mac/), from the little-endian Linux build and qemu-m68k
+mac-kit: all $(TESTS)
+	tests/run.sh $(BUILD)
+	tests/mac-kit.sh $(BUILD) tests/mac
+
+.PHONY: all test mac mac-test mac-kit

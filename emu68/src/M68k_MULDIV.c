@@ -13,8 +13,8 @@
 #include "EmuFeatures.h"
 #include "cache.h"
 
-uint32_t EMIT_MULU(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_MUL_DIV")));
-uint32_t EMIT_MULS(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_MUL_DIV")));
+EMIT_ALIAS(, EMIT_MULU, , EMIT_MUL_DIV);
+EMIT_ALIAS(, EMIT_MULS, , EMIT_MUL_DIV);
 
 uint32_t EMIT_MULS_W(struct TranslatorContext *ctx, uint16_t opcode)
 {

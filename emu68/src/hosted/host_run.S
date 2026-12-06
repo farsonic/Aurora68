@@ -19,10 +19,16 @@
 #define OFF_PC      76
 #define OFF_FP      104
 
+#ifdef __APPLE__
+#define SYM(name)   _##name         /* Mach-O: C names carry an underscore */
+#else
+#define SYM(name)   name
+#endif
+
         .text
-        .globl  host_run_block
+        .globl  SYM(host_run_block)
         .p2align 4
-host_run_block:
+SYM(host_run_block):
         stp     x29, x30, [sp, #-176]!
         stp     x19, x20, [sp, #16]
         stp     x21, x22, [sp, #32]

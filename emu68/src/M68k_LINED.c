@@ -16,9 +16,9 @@
 
 /* Line9 is one large ADDX/ADD/ADDA */
 
-static uint32_t EMIT_ADD    (struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADD_reg")));
-static uint32_t EMIT_ADD_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADD_mem")));
-static uint32_t EMIT_ADD_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADD_ext")));
+EMIT_ALIAS(static, EMIT_ADD, static, EMIT_ADD_reg);
+EMIT_ALIAS(static, EMIT_ADD_reg, static, EMIT_ADD_mem);
+EMIT_ALIAS(static, EMIT_ADD_mem, static, EMIT_ADD_ext);
 static uint32_t EMIT_ADD_ext(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -297,9 +297,9 @@ static uint32_t EMIT_ADD_ext(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ADDA    (struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADDA_reg")));
-static uint32_t EMIT_ADDA_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADDA_mem")));
-static uint32_t EMIT_ADDA_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADDA_ext")));
+EMIT_ALIAS(static, EMIT_ADDA, static, EMIT_ADDA_reg);
+EMIT_ALIAS(static, EMIT_ADDA_reg, static, EMIT_ADDA_mem);
+EMIT_ALIAS(static, EMIT_ADDA_mem, static, EMIT_ADDA_ext);
 static uint32_t EMIT_ADDA_ext(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t ext_words = 0;
@@ -371,8 +371,8 @@ static uint32_t EMIT_ADDA_ext(struct TranslatorContext *ctx, uint16_t opcode)
 }
 
 // BROKEN!!!
-static uint32_t EMIT_ADDX    (struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADDX_reg")));
-static uint32_t EMIT_ADDX_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ADDX_mem")));
+EMIT_ALIAS(static, EMIT_ADDX, static, EMIT_ADDX_reg);
+EMIT_ALIAS(static, EMIT_ADDX_reg, static, EMIT_ADDX_mem);
 static uint32_t EMIT_ADDX_mem(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t size = (opcode >> 6) & 3;

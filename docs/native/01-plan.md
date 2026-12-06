@@ -63,6 +63,11 @@ Found by reading `emu68/CMakeLists.txt`, `include/A64.h`, `include/M68k.h`, `inc
      change and not a rewrite.
    - The trampoline also covers what a system library may clobber: x13-x17 (x16/x17 are also the
      linker's veneer registers) and v16-v31.
+   - Revised on 6 December 2026 (section 5, "The Mac's system layer"): the Mac is built with GCC (Homebrew's,
+     which targets arm64 macOS), not Clang. GCC keeps the kernel's `-ffixed-v19`...`-ffixed-v26` and
+     `-fcall-saved-x4`..., so the translator's files, the emitted code and the helpers they call are the Pi's
+     unchanged, and no trampoline is needed between them. Only the calls out to libSystem keep v19-v26 around
+     themselves, in the one file that makes them (`host_darwin.c`).
 5. **Freestanding kernel code.** The Pi build uses `-ffreestanding -nostdlib`, its own `tlsf.c` allocator,
    `kprintf`, the EL1 vectors (`src/aarch64/vectors.c`) for data aborts, `CNTPCT_EL0`/`PMCCNTR_EL0` for
    timing, and its own cache maintenance.
@@ -301,3 +306,39 @@ on the owner's Apple Silicon Mac.
     code, do not keep them: AAPCS64 preserves none of v16-v31); `MAP_JIT`; the timer and cycle-counter `mrs`
     above; more supervisor tests (MOVEC, MOVES, the stack pointers through MOVE USP and SR changes, interrupts once
     the host delivers them); the comparison with the Pi kernel under QEMU.
+- 6 December 2026, the Mac's system layer (step 1b).
+  - The driver's system calls moved behind `src/hosted/host_os.h`: writing, exiting, mapping memory (heap, JIT,
+    the 68k's 4 GB), reading a file, the JIT memory's write/execute switch, the program's own address range (for
+    `code_normalise`), the SIGTRAP handler and the entry point. `host_linux.c` is the development builds' (the raw
+    system calls that were in `host_main.c`); `host_darwin.c` the Mac's. `host_main.c` is the same on both.
+  - Compiler. Clang cannot fix v19-v26 or make x4-x10 callee-saved, which the kernel's options do and the
+    translator relies on; GCC can, and Homebrew's GCC targets arm64 macOS. So the Mac build is
+    `make -C tools/emu68host mac` with Homebrew's newest `gcc-N` (`MAC_CC=` to choose): the same sources and
+    options less `-fno-pic`/`-fno-pie` (Mach-O executables are position-independent), plus `-funsigned-char`
+    (Apple's ABI makes a plain `char` signed, the kernel's unsigned). Section 2 item 4's trampoline is not needed.
+  - What the Mac does differently, all in `host_darwin.c`: libSystem calls (declared there with macOS's own
+    constants, since the system headers clash with the freestanding `support.h`), each wrapped so v19-v26 survive
+    it (libSystem is compiled for the platform ABI, which keeps none of v16-v31); `MAP_JIT` memory, kept writable
+    and made executable only while a block runs (`pthread_jit_write_protect_np`, per thread; the run loop in
+    `host_main.c` switches it); cache maintenance through `sys_icache_invalidate` (`support.c`'s three
+    `arm_flush_*`/`arm_icache_invalidate` call `host_cache_sync` on Apple; on Linux and the Pi they are as before);
+    the image range from the Mach-O header's segments; the trap handler reading the machine context through
+    `uc_mcontext` (the thread state is in the same order as Linux's, the SR from the saved `__v[19]`, since
+    `_sigtramp` may have used the live register by then).
+  - Mach-O has no symbol aliases, which the translator uses for 45 opcode handlers (`EMIT_CMPA` for
+    `EMIT_CMPA_reg` and the like). They are written `EMIT_ALIAS(...)` now (`M68k.h`): the same alias on the Pi
+    and on Linux, a small function calling the target on the Mac. `host_run.S` names its symbol with Mach-O's
+    leading underscore there.
+  - Testing on the Mac without qemu or m68k binutils: `tests/mac-kit.sh` writes the test programs and the Linux
+    builds' results into `tools/emu68host/tests/mac/` (committed, 17 files, 330 KB): for each translation test the
+    hash of every block the little-endian build makes (exact FPU and `mac.fpu=double`), for each run test the
+    registers it must end with (qemu-m68k's for `run_*`, the test's own for `sv_*`). The emitted code is the same
+    length wherever the program is loaded (`EMIT_HostAddress` is always `movz` and three `movk`, and
+    `code_normalise` zeroes addresses inside the image), so the Mac's hashes must equal Linux's.
+    `make -C tools/emu68host mac-test` runs `tests/mac-test.sh` there and prints `ALL OK`. `make test` here checks
+    that the kit is current.
+  - Checked here: both Linux builds pass `make test`; every Mac source compiles with the cross GCC and `__APPLE__`
+    (only libSystem's symbols are missing at the link, as expected); the Pi kernel unchanged (`pigate.py`). Not
+    checked here (no macOS SDK in the container): Homebrew GCC's acceptance of the options, the link, `MAP_JIT`
+    and the trap handler at run time. That is the owner's first run.
+

@@ -109,7 +109,7 @@ uint32_t EMIT_BRA(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-uint32_t EMIT_BSR(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_BRA")));
+EMIT_ALIAS(, EMIT_BSR, , EMIT_BRA);
 
 uint32_t EMIT_Bcc(struct TranslatorContext *ctx, uint16_t opcode)
 {

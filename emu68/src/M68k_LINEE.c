@@ -14,7 +14,7 @@
 #include "globals.h"
 #include "hosted_emit.h"
 
-static uint32_t EMIT_ASR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ASL_mem")));
+EMIT_ALIAS(static, EMIT_ASR_mem, static, EMIT_ASL_mem);
 static uint32_t EMIT_ASL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -114,7 +114,7 @@ static uint32_t EMIT_ASL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_LSR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_LSL_mem")));
+EMIT_ALIAS(static, EMIT_LSR_mem, static, EMIT_LSL_mem);
 static uint32_t EMIT_LSL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -205,7 +205,7 @@ static uint32_t EMIT_LSL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ROXR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROXL_mem")));
+EMIT_ALIAS(static, EMIT_ROXR_mem, static, EMIT_ROXL_mem);
 static uint32_t EMIT_ROXL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -297,7 +297,7 @@ static uint32_t EMIT_ROXL_mem(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ROR_mem(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROL_mem")));
+EMIT_ALIAS(static, EMIT_ROR_mem, static, EMIT_ROL_mem);
 static uint32_t EMIT_ROL_mem(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -1098,7 +1098,7 @@ uint32_t EMIT_ASR_B_reg(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ASR(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ASL")));
+EMIT_ALIAS(static, EMIT_ASR, static, EMIT_ASL);
 static uint32_t EMIT_ASL(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -2224,9 +2224,9 @@ uint32_t EMIT_LSR_B_imm(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ROR_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROL")));
-static uint32_t EMIT_ROL_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROL")));
-static uint32_t EMIT_ROR(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROL")));
+EMIT_ALIAS(static, EMIT_ROR_reg, static, EMIT_ROL);
+EMIT_ALIAS(static, EMIT_ROL_reg, static, EMIT_ROL);
+EMIT_ALIAS(static, EMIT_ROR, static, EMIT_ROL);
 static uint32_t EMIT_ROL(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);
@@ -2402,9 +2402,9 @@ static uint32_t EMIT_ROL(struct TranslatorContext *ctx, uint16_t opcode)
     return 1;
 }
 
-static uint32_t EMIT_ROXR_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROXL")));
-static uint32_t EMIT_ROXL_reg(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROXL")));
-static uint32_t EMIT_ROXR(struct TranslatorContext *ctx, uint16_t opcode) __attribute__((alias("EMIT_ROXL")));
+EMIT_ALIAS(static, EMIT_ROXR_reg, static, EMIT_ROXL);
+EMIT_ALIAS(static, EMIT_ROXL_reg, static, EMIT_ROXL);
+EMIT_ALIAS(static, EMIT_ROXR, static, EMIT_ROXL);
 static uint32_t EMIT_ROXL(struct TranslatorContext *ctx, uint16_t opcode)
 {
     uint8_t update_mask = M68K_GetSRMask(ctx->tc_M68kCodePtr - 1);

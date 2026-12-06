@@ -517,8 +517,17 @@ void kprintf_pc(putc_func putc_f, void *putc_data, const char * restrict format,
     va_end(v);
 }
 
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+void host_cache_sync(uintptr_t addr, uint32_t length);
+#endif
+
 void arm_flush_cache(uintptr_t addr, uint32_t length)
 {
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+    /* the Mac (src/hosted/host_darwin.c): the system's call; user code there has no business with CTR_EL0 or dc civac */
+    host_cache_sync(addr, length);
+    return;
+#endif
     int line_size = 0;
     uintptr_t top_addr = addr + length;
 
@@ -539,6 +548,12 @@ void arm_flush_cache(uintptr_t addr, uint32_t length)
 
 void arm_flush_dcache_for_jit(uintptr_t addr, uint32_t length)
 {
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+    /* the Mac: arm_flush_icache_for_jit, which follows, does both through the system */
+    (void)addr;
+    (void)length;
+    return;
+#endif
     uintptr_t ctr_el0;
     __asm__ volatile("mrs %0, CTR_EL0" : "=r"(ctr_el0));
 
@@ -558,6 +573,11 @@ void arm_flush_dcache_for_jit(uintptr_t addr, uint32_t length)
 
 void arm_flush_icache_for_jit(uintptr_t addr, uint32_t length)
 {
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+    /* the Mac (src/hosted/host_darwin.c): the system's call; user code there has no business with CTR_EL0 or dc civac */
+    host_cache_sync(addr, length);
+    return;
+#endif
     uintptr_t ctr_el0;
     __asm__ volatile("mrs %0, CTR_EL0" : "=r"(ctr_el0));
 
@@ -578,6 +598,11 @@ void arm_flush_icache_for_jit(uintptr_t addr, uint32_t length)
 
 void arm_icache_invalidate(uintptr_t addr, uint32_t length)
 {
+#if defined(EMU68_HOSTED) && defined(__APPLE__)
+    /* the Mac (src/hosted/host_darwin.c): the system's call; user code there has no business with CTR_EL0 or dc civac */
+    host_cache_sync(addr, length);
+    return;
+#endif
     int line_size = 0;
     uintptr_t top_addr = addr + length;
 
