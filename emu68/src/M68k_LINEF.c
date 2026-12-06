@@ -10,6 +10,7 @@
 
 #include "support.h"
 #include "M68k.h"
+#include "hosted.h"
 #include "RegisterAllocator.h"
 #include "EmuFeatures.h"
 #include "lists.h"
@@ -29,11 +30,15 @@ void get_Load96(struct TranslatorContext *ctx)
 {
     if (reg_Load96 == 0xff) {
         reg_Load96 = RA_AllocARMRegister(ctx);
+#ifdef EMU68_HOSTED
+        EMIT_HostAddress(ctx, reg_Load96, Load96bit);    /* hosted.h: the whole address, not the kernel's top half */
+#else
         uint32_t val = (uintptr_t)Load96bit;
         EMIT_LoadImmediate(ctx, reg_Load96, val);
         EMIT(ctx, 
             orr64_immed(reg_Load96, reg_Load96, 25, 25, 1)
         );
+#endif
     }
 }
 
@@ -41,11 +46,15 @@ void get_Save96(struct TranslatorContext *ctx)
 {
     if (reg_Save96 == 0xff) {
         reg_Save96 = RA_AllocARMRegister(ctx);
+#ifdef EMU68_HOSTED
+        EMIT_HostAddress(ctx, reg_Save96, Store96bit);    /* hosted.h: the whole address, not the kernel's top half */
+#else
         uint32_t val = (uintptr_t)Store96bit;
         EMIT_LoadImmediate(ctx, reg_Save96, val);
         EMIT(ctx, 
             orr64_immed(reg_Save96, reg_Save96, 25, 25, 1)
         );
+#endif
     }
 }
 
@@ -772,10 +781,10 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             ldr64_offset(int_reg, 0, 0),
                             ldr64_offset(int_reg, 1, 8),
                         
-                            mov64_immed_u16(2, u.u16[3], 0),
-                            movk64_immed_u16(2, u.u16[2], 1),
-                            movk64_immed_u16(2, u.u16[1], 2),
-                            movk64_immed_u16(2, u.u16[0], 3),
+                            mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
+                            movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
+                            movk64_immed_u16(2, u.u16[U64_PART16(2)], 2),
+                            movk64_immed_u16(2, u.u16[U64_PART16(3)], 3),
 
                             blr(2),
 
@@ -861,10 +870,10 @@ void FPU_FetchData(struct TranslatorContext *ctx, uint8_t *reg, uint16_t opcode,
                             ldur64_offset(int_reg, 0, imm_offset),
                             ldur64_offset(int_reg, 1, imm_offset + 8),
                         
-                            mov64_immed_u16(2, u.u16[3], 0),
-                            movk64_immed_u16(2, u.u16[2], 1),
-                            movk64_immed_u16(2, u.u16[1], 2),
-                            movk64_immed_u16(2, u.u16[0], 3),
+                            mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
+                            movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
+                            movk64_immed_u16(2, u.u16[U64_PART16(2)], 2),
+                            movk64_immed_u16(2, u.u16[U64_PART16(3)], 3),
 
                             blr(2),
                         
@@ -1295,10 +1304,10 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         mov_reg(19, int_reg),
                         mov_immed_s8(0, k),
                     
-                        mov64_immed_u16(1, u.u16[3], 0),
-                        movk64_immed_u16(1, u.u16[2], 1),
-                        movk64_immed_u16(1, u.u16[1], 2),
-                        movk64_immed_u16(1, u.u16[0], 3),
+                        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
                         blr(1),
                 
@@ -1332,10 +1341,10 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                     EMIT(ctx, 
                         mov_immed_s8(0, k),
 
-                        mov64_immed_u16(1, u.u16[3], 0),
-                        movk64_immed_u16(1, u.u16[2], 1),
-                        movk64_immed_u16(1, u.u16[1], 2),
-                        movk64_immed_u16(1, u.u16[0], 3),
+                        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
                         blr(1),
 
@@ -1374,10 +1383,10 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                         mov_reg(0, k),
                         mov_reg(19, int_reg),
 
-                        mov64_immed_u16(1, u.u16[3], 0),
-                        movk64_immed_u16(1, u.u16[2], 1),
-                        movk64_immed_u16(1, u.u16[1], 2),
-                        movk64_immed_u16(1, u.u16[0], 3),
+                        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
                         blr(1),
 
@@ -1411,10 +1420,10 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
                     }
 
                     EMIT(ctx, 
-                        mov64_immed_u16(1, u.u16[3], 0),
-                        movk64_immed_u16(1, u.u16[2], 1),
-                        movk64_immed_u16(1, u.u16[1], 2),
-                        movk64_immed_u16(1, u.u16[0], 3),
+                        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
                         blr(1),
 
@@ -2069,10 +2078,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         else {
             u.u64 = (uintptr_t)FPUConstants;
             EMIT(ctx, 
-                mov64_immed_u16(0, u.u16[3], 0),
-                movk64_immed_u16(0, u.u16[2], 1),
-                movk64_immed_u16(0, u.u16[1], 2),
-                movk64_immed_u16(0, u.u16[0], 3),
+                mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+                movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+                movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+                movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
                 fldd_pimm(fp_dst, 0, offset)
             );
         }
@@ -2831,10 +2840,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3045,10 +3054,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3097,10 +3106,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3205,10 +3214,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3255,10 +3264,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3305,10 +3314,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3355,10 +3364,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3405,10 +3414,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3455,10 +3464,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3505,10 +3514,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3555,10 +3564,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3605,10 +3614,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3655,10 +3664,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3705,10 +3714,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3755,10 +3764,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3805,10 +3814,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3855,10 +3864,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
         
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -3905,10 +3914,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -4759,10 +4768,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -4809,10 +4818,10 @@ uint32_t EMIT_FPU(struct TranslatorContext *ctx)
         EMIT_SaveRegFrame(ctx, RA_GetTempAllocMask() | REG_PROTECT);
 
         EMIT(ctx, 
-            mov64_immed_u16(0, u.u16[3], 0),
-            movk64_immed_u16(0, u.u16[2], 1),
-            movk64_immed_u16(0, u.u16[1], 2),
-            movk64_immed_u16(0, u.u16[0], 3),
+            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
 
             blr(0),
 
@@ -4985,10 +4994,10 @@ static void psmac_emit_mmu_call(struct TranslatorContext *ctx, uint8_t an, int16
     EMIT(ctx,
         mov_immed_u16(1, ext, 0),
         movk_immed_u16(1, flags, 1),
-        mov64_immed_u16(2, u.u16[3], 0),
-        movk64_immed_u16(2, u.u16[2], 1),
-        movk64_immed_u16(2, u.u16[1], 2),
-        movk64_immed_u16(2, u.u16[0], 3),
+        mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(2, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(2, u.u16[U64_PART16(3)], 3),
         blr(2)
     );
 
@@ -5041,10 +5050,10 @@ static uint32_t EMIT_FPU_exact(struct TranslatorContext *ctx)
     psmac_emit_frame_mark(ctx);                   /* uses x2, after sr is in x1; checked after the call (psmac_mmufault.c) */
     EMIT(ctx,
         add64_immed(0, 31, 0),                    /* x0 = sp: the saved registers */
-        mov64_immed_u16(2, u.u16[3], 0),
-        movk64_immed_u16(2, u.u16[2], 1),
-        movk64_immed_u16(2, u.u16[1], 2),
-        movk64_immed_u16(2, u.u16[0], 3),
+        mov64_immed_u16(2, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(2, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(2, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(2, u.u16[U64_PART16(3)], 3),
         blr(2)
     );
     psmac_emit_frame_check(ctx);
@@ -5075,6 +5084,17 @@ static uint32_t EMIT_FPU_exact(struct TranslatorContext *ctx)
         ldp64_postindex(31, 0, 1, 16)
     );
     EMIT_LoadImmediate(ctx, 2, insn);
+#ifdef EMU68_HOSTED
+    (void)val;
+    EMIT(ctx, stp64_preindex(31, 2, 30, -16));
+    EMIT_HostAddress(ctx, 2, M68K_Exception);       /* hosted.h: the whole address, not the kernel's top half */
+    EMIT(ctx,
+        blr(2),
+        mov_reg(sr, 0),
+        ldr64_offset(31, 30, 8),
+        add64_immed(31, 31, 16)
+    );
+#else
     EMIT(ctx,
         stp64_preindex(31, 2, 30, -16),
         mov_immed_u16(2, val & 0xffff, 0),
@@ -5085,6 +5105,7 @@ static uint32_t EMIT_FPU_exact(struct TranslatorContext *ctx)
         ldr64_offset(31, 30, 8),
         add64_immed(31, 31, 16)
     );
+#endif
     if (bus)
         *bus = b_cc(A64_CC_AL, ctx->tc_CodePtr - bus);
     *skip = cbz(ret, ctx->tc_CodePtr - skip);
@@ -5160,10 +5181,10 @@ static uint32_t EMIT_PMMU_full(struct TranslatorContext *ctx, uint16_t opcode, u
         add64_immed(2, 31, 0),
         mov_immed_u16(4, 2 * (ext_count + 1), 0),
         movk_immed_u16(4, after_tc, 1),
-        mov64_immed_u16(5, u.u16[3], 0),
-        movk64_immed_u16(5, u.u16[2], 1),
-        movk64_immed_u16(5, u.u16[1], 2),
-        movk64_immed_u16(5, u.u16[0], 3),
+        mov64_immed_u16(5, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(5, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(5, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(5, u.u16[U64_PART16(3)], 3),
         blr(5)
     );
     psmac_emit_frame_check(ctx);
@@ -5482,10 +5503,10 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
 
                         EMIT(ctx, 
                             stp64_preindex(31, 0, 30, -16),
-                            mov64_immed_u16(0, u.u16[3], 0),
-                            movk64_immed_u16(0, u.u16[2], 1),
-                            movk64_immed_u16(0, u.u16[1], 2),
-                            movk64_immed_u16(0, u.u16[0], 3),
+                            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+                            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+                            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+                            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
                             blr(0),
                             ldp64_postindex(31, 0, 30, 16)
                         );
@@ -5519,10 +5540,10 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                 EMIT(ctx, sub_immed(1, REG_PC, -off));
 
             EMIT(ctx, 
-                mov64_immed_u16(3, u.u16[3], 0),
-                movk64_immed_u16(3, u.u16[2], 1),
-                movk64_immed_u16(3, u.u16[1], 2),
-                movk64_immed_u16(3, u.u16[0], 3),
+                mov64_immed_u16(3, u.u16[U64_PART16(0)], 0),
+                movk64_immed_u16(3, u.u16[U64_PART16(1)], 1),
+                movk64_immed_u16(3, u.u16[U64_PART16(2)], 2),
+                movk64_immed_u16(3, u.u16[U64_PART16(3)], 3),
                 adr(2, 4*2),
                 br(3)
             );
@@ -5596,10 +5617,10 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
 
                         EMIT(ctx, 
                             stp64_preindex(31, 0, 30, -16),
-                            mov64_immed_u16(0, u.u16[3], 0),
-                            movk64_immed_u16(0, u.u16[2], 1),
-                            movk64_immed_u16(0, u.u16[1], 2),
-                            movk64_immed_u16(0, u.u16[0], 3),
+                            mov64_immed_u16(0, u.u16[U64_PART16(0)], 0),
+                            movk64_immed_u16(0, u.u16[U64_PART16(1)], 1),
+                            movk64_immed_u16(0, u.u16[U64_PART16(2)], 2),
+                            movk64_immed_u16(0, u.u16[U64_PART16(3)], 3),
                             blr(0),
                             ldp64_postindex(31, 0, 30, 16)
                         );
@@ -5633,10 +5654,10 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                 EMIT(ctx, sub_immed(1, REG_PC, -off));
 
             EMIT(ctx, 
-                mov64_immed_u16(3, u.u16[3], 0),
-                movk64_immed_u16(3, u.u16[2], 1),
-                movk64_immed_u16(3, u.u16[1], 2),
-                movk64_immed_u16(3, u.u16[0], 3),
+                mov64_immed_u16(3, u.u16[U64_PART16(0)], 0),
+                movk64_immed_u16(3, u.u16[U64_PART16(1)], 1),
+                movk64_immed_u16(3, u.u16[U64_PART16(2)], 2),
+                movk64_immed_u16(3, u.u16[U64_PART16(3)], 3),
                 adr(2, 4*2),
                 br(3)
             );

@@ -10,6 +10,7 @@
 
 #include "support.h"
 #include "M68k.h"
+#include "hosted.h"
 #include "RegisterAllocator.h"
 #include "cache.h"
 
@@ -521,7 +522,7 @@ void EMIT_LoadFromEffectiveAddress(struct TranslatorContext *ctx, uint8_t size, 
                 {
                     uint16_t *ptr = &m68k_ptr[-*ext_words] - 8;
                     for (int i=0; i < 16; i++)
-                        kprintf("%04x ", ptr[i]);
+                        kprintf("%04x ", GUEST_RD16(&ptr[i]));     // hosted.h: the plain read on the Pi
                     kprintf("\n");
                 }
                 break;

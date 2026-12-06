@@ -19,6 +19,7 @@
 #include "DuffCopy.h"
 #include "disasm.h"
 #include "cache.h"
+#include "hosted.h"
 #include "globals.h"
 
 #if SET_FEATURES_AT_RUNTIME
@@ -403,8 +404,8 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
         }
         if (insn_count && in_code == smc_stop)
             break;
-        if ((in_code[0] & 0xf1ff) == 0x41fa || in_code[0] == 0x487a) {
-            uint16_t *t = (uint16_t *)((uintptr_t)in_code + 2 + (int16_t)in_code[1]);
+        if ((GUEST_RD16(&in_code[0]) & 0xf1ff) == 0x41fa || GUEST_RD16(&in_code[0]) == 0x487a) {   /* hosted.h: the plain reads on the Pi */
+            uint16_t *t = (uint16_t *)((uintptr_t)in_code + 2 + (int16_t)GUEST_RD16(&in_code[1]));
             if (t > in_code + 1 && t <= in_code + 128 && (!smc_stop || t < smc_stop))
                 smc_stop = t;
         }
@@ -895,7 +896,7 @@ struct M68KTranslationUnit *M68K_VerifyUnit(struct M68KTranslationUnit *unit)
         /* If FP matches, calculate CRC32 */
         if (fp == unit->mt_Fingerprint)
         {
-            crc = CalcCRC32((void *)(uintptr_t)unit->mt_M68kLow, (void*)(uintptr_t)unit->mt_M68kHigh);
+            crc = CalcCRC32(GUEST_PTR(unit->mt_M68kLow), GUEST_PTR(unit->mt_M68kHigh));
         }
 
         /* In case of FP or CRC mismatch, remove the unit and reclaim memory */
@@ -965,7 +966,7 @@ struct M68KTranslationUnit *M68K_VerifyUnitCRC32(struct M68KTranslationUnit *uni
             if (valid && ph >= 0x40000000u && ph < 0x50000000u) return unit;
         }
 #endif
-        uint32_t crc = CalcCRC32((void *)(uintptr_t)unit->mt_M68kLow, (void*)(uintptr_t)unit->mt_M68kHigh);
+        uint32_t crc = CalcCRC32(GUEST_PTR(unit->mt_M68kLow), GUEST_PTR(unit->mt_M68kHigh));
 #ifdef PSMAC
         if (crc == unit->mt_CRC32) unit->mt_VerEpoch = psmac_icache_epoch;
         else if (unit->mt_VerEpoch == psmac_icache_epoch) {
@@ -1162,7 +1163,7 @@ struct M68KTranslationUnit *M68K_GetTranslationUnit(uint16_t *m68kcodeptr)
     } else {
 #endif
     unit->mt_Fingerprint = cache_read_32(ICACHE, unit->mt_M68kAddress) ^ cache_read_32(ICACHE, unit->mt_M68kAddress + 4);
-    unit->mt_CRC32 = CalcCRC32(m68k_low, m68k_high);
+    unit->mt_CRC32 = CalcCRC32(GUEST_PTR(m68k_low), GUEST_PTR(m68k_high));   /* hosted.h: the same pointers on the Pi */
 #ifdef PSMAC
     }
 #endif
@@ -1311,10 +1312,10 @@ void EMIT_InjectPrintContext(struct TranslatorContext *ctx)
 
         mov_simd_to_reg(0, CTX_POINTER),
 
-        mov64_immed_u16(1, u.u16[3], 0),
-        movk64_immed_u16(1, u.u16[2], 1),
-        movk64_immed_u16(1, u.u16[1], 2),
-        movk64_immed_u16(1, u.u16[0], 3),
+        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
         blr(1),
 
@@ -1358,10 +1359,10 @@ void EMIT_InjectDebugStringV(struct TranslatorContext *ctx, const char * restric
     EMIT(ctx, 
         adr(0, 48),
 
-        mov64_immed_u16(1, u.u16[3], 0),
-        movk64_immed_u16(1, u.u16[2], 1),
-        movk64_immed_u16(1, u.u16[1], 2),
-        movk64_immed_u16(1, u.u16[0], 3),
+        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
         blr(1)
     );

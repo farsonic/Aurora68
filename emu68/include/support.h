@@ -51,6 +51,11 @@ static inline uint64_t LE64(uint64_t x) { return __builtin_bswap64(x); }
 static inline uint32_t LE32(uint32_t x) { return __builtin_bswap32(x); }
 static inline uint16_t LE16(uint16_t x) { return __builtin_bswap16(x); }
 
+/* The element of a uint16_t[4] (or uint32_t[2]) laid over a uint64_t that holds its 16-bit (32-bit) part k,
+   part 0 being the lowest. The JIT splits host addresses this way to build them with mov/movk. */
+#define U64_PART16(k) (3 - (k))
+#define U64_PART32(k) (1 - (k))
+
 #else
 
 #define L16(x) (x)
@@ -64,6 +69,9 @@ static inline uint16_t BE16(uint16_t x) { return __builtin_bswap16(x); }
 static inline uint64_t LE64(uint64_t x) { return x; }
 static inline uint32_t LE32(uint32_t x) { return x; }
 static inline uint16_t LE16(uint16_t x) { return x; }
+
+#define U64_PART16(k) (k)
+#define U64_PART32(k) (k)
 
 #endif
 

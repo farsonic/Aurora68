@@ -11,6 +11,7 @@
 
 #include "support.h"
 #include "M68k.h"
+#include "hosted.h"
 #include "RegisterAllocator.h"
 
 void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t format, ...)
@@ -57,6 +58,12 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
     extern void M68K_Exception();
     uint32_t val = (uintptr_t)M68K_Exception;
 
+#ifdef EMU68_HOSTED
+    (void)val;
+    EMIT(ctx, mov_reg(0, sr));
+    EMIT_HostAddress(ctx, 2, M68K_Exception);       /* hosted.h: the whole address, not the kernel's top half */
+    EMIT(ctx, blr(2), mov_reg(sr, 0));
+#else
     EMIT(ctx,
         mov_reg(0, sr),
         mov_immed_u16(2, val & 0xffff, 0),
@@ -65,6 +72,7 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
         blr(2),
         mov_reg(sr, 0)
     );
+#endif
 
     if (format == 2 || format == 3)
     {

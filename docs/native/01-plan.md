@@ -15,7 +15,7 @@ decided, on what evidence, with dates.
 | Question | Decision | Why |
 |---|---|---|
 | Which 68k core | Emu68's translator, ported to a hosted target | The owner: "EMU68", and "trying to keep this consistent". A different core (Musashi was looked at briefly) would mean two 68k machines that behave differently, and two sets of bugs |
-| One tree or a fork | One tree. A new build target, `TARGET=hosted`, beside `raspi64`, compiles the same `emu68/src` files | Every fix to the translator, the FPU or a device model then reaches the Pi and the Mac together. Hosted-only code goes behind `EMU68_HOSTED`, the way the fork's own code sits behind `PSMAC` (`emu68/AGENTS.md`) |
+| One tree or a fork | One tree. A second build (planned as `TARGET=hosted`; made as `tools/emu68host/Makefile`, phase 1) compiles the same `emu68/src` files | Every fix to the translator, the FPU or a device model then reaches the Pi and the Mac together. Hosted-only code goes behind `EMU68_HOSTED`, the way the fork's own code sits behind `PSMAC` (`emu68/AGENTS.md`) |
 | Which Macs | Apple Silicon only (arm64 macOS 11 or later) | The translator emits AArch64. An Intel Mac would need a second back end, which is a different project |
 | Which machine | The solo board first (IIci ROM, the kernel's VIA, RTC, ADB, SCSI and the NuBus cards), then the Power Macintosh G3 (`run_gossamer`'s machine) behind the same interface | The solo board needs nothing from outside the kernel. It is the machine the QEMU testbed already boots to the Finder (`tools/run-solo.sh`) |
 | Front end | The Swift app on the `macapp` branch (`tools/macapp/Aurora68Emulator.swift`, which drives QEMU today), changed to call a native engine library | It already has the window, full screen and the 68k/PPC switch. Only the back end changes |
@@ -103,25 +103,36 @@ LE AArch64 Linux build under `qemu-aarch64`'s user mode, aarch64-linux-gnu-gcc 1
 on the owner's Apple Silicon Mac.
 
 **Phase 1: the translator alone, hosted.**
-- `TARGET=hosted` in `emu68/CMakeLists.txt`: little-endian, a user-space program, no psmac. It builds the
-  base files and the 68k translator.
-- A driver `emu68-hosted` loads a flat 68k binary at a guest address, runs it and prints the registers at
-  the end.
-- Work in this phase:
-  - the endianness helpers and the `rev` on every 68k access;
-  - the guest base register;
-  - the per-target register map (no x18);
-  - the hosted `RegisterMapping.h`;
-  - the C-call trampoline;
-  - the JIT arena via `mmap`;
-  - icache invalidation.
-- Test: the same 68k programs on the Pi kernel under QEMU's `raspi3b` (the solo board, as `tools/jitrom.sh`
+- A hosted build of the base files and the 68k translator: a user-space program, no machine. It was first
+  planned as `TARGET=hosted` in `emu68/CMakeLists.txt`; it became a Makefile of its own,
+  `tools/emu68host/Makefile`, that compiles the same `emu68/src` files with the kernel's options less byte
+  order and tuning (CMakeLists.txt is the Pi's build and stays untouched, which makes the gate easy to keep).
+  It builds the program twice, big-endian and little-endian (`build/emu68host/be`, `le`).
+- Step 1a, translation: every 68k block translates to the same AArch64 code in both byte orders, with the
+  68k's memory at an arbitrary address instead of 0. Done (section 5).
+- Step 1b, execution:
+  - A driver `emu68-hosted` (`emu68/src/hosted/`) loads a flat 68k binary at a guest address, runs it and
+    prints the registers at the end. In step 1a it translates only: `emu68-hosted FILE LOAD PC...` prints a
+    block's code, `START-END/STEP` a line per block.
+  - Work in this step:
+    - the `rev` on every 68k access the emitted code makes;
+    - the guest base register;
+    - the per-target register map (no x18);
+    - the hosted `RegisterMapping.h`;
+    - the C-call trampoline;
+    - the JIT arena via `mmap` (`MAP_JIT` on the Mac);
+    - icache invalidation;
+    - the list of findings from step 1a in section 5.
+- Test of 1a: `make -C tools/emu68host test`, and `tools/emu68host/compare.sh build/emu68host ROM LOAD` for
+  a ROM (never committed). Test of 1b: the same 68k programs on the Pi kernel under QEMU's `raspi3b` (the solo board, as `tools/jitrom.sh`
   runs its stand-in ROM) and on the hosted build, with the register dumps compared, instruction class by
   class.
-- Gate: the Pi kernel's code sections unchanged.
+- Gate: the Pi kernel's code sections unchanged. `tools/emu68host/pigate.py BEFORE.elf AFTER.elf` compares two
+  builds of `Emu68.elf` byte for byte and allows only the build time and the build ID, which differ between any
+  two builds of the same tree (hashing the sections, as first planned, cannot be repeated for that reason).
 
 **Phase 2: the solo board, hosted, headless.**
-- psmac's machine files are compiled into `TARGET=hosted VARIANT=psmac`, with a host layer (`src/hosted/`):
+- psmac's machine files are compiled into the hosted build too, with a host layer (`src/hosted/`):
   options from the command line in the `mac.x=y` form the Pi reads from `cmdline.txt`; disk images and the
   ROM as files; timers; the log; the device-page signal handler.
 - The screen is written to a buffer and saved as PNG on request.
@@ -169,3 +180,35 @@ on the owner's Apple Silicon Mac.
   - Read the Pi assumptions (section 2) from the sources.
   - Checked the toolchains available here: qemu-aarch64 (user mode), aarch64-linux-gnu-gcc 13.3, clang.
   - Confirmed that the PowerPC JIT already runs on Apple Silicon (MAP_JIT, little-endian, `tools/ppchost`).
+- 6 December 2026, step 1a: translation in both byte orders, the same code.
+  - Built: `tools/emu68host/Makefile`, the driver `emu68/src/hosted/host_main.c` (raw Linux system calls,
+    no C library, as the kernel has none) and `host_stubs.c` (what the translator calls in psmac that a
+    program without a machine does not have: flags at their defaults, the rest stops the program with exit
+    code 70). Linked above 4 GB (`-Ttext-segment=0x200000000`), as a Mac program must be. The 68k's 4 GB
+    are reserved without backing at an address the system chooses; the translator reads through it.
+  - Found and fixed, each a macro in `emu68/include/hosted.h` or `support.h` that is the old expression on
+    the Pi:
+    - the translator's reads of 68k code (`cache.c`'s five bypass reads, the `dbf` displacement in
+      `M68k_SR.c`, the `smc_stop` guard and the checksums in `M68k_Translator.c`, a debug dump in
+      `M68k_EA.c`) read the host's pointer in the host's order: now `GUEST_RD16` and friends, and
+      `GUEST_PTR`;
+    - 64-bit host addresses are split for mov/movk through a `uint16_t[4]` laid over a `uint64_t`, whose
+      index depends on byte order (188 places): now `u16[U64_PART16(k)]`;
+    - four calls into C (`M68K_Exception` twice, `Load96bit`, `Store96bit`) built the address from 32 bits
+      and the kernel's top half (`orr ... 0xffffff80...`): the hosted build loads all 64 bits
+      (`EMIT_HostAddress`).
+  - Result: the Macintosh IIci ROM (512 KB) and the SE ROM (256 KB), one block from every even address
+    (262,144 and 131,072 blocks), translate to identical code in the big-endian and little-endian builds,
+    with the exact FPU and with `mac.fpu=double`. Calls into C are compared without their addresses (the
+    two programs put functions in different places), the two data words after `svc #0x102/#0x103` as
+    numbers, the strings of `EMIT_InjectDebugString` up to their zero. About 6 seconds per pass under qemu
+    for the exact FPU, minutes for `mac.fpu=double`.
+  - Gate: `pigate.py` on the psmac kernel built before and after: unchanged apart from the build time and ID.
+  - Found for step 1b (the code the translator emits, not yet run):
+    - it addresses 68k memory without the base and without byte swaps;
+    - `svc #0x100`-`#0x103` debug traps are emitted unconditionally (`M68k_MOVE.c` and others); in a
+      process `svc` is a system call, so the hosted build needs `brk` and a SIGTRAP handler (A64.h's `svc()`);
+    - `state->D[dn].u16[1]` in `M68k_LINE4.c` indexes a register union in host order;
+    - `M68K_GetTranslationUnit` ORs `0x0000001000000000` (the Pi's executable alias) into the entry point;
+    - `M68k_ExceptionEntry.c` reads the vector table with a plain pointer;
+    - the instruction cache model's non-bypass reads are plain pointers too (not used with psmac).

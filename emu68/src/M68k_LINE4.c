@@ -1629,10 +1629,10 @@ static uint32_t EMIT_RESET(struct TranslatorContext *ctx, uint16_t opcode)
     EMIT(ctx, str64_offset(31, 30, 240));
 
     EMIT(ctx, 
-        mov64_immed_u16(1, u.u16[3], 0),
-        movk64_immed_u16(1, u.u16[2], 1),
-        movk64_immed_u16(1, u.u16[1], 2),
-        movk64_immed_u16(1, u.u16[0], 3),
+        mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+        movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+        movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+        movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
         blr(1)
     );
@@ -2196,10 +2196,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 EMIT(ctx, mov_reg(0, reg));      /* raw CACR value for check_cacr (68030 CI/CD bits) */
 #endif
                 EMIT(ctx, 
-                    mov64_immed_u16(1, u.u16[3], 0),
-                    movk64_immed_u16(1, u.u16[2], 1),
-                    movk64_immed_u16(1, u.u16[1], 2),
-                    movk64_immed_u16(1, u.u16[0], 3),
+                    mov64_immed_u16(1, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(1, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(1, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(1, u.u16[U64_PART16(3)], 3),
 
                     blr(1)
                 );
@@ -2252,10 +2252,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                     ubfx(tmp2, reg, 0, 2),
                     str_offset(tmp, tmp2, 0)
                 );
@@ -2271,10 +2271,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 {
                     u.u64 = (uintptr_t)&globals.disasm;
                     EMIT(ctx, 
-                        mov64_immed_u16(tmp, u.u16[3], 0),
-                        movk64_immed_u16(tmp, u.u16[2], 1),
-                        movk64_immed_u16(tmp, u.u16[1], 2),
-                        movk64_immed_u16(tmp, u.u16[0], 3),
+                        mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                         ubfx(tmp2, reg, 2, 1),
                         strb_offset(tmp, tmp2, 0)
                     );
@@ -2287,10 +2287,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug_range_min;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                     str_offset(tmp, reg, 0)
                 );
                 RA_FreeARMRegister(ctx, tmp);
@@ -2299,10 +2299,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug_range_max;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                     str_offset(tmp, reg, 0)
                 );
                 RA_FreeARMRegister(ctx, tmp);
@@ -2537,10 +2537,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
 
                     ldr_offset(tmp, tmp2, 0),
                     ubfx(reg, tmp2, 0, 2)
@@ -2555,10 +2555,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 {
                     u.u64 = (uintptr_t)&globals.disasm;
                     EMIT(ctx, 
-                        mov64_immed_u16(tmp, u.u16[3], 0),
-                        movk64_immed_u16(tmp, u.u16[2], 1),
-                        movk64_immed_u16(tmp, u.u16[1], 2),
-                        movk64_immed_u16(tmp, u.u16[0], 3),
+                        mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                        movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                         ldrb_offset(tmp, tmp2, 0)
                     );
                 }
@@ -2575,10 +2575,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug_range_min;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                     ldr_offset(tmp, reg, 0)
                 );
                 RA_FreeARMRegister(ctx, tmp);
@@ -2587,10 +2587,10 @@ static uint32_t EMIT_MOVEC(struct TranslatorContext *ctx, uint16_t opcode)
                 tmp = RA_AllocARMRegister(ctx);
                 u.u64 = (uintptr_t)&globals.debug_range_max;
                 EMIT(ctx, 
-                    mov64_immed_u16(tmp, u.u16[3], 0),
-                    movk64_immed_u16(tmp, u.u16[2], 1),
-                    movk64_immed_u16(tmp, u.u16[1], 2),
-                    movk64_immed_u16(tmp, u.u16[0], 3),
+                    mov64_immed_u16(tmp, u.u16[U64_PART16(0)], 0),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(1)], 1),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(2)], 2),
+                    movk64_immed_u16(tmp, u.u16[U64_PART16(3)], 3),
                     ldr_offset(tmp, reg, 0)
                 );
                 RA_FreeARMRegister(ctx, tmp);

@@ -13,6 +13,7 @@
 #include "cache.h"
 //#include "ps_protocol.h"
 #include "M68k.h"
+#include "hosted.h"
 #include <stdint.h>
 
 /* Aurora68: the Macintosh ROM/OS flushes its 68030 caches through CACR CI/CD, which this model
@@ -232,7 +233,7 @@ uint128_t cache_read_128(enum CacheType type, uint32_t address)
     int way = -1;
 
     if (CACHE_BYPASS(address))
-        return *(uint128_t *)(uintptr_t)address;
+        return GUEST_RD128(address);
 
     D(kprintf("[CACHE] %cCache read_128(%08lx)\n", type == ICACHE ? 'I':'D', address));
 
@@ -309,7 +310,7 @@ uint64_t cache_read_64(enum CacheType type, uint32_t address)
     int way = -1;
 
     if (CACHE_BYPASS(address))
-        return *(uint64_t *)(uintptr_t)address;
+        return GUEST_RD64(address);
 
     D(kprintf("[CACHE] %cCache read_64(%08lx)\n", type == ICACHE ? 'I':'D', address));
 
@@ -424,7 +425,7 @@ uint32_t cache_read_32(enum CacheType type, uint32_t address)
     int way = -1;
 
     if (CACHE_BYPASS(address))
-        return *(uint32_t *)(uintptr_t)address;
+        return GUEST_RD32(address);
 
     D(kprintf("[CACHE] %cCache read_32(%08lx)\n", type == ICACHE ? 'I':'D', address));
 
@@ -516,7 +517,7 @@ uint16_t cache_read_16(enum CacheType type, uint32_t address)
     int way = -1;
 
     if (CACHE_BYPASS(address))
-        return *(uint16_t *)(uintptr_t)address;
+        return GUEST_RD16(address);
 
     D(kprintf("[CACHE] %cCache read_16(%08lx)\n", type == ICACHE ? 'I':'D', address));
 
@@ -592,7 +593,7 @@ uint8_t cache_read_8(enum CacheType type, uint32_t address)
     int way = -1;
 
     if (CACHE_BYPASS(address))
-        return *(uint8_t *)(uintptr_t)address;
+        return GUEST_RD8(address);
 
     D(kprintf("[CACHE] %cCache read_8(%08lx)\n", type == ICACHE ? 'I':'D', address));
 

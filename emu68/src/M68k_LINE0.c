@@ -3046,10 +3046,10 @@ static uint32_t EMIT_MOVES_full(struct TranslatorContext *ctx, uint16_t opcode)
             movk_immed_u16(1, opcode, 1),
             add64_immed(2, 31, 0),
             mov_immed_u16(4, 2 * (ext_count + 1), 0),
-            mov64_immed_u16(5, u.u16[3], 0),
-            movk64_immed_u16(5, u.u16[2], 1),
-            movk64_immed_u16(5, u.u16[1], 2),
-            movk64_immed_u16(5, u.u16[0], 3),
+            mov64_immed_u16(5, u.u16[U64_PART16(0)], 0),
+            movk64_immed_u16(5, u.u16[U64_PART16(1)], 1),
+            movk64_immed_u16(5, u.u16[U64_PART16(2)], 2),
+            movk64_immed_u16(5, u.u16[U64_PART16(3)], 3),
             blr(5)
         );
         psmac_emit_frame_check(ctx);

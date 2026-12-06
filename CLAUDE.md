@@ -60,7 +60,9 @@ and still true of the 68k machine, which the kernel remains without `mac.cpu=ppc
 
 ## Aurora68 on macOS (native, in progress)
 The solo board and the Power Macintosh as a native Apple Silicon program, without QEMU: Emu68's own translator
-built as a second target (`TARGET=hosted`) of the same `emu68/` sources, not a fork, with `ppcsys` beside it.
+built a second way (`tools/emu68host/Makefile`, big- and little-endian) from the same `emu68/` sources, not a fork,
+with `ppcsys` beside it. Tests: `make -C tools/emu68host test` (both byte orders must translate alike); the Pi gate:
+`tools/emu68host/pigate.py` on `Emu68.elf` built before and after.
 `docs/native/01-plan.md` is the plan and the record (what a Mac process cannot do that the Pi kernel does: big-endian
 memory, guest memory at address 0, x18, global register variables). Rule: no hosted commit changes the Pi kernel's
 code; hosted-only code sits behind `EMU68_HOSTED`. Work happens on the branch `native`.
