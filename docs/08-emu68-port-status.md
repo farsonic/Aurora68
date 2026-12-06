@@ -8544,3 +8544,14 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
    cache; in the frametest the search did not find the block for 0x10000 (only 25 blocks were in the lists, not it)
    and x12 did, which is why both are kept. Tested: `mac.frametest=3` with `tools/jitrom/jitfpu.s` dumps the block
    for 00010000, its 312 ARM instructions and the call's return at +190.
+
+182. **Quake on 0.21 without the floppy prewarm: the same F-line, in the same state (6 December 2026).** Item 181's
+   test 1: the tester's own 0.21 kernel with `mac.iwmprewarm=off` and without `mac.jitcheck=1`. MacQuake68k 1.0.2
+   stopped as before, F-line at 06fc1d86 (the `movea.l -360(a6),a0`), and the crash record's registers are the
+   ones of item 180's run and of item 181's frozen run, word for word: D0 0000000a, D1 00000120 (9 << 5), D2
+   00000024, D3 00000090, D4 439082d7, D5 437f0000, the state just after the `addq.l #1,d0` at 06fc1d84. So the
+   failure is deterministic: the same place, on the loop's tenth pass, in three runs of two kernels. The ROM's floppy
+   code translated ahead is not the cause. The crash record's SR, 1e80, has bits set that a 68k SR does not have
+   (11 and 7), which fits a C helper's result taken for the type and format word, or a register reloaded from the
+   wrong place, more than an F-line the FPU decided on. Still to run: item 181's tests 2 (without 484cec7) and 3
+   (0.19's checksum range) and the dump kernel, whose `[PSMAC:UNIT]` lines show the block 06fc1c7e-06fc207c.
