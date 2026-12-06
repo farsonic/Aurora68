@@ -251,8 +251,25 @@ on the owner's Apple Silicon Mac.
     abcd/sbcd/nbcd: the translator sets Z where qemu clears it) are cleared in the test before they are folded;
     `cmp2`/`chk2` (qemu-m68k's 68040 does not decode them) and `pack`/`unpk` (qemu-m68k takes the register form as
     one word and runs its adjustment word as the next instruction) are left out.
+  - `run_fpu.s`: loads and stores in every format, extended included, arithmetic, rounding modes and precisions,
+    conversions to integers, fcmp/fbcc/fscc/ftst, NaN and infinities, fmovem. The exact FPU (`psmac_fpu.c`, C code
+    the translator calls) read the instruction and its operands at 68k addresses with plain pointers and took
+    the PC from x18 in the saved frame: now its accessors add `emu68_guest_base` and swap, and `PSMAC_FPU_X_PC` is
+    11 hosted. `mac.fpu=double` stores extended values through `Load96bit`/`Store96bit` (`math/96bit.c`), likewise
+    plain pointers: accessor macros now, the same expressions on the Pi. `run.sh` runs every test with
+    `mac.fpu=double` too, where the two builds must agree with each other (double precision differs from a 68040 by
+    design).
+  - Left out of `run_fpu.s`: `fdbcc` (qemu-m68k takes it as 4 bytes, not 6) and `fmovem` of more than one control
+    register (qemu-m68k stores FPSR before FPCR; the manual and the exact FPU store FPCR first). qemu-m68k does not
+    set the FPSR's exception bytes where the exact FPU sets INEX2 and inexact, so only its condition codes are
+    compared (`tracecmp.py ... -D6` leaves out the register the test loads the raw FPSR into).
+  - The translator sizes a unit at 64 words for each instruction of the configured depth. One exact-FPU
+    instruction needs more, so `host.depth=1` overran its unit and corrupted the heap. Hosted, the room is at least
+    16 instructions'; on the Pi only a depth below about 4 could meet this, and nothing sets one.
+  - One temporary register fewer than on the Pi (x11 is the PC): `run_fpu.s` with `mac.fpu=double` makes the
+    allocator flush four times ("flushing regs"), which costs speed, not correctness.
   - Still open for 1b: `svc`→`brk` and the exception path (`M68k_ExceptionEntry.c` uses x18 by name); LINE4's `mov
     x12, xzr` sites; `regs[12]` in `psmac_fpu.c` and `psmac_mmufault.c`; the C-call thunk (v19-v26 hold the context,
     and the system's libraries, unlike the kernel's code, do not keep them: AAPCS64 preserves none of v16-v31);
-    `MAP_JIT`; more run tests (arithmetic, control flow, FPU, CAS/TAS, exceptions); the comparison with the Pi
-    kernel under QEMU.
+    `MAP_JIT`; more run tests (exceptions and traps, which need a vector table and the exception path); the
+    comparison with the Pi kernel under QEMU.

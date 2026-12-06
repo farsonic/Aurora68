@@ -1033,7 +1033,14 @@ void psmac_jit_purge_space(uint64_t ttbr)
 */
 struct M68KTranslationUnit *M68K_GetTranslationUnit(uint16_t *m68kcodeptr)
 {
+#ifdef EMU68_HOSTED
+    /* the code is sized at 64 words per instruction of the depth; one exact FPU instruction needs more, so the
+       hosted build's host.depth=1 (tracing) would overrun its unit: at least 16 instructions' room */
+    const uint8_t icnt_depth = ((__m68k_state->JIT_CONTROL >> JCCB_INSN_DEPTH) & JCCB_INSN_DEPTH_MASK) - 1;
+    const uint8_t icnt = icnt_depth < 15 ? 15 : icnt_depth;
+#else
     const uint8_t icnt = ((__m68k_state->JIT_CONTROL >> JCCB_INSN_DEPTH) & JCCB_INSN_DEPTH_MASK) - 1;
+#endif
     const uint32_t initial_alloc = sizeof(struct M68KTranslationUnit) + ((uint32_t)icnt + 1) * 256;
     struct M68KTranslationUnit *unit = NULL;
     uintptr_t hash = (uintptr_t)m68kcodeptr;

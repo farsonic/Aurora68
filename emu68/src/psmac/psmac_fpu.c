@@ -59,6 +59,23 @@ void psmac_fpu_wr32(uint32_t a, uint32_t v);
 #define WR8  psmac_fpu_wr8
 #define WR16 psmac_fpu_wr16
 #define WR32 psmac_fpu_wr32
+#elif defined(EMU68_HOSTED)
+/* a process (docs/native/01-plan.md): the 68k's memory at emu68_guest_base, in the 68k's byte order */
+extern uintptr_t emu68_guest_base;
+#define GUEST_PTR(a) ((void *)(emu68_guest_base + (uintptr_t)(a)))
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define BE16(v) __builtin_bswap16(v)
+#define BE32(v) __builtin_bswap32(v)
+#else
+#define BE16(v) (v)
+#define BE32(v) (v)
+#endif
+static uint8_t  RD8(uint32_t a)  { return *(volatile uint8_t *)GUEST_PTR(a); }
+static uint16_t RD16(uint32_t a) { return BE16(*(volatile uint16_t *)GUEST_PTR(a)); }
+static uint32_t RD32(uint32_t a) { return BE32(*(volatile uint32_t *)GUEST_PTR(a)); }
+static void WR8(uint32_t a, uint8_t v)   { *(volatile uint8_t *)GUEST_PTR(a) = v; }
+static void WR16(uint32_t a, uint16_t v) { *(volatile uint16_t *)GUEST_PTR(a) = BE16(v); }
+static void WR32(uint32_t a, uint32_t v) { *(volatile uint32_t *)GUEST_PTR(a) = BE32(v); }
 #else
 /* the kernel is big-endian, as the 68k is: a load is the 68k's value. Plain loads and stores of one
    size each, the forms the bus fault handler decodes (aarch64/vectors.c) */
@@ -891,11 +908,13 @@ uint32_t psmac_frametest_n, psmac_frametest_pc;
 uint64_t psmac_frametest_arm;
 uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr)
 {
+#ifndef EMU68_HOSTED  /* x12 is the JIT loop's entry address on the Pi; hosted it is the guest base */
     if (__builtin_expect(psmac_frametest_n != 0, 0) && --psmac_frametest_n == 0) {
         uint64_t entry = regs[12];
         psmac_frametest_arm = (uint64_t)(uintptr_t)__builtin_return_address(0);
         psmac_frametest_pc = *(volatile uint32_t *)(uintptr_t)((entry & ~0x0000001000000000ull) - 128u + 20u);   /* mt_M68kAddress; the offsets are asserted in psmac_mmufault.c */
     }
+#endif
     if (__builtin_expect(!psmac_mmu_full, 1) || !psmac_mmu_translating())
         return fpu_exec(regs, sr);
     static uint64_t saved_regs[31];

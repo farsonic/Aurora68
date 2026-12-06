@@ -20,7 +20,11 @@
 #include <stdint.h>
 
 /* the 68k's registers in the saved AArch64 register file */
+#ifdef EMU68_HOSTED
+#define PSMAC_FPU_X_PC   11     /* REG_PC of the hosted build (M68k.h): x18 belongs to the system */
+#else
 #define PSMAC_FPU_X_PC   18
+#endif
 #define PSMAC_FPU_X_D(n) (19 + (n))
 #define PSMAC_FPU_X_A(n) ((n) < 5 ? 13 + (n) : 22 + (n))
 

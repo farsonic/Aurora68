@@ -5,7 +5,9 @@
 #
 # Step 1b of the native build (docs/native/01-plan.md): run each test body tests/run_*.s on the big-endian and the
 # little-endian hosted builds (host.run=10000) and on qemu-m68k's 68040 (with wrap_linux.s, which calls the body the
-# same way), and compare the registers: D0-D7, A0-A7 and the CCR. Prints "ALL OK" when all three agree everywhere.
+# same way), and compare the registers: D0-D7, A0-A7 and the CCR. Then each test again with mac.fpu=double, where the
+# FPU computes in double precision (results differ from a 68040's by design): there the two builds must agree with
+# each other. Prints "ALL OK" when everything agrees.
 
 set -u
 BUILD=${1:?usage: run.sh BUILD}
@@ -44,6 +46,17 @@ for src in "$HERE"/run_*.s; do
             echo "ok   $t ($v)"
         fi
     done
+    timeout 60 qemu-aarch64_be "$BUILD/be/emu68-hosted" host.run=10000 mac.fpu=double "$OUT/$t.bin" 10000 \
+        > "$OUT/$t.dbe.raw" 2> "$OUT/$t.dbe.log"
+    timeout 60 qemu-aarch64 "$BUILD/le/emu68-hosted" host.run=10000 mac.fpu=double "$OUT/$t.bin" 10000 \
+        > "$OUT/$t.dle.raw" 2> "$OUT/$t.dle.log"
+    norm "$OUT/$t.dbe.raw" > "$OUT/$t.dbe"
+    norm "$OUT/$t.dle.raw" > "$OUT/$t.dle"
+    if [ "$(wc -l < "$OUT/$t.dbe")" -ne 3 ] || ! cmp -s "$OUT/$t.dbe" "$OUT/$t.dle"; then
+        echo "FAIL $t (mac.fpu=double): the builds differ (see $OUT/$t.dbe.raw, $OUT/$t.dle.raw)"; fail=1
+    else
+        echo "ok   $t (mac.fpu=double, be = le)"
+    fi
 done
 
 [ $fail -eq 0 ] && echo "ALL OK"

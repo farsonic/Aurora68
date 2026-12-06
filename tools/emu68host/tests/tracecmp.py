@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""tracecmp.py BUILD TEST [le|be]
+"""tracecmp.py BUILD TEST [le|be] [-REG...]
 
 When a run test (run.sh) disagrees with qemu-m68k, find the first instruction after which the registers differ.
 Runs the test's Linux program on qemu-m68k's 68040 one instruction per block with its CPU log, and the hosted build
 with host.depth=1 host.trace=1 (one 68k instruction per block, the registers at each block's start), and walks both
 from the body's first instruction (0x10000) to its return. Prints the last instruction both agree on and the
-registers that differ after the next one. The hosted trace has no SR, but run_ops.s folds the CCR into d7."""
+registers that differ after the next one.
+-D6 (for example) leaves a register out: one the test loads a raw value into and masks before it folds it. The hosted trace has no SR, but run_ops.s folds the CCR into d7."""
 
 import os
 import re
@@ -60,7 +61,11 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     build, test = sys.argv[1], sys.argv[2]
-    order = sys.argv[3] if len(sys.argv) > 3 else "le"
+    rest = sys.argv[3:]
+    ignore = {name(i) for i in range(16)} & {a[1:].upper() for a in rest if a.startswith("-")}
+    words = [a for a in rest if not a.startswith("-")]
+    order = words[0] if words else "le"
+    keep = [i for i in range(16) if name(i) not in ignore]
     run = os.path.join(build, "run")
     ref = qemu_states(os.path.join(run, test + ".linux.elf"))
     got = hosted_states(build, order, os.path.join(run, test + ".bin"), len(ref) + 10)
@@ -78,9 +83,9 @@ def main():
                                                                ref[start][0] if start < len(ref) else 0, g[0]))
             return 1
         r = ref[k]
-        if r[1] != g[1]:
+        if any(r[1][i] != g[1][i] for i in keep):
             print("after the instruction at %s (instruction %d):" % ("%08x" % last if last is not None else "entry", k))
-            for i in range(16):
+            for i in keep:
                 if r[1][i] != g[1][i]:
                     print("  %s: qemu %08x, hosted %08x" % (name(i), r[1][i], g[1][i]))
             return 1
