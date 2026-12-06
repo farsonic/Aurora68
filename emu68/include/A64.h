@@ -183,7 +183,17 @@ __constexpr uint32_t bx_lr() { return ret(); }
 /* System instructions */
 __constexpr uint32_t mrs(uint8_t rt, uint8_t op0, uint8_t op1, uint8_t crn, uint8_t crm, uint8_t op2) { ASSERT_REG(rt); return I32(0xd5300000 | (rt & 31) | (op0 == 3 ? 0x80000 : 0) | ((op1 & 7) << 16) | ((crn & 15) << 12) | ((crm & 15) << 8) | ((op2 & 7) << 5)); }
 __constexpr uint32_t msr(uint8_t rt, uint8_t op0, uint8_t op1, uint8_t crn, uint8_t crm, uint8_t op2) { ASSERT_REG(rt); return I32(0xd5100000 | (rt & 31) | (op0 == 3 ? 0x80000 : 0) | ((op1 & 7) << 16) | ((crn & 15) << 12) | ((crm & 15) << 8) | ((op2 & 7) << 5)); }
+#ifdef EMU68_HOSTED
+/* a process may not write DAIF (the translator masks the Pi's interrupts there when the 68k's IPL rises): a nop of the
+   same length, so the branches around it still land. The host's interrupts are its own (docs/native/01-plan.md). */
+__constexpr uint32_t msr_imm(uint8_t op1, uint8_t op2, uint8_t imm)
+{
+    return (op1 == 3 && (op2 == 6 || op2 == 7)) ? I32(0xd503201f)
+                                                : I32(0xd500401f | ((op1 & 7) << 16) | ((op2 & 7) << 5) | ((imm & 15) << 8));
+}
+#else
 __constexpr uint32_t msr_imm(uint8_t op1, uint8_t op2, uint8_t imm) { return I32(0xd500401f | ((op1 & 7) << 16) | ((op2 & 7) << 5) | ((imm & 15) << 8)); }
+#endif
 __constexpr uint32_t brk(uint16_t imm16) { return I32(0xd4200000 | (imm16 << 5)); }
 __constexpr uint32_t hlt(uint16_t imm16) { return I32(0xd4400000 | (imm16 << 5)); }
 __constexpr uint32_t udf(uint16_t imm16) { return hlt(imm16); }
@@ -209,7 +219,13 @@ __constexpr uint32_t isb() { return I32(0xd5033fdf); }
 __constexpr uint32_t dmb_ish() { return I32(0xd5033bbf); }
 __constexpr uint32_t dmb_sy() { return I32(0xd5033fbf); }
 __constexpr uint32_t nop() { return I32(0xd503201f); }
+#ifdef EMU68_HOSTED
+/* a process: svc is a system call (the code is ignored, x8 chooses it), so the translator's debug traps are brk, which
+   the host takes as SIGTRAP (src/hosted/host_main.c) */
+__constexpr uint32_t svc(uint16_t code) { return I32(0xd4200000 | (code << 5)); }
+#else
 __constexpr uint32_t svc(uint16_t code) { return I32(0xd4000001 | (code << 5)); }
+#endif
 __constexpr uint32_t prfm_pst(uint8_t rt) { return I32(0xf9800010 | (rt << 5)); }
 __constexpr uint32_t prfm_pld(uint8_t rt) { return I32(0xf9800000 | (rt << 5)); }
 

@@ -30,9 +30,10 @@ INCS   := -I$(EMU68)/include -I$(BUILD)/include -I$(EMU68)/src/psmac
 # Linked above 4 GB, as on a Mac (__PAGEZERO), so that the low 4 GB are free for the 68k
 LDFLAGS := -nostdlib -nostartfiles -nodefaultlibs -static -Wl,--build-id=none -Wl,-e,_start -Wl,-Ttext-segment=0x200000000
 
-# Files compiled with the 68k registers fixed, as CMakeLists.txt does
-FIXED_REGS := -ffixed-x12 -ffixed-x18 $(foreach r,13 14 15 16 17 19 20 21 22 23 24 25 26 27 28 29,-ffixed-x$(r))
-SAVED_TEMPS := $(foreach r,4 5 6 7 8 9 10 11,-fcall-saved-x$(r))
+# Files compiled with the 68k registers fixed, as CMakeLists.txt does; x11 is the PC here (M68k.h), so it is fixed as
+# x18 is on the Pi instead of call-saved (x18 stays fixed: the system's register on macOS)
+FIXED_REGS := -ffixed-x11 -ffixed-x12 -ffixed-x18 $(foreach r,13 14 15 16 17 19 20 21 22 23 24 25 26 27 28 29,-ffixed-x$(r))
+SAVED_TEMPS := $(foreach r,4 5 6 7 8 9 10,-fcall-saved-x$(r))
 
 TRANSLATOR := M68k_Translator.c M68k_SR.c M68k_MULDIV.c M68k_MOVE.c M68k_EA.c M68k_LINE0.c M68k_LINE4.c \
               M68k_LINE5.c M68k_LINE6.c M68k_LINE8.c M68k_LINE9.c M68k_LINEB.c M68k_LINEC.c M68k_LINED.c \

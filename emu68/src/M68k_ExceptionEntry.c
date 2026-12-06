@@ -29,6 +29,78 @@ static inline struct M68KState *getCTX()
     return ctx;
 }
 
+#ifdef EMU68_HOSTED
+#include "hosted.h"
+
+/* A process (docs/native/01-plan.md): the PC is in w11 (fixed in this file, as x18 is on the Pi), the 68k's memory is
+   at emu68_guest_base and big-endian. The registers are moved in and out with explicit instructions; the frame and
+   the vector go through the guest base. The Pi's crash recorder (psmac_crash.c) is not part of the hosted build. */
+static inline void guest_wr16(uint32_t a, uint16_t v)
+{
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    v = __builtin_bswap16(v);
+#endif
+    *(volatile uint16_t *)GUEST_PTR(a) = v;
+}
+
+static inline void guest_wr32(uint32_t a, uint32_t v)
+{
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    v = __builtin_bswap32(v);
+#endif
+    *(volatile uint32_t *)GUEST_PTR(a) = v;
+}
+
+uint32_t M68K_Exception(uint32_t M68k_SR, uint32_t type_and_format, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t ea, uint32_t fault)
+{
+    uint32_t pc;
+    uint32_t a7;
+    __asm__ volatile("mov %w0, w11" : "=r"(pc));
+    __asm__ volatile("mov %w0, w29" : "=r"(a7));
+
+    /* If we are not in supervisor mode, swap stacks */
+    if ((M68k_SR & SR_S) == 0) {
+        __asm__ volatile("mov "REG_USP_ASM", %w0" : : "r"(a7));
+        if (unlikely(M68k_SR & SR_M)) {
+            __asm__ volatile("mov %w0, "REG_MSP_ASM : "=r"(a7));
+        }
+        else {
+            __asm__ volatile("mov %w0, "REG_ISP_ASM : "=r"(a7));
+        }
+    }
+
+    if (unlikely((type_and_format & 0xf000) == 0x2000 || (type_and_format & 0xf000) == 0x3000)) {
+        a7 -= 4;
+        guest_wr32(a7, ea);
+    }
+    else if (unlikely((type_and_format & 0xf000) == 0x4000)) {
+        a7 -= 8;
+        guest_wr32(a7, fault);
+        guest_wr32(a7 + 4, ea);
+    }
+
+    uint32_t tmp = M68k_SR;
+    if ((tmp & 3) != 0 && (tmp & 3) < 3) {
+        tmp ^= 3;
+    }
+    a7 -= 8;
+    guest_wr16(a7, tmp);
+    guest_wr32(a7 + 2, pc);
+    guest_wr16(a7 + 6, type_and_format);
+
+    /* Clear trace flags, set supervisor */
+    M68k_SR |= SR_S;
+    M68k_SR &= ~(SR_T0 | SR_T1);
+
+    pc = GUEST_RD32(getCTX()->VBR + (type_and_format & 0x0fff));
+    __asm__ volatile("mov w11, %w0" : : "r"(pc));
+    __asm__ volatile("mov w29, %w0" : : "r"(a7));
+
+    return M68k_SR;
+}
+
+#else /* the Pi */
+
 /*
     type_and_format: 16 bit value. Bits 0..11 - exception type, bits 15..12 - exception format
 */
@@ -177,3 +249,5 @@ uint32_t M68K_Exception(uint32_t M68k_SR, uint32_t type_and_format, uint32_t, ui
 
     return M68k_SR;
 }
+
+#endif /* EMU68_HOSTED */

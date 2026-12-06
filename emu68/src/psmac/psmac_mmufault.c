@@ -558,6 +558,7 @@ uint32_t psmac_mmu_fetch_fault(uint32_t pc, uint32_t addr, uint64_t *regs, uint3
 {
     struct bframe b = { sr, pc, addr, 0, 2, (sr & SR_S) ? 6 : 2, 1 };
     fetch_faults++;
+#ifndef EMU68_HOSTED  /* x12 is the running block on the Pi; hosted it is the guest base (docs/native/01-plan.md) */
     {   /* This block is the fault and nothing else, made while the page could not be fetched. Once the handler has made
            it valid and returned, the same address must be translated again, not found here: the unit (x12, the running
            block) no longer answers to its address. It is not freed while it runs; the cache's LRU takes it later. */
@@ -567,6 +568,7 @@ uint32_t psmac_mmu_fetch_fault(uint32_t pc, uint32_t addr, uint64_t *regs, uint3
             if (u->mt_M68kAddress == pc) u->mt_M68kAddress = 0xffffffffu;
         }
     }
+#endif
     return deliver_from_save_area(regs, &b, "fetch") & 0xffff;
 }
 

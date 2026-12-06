@@ -26,6 +26,7 @@
 #include "config.h"
 #include "hosted.h"
 #include "hosted_emit.h"
+#include "globals.h"
 
 /* ---- Linux system calls (AArch64: the number in x8, the result in x0) ---- */
 
@@ -197,7 +198,7 @@ static int parse_range(char *s, uint32_t *start, uint32_t *end, uint32_t *step)
    a call into C is a 64-bit address built with movz and three movk (mov64_immed_u16 in the translator), and where it
    is an address inside this program, the two builds put that function in different places: the immediates become 0.
    A string in the code (EMIT_InjectDebugString) is bytes, not words: each word is read in the 68k's order, and the
-   bytes after its zero, whatever that memory held before, become 0. The two words after svc #0x102 and #0x103 (the
+   bytes after its zero, whatever that memory held before, become 0. The two words after brk #0x102 and #0x103 (the
    kernel's memory dumps, vectors.c) are data in the host's order: they are read as numbers. */
 extern char __executable_start[], _end[];
 static void code_normalise(const uint32_t *code, uint32_t count, uint32_t *out)
@@ -240,7 +241,7 @@ static void code_normalise(const uint32_t *code, uint32_t count, uint32_t *out)
             }
             continue;
         }
-        if ((w == 0xd4002041u || w == 0xd4002061u) && i + 2 < count) {
+        if ((w == 0xd4202040u || w == 0xd4202060u) && i + 2 < count) {   /* brk #0x102, #0x103 (A64.h: svc() hosted) */
             out[i + 1] = code[i + 1];
             out[i + 2] = code[i + 2];
             i += 2;
@@ -318,6 +319,93 @@ static void guest_wr32(uint32_t a, uint32_t v)
     p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v;
 }
 
+/* The translator's debug traps (A64.h: svc() is brk in a process): the kernel's SVC handler (aarch64/vectors.c) as a
+   SIGTRAP handler. #0x100 dumps the AArch64 registers, #0x101 the 68k's, #0x102/#0x103 the 68k memory named by the two
+   words after the trap (bytes or words), #0x2nn one register. The brk itself is stepped over (a brk's pc is its own
+   address, an svc's the next one). Any other brk stops the program. Linux's frame (arch/arm64 uapi): the ucontext's
+   sigcontext at offset 176, regs[31] then sp, pc. */
+#define SYS_rt_sigaction    134
+#define SYS_rt_sigreturn    139
+#define HOST_SIGTRAP        5
+#define HOST_SA_SIGINFO     0x00000004u
+#define HOST_SA_RESTORER    0x04000000u
+#define UC_REGS             (176 + 8)
+
+struct host_sigaction { void (*handler)(int, void *, void *); unsigned long flags; void (*restorer)(void); uint64_t mask; };
+void host_sigreturn(void);
+asm(".globl host_sigreturn\nhost_sigreturn:\n    mov x8, #139\n    svc #0\n");
+
+static void host_trap(int sig, void *info, void *uc)
+{
+    (void)sig;
+    (void)info;
+    uint64_t *x = (uint64_t *)((char *)uc + UC_REGS);
+    uint64_t *pc = &x[32];
+    uint32_t insn = LE32(*(uint32_t *)(uintptr_t)*pc);
+    uint32_t code = (insn >> 5) & 0xffff;
+
+    if ((insn & 0xffe0001fu) != 0xd4200000u) {
+        kprintf("[HOST] SIGTRAP at %p, not a brk (%08x)\n", (void *)(uintptr_t)*pc, insn);
+        host_exit_now(70);
+    }
+    if (code == 0x100) {
+        kprintf("[JIT:SYS] AArch64 RegDump:\n");
+        for (int i = 0; i < 31; i += 4) {
+            kprintf("[JIT:SYS]   X%02d=%p   X%02d=%p   X%02d=%p   X%02d=%p\n", i, (void *)(uintptr_t)x[i],
+                    i + 1, (void *)(uintptr_t)x[i + 1], i + 2, (void *)(uintptr_t)x[i + 2],
+                    i + 3, (void *)(uintptr_t)(i + 3 < 31 ? x[i + 3] : x[31]));
+        }
+    }
+    else if (code == 0x101) {
+        static const int dn[8] = { REG_D0, REG_D1, REG_D2, REG_D3, REG_D4, REG_D5, REG_D6, REG_D7 };
+        static const int an[8] = { REG_A0, REG_A1, REG_A2, REG_A3, REG_A4, REG_A5, REG_A6, REG_A7 };
+        uint32_t sr;
+        __asm__ volatile("umov %w0, "REG_SR_ASM : "=r"(sr));
+        kprintf("[JIT:SYS] M68k RegDump:\n[JIT] ");
+        for (int i = 0; i < 8; i++) {
+            kprintf("    D%d = 0x%08x", i, (uint32_t)x[dn[i]]);
+        }
+        kprintf("\n[JIT] ");
+        for (int i = 0; i < 8; i++) {
+            kprintf("    A%d = 0x%08x", i, (uint32_t)x[an[i]]);
+        }
+        kprintf("\n[JIT]     PC = 0x%08x    SR = %04x\n", (uint32_t)x[REG_PC], sr & 0xffff);
+    }
+    else if (code == 0x102 || code == 0x103) {
+        const uint32_t *data = (const uint32_t *)(uintptr_t)(*pc + 4);
+        uint32_t from = data[0];
+        uint32_t len = data[1];
+        kprintf("[SYS:JIT] RAM dump from 0x%08x, len 0x%x\n[SYS:JIT]   ", from, len);
+        if (code == 0x102) {
+            for (uint32_t i = 0; i < len; i++) {
+                kprintf("%02x%s", GUEST_RD8(from + i), (i & 15) == 15 ? "\n[SYS:JIT]   " : " ");
+            }
+        }
+        else {
+            for (uint32_t i = 0; i < len / 2; i++) {
+                kprintf("%04x%s", GUEST_RD16(from + 2 * i), (i & 7) == 7 ? "\n[SYS:JIT]   " : " ");
+            }
+        }
+        kprintf("\n");
+        *pc += 8;
+    }
+    else if ((code & 0xff00) == 0x200 && (code & 0xff) < 31) {
+        kprintf("[JIT:SYS] X%02d=%p\n", code & 0xff, (void *)(uintptr_t)x[code & 0xff]);
+    }
+    else {
+        kprintf("[HOST] brk #0x%x at %p (68k PC %08x): not handled\n", code, (void *)(uintptr_t)*pc,
+                (uint32_t)x[REG_PC]);
+        host_exit_now(70);
+    }
+    *pc += 4;
+}
+
+static void host_trap_install(void)
+{
+    struct host_sigaction sa = { host_trap, HOST_SA_SIGINFO | HOST_SA_RESTORER, host_sigreturn, 0 };
+    host_syscall6(SYS_rt_sigaction, HOST_SIGTRAP, (long)&sa, 0, sizeof(sa.mask), 0, 0);
+}
+
 /* host.run=PC: run from PC with the stack at host.stack (default 0x80000) and a return address of host.sentinel
    (default 0x00f00000) pushed, until the PC reaches the sentinel or host.blocks blocks (default 100000) have run.
    Then the registers are printed, the same as the Pi kernel's test mode prints them. */
@@ -337,6 +425,7 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
         }
     }
 
+    host_trap_install();
     static uint64_t vregs[16];
     uint16_t sr = SR_S | SR_IPL;
     stack -= 4;
@@ -452,6 +541,15 @@ static int host_main(int argc, char **argv)
 
     cache_setup();
     M68K_InitializeCache();
+
+    /* host.unimpl=1: an opcode the translator has no code for dumps the registers and the code around it first, through
+       the debug traps (the Pi's diagnostic overlay sets the same flag) */
+    {
+        const char *ui = psmac_option("host.unimpl");
+        if (ui && ui[0] == '1') {
+            globals.debug_not_implemented = true;
+        }
+    }
 
     /* host.swap=0: no byte swaps on a little-endian host, so it translates as the big-endian build does */
     {

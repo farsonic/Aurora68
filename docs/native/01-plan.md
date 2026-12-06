@@ -268,8 +268,36 @@ on the owner's Apple Silicon Mac.
     16 instructions'; on the Pi only a depth below about 4 could meet this, and nothing sets one.
   - One temporary register fewer than on the Pi (x11 is the PC): `run_fpu.s` with `mac.fpu=double` makes the
     allocator flush four times ("flushing regs"), which costs speed, not correctness.
-  - Still open for 1b: `svc`→`brk` and the exception path (`M68k_ExceptionEntry.c` uses x18 by name); LINE4's `mov
-    x12, xzr` sites; `regs[12]` in `psmac_fpu.c` and `psmac_mmufault.c`; the C-call thunk (v19-v26 hold the context,
-    and the system's libraries, unlike the kernel's code, do not keep them: AAPCS64 preserves none of v16-v31);
-    `MAP_JIT`; more run tests (exceptions and traps, which need a vector table and the exception path); the
-    comparison with the Pi kernel under QEMU.
+  - Exceptions. `M68K_Exception` (`M68k_ExceptionEntry.c`, the C function the translator calls to push a frame and
+    fetch the vector) names x18 and x29 as register variables; hosted it has its own version that moves the PC
+    (w11) and A7 (w29) in and out with explicit instructions and writes the frame through the guest base, swapped.
+    The file is built with x11 fixed, as the Pi builds it with x18. The translator's debug traps (`svc #0x100` and
+    the like, which `vectors.c` answers on the Pi) are `brk` hosted, since `svc` is a system call in a process; the
+    host answers them in a SIGTRAP handler (`host_trap` in `host_main.c`) with the same dumps. `host.unimpl=1` sets
+    `debug_not_implemented` (the Pi's diagnostic overlay): an opcode without code then dumps the AArch64 and 68k
+    registers and the code around it through these traps, which is how the handler was tried, on both builds.
+  - What a process may not run, found by the first supervisor test: a write to SR emits `msr daifset/daifclr` (the
+    Pi's interrupts follow the 68k's IPL), which is SIGILL at EL0; hosted `msr_imm` gives a `nop` for DAIF, the
+    same length, as the branches around it count words. The host's own interrupt delivery is phase 2's. A write to
+    CACR or JITCTRL cleared x12 (on the Pi the JIT loop's last entry, so the loop looks the next block up); hosted
+    x12 is the guest base, and `JIT_LOOP_BREAK()` (`hosted_emit.h`) is a `nop` there, `mov x12, xzr` on the Pi.
+    `psmac_mmufault.c` read the running block from x12 too: Pi only now. Still to look at: `mrs` of
+    `PMCCNTR_EL0` (movec of Emu68's own cycle counter register) traps in a process, and `CNTPCT_EL0` may (macOS
+    gives user code `CNTVCT_EL0`).
+  - `tests/sv_exc.s`, the first supervisor test. qemu-m68k's user mode cannot take an exception into the program's
+    own vector table, so the test checks itself against the MC68040 User's Manual: it sets the VBR to its own
+    table and takes trap #0/#5/#15 with different condition codes (the V/C swap of the stacked SR), illegal, an
+    A-line word, divu.w and divu.l by zero, chk, trapv and trapt (format $2: the next PC and the instruction's own
+    address), and a privilege violation from user mode (the frame on the interrupt stack, the user stack pointer
+    kept, rte back into supervisor mode); a CACR write before them. D0 is the number of checks that failed.
+    `run.sh` runs every `sv_*.s` on both builds and wants D0 = 0 and the same registers. All pass, both orders.
+  - The Pi gate, made exact: GCC takes `__DATE__` and `__TIME__` from `SOURCE_DATE_EPOCH`. Without it, files
+    compiled in different seconds give `__TIME__` strings the linker may or may not merge, and everything after
+    them moves (6,412 bytes of `.text` "changed" once for that reason alone). `pigate.py` now also allows the
+    version stamp (date and git hash of the commit the build directory was configured at). Both kernels are built
+    from clean with the same epoch; the docstring says how (and how to make `--clean-first` regenerate
+    `ppc_rom.h`). This step: Pi kernel unchanged.
+  - Still open for 1b: the C-call thunk (v19-v26 hold the context, and the system's libraries, unlike the kernel's
+    code, do not keep them: AAPCS64 preserves none of v16-v31); `MAP_JIT`; the timer and cycle-counter `mrs`
+    above; more supervisor tests (MOVEC, MOVES, the stack pointers through MOVE USP and SR changes, interrupts once
+    the host delivers them); the comparison with the Pi kernel under QEMU.

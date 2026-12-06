@@ -7,7 +7,9 @@
 # little-endian hosted builds (host.run=10000) and on qemu-m68k's 68040 (with wrap_linux.s, which calls the body the
 # same way), and compare the registers: D0-D7, A0-A7 and the CCR. Then each test again with mac.fpu=double, where the
 # FPU computes in double precision (results differ from a 68040's by design): there the two builds must agree with
-# each other. Prints "ALL OK" when everything agrees.
+# each other. Then each supervisor test tests/sv_*.s (exceptions and the like, which qemu-m68k's user mode cannot run):
+# it checks itself and leaves D0 = 0 when it passes, and the two builds must end with the same registers.
+# Prints "ALL OK" when everything agrees.
 
 set -u
 BUILD=${1:?usage: run.sh BUILD}
@@ -56,6 +58,25 @@ for src in "$HERE"/run_*.s; do
         echo "FAIL $t (mac.fpu=double): the builds differ (see $OUT/$t.dbe.raw, $OUT/$t.dle.raw)"; fail=1
     else
         echo "ok   $t (mac.fpu=double, be = le)"
+    fi
+done
+
+for src in "$HERE"/sv_*.s; do
+    t=$(basename "$src" .s)
+    m68k-linux-gnu-as -m68040 -o "$OUT/$t.o" "$src" || { fail=1; continue; }
+    m68k-linux-gnu-ld --no-warn-rwx-segments -T "$HERE/run.ld" -e body -o "$OUT/$t.flat.elf" "$OUT/$t.o"
+    m68k-linux-gnu-objcopy -O binary -j .text "$OUT/$t.flat.elf" "$OUT/$t.bin"
+    timeout 60 qemu-aarch64_be "$BUILD/be/emu68-hosted" host.run=10000 "$OUT/$t.bin" 10000 > "$OUT/$t.be.raw" 2> "$OUT/$t.be.log"
+    timeout 60 qemu-aarch64 "$BUILD/le/emu68-hosted" host.run=10000 "$OUT/$t.bin" 10000 > "$OUT/$t.le.raw" 2> "$OUT/$t.le.log"
+    for v in be le; do norm "$OUT/$t.$v.raw" > "$OUT/$t.$v"; done
+    if [ "$(wc -l < "$OUT/$t.be")" -ne 3 ] || [ "$(wc -l < "$OUT/$t.le")" -ne 3 ]; then
+        echo "FAIL $t: no registers (see $OUT/$t.be.raw, $OUT/$t.le.raw and the .log files)"; fail=1
+    elif ! cmp -s "$OUT/$t.be" "$OUT/$t.le"; then
+        echo "FAIL $t: the builds differ:"; diff "$OUT/$t.be" "$OUT/$t.le" | sed 's/^/    /'; fail=1
+    elif ! grep -q '^D0=00000000 ' "$OUT/$t.be"; then
+        echo "FAIL $t: its own checks failed: $(head -1 "$OUT/$t.be" | cut -d' ' -f1-2)"; fail=1
+    else
+        echo "ok   $t (be = le, its own checks pass)"
     fi
 done
 

@@ -86,11 +86,16 @@ extern uint32_t host_emit_starved;
    exactly as the big-endian one (the comparison in compare.sh) */
 extern uint32_t host_emit_swap;
 
+/* After a write to CACR or JITCTRL the Pi clears x12, the JIT loop's last entry, so the loop looks the next block up
+   again. Hosted, x12 is the guest base, and the run loop enters one block at a time: a nop of the same length. */
+#define JIT_LOOP_BREAK() nop()
+
 #else /* the Pi */
 
 #define EMIT_G(ctx, op, ...) EMIT(ctx, op(__VA_ARGS__))
 #define GA(op, ...) op(__VA_ARGS__)
 #define EMIT_S(ctx, ...) EMIT(ctx, __VA_ARGS__)
+#define JIT_LOOP_BREAK() mov_reg(12, XZR)
 
 #endif
 

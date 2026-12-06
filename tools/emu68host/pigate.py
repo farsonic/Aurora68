@@ -7,8 +7,14 @@ The rule of the native build (docs/native/01-plan.md): no hosted commit changes 
 kernel before and after the change (the same build directory, so paths in assertions agree) and compare the two
 Emu68.elf files with this. Two things differ between any two builds of the same tree and are allowed: the GNU
 build ID (the .note.gnu.build-id section, or the note itself where the linker script put it in .text) and the build
-time (__TIME__, a string "HH:MM:SS"). Anything else in an allocated section is a change to the Pi kernel, and the
+time (__TIME__, a string "HH:MM:SS"), and the version stamp of the commit the build directory was configured at (the
+date and git hash). Anything else in an allocated section is a change to the Pi kernel, and the
 script names the symbol it lies in.
+
+Build both from clean with the same SOURCE_DATE_EPOCH (GCC takes __DATE__ and __TIME__ from it): files compiled in
+different seconds otherwise give __TIME__ strings that the linker merges or not, and everything after them moves.
+`cmake --build --clean-first` also removes include/ppc_rom.h without relinking the PowerPC ROM that writes it: move
+ppc_rom-prefix/src/ppc_rom-build/ppc_rom aside and build the target ppc_rom first.
 
 Only standard-library Python; reads the ELF itself (64-bit, either byte order).
 """
@@ -44,6 +50,13 @@ def symbols(data, e, secs):
                 n = data[strs['off'] + st_name:data.index(b'\0', strs['off'] + st_name)].decode()
                 syms.append((value, size, n))
     return sorted(syms)
+
+
+VERSION_STAMPS = [
+    re.compile(rb'\([0-3][0-9]\.[01][0-9]\.[0-9]{4}\) git:[0-9a-f]{7,40}(,dirty)?\0*'),
+    re.compile(rb'(?<=version\0)[0-9a-f]{40}\0'),
+    re.compile(rb'(?<=SCSI    )[0-9a-f]{7}\0'),
+]
 
 
 def where(syms, addr):
@@ -86,6 +99,13 @@ def main():
         for m in re.finditer(rb'(?<![0-9:])[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\0', db):
             if re.fullmatch(rb'[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\0', da[m.start():m.end()]):
                 allowed.update(range(m.start(), m.end()))
+        # the version stamp, from the commit the build was configured at: "(DD.MM.YYYY) git:HASH[,dirty]" and its
+        # zero padding ($VER, the PowerPC ROM's), the device tree's 40-digit "version", the SCSI revision field
+        for pat in VERSION_STAMPS:
+            for m in pat.finditer(db):
+                ma = pat.match(da, m.start())
+                if ma:
+                    allowed.update(range(m.start(), max(m.end(), ma.end())))
         rest = [i for i in diffs if i not in allowed]
         if rest:
             bad += 1
