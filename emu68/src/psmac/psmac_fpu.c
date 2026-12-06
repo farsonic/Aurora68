@@ -896,6 +896,7 @@ uint64_t psmac_frametest_arm;
    PC is put right, and the first few times the block is described for the log. */
 void kprintf(const char *format, ...);
 uint32_t psmac_fpu_pc_fixes;
+void psmac_dump_unit(uint64_t arm, const char *why, uint64_t a, uint64_t b);
 int psmac_unit_at(uint64_t arm, uint32_t *m68k, uint32_t *offset, uint32_t *count, uint32_t *low, uint32_t *high);
 static void pc_out_of_step(uint64_t *regs, uint32_t insn, uint64_t ret)
 {
@@ -911,12 +912,8 @@ static void pc_out_of_step(uint64_t *regs, uint32_t insn, uint64_t ret)
         } else {
             kprintf("no block holds the call's return %llx; the PC put right\n", (unsigned long long)ret);
         }
-        if (n <= 8 && found && insn >= unit_pc && insn - unit_pc <= 64) {
-            kprintf("[PSMAC:FPU]   the block's words from its start:");
-            for (uint32_t a = unit_pc; a < insn + 4; a += 2) {
-                kprintf(" %04x", RD16(a));
-            }
-            kprintf("\n");
+        if (n == 1) {
+            psmac_dump_unit(regs[12], "the 68k PC out of step at an FPU instruction", ret, 0);
         }
     }
     regs[PSMAC_FPU_X_PC] = insn;
@@ -930,6 +927,7 @@ uint32_t psmac_fpu_exec(uint64_t *regs, uint32_t sr, uint32_t insn)
         uint64_t entry = regs[12];
         psmac_frametest_arm = (uint64_t)(uintptr_t)__builtin_return_address(0);
         psmac_frametest_pc = *(volatile uint32_t *)(uintptr_t)((entry & ~0x0000001000000000ull) - 128u + 20u);   /* mt_M68kAddress; the offsets are asserted in psmac_mmufault.c */
+        psmac_dump_unit(entry, "mac.frametest: the block of the chosen FPU call", psmac_frametest_arm, 0);
     }
     if (__builtin_expect(!psmac_mmu_full, 1) || !psmac_mmu_translating())
         return fpu_exec(regs, sr);

@@ -880,6 +880,10 @@ int psmac_frame_lost(uint64_t *ctx, uint64_t elr)
                 (unsigned long long)x30, how, (void *)found, found ? found->mt_M68kAddress : 0,
                 found ? found->mt_ARMEntryPoint : NULL, found ? (void *)&found->mt_ARMCode[0] : NULL,
                 found ? found->mt_ARMInsnCnt : 0, (uint32_t)ctx[18], a7);
+    if (frames_lost == 1) {
+        void psmac_dump_unit(uint64_t arm, const char *why, uint64_t a, uint64_t b);
+        psmac_dump_unit(ctx[12], "a block's call frame missing after its C helper", elr, x30);
+    }
     if (via_loop && sp_at == psmac_spwatch.loop_sp) {
         if (found) found->mt_M68kAddress = 0xffffffffu;     /* not found again: the address is translated afresh */
         __asm__ volatile("msr ELR_EL1, %0" :: "r"(x30));
@@ -913,6 +917,90 @@ int psmac_unit_at(uint64_t arm, uint32_t *m68k, uint32_t *offset, uint32_t *coun
         }
     }
     return 0;
+}
+
+/* A translated block written into the log whole (docs/08 item 181): where the given ARM addresses fall in it, its 68k
+   range and words, and its ARM code, so that the block can be translated again in the testbed and its code compared.
+   arm is the block's entry (x12) or any address in its code; a and b are two more to place in it (0: none). The
+   callers write it once, as it is long. */
+void psmac_dump_unit(uint64_t arm, const char *why, uint64_t a, uint64_t b)
+{
+    uint64_t want = arm & ~0x0000001000000000ull;
+    struct M68KTranslationUnit *u = NULL;
+    if (in_jit_code(arm)) {                     /* an entry: the unit is in front of its code (psmac_mmu_fault's way) */
+        struct M68KTranslationUnit *t = (void *)(uintptr_t)(want - offsetof(struct M68KTranslationUnit, mt_ARMCode));
+        if (t->mt_ARMEntryPoint == (void *)(uintptr_t)arm) {
+            u = t;
+        }
+    }
+    for (int h = 0; h < EMU68_HASHSIZE && !u; h++) {
+        struct Node *n;
+        ForeachNode(&ICache[h], n) {
+            struct M68KTranslationUnit *t = (struct M68KTranslationUnit *)n;
+            uint64_t c = (uint64_t)(uintptr_t)&t->mt_ARMCode[0];
+            if (want >= c && want < c + 4ull * t->mt_ARMInsnCnt + 4) {
+                u = t;
+                break;
+            }
+        }
+    }
+    if (!u) {
+        uint32_t units = 0;
+        uint64_t best = 0;
+        struct M68KTranslationUnit *near = NULL;
+        for (int h = 0; h < EMU68_HASHSIZE; h++) {
+            struct Node *n;
+            ForeachNode(&ICache[h], n) {
+                struct M68KTranslationUnit *t = (struct M68KTranslationUnit *)n;
+                uint64_t c = (uint64_t)(uintptr_t)&t->mt_ARMCode[0];
+                units++;
+                if (c <= want && c > best) {
+                    best = c;
+                    near = t;
+                }
+            }
+        }
+        kprintf("[PSMAC:UNIT] %s: no block holds ARM %llx (%u blocks; the nearest below: code %llx, %u instructions, "
+                "68k %08x)\n", why, (unsigned long long)arm, units, (unsigned long long)best, near ? near->mt_ARMInsnCnt : 0,
+                near ? near->mt_M68kAddress : 0);
+        return;
+    }
+    uint64_t c = (uint64_t)(uintptr_t)&u->mt_ARMCode[0];
+    uint32_t cnt = u->mt_ARMInsnCnt;
+    kprintf("[PSMAC:UNIT] %s: the block for 68k %08x (%08x-%08x, %u 68k instructions), code %llx, %u ARM instructions "
+            "(prologue %u, epilogue %u, %u conditionals), entry %p, JIT_CONTROL %08x %08x\n", why, u->mt_M68kAddress,
+            u->mt_M68kLow, u->mt_M68kHigh, u->mt_M68kInsnCnt, (unsigned long long)c, cnt, u->mt_PrologueSize,
+            u->mt_EpilogueSize, u->mt_Conditionals, u->mt_ARMEntryPoint, u->mt_JIT_CONTROL, u->mt_JIT_CONTROL2);
+    uint64_t at[3] = { arm, a, b };
+    for (int i = 0; i < 3; i++) {
+        uint64_t x = at[i] & ~0x0000001000000000ull;
+        if (at[i] != 0 && x >= c && x < c + 4ull * cnt + 4) {
+            kprintf("[PSMAC:UNIT]   %llx is ARM +%u\n", (unsigned long long)at[i], (uint32_t)((x - c) / 4));
+        } else if (at[i] != 0) {
+            kprintf("[PSMAC:UNIT]   %llx is outside the block\n", (unsigned long long)at[i]);
+        }
+    }
+    if (!psmac_mmu_full) {                      /* with the option the 68k's pages may not be there to read */
+        uint32_t lo = u->mt_M68kLow & ~31u, hi = u->mt_M68kHigh + 32;
+        if (hi - lo > 2048) {
+            hi = lo + 2048;
+        }
+        for (uint32_t p = lo; p < hi; p += 32) {
+            kprintf("[PSMAC:UNIT]   68k %08x:", p);
+            for (uint32_t k = 0; k < 32; k += 2) {
+                kprintf(" %04x", *(volatile uint16_t *)(uintptr_t)(p + k));
+            }
+            kprintf("\n");
+        }
+    }
+    uint32_t n = cnt + 1 > 2048 ? 2048 : cnt + 1;
+    for (uint32_t i = 0; i < n; i += 8) {
+        kprintf("[PSMAC:UNIT]   ARM +%04u:", i);
+        for (uint32_t k = i; k < i + 8 && k < n; k++) {
+            kprintf(" %08x", LE32(u->mt_ARMCode[k]));
+        }
+        kprintf("\n");
+    }
 }
 
 /* ExecutionLoop.c (JITLoopWithCRC32): a unit whose entry is not the start of its code. Said, counted, and put right. */

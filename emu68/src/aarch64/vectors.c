@@ -2431,6 +2431,14 @@ void SYSHandler(uint32_t vector, uint64_t *ctx)
     if (!handled)
     {
 #ifdef PSMAC
+        if (cpu_id == 0) {
+            /* the block core 0 was in, whole, before it stops (docs/08 item 181): x12 is its entry; x30 and the word at
+               the stack pointer place a return address in it when the stop is in a helper it called */
+            extern void psmac_dump_unit(uint64_t arm, const char *why, uint64_t a, uint64_t b);
+            uint64_t sp_at = (uint64_t)(uintptr_t)ctx + 160;
+            psmac_dump_unit(SYSGetValueFromReg(12, ctx), "core 0 stops", SYSGetValueFromReg(30, ctx),
+                            *(volatile uint64_t *)(uintptr_t)sp_at);
+        }
         psmac_fatal("[JIT:SYS] Exception with vector %04x on CPU%d. ELR=%p, SPSR=%08x, ESR=%p, FAR=%p (68k PC %08x): not handled, "
                     "the core stops here\n", vector, cpu_id, elr, spsr, esr, far, (uint32_t)SYSGetValueFromReg(18, ctx));
 #else

@@ -8522,3 +8522,25 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
    first words, so the tester's log names the case. Tests: `tools/fpu_test.sh` (20273 checks), `tools/jitrom.sh`
    with jitrom.s and jitfpu.s, System 7.1 to the Finder in the solo board, none of which log a mismatch. To be
    confirmed: Quake on the tester's SE, and the `[PSMAC:FPU]` lines to find the translation that left the PC behind.
+
+181. **The Quake test kernel froze: the 68k's registers came back from the JIT loop's frame (6 December 2026).** The
+   tester ran item 180's kernel twice. MacQuake68k 1.0.2 went a little further and core 0 stopped in
+   `M68K_Exception` (`strh w30, [x29, #-8]!`, A7 with another 32-bit value in its upper half). The registers are
+   docs/27 section 13's picture again: x22-x29 held `struct M68KState`'s fields in pairs (D0:D1 ... A6:A7), x5 and
+   x15 the context pointer, x18-x21 bytes of kernel strings left on the loop's stack, so the reload after a C
+   helper's call ran with the stack pointer at the JIT loop's level (0x...7fd70 in this build, the level
+   `mac.frametest` reports too). The frame check said nothing, so it did not run on that path. In the second run
+   (without sound) the item 180 check fired first: the PC at the FPU instruction at 06fc1ce0 was 006861a8, the low
+   half of that same kernel address, in the block 06fc1c7e-06fc207c (8610 ARM instructions, the call at +906). So the
+   registers were already the loop frame's before that FPU call: the damage is earlier in the same block. The
+   tester also reports that 0.19 ran Quake, and sent two reviews of the 0.19 to 0.21 changes: the exact FPU's
+   save, call and restore sequence and the frame mark were checked under an AArch64 emulator and found balanced;
+   neither review found the cause. What changed in the JIT between the two: the frame mark and checks (484cec7),
+   the checksum's range (3c6ba66), and the SE floppy's ROM code translated ahead (`mac.iwmprewarm`).
+   This kernel writes the block whole into the log (`psmac_dump_unit`, `[PSMAC:UNIT]` lines: the 68k range and
+   words, the ARM code, where the given addresses fall in it) when core 0 stops, when a call frame is found missing
+   and at the first PC found out of step, so that the block can be translated again here and read. The block is
+   found from x12 (the running block's entry, as `psmac_mmu_fault` does) and, failing that, by a search of the code
+   cache; in the frametest the search did not find the block for 0x10000 (only 25 blocks were in the lists, not it)
+   and x12 did, which is why both are kept. Tested: `mac.frametest=3` with `tools/jitrom/jitfpu.s` dumps the block
+   for 00010000, its 312 ARM instructions and the call's return at +190.
