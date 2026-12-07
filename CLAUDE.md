@@ -66,6 +66,8 @@ with `ppcsys` beside it. Tests: `make -C tools/emu68host test` (both byte orders
 `docs/native/01-plan.md` is the plan and the record (what a Mac process cannot do that the Pi kernel does: big-endian
 memory, guest memory at address 0, x18, global register variables). Rule: no hosted commit changes the Pi kernel's
 code; hosted-only code sits behind `EMU68_HOSTED`. Work happens on the branch `native`.
+The application (phase 3, the Power Macintosh first): `macos/Aurora68/` (`engine/` the C interface `aurora_engine.h` and
+`libaurora.a` around `ppcsys`, `App/` the Swift window, `build-app.sh`; its README says what was tested where).
 
 ## What this is
 A Raspberry Pi in a Macintosh SE's 68000 socket (a PiStorm) runs Emu68, presents a 68040 (which Mac software sees as a 68030: the ROM's CPUFlag is 3, docs/08 "Note on the CPU model"), boots

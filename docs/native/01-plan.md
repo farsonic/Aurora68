@@ -373,3 +373,16 @@ on the owner's Apple Silicon Mac.
   supervisor tests included, ends with the registers qemu-m68k's 68040 (or the test itself) gives. Step 1b's
   driver runs natively.
 
+- 7 December 2026, phase 3 begun, the Power Macintosh first: its machine (`ppcsys`) has run natively since
+  `run_gossamer`, needs no GCC and no hosted translator for the 68k, and so can be an application on the Mac before
+  phase 2 is finished. `macos/Aurora68/` holds the engine and the application (its README is the record of what
+  each part does). `engine/aurora_engine.h` is the C interface the plan names: create, run on a thread, the frame,
+  keys and mouse, the disc, stop. Audio is not in it yet. `aurora_ppc.cpp` is the host `psmac_ppc.cpp` is on the Pi,
+  and it is paced the same way: machine time at a G3/233's 67 instructions a microsecond, or 85 % of what this computer
+  manages if that is less. The translator is optional, set up as `run_gossamer -jit` sets it up. The application is
+  Swift with AppKit and one SwiftUI form, built by `build-app.sh` with the Command Line Tools alone. Checked on Linux:
+  the engine with gcc and clang; pacing, status and refusals with a stand-in ROM; no data race under ThreadSanitizer
+  across input, pause, restart, a disc change and stop; the translator attaching under qemu-aarch64. Two things were
+  found that way. The flags between the two threads had been plain `volatile` (now atomic). A disc change had only
+  waited 50 ms for the machine to be between slices; it now waits for the machine's thread to say so. Not yet tried:
+  the Swift compile and the picture, both waiting for the owner's Mac and the real ROM.
