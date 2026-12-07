@@ -393,3 +393,9 @@ on the owner's Apple Silicon Mac.
   Power Macintosh start on the Mac without QEMU. Next: a hard disk. A new blank image is attached to the running
   machine (`aurora_set_disk`), and the guest finds it at its next restart, because the machine asks every drive's
   size at reset. Drive Setup is to initialise it.
+- 7 December 2026, the same afternoon: Mac OS 9.2.1 installed and running from a hard disk in the application. The
+  owner made a blank image with New Blank Disk Image and started from the CD. Drive Setup initialised the emulated ATA
+  disk ("AuroraPPC ATA disk") as Mac OS Extended, and Mac OS Install wrote the system to it: the first real use of the
+  disk model's write commands, which until then had served only reads. The Macintosh then started from the disk to the
+  Finder at 1280×960, chosen in the Monitors control panel of the display card. The interpreter alone was running it,
+  translator off, at the speed set to 200 MIPS. Not yet: sound, networking, the translator in the application.

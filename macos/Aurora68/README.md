@@ -93,12 +93,15 @@ Options:
 
 ## What was tested where (7 December 2026)
 
+- **The owner's Mac (Apple Silicon), the first afternoon:**
+  - The application built with the Command Line Tools.
+  - Mac OS 9.2.1 started from its install CD to the Finder.
+  - Drive Setup initialised a blank disk image made with New Blank Disk Image, and Mac OS Install installed to it.
+  - Mac OS 9.2.1 then started from the hard disk at 1280×960, on the interpreter at 200 MIPS.
+
 - **Linux (x86-64, gcc and clang):** the engine and `aurora-cli` build with `-Werror`.
   - With a stand-in ROM, the thread runs and is paced at 67 MIPS, with the rest of each second asleep.
   - The status is right, and a wrong ROM or a missing disc image is refused with the reason.
   - Under ThreadSanitizer, input, pause, restart, a disc changed while running and stop show no data race.
 - **aarch64 under qemu-user:** the translator attaches and runs.
-- **Not tested yet:**
-  - The Swift application has not been compiled; there is no Swift compiler on the development machine.
-  - The picture path has not been tested, because the stand-in ROMs set no display mode.
-  - Both need the owner's Mac and the real ROM; the first run is the test.
+- **Not tested yet:** the PowerPC translator in the application, the 9.2.2 update, long sessions.
