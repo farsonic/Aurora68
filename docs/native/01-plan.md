@@ -386,3 +386,10 @@ on the owner's Apple Silicon Mac.
   found that way. The flags between the two threads had been plain `volatile` (now atomic). A disc change had only
   waited 50 ms for the machine to be between slices; it now waits for the machine's thread to say so. Not yet tried:
   the Swift compile and the picture, both waiting for the owner's Mac and the real ROM.
+- 7 December 2026, the owner's first runs of the application. It built with the Command Line Tools on the first try.
+  The settings window could not be found again once closed, and Stop left an empty window. Now the settings are the
+  application's home window, and the Macintosh's window exists only while it runs. Then Mac OS 9.2.1 started from the
+  owner's install CD to the Finder in the application's window, at 640×480 with the speed set to 200 MIPS: the first
+  Power Macintosh start on the Mac without QEMU. Next: a hard disk. A new blank image is attached to the running
+  machine (`aurora_set_disk`), and the guest finds it at its next restart, because the machine asks every drive's
+  size at reset. Drive Setup is to initialise it.

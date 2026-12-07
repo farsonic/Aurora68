@@ -48,9 +48,11 @@ code memory (MAP_JIT) without an entitlement.
 1. The application opens on its settings. Choose the ROM, the Beige G3's 4 MB ROM with checksum 79D68D63. It is yours, and it
    is not part of Aurora68.
 2. For a first start, choose a Mac OS install CD image (.iso, .cdr or .toast: 2048-byte sectors; a raw
-   2352-byte image is refused by name). Then make an empty hard disk with Machine ▸ New Blank Disk
-   Image… (a sparse file, so it only takes the room the guest writes). Initialise it in the CD's Drive
-   Setup, then install. `docs/ppc/media.md` and `docs/ppc/07-macos9.md` say which CDs have been tried,
+   2352-byte image is refused by name). Start it to the Finder, then make a hard disk with Machine ▸ New
+   Blank Disk Image… (1 to 8 GB: a Beige G3 starts only from a volume within the first 8 GB; a sparse file,
+   so it takes only the room the guest writes). The disk is attached to the running Macintosh and found when
+   it restarts (the application offers to restart it). Start again from the CD, initialise the disk with
+   Drive Setup (in the CD's Utilities folder), then run Mac OS Install onto it. `docs/ppc/media.md` and `docs/ppc/07-macos9.md` say which CDs have been tried,
    and `tools/ppc/mkdisk.py` makes a startup disk from an unpacked System Folder.
 3. Start (the button in the settings window, or ⌘R). The settings window goes away and the Macintosh's
    window appears. It exists only while the Macintosh runs. Stop (⌘.), its close button, or Shut Down in

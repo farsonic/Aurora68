@@ -67,6 +67,10 @@ void aurora_mouse(AuroraMachine* machine, int delta_x, int delta_y, int button_d
 // The disc in the CD-ROM drive: a new image, or NULL to take it out. 0 when it was accepted.
 int aurora_insert_cd(AuroraMachine* machine, const char* path, char* error, size_t error_size);
 
+// A hard disk image for disk 0 (the first channel's) or 1 (the second's), or NULL for none, while the machine runs.
+// The Macintosh finds it at its next restart (aurora_reset), as a real one finds a drive fitted with the power off.
+int aurora_set_disk(AuroraMachine* machine, int which, const char* path, char* error, size_t error_size);
+
 typedef struct AuroraStatus {
     uint64_t instructions;      // executed since the start
     uint32_t mips;              // millions of instructions a second, over the last second

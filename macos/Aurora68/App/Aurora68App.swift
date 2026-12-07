@@ -640,7 +640,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.nameFieldStringValue = "Macintosh HD.img"
         panel.message = "A blank hard disk image (Drive Setup on the Mac OS CD initialises it)"
         let sizes = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 200, height: 26), pullsDown: false)
-        for gib in [1, 2, 4, 8, 16, 32] {
+        for gib in [1, 2, 4, 8] {            // a Beige G3 starts only from a volume within the first 8 GB
             sizes.addItem(withTitle: "\(gib) GB")
             sizes.lastItem?.tag = gib
         }
@@ -654,11 +654,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
            let handle = try? FileHandle(forWritingTo: url) {
             handle.truncateFile(atOffset: bytes)          // sparse: takes room only as the guest writes
             handle.closeFile()
-            if settings.hd.isEmpty {
-                settings.hd = url.path
-            }
+            attachDisk(url.path)
         } else {
             alert("The disk image cannot be made", url.path)
+        }
+    }
+
+    // A new disk goes in the first free place; with the Macintosh running, it is fitted now and found at a restart
+    func attachDisk(_ path: String) {
+        var which: Int32 = 0
+        if settings.hd.isEmpty || settings.hd == path {
+            settings.hd = path
+        } else if settings.hd2.isEmpty || settings.hd2 == path {
+            settings.hd2 = path
+            which = 1
+        } else {
+            alert("Both hard disk places are in use",
+                  "The new disk image was made, but not attached. Choose it as a hard disk in Settings to use it.")
+            return
+        }
+        guard let machine = machine else {
+            return
+        }
+        var error = [CChar](repeating: 0, count: 512)
+        if aurora_set_disk(machine, which, path, &error, error.count) != 0 {
+            alert("The disk cannot be attached", String(cString: error))
+            return
+        }
+        let ask = NSAlert()
+        ask.messageText = "Restart the Macintosh now?"
+        ask.informativeText = "The new disk is found when the Macintosh starts. It starts again from the CD; open " +
+            "Drive Setup (in the CD's Utilities folder) to initialise the disk, then run Mac OS Install."
+        ask.addButton(withTitle: "Restart")
+        ask.addButton(withTitle: "Later")
+        if ask.runModal() == .alertFirstButtonReturn {
+            aurora_reset(machine)
         }
     }
 

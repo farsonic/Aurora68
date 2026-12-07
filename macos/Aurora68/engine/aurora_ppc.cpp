@@ -113,6 +113,7 @@ struct AuroraMachine {
     char storage_path[1024];
     uint32_t wanted_speed;
     bool wanted_jit;
+    bool hd_read_only;
     JitHost jit_host;
     bool jit;
     AuroraLogFn log;
@@ -531,6 +532,7 @@ AuroraMachine* aurora_ppc_create(const AuroraPpcConfig* config, char* error, siz
     pthread_mutex_init(&m->lock, nullptr);
     m->wanted_speed = config->speed;
     m->wanted_jit = config->jit != 0;
+    m->hd_read_only = config->hd_read_only != 0;
     copyText(m->storage_path, sizeof(m->storage_path), config->storage_path != nullptr ? config->storage_path : "");
 
     // The ROM: 4 MB, and the Beige G3's (its checksum is its first word)
@@ -746,22 +748,41 @@ void aurora_mouse(AuroraMachine* m, int delta_x, int delta_y, int button_down)
     }
 }
 
-int aurora_insert_cd(AuroraMachine* m, const char* path, char* error, size_t error_size)
+// A drive's image is changed while the machine's thread is parked between two slices
+static void replaceDisk(AuroraMachine* m, int index, const Disk* replacement)
 {
-    // The image is opened first; the drive is changed while the machine's thread is parked between two slices
-    Disk replacement = {};
-    if (!openDisk(&replacement, path, true, true, error, error_size)) {
-        return -1;
-    }
     const bool was_paused = flag(&m->paused);
     setFlag(&m->paused, true);
     while (m->running && !flag(&m->parked)) {
         usleep(1000);
     }
-    closeDisk(&m->disks[DISK_CD]);
-    m->disks[DISK_CD] = replacement;
-    gossamerDiskChanged(&m->machine, DISK_CD);
+    closeDisk(&m->disks[index]);
+    m->disks[index] = *replacement;
+    gossamerDiskChanged(&m->machine, index);    // a CD-ROM drive sees the new disc; a hard disk, at the next reset
     setFlag(&m->paused, was_paused);
+}
+
+int aurora_insert_cd(AuroraMachine* m, const char* path, char* error, size_t error_size)
+{
+    Disk replacement = {};
+    if (!openDisk(&replacement, path, true, true, error, error_size)) {
+        return -1;
+    }
+    replaceDisk(m, DISK_CD, &replacement);
+    return 0;
+}
+
+int aurora_set_disk(AuroraMachine* m, int which, const char* path, char* error, size_t error_size)
+{
+    if (which != 0 && which != 1) {
+        copyText(error, error_size, "there are two hard disks, 0 and 1");
+        return -1;
+    }
+    Disk replacement = {};
+    if (!openDisk(&replacement, path, false, m->hd_read_only, error, error_size)) {
+        return -1;
+    }
+    replaceDisk(m, which == 0 ? DISK_HD : DISK_HD2, &replacement);
     return 0;
 }
 
