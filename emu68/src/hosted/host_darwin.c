@@ -110,7 +110,12 @@ long host_read_file(const char *path, void *dst, long max)
     long total = 0;
     while (total < max) {
         long n;
-        CALL_KEEPING_CONTEXT(n = read(fd, (char *)dst + total, (unsigned long)(max - total)));
+        /* macOS refuses a read of more than INT_MAX bytes (EINVAL) where Linux shortens it: 1 GiB at a time */
+        unsigned long want = (unsigned long)(max - total);
+        if (want > 0x40000000ul) {
+            want = 0x40000000ul;
+        }
+        CALL_KEEPING_CONTEXT(n = read(fd, (char *)dst + total, want));
         if (n <= 0) {
             break;
         }
