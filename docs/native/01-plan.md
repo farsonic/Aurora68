@@ -368,4 +368,8 @@ on the owner's Apple Silicon Mac.
   Mac's rule (`mprotect` between writable and executable around every block, a report on SIGSEGV/SIGBUS); every run
   test passes with it. The translation hashes of blocks that take an exception changed (the kit is regenerated). Pi
   kernel unchanged.
+- 7 December 2026, the owner's fourth run: `make mac-test` on the Mac (Apple Silicon, Homebrew GCC) printed ALL OK. The
+  native build translates every block of every test program exactly as the Linux builds do, and every run test, the
+  supervisor tests included, ends with the registers qemu-m68k's 68040 (or the test itself) gives. Step 1b's
+  driver runs natively.
 
