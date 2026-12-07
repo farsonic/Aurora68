@@ -353,4 +353,19 @@ on the owner's Apple Silicon Mac.
   blocks. The Pi's routines are `#ifndef EMU68_HOSTED`, so nothing is left to rename. `tests/sv_cache.s` runs every
   form (line, page, all; data, instruction, both) and code changed in memory and then flushed; it found the first
   `dc ivac` at once. Pi kernel unchanged.
+- 7 December 2026, the owner's second and third runs on the Mac. Everything built and linked; every test then stopped
+  with "could not read" its program. macOS's `read()` refuses a length above INT_MAX (EINVAL) where Linux shortens it,
+  and the loader asked for the rest of the 4 GB guest in one call; `host_darwin.c` reads 1 GiB at a time. With that,
+  18 of 19 agreed with the Linux builds (every translation hash, the FPU in both precisions, memory, the cache
+  instructions), and `sv_exc` died with a bus error. The cause: for a format 0 exception the translator pushes the
+  return address alone, `str x30, [sp, #-8]!`, before calling `M68K_Exception`, so the C function runs with SP 8 bytes
+  off (format 4 pushes 24). Apple's cores fault on a misaligned SP base (SIGBUS); the Pi's EL1 has the check off and
+  qemu-aarch64 does not make it, which is why no test had shown it. Hosted, both push 16 and 32 bytes, and the hosted
+  `M68K_Exception` takes its two stack arguments as 64-bit values (Apple's ABI packs 32-bit stack arguments 4 bytes
+  apart, which would have read `fault` from the upper half of `ea`'s slot). The hosted function now checks SP itself
+  and stops with "not 16-byte aligned" (exit 72), so the Linux runs catch the next one: it caught the old code at once.
+  Also tried, and ruled out: writes to the code memory while a block runs. `host.wx=1` makes the Linux build keep the
+  Mac's rule (`mprotect` between writable and executable around every block, a report on SIGSEGV/SIGBUS); every run
+  test passes with it. The translation hashes of blocks that take an exception changed (the kit is regenerated). Pi
+  kernel unchanged.
 
