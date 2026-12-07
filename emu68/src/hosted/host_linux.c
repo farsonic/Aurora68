@@ -30,9 +30,11 @@ static long host_syscall6(long n, long a, long b, long c, long d, long e, long f
 #define SYS_exit_group      94
 #define SYS_rt_sigaction    134
 #define SYS_mmap            222
+#define SYS_mprotect        226
 
 #define HOST_AT_FDCWD       -100
 #define HOST_PROT_RW        3
+#define HOST_PROT_RX        5
 #define HOST_PROT_RWX       7
 #define HOST_MAP_PRIVATE_ANON           0x22    /* MAP_PRIVATE | MAP_ANONYMOUS */
 #define HOST_MAP_PRIVATE_ANON_NORESERVE 0x4022  /* and MAP_NORESERVE */
@@ -56,6 +58,9 @@ void host_write(int fd, const char *buf, long len)
     }
 }
 
+static long jit_base;
+static long jit_size;
+
 void *host_map(uintptr_t size, int kind)
 {
     int prot = kind == HOST_MEM_JIT ? HOST_PROT_RWX : HOST_PROT_RW;
@@ -63,6 +68,10 @@ void *host_map(uintptr_t size, int kind)
     long r = host_syscall6(SYS_mmap, 0, (long)size, prot, flags, -1, 0);
     if (r < 0 && r > -4096) {
         return 0;
+    }
+    if (kind == HOST_MEM_JIT) {
+        jit_base = r;
+        jit_size = (long)size;
     }
     return (void *)r;
 }
@@ -85,10 +94,14 @@ long host_read_file(const char *path, void *dst, long max)
     return total;
 }
 
-/* Linux maps the JIT memory writable and executable at once */
+/* Linux maps the JIT memory writable and executable at once. With host.wx=1 it keeps the Mac's rule instead, one
+   or the other, so that a write to code memory while a block runs faults here as it does on the Mac (SIGBUS there) */
+int host_wx;
 void host_jit_executable(int on)
 {
-    (void)on;
+    if (host_wx && jit_size != 0) {
+        host_syscall6(SYS_mprotect, jit_base, jit_size, on ? HOST_PROT_RX : HOST_PROT_RW, 0, 0, 0);
+    }
 }
 
 /* the linker's symbols for the start of the image and the end of its data */
@@ -127,11 +140,48 @@ static void host_sigtrap(int sig, void *info, void *uc)
     trap_fn((uint64_t *)((char *)uc + UC_REGS), sr);
 }
 
+/* A fault (host.wx=1): where, and which address, then the program stops */
+static void host_sigsegv(int sig, void *info, void *uc)
+{
+    (void)info;
+    const uint64_t *regs = (const uint64_t *)((char *)uc + UC_REGS);
+    const uint64_t fault = *(const uint64_t *)((char *)uc + 176);
+    uintptr_t lo, hi;
+    host_image_range(&lo, &hi);
+    const uint64_t pc = regs[32];
+    char line[160];
+    int n = 0;
+    const char *head = "[HOST] fault (signal ";
+    while (*head) {
+        line[n++] = *head++;
+    }
+    line[n++] = '0' + sig / 10;
+    line[n++] = '0' + sig % 10;
+    const char *mid[3] = { ") at pc ", " (image +", ") address " };
+    uint64_t val[3] = { pc, pc >= lo && pc < hi ? pc - lo : 0xffffffffffffffffull, fault };
+    for (int k = 0; k < 3; k++) {
+        for (const char *c = mid[k]; *c; c++) {
+            line[n++] = *c;
+        }
+        for (int d = 60; d >= 0; d -= 4) {
+            line[n++] = "0123456789abcdef"[(val[k] >> d) & 15];
+        }
+    }
+    line[n++] = '\n';
+    host_write(2, line, n);
+    host_exit(71);
+}
+
 void host_trap_install(host_trap_fn fn)
 {
     trap_fn = fn;
     struct host_sigaction sa = { host_sigtrap, HOST_SA_SIGINFO | HOST_SA_RESTORER, host_sigreturn, 0 };
     host_syscall6(SYS_rt_sigaction, HOST_SIGTRAP, (long)&sa, 0, sizeof(sa.mask), 0, 0);
+    if (host_wx) {
+        struct host_sigaction segv = { host_sigsegv, HOST_SA_SIGINFO | HOST_SA_RESTORER, host_sigreturn, 0 };
+        host_syscall6(SYS_rt_sigaction, 11, (long)&segv, 0, sizeof(segv.mask), 0, 0);
+        host_syscall6(SYS_rt_sigaction, 7, (long)&segv, 0, sizeof(segv.mask), 0, 0);
+    }
 }
 
 /* ---- the entry point: the stack holds argc, then the argv pointers ---- */

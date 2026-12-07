@@ -341,6 +341,9 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
         }
     }
 
+    if ((o = psmac_option("host.wx")) && o[0] == '1') {
+        host_wx = 1;
+    }
     host_trap_install(host_trap);
     static uint64_t vregs[16];
     uint16_t sr = SR_S | SR_IPL;

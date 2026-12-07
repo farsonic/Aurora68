@@ -24,6 +24,7 @@ long host_read_file(const char *path, void *dst, long max);   // bytes read, or 
 /* The JIT memory is either writable or executable for the running thread (the Mac's rule; Linux maps it both ways
    and does nothing here). The driver keeps it writable and makes it executable only while a block runs. */
 void host_jit_executable(int on);
+extern int host_wx;      // host.wx=1: Linux keeps the Mac's rule too (host_linux.c); the Mac always does
 
 /* the program's own code and data, for code_normalise (addresses of the program's functions in translated code) */
 void host_image_range(uintptr_t *lo, uintptr_t *hi);

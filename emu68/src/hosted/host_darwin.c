@@ -125,6 +125,8 @@ long host_read_file(const char *path, void *dst, long max)
     return total;
 }
 
+int host_wx = 1;
+
 /* MAP_JIT memory is writable or executable for each thread, never both (Apple's rule for Apple Silicon) */
 void host_jit_executable(int on)
 {

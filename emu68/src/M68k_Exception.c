@@ -27,7 +27,12 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
 
     if (format == 0)
     {
+#ifdef EMU68_HOSTED
+        /* A process's SP must stay 16-byte aligned (the Mac's cores fault on a misaligned SP base, SIGBUS) */
+        EMIT(ctx, str64_offset_preindex(31, 30, -16));
+#else
         EMIT(ctx, str64_offset_preindex(31, 30, -8));
+#endif
     }
     if (format == 2 || format == 3)
     {
@@ -42,6 +47,13 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
         fault = va_arg(args, uint32_t);
         ea = va_arg(args, uint32_t);
 
+#ifdef EMU68_HOSTED
+        /* 32 bytes instead of 24, as above: EA at [sp], fault at [sp + 8], the return address at [sp + 16] */
+        EMIT(ctx, str64_offset_preindex(31, 30, -16));
+        EMIT_LoadImmediate(ctx, 0, fault);
+        EMIT_LoadImmediate(ctx, 2, ea);
+        EMIT(ctx, stp64_preindex(31, 2, 0, -16));
+#else
         EMIT_LoadImmediate(ctx, 0, fault);
         EMIT(ctx,
             // Push Fault
@@ -53,6 +65,7 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
             // Push EA
             str64_offset_preindex(31, 2, -8)
         );
+#endif
     }
 
     extern void M68K_Exception();
@@ -83,14 +96,25 @@ void EMIT_Exception(struct TranslatorContext *ctx, uint16_t exception, uint8_t f
     }
     else if (format == 4)
     {
+#ifdef EMU68_HOSTED
+        EMIT(ctx,
+            ldr64_offset(31, 30, 16),
+            add64_immed(31, 31, 32)
+        );
+#else
         EMIT(ctx,
             ldr64_offset(31, 30, 16),
             add64_immed(31, 31, 24)
         );
+#endif
     }
     else
     {
+#ifdef EMU68_HOSTED
+        EMIT(ctx, ldr64_offset_postindex(31, 30, 16));
+#else
         EMIT(ctx, ldr64_offset_postindex(31, 30, 8));
+#endif
     }
 
     va_end(args);

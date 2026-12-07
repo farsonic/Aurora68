@@ -31,6 +31,7 @@ static inline struct M68KState *getCTX()
 
 #ifdef EMU68_HOSTED
 #include "hosted.h"
+void host_exit(int code) __attribute__((noreturn));
 
 /* A process (docs/native/01-plan.md): the PC is in w11 (fixed in this file, as x18 is on the Pi), the 68k's memory is
    at emu68_guest_base and big-endian. The registers are moved in and out with explicit instructions; the frame and
@@ -51,10 +52,19 @@ static inline void guest_wr32(uint32_t a, uint32_t v)
     *(volatile uint32_t *)GUEST_PTR(a) = v;
 }
 
-uint32_t M68K_Exception(uint32_t M68k_SR, uint32_t type_and_format, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t ea, uint32_t fault)
+/* ea and fault are the stack arguments, in 8-byte slots as the translator stores them: 64-bit here, because Apple's ABI
+   packs 32-bit stack arguments at 4 bytes apart (fault would be read from the upper half of ea's slot) */
+uint32_t M68K_Exception(uint32_t M68k_SR, uint32_t type_and_format, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint64_t ea, uint64_t fault)
 {
     uint32_t pc;
     uint32_t a7;
+    uintptr_t sp;
+    __asm__ volatile("mov %0, sp" : "=r"(sp));
+    if (sp & 15) {
+        /* qemu-aarch64 does not check what the Mac's cores do: the translated code left SP misaligned */
+        kprintf("[HOST] M68K_Exception entered with SP %p, not 16-byte aligned\n", (void *)sp);
+        host_exit(72);
+    }
     __asm__ volatile("mov %w0, w11" : "=r"(pc));
     __asm__ volatile("mov %w0, w29" : "=r"(a7));
 
@@ -71,12 +81,12 @@ uint32_t M68K_Exception(uint32_t M68k_SR, uint32_t type_and_format, uint32_t, ui
 
     if (unlikely((type_and_format & 0xf000) == 0x2000 || (type_and_format & 0xf000) == 0x3000)) {
         a7 -= 4;
-        guest_wr32(a7, ea);
+        guest_wr32(a7, (uint32_t)ea);
     }
     else if (unlikely((type_and_format & 0xf000) == 0x4000)) {
         a7 -= 8;
-        guest_wr32(a7, fault);
-        guest_wr32(a7 + 4, ea);
+        guest_wr32(a7, (uint32_t)fault);
+        guest_wr32(a7 + 4, (uint32_t)ea);
     }
 
     uint32_t tmp = M68k_SR;
