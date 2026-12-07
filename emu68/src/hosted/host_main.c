@@ -85,6 +85,7 @@ struct M68KState *__m68k_state;
 
 /* hosted.h: where the 68k's address 0 is in this process (host_main). */
 uintptr_t emu68_guest_base;
+uint32_t host_icache_flush;
 extern uint32_t EPOCH;
 
 #define HOST_HEAP_SIZE  (16u << 20)
@@ -377,6 +378,15 @@ static int host_run(struct M68KState *ctx, uint32_t entry)
         host_jit_executable(1);     /* the Mac: the code memory is executable or writable, one at a time */
         host_run_block(ctx, unit->mt_ARMEntryPoint, vregs, emu68_guest_base);
         host_jit_executable(0);
+        if (host_icache_flush) {
+            /* CINV/CPUSH of the instruction cache ended the block: what the Pi's invalidate_instruction_cache does,
+               less the copy of the block's rest it runs from there (M68k_LINEF.c) */
+            host_icache_flush = 0;
+            cache_invalidate_all(ICACHE);
+            LRU_InvalidateAll();
+            EPOCH++;
+            VREG(19, 1) |= 0xffffffffull << 32;     /* the last PC (v19.s[3]) forgotten */
+        }
         blocks++;
     }
     sr = swapVC((uint32_t)(VREG(19, 1) >> 16) & 0xffff);

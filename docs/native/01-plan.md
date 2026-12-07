@@ -341,4 +341,16 @@ on the owner's Apple Silicon Mac.
     (only libSystem's symbols are missing at the link, as expected); the Pi kernel unchanged (`pigate.py`). Not
     checked here (no macOS SDK in the container): Homebrew GCC's acceptance of the options, the link, `MAP_JIT`
     and the trap handler at run time. That is the owner's first run.
+- 7 December 2026, the owner's first build on the Mac. Homebrew's GCC took every option and compiled every file; the
+  link stopped at `clear_entire_dcache`, `invalidate_entire_dcache` and `trampoline_icache_invalidate`, routines
+  `M68k_LINEF.c` defines as ELF-style assembly labels (Mach-O wants a leading underscore). Behind the link was a
+  crash nothing had run into: what the translator emits for the 68040's CINV and CPUSH (which Mac OS uses for every
+  cache flush) is EL1 work, `dc ivac` and set/way maintenance, given the 68k address itself, and the instruction cache
+  form runs the rest of the block from a copy in `.bss`. None of that works in a process. Hosted now: the data cache
+  forms emit nothing (a process's memory is coherent and has no DMA masters; the same for Emu68's DMA-range
+  instruction), and the instruction cache forms set `host_icache_flush`, end the block as before, and the run loop
+  does what the Pi's `invalidate_instruction_cache` does (the 68k cache model, the entry cache and the epoch) between
+  blocks. The Pi's routines are `#ifndef EMU68_HOSTED`, so nothing is left to rename. `tests/sv_cache.s` runs every
+  form (line, page, all; data, instruction, both) and code changed in memory and then flushed; it found the first
+  `dc ivac` at once. Pi kernel unchanged.
 

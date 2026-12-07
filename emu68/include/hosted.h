@@ -47,6 +47,10 @@ static inline uint128_t guest_swap128(uint128_t v)
 #define GUEST_RD128(a)  (*(uint128_t *)GUEST_PTR(a))
 #endif
 
+/* Set by translated CINV/CPUSH of the instruction cache; the run loop then flushes the translations, as the Pi's
+   invalidate_instruction_cache does (M68k_LINEF.c) */
+extern uint32_t host_icache_flush;
+
 /* A C function's address into a register, for a call from translated code. The kernel lives in the top of the
    address space, so the Pi builds one from 32 bits and fills the rest with an orr (0xffffff80xxxxxxxx); a
    process's code can be anywhere, so the hosted build loads all 64 bits. Needs A64.h and EMIT. */

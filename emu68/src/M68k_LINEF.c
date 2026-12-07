@@ -1737,6 +1737,9 @@ void FPU_StoreData(struct TranslatorContext *ctx, uint8_t reg, uint16_t opcode,
     }
 }
 
+#ifndef EMU68_HOSTED
+// The Pi's whole-cache routines and the instruction cache flush below use EL1 instructions and run code copied to
+// .bss; a process does neither (hosted, the run loop flushes: host_icache_flush, docs/native/01-plan.md)
 void clear_entire_dcache(void);
 /* Clean and invalidate entire data cache, code after ARMv8 architecture reference manual */
 void  __attribute__((used)) __clear_entire_dcache(void)
@@ -1864,7 +1867,10 @@ void __clear_cache(void *begin, void *end);
 
 #define MAX_EPILOGUE_LENGTH 256
 uint32_t icache_epilogue[MAX_EPILOGUE_LENGTH];
+#endif
 uint32_t EPOCH;
+
+#ifndef EMU68_HOSTED
 
 void *invalidate_instruction_cache(uintptr_t target_addr, uint16_t *pc, uint32_t *arm_pc)
 {
@@ -2042,6 +2048,21 @@ void __attribute__((used)) __trampoline_icache_invalidate(void)
 {
     __asm__ volatile(".globl trampoline_icache_invalidate\ntrampoline_icache_invalidate: bl invalidate_instruction_cache\n\tbr x0");
 }
+#else
+// Translated CINV/CPUSH of the instruction cache sets the flag; the block ends there, and the run loop flushes
+static void EMIT_HostICacheFlush(struct TranslatorContext *ctx)
+{
+    uint8_t addr = RA_AllocARMRegister(ctx);
+    uint8_t one = RA_AllocARMRegister(ctx);
+    EMIT_HostAddress(ctx, addr, &host_icache_flush);
+    EMIT(ctx,
+        mov_immed_u16(one, 1, 0),
+        str_offset(addr, one, 0)
+    );
+    RA_FreeARMRegister(ctx, one);
+    RA_FreeARMRegister(ctx, addr);
+}
+#endif
 
 uint32_t EMIT_FPU(struct TranslatorContext *ctx)
 {
@@ -5427,6 +5448,7 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
             EMIT(ctx, uxth(len, reg_len));
         }
 
+#ifndef EMU68_HOSTED
         /* zero-length range maintains no line at all (cbz skips everything below) */
         EMIT(ctx, cbz(len, no_sync ? 7 : 8));
         EMIT(ctx,
@@ -5444,6 +5466,13 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
             b_cc(A64_CC_CC, -3));                           /* loop while base < end */
         if (!no_sync)
             EMIT(ctx, dsb_sy());                            /* visible to DMA master */
+#else
+        // a process's memory is coherent and has no DMA masters: nothing to maintain
+        (void)no_sync;
+        (void)reg_An;
+        (void)base;
+        (void)end;
+#endif
 
         if (len != reg_len)
             RA_FreeARMRegister(ctx, len);
@@ -5463,6 +5492,7 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
 
         EMIT_FlushPC(ctx);
 
+#ifndef EMU68_HOSTED
         /* Invalidating data cache? */
         if (opcode & 0x40) {
             /* Get the scope */
@@ -5515,7 +5545,17 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                     break;
             }
         }
+#else
+        (void)tmp;
+        (void)tmp2;
+        (void)reg_An;
+#endif
         /* Invalidating instruction cache? */
+#ifdef EMU68_HOSTED
+        if (opcode & 0x80) {
+            EMIT_HostICacheFlush(ctx);
+        }
+#else
         if (opcode & 0x80) {
             int8_t off = 0;
             EMIT_GetOffsetPC(ctx, &off);
@@ -5556,6 +5596,7 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                 ldp64_postindex(31, 0, 1, 176)
             );
         }
+#endif
 
         ctx->tc_M68kCodePtr++;
         insn_consumed = 1;
@@ -5577,6 +5618,7 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
 
         EMIT_FlushPC(ctx);
 
+#ifndef EMU68_HOSTED
         /* Flush data cache? */
         if (opcode & 0x40) {
             /* Get the scope */
@@ -5629,7 +5671,17 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                     break;
             }
         }
+#else
+        (void)tmp;
+        (void)tmp2;
+        (void)reg_An;
+#endif
         /* Invalidating instruction cache? */
+#ifdef EMU68_HOSTED
+        if (opcode & 0x80) {
+            EMIT_HostICacheFlush(ctx);
+        }
+#else
         if (opcode & 0x80) {
             int8_t off = 0;
             EMIT_GetOffsetPC(ctx, &off);
@@ -5671,6 +5723,7 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
                 ldp64_postindex(31, 0, 1, 176)
             );
         }
+#endif
 
         ctx->tc_M68kCodePtr++;
         insn_consumed = 1;
