@@ -45,17 +45,19 @@ code memory (MAP_JIT) without an entitlement.
 
 ## Using it
 
-1. Settings (⌘,): choose the ROM, the Beige G3's 4 MB ROM with checksum 79D68D63. It is yours, and it
+1. The application opens on its settings. Choose the ROM, the Beige G3's 4 MB ROM with checksum 79D68D63. It is yours, and it
    is not part of Aurora68.
 2. For a first start, choose a Mac OS install CD image (.iso, .cdr or .toast: 2048-byte sectors; a raw
    2352-byte image is refused by name). Then make an empty hard disk with Machine ▸ New Blank Disk
    Image… (a sparse file, so it only takes the room the guest writes). Initialise it in the CD's Drive
    Setup, then install. `docs/ppc/media.md` and `docs/ppc/07-macos9.md` say which CDs have been tried,
    and `tools/ppc/mkdisk.py` makes a startup disk from an unpacked System Folder.
-3. Machine ▸ Start (⌘R). The other commands:
-   - Restart (⌥⌘R) and Pause (⌥⌘P);
-   - Stop (⌘.), which saves NVRAM;
-   - Insert Disc… (⌘O) and Eject Disc (⌘E).
+3. Start (the button in the settings window, or ⌘R). The settings window goes away and the Macintosh's
+   window appears. It exists only while the Macintosh runs. Stop (⌘.), its close button, or Shut Down in
+   Mac OS ends the run: the window closes, NVRAM is saved, and the settings come back. The other commands
+   are Restart (⌥⌘R), Pause (⌥⌘P), Insert Disc… (⌘O) and Eject Disc (⌘E). Settings are also in Aurora68 ▸
+   Settings… (⌘,) and Machine ▸ Settings…. The application stays open with no windows; its Dock icon brings
+   the right window back.
 
 ### Without a window
 

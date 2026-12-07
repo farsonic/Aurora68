@@ -31,6 +31,7 @@ final class Settings: ObservableObject {
     @Published var hdReadOnly: Bool = Settings.d.object(forKey: "hdReadOnly") as? Bool ?? false { didSet { Settings.d.set(hdReadOnly, forKey: "hdReadOnly") } }
     @Published var largeModes: Bool = Settings.d.object(forKey: "largeModes") as? Bool ?? false { didSet { Settings.d.set(largeModes, forKey: "largeModes") } }
     @Published var smooth: Bool = Settings.d.object(forKey: "smooth") as? Bool ?? false { didSet { Settings.d.set(smooth, forKey: "smooth") } }
+    @Published var running = false         // not kept: whether the Macintosh runs now
 
     // NVRAM and parameter RAM live here between runs (two files: nvram, nvram.pram)
     static var supportFolder: URL {
@@ -69,6 +70,8 @@ struct FileRow: View {
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
+    let start: () -> Void
+    let stop: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Power Macintosh G3").font(.headline)
@@ -113,6 +116,18 @@ struct SettingsView: View {
             }
             Text("Changes take effect at the next Start.")
                 .font(.caption).foregroundColor(.secondary).padding(.leading, 118)
+            HStack {
+                Spacer()
+                if settings.running {
+                    Text("The Macintosh is running.").foregroundColor(.secondary)
+                    Button("Stop") { stop() }
+                } else {
+                    Button("Start") { start() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(settings.rom.isEmpty)
+                }
+            }
+            .padding(.top, 6)
         }
         .padding(20)
         .frame(minWidth: 640)
@@ -449,6 +464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var logWindow: NSWindow?
     var logView: NSTextView?
     var paused = false
+    var quitting = false
     var pauseItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -463,25 +479,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.contentView = screen
         window.acceptsMouseMovedEvents = true
         window.delegate = self
+        window.isReleasedWhenClosed = false
         window.center()
         _ = window.setFrameAutosaveName("Aurora68Screen")
-        window.makeKeyAndOrderFront(nil)
-        _ = window.makeFirstResponder(screen)
         updateTitle()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
         NSApp.activate(ignoringOtherApps: true)
-        if settings.rom.isEmpty {
-            showSettings()
-        }
+        showSettings()
     }
 
+    // The application stays when its windows are closed; the Dock icon brings the right one back
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        false
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            if machine != nil {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                showSettings()
+            }
+        }
+        return true
+    }
+
+    // The screen window's close button stops the Macintosh
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender === window {
+            stop()
+            return false        // stop() has taken it away already
+        }
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        quitting = true
         stop()
     }
 
@@ -497,7 +532,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if machine != nil {
             return
         }
-        settingsWindow?.close()
         var config = AuroraPpcConfig()
         let storage = Settings.supportFolder.appendingPathComponent("nvram").path
         let strings = [settings.rom, settings.cd, settings.hd, settings.hd2, storage].map { path -> UnsafeMutablePointer<CChar>? in
@@ -529,10 +563,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         machine = made
+        settings.running = true
         screen.machine = made
         screen.smooth = settings.smooth
         paused = false
         pauseItem?.title = "Pause"
+        settingsWindow?.orderOut(nil)
+        window.makeKeyAndOrderFront(nil)
         _ = window.makeFirstResponder(screen)
         updateTitle()
     }
@@ -545,8 +582,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         screen.machine = nil
         machine = nil
         aurora_destroy(running)        // waits for its thread; NVRAM and PRAM are saved
+        settings.running = false
         screen.clear()
         updateTitle()
+        window.orderOut(nil)
+        if !quitting {
+            showSettings()
+        }
     }
 
     @objc func restart() {
@@ -626,6 +668,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         screen.refresh()
         statusTick += 1
         if statusTick % 30 == 0 {
+            // Shut Down in the guest closes the window as Stop does; a fatal error stays on screen with its reason
+            if let machine = machine {
+                var status = AuroraStatus()
+                aurora_status(machine, &status)
+                let why = withUnsafeBytes(of: status.why) { raw in
+                    String(cString: raw.bindMemory(to: CChar.self).baseAddress!)
+                }
+                if status.stopped != 0 && why == "switched off" {
+                    stop()
+                    return
+                }
+            }
             updateTitle()
             if let view = logView, logWindow?.isVisible == true {
                 view.string = Log.shared.text()
@@ -705,15 +759,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func showSettings() {
         if settingsWindow == nil {
-            let host = NSHostingController(rootView: SettingsView(settings: settings))
-            let w = NSWindow(contentViewController: host)
-            w.title = "Aurora68 Settings"
-            w.styleMask = [.titled, .closable]
+            let view = SettingsView(settings: settings, start: { [weak self] in _ = self?.start() },
+                                    stop: { [weak self] in _ = self?.stop() })
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "Aurora68"
+            w.styleMask = [.titled, .closable, .miniaturizable]
             w.isReleasedWhenClosed = false
+            w.center()
             settingsWindow = w
         }
         screen.freeMouse()
-        settingsWindow?.center()
+        NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
@@ -786,6 +842,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         _ = add(machineMenu, "Restart", #selector(restart), "r", [.command, .option])
         pauseItem = add(machineMenu, "Pause", #selector(togglePause), "p", [.command, .option])
         _ = add(machineMenu, "Stop", #selector(stop), ".")
+        _ = add(machineMenu, "Settings…", #selector(showSettings), "")
         machineMenu.addItem(.separator())
         _ = add(machineMenu, "Insert Disc…", #selector(insertDisc), "o")
         _ = add(machineMenu, "Eject Disc", #selector(ejectDisc), "e")
