@@ -135,6 +135,7 @@ struct AuroraMachine {
     uint32_t frame_width;
     uint32_t frame_height;
     uint32_t frame_sequence;
+    uint32_t pointer_seen;            // the display cards' pointer changes the last picture includes
     uint32_t* drawing;                          // the one being made, by the machine's thread only
     bool mouse_button;
 
@@ -362,9 +363,17 @@ bool openDisk(Disk* d, const char* path, bool cdrom, bool read_only, char* error
 void takeFrame(AuroraMachine* m)
 {
     Gossamer* g = &m->machine;
-    if (!gossamerDisplayChanged(g)) {
+    // A new picture when the frame buffer changed or the card's pointer moved (gossamerCardRow draws it,
+    // docs/ppc/09-display-card.md section 4)
+    const bool changed = gossamerDisplayChanged(g);
+    uint32_t pointer = 0;
+    for (int i = 0; i < CARD_COUNT; i++) {
+        pointer += g->cards[i].cursor_moves;
+    }
+    if (!changed && pointer == m->pointer_seen) {
         return;
     }
+    m->pointer_seen = pointer;
     DisplayMode mode;
     if (!gossamerDisplayMode(g, &mode) || mode.width > MAX_WIDTH || mode.height > MAX_HEIGHT) {
         return;

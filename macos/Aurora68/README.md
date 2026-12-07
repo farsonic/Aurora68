@@ -104,4 +104,6 @@ Options:
   - The status is right, and a wrong ROM or a missing disc image is refused with the reason.
   - Under ThreadSanitizer, input, pause, restart, a disc changed while running and stop show no data race.
 - **aarch64 under qemu-user:** the translator attaches and runs.
-- **Not tested yet:** the PowerPC translator in the application, the 9.2.2 update, long sessions.
+- **Not tested yet:** the PowerPC translator in the application, the 9.2.2 update, long sessions, and the display
+  card's own pointer (`docs/ppc/09-display-card.md` section 4): Mac OS should now hand the pointer to the card
+  instead of drawing it into the picture. If it does not, it draws it itself, as before.
