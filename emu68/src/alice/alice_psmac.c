@@ -66,6 +66,8 @@ static volatile struct alice_input_ring *inr;
 static volatile struct alice_input_fb *infb;     /* .PiInput's feedback, right after the ring (alice_psmac.h) */
 _Static_assert(sizeof(struct alice_input_ring) == ALICE_IN_FB_OFF, "the feedback block follows the ring (mac/piinput.s IN_FB)");
 _Static_assert(ALICE_IN_FB_OFF + sizeof(struct alice_input_fb) <= 4096, "the input page is 4 KB");
+_Static_assert(ALICE_IN_KBD_OFF + sizeof(struct alice_keyboard_set) <= ALICE_IN_ACC_OFF, "the accelerator block follows");
+_Static_assert(ALICE_IN_ACC_OFF + sizeof(struct alice_accel_set) <= 4096, "the input page is 4 KB (mac/accelcp)");
 /* mac.altcmd=1: a PC keyboard's Alt is Command and its Windows key Option, by position (the key
    beside the space bar is Command on a Mac keyboard). Without it Apple's own mapping holds:
    Windows is Command, Alt is Option (mac/piinput.s hid_modifiers). Applied to the HID modifier
@@ -2342,6 +2344,7 @@ void __attribute__((noreturn)) psmac_alice_core(void)
         in_repeat_poll();
         ptr_poll();
         kbd_poll();
+        psmac_accel_poll(inr ? (volatile struct alice_accel_set *)((volatile uint8_t *)inr + ALICE_IN_ACC_OFF) : 0);
         in_testbed_poll();
         LOOP_AT("echo timings");
         { extern void psmac_netprobe_poll(void); psmac_netprobe_poll(); }  /* echo timings (psmac_netprobe.c) */

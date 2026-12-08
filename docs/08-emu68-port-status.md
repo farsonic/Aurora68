@@ -8591,6 +8591,34 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      68882 found at start-up: HWCfgFlags $FC00), as without a card (31 s); `mercury mac.fpu=exact mac.mmu=full`
      reaches the desktop. `mac.accel=warp9` says it is not a card the kernel knows and runs at full speed.
      `tools/diag_test.sh` passes (8462 checks).
+   - **The Aurora68 Accelerator control panel** (`mac/accelcp/accelcp.c`, a cdev like Aurora68 Mouse; the owner's
+     "Yes proceed" to step 3). It lists the kernel's cards (None first), the clock (a step of 1 MHz, underlined when it
+     is not the card's own), a calibration (5 % steps, `mac.accel.scale`'s), the rate asked and measured and the time
+     the 68k waits, and the FPU and MMU cmdline.txt set at the start. It talks through a block in the input page at
+     3072 (`struct alice_accel_set`, `alice_psmac.h`; the kernel publishes the card list, so a new card needs no new
+     panel). Core 3 (`psmac_accel_poll`, from alice_psmac.c's loop) posts a change and sets `psmac_accel_next` to 0;
+     core 0 takes it in `psmac_accel_wait` between two blocks. Switching a card on or off drops every translated
+     block (`psmac_jit_purge_all`, M68k_Translator.c), since the inner loop and a dbf's timer reads are decided at
+     translation; TimeDBRA ($0D00) is written again in the Mac's low memory (the card's rate, or the measured one
+     with no card). The choice goes to `aurora68-accel.txt` on the card (`card=WORD khz=N scale=N`, khz 0 for the
+     card's own) and wins over cmdline.txt from the next start's first second, once the card is read; Revert goes
+     back to cmdline.txt's card. Arrow keys move through the list.
+   - **A crash found on the way.** The first live change gave "bad F-Line instruction" in the Finder at once:
+     `psmac_accel_wait` was called from the JIT loop with the 68k's registers still in x13-x29, but psmac_accel.c
+     (like every file but ExecutionLoop.c and the interpreter's) is built to the plain C ABI, and the change's calls
+     (kprintf, the TimeDBRA measurement) used caller-saved registers that hold 68k registers there. The loop now
+     keeps the context in `ctx` across the call (`M68K_SaveContext`/`M68K_LoadContext`, a few dozen loads and stores
+     every 50 us of the card's time); the step 1 version only got away with it because its path was small.
+   - **The panels' oval traps.** `mac/mousecp/traps.txt` had `PaintOval` and `EraseOval` the wrong way round ($A8B8 is
+     `_PaintOval`, $A8B9 `_EraseOval`; `mac/pistatus/traps.txt` had them right): the Accelerator panel's chosen bullet
+     stayed empty, and Aurora68 Mouse's and Keyboard's "moving" lights were drawn inverted, dark at rest. Fixed for
+     all three.
+   - **Tested** in QEMU (solo board, System 7.1, the panel opened from Startup Items, `mac.inputclick=` clicks, a
+     64 MB FAT32 card image): `aurora68-accel.txt` read at start over `mac.accel=mercury`; Mercury to VANDAL, to
+     TransWarp, the clock 25 to 26 MHz, None (23,414 blocks dropped; TimeDBRA back to the measured 0x20F), VANDAL or
+     Mercury again (3,612 dropped), Revert; each change in the log, saved and read back, no crash; the measured rate
+     3.98-4.00 MIPS against 4.00 asked for Mercury.
    - **To be confirmed on the SE:** Speedometer 3.23's CPU score with `se` against a stock SE (about 1.0) and with
      `se30` against an SE/30, then `mac.accel.scale` or the factors adjusted; sound and the floppy at a card's speed;
-     how the limiter's `yield` loop sits with the Pi's power and heat (core 0 spins while it waits).
+     how the limiter's `yield` loop sits with the Pi's power and heat (core 0 spins while it waits); the panel on the
+     SE's 512x342 screen.

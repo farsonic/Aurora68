@@ -742,6 +742,29 @@ def g_mouse(n):
     return draw
 
 
+def g_accel(n):
+    """a speed dial, its needle part way round: the Aurora68 Accelerator control panel (8 December 2026)"""
+    def draw(c, box):
+        import math
+        r = 8.6 if n == 32 else 5.4
+        w = int(2 * r) + 1
+        x, y = centre(box, w, int(r) + 3)
+        cx, cy = x + r, y + r
+        for yy in range(y, int(cy) + 1):            # the dial: a half disc, rimmed
+            for xx in range(x, x + w):
+                d = math.hypot(xx - cx, yy - cy) / r
+                if d <= 1.0:
+                    c.set(xx, yy, INK_K if d > (0.8 if n == 32 else 0.7) else INK_W)
+        c.hline(x, x + w - 1, int(cy), INK_K)
+        if n == 32:
+            for k, col in ((0, CYAN), (1, BLUE), (2, VIOLET)):   # the scale's marks, slow to fast
+                a = math.pi * (0.85 - 0.35 * k)
+                c.set(int(round(cx + 0.62 * r * math.cos(a))), int(round(cy - 0.62 * r * math.sin(a))), (1, col))
+        a = math.pi * 0.3                           # the needle, well up the scale
+        c.line(int(cx), int(cy), int(round(cx + 0.7 * r * math.cos(a))), int(round(cy - 0.7 * r * math.sin(a))), INK_K)
+    return draw
+
+
 def g_keyboard(n):
     """a keyboard's keys, one lit: the Aurora68 Keyboard control panel (1 December 2026)"""
     def draw(c, box):
@@ -1008,6 +1031,7 @@ PROGRAMS = {
     'agent':     ('Aurora68 Agent', 'ext', g_agent, []),
     'mouse':     ('Aurora68 Mouse', 'ext', g_mouse, []),
     'keyboard':  ('Aurora68 Keyboard', 'ext', g_keyboard, []),
+    'accel':     ('Aurora68 Accelerator', 'ext', g_accel, []),
     'common':    ('Aurora68 extension', 'ext', g_common, []),
 }
 DOCS = {'doc-MPG3': 'MPG3', 'doc-AIFF': 'AIFF', 'doc-WAVE': 'WAVE', 'doc-FLAC': 'FLAC', 'doc-OggS': 'OggS', 'doc-M4A ': 'M4A ', 'doc-pref': 'pref', 'doc-MPEG': 'MPEG', 'doc-MPG ': 'MPG '}

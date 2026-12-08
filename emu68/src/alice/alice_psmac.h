@@ -109,6 +109,33 @@ struct alice_keyboard_set {
     uint32_t last_mods;                         /* the HID modifier bits held with the last key */
     uint32_t media_seq, media_code;             /* kernel: bumped at each transport key (type 4), its code: Aurora68 Play acts */
 };
+/* the Aurora68 Accelerator control panel (mac/accelcp, 8 December 2026; psmac/psmac_accel.c): the kernel lists its
+   cards and says which runs, the panel asks for another; the kernel applies it between two 68k blocks and keeps it in
+   aurora68-accel.txt. Card numbers count from 1 in list[]; 0 is no card (full speed). */
+#define ALICE_IN_ACC_OFF        3072u
+#define ALICE_IN_ACC_MAGIC      0x41364143u     /* 'A6AC' */
+#define ALICE_ACC_CARDS         14
+struct alice_accel_card {
+    char word[12];                              /* mac.accel=WORD, NUL-terminated */
+    char label[32];                             /* for the panel's list, NUL-terminated */
+    uint32_t khz;                               /* its own clock */
+    uint32_t kind;                              /* 0 the compact Mac's 68000, 3 a 68030; | 0x100 a 68882 came with it */
+};
+struct alice_accel_set {
+    uint32_t magic, version;                    /* kernel: ALICE_IN_ACC_MAGIC, 1 */
+    uint32_t cards;                             /* kernel: entries in list[] */
+    uint32_t cur_card, cur_khz, cur_scale;      /* kernel: what runs (card 0: full speed) */
+    uint32_t cur_fpu, cur_mmu;                  /* kernel: 1 a 68882, the emulated MMU (cmdline.txt) */
+    uint32_t rate;                              /* kernel: the card's 68k instructions a second, in thousands */
+    uint32_t measured;                          /* kernel: those run in the last second, thousands */
+    uint32_t waited;                            /* kernel: per mille of the last second spent waiting */
+    uint32_t req_seq, req_card, req_khz, req_scale;     /* panel: req_khz 0 for the card's own clock */
+    uint32_t ack_seq, saved;                    /* kernel: saved 1 on the card, 2 the card cannot */
+    uint32_t boot_card, boot_khz, boot_scale;   /* kernel: cmdline.txt's choice (the panel's Revert); boot_khz 0 own */
+    struct alice_accel_card list[ALICE_ACC_CARDS];
+};
+void psmac_accel_poll(volatile struct alice_accel_set *b);     /* psmac_accel.c: from core 3, every pass */
+
 /* where an event came from (24 November 2026): each source's mouse buttons and keyboard state are kept apart and OR'd,
    and a source that goes away (a Bluetooth link down, a USB enumeration) lets go of what it held */
 enum { ALICE_SRC_USB, ALICE_SRC_TEST, ALICE_SRC_BT0, ALICE_SRC_BT3 = ALICE_SRC_BT0 + 3, ALICE_SRC_REMOTE, ALICE_NSRC };

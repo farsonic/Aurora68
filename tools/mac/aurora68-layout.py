@@ -80,9 +80,10 @@ EXTENSIONS = [
     ('Aurora68-VideoDecoder.bin', 'Aurora68 Video Decoder'),
     ('Aurora68-Mouse.bin', 'Aurora68 Mouse'),
     ('Aurora68-Keyboard.bin', 'Aurora68 Keyboard'),
+    ('Aurora68-Accelerator.bin', 'Aurora68 Accelerator'),
 ]
 # control panels among them (1 December 2026): install puts these into the System Folder's Control Panels folder
-CONTROL_PANELS = {'Aurora68 Mouse', 'Aurora68 Keyboard'}
+CONTROL_PANELS = {'Aurora68 Mouse', 'Aurora68 Keyboard', 'Aurora68 Accelerator'}
 # "Aurora68 Wi-Fi & Bluetooth" is Aurora68 Menu Extras before its clock (23 November 2026): two copies would both
 # draw in the menu bar (the new one also moves an older copy aside by itself at start, mac/wifimenu/clock.c)
 OLD_EXTENSIONS = ['PiDisk', 'PiMach', 'PiScrn', 'Sound PiStorm', 'Wi-Fi & Bluetooth', 'Aurora68 Wi-Fi & Bluetooth']
@@ -115,6 +116,10 @@ Aurora68 Keyboard - the control panel for the Pi's USB and Bluetooth keyboards: 
     while held, the last key's name and code, the Pi's sound volume), a key map (a key becomes another key or a
     combination, a Mac key such as Power or Help, or a volume key; Option and Command swapped for a Mac
     layout) and the Mac's special keys on a PC keyboard. Needs kernel 0.21 or later.
+Aurora68 Accelerator - the control panel that keeps the 68k to the speed of a period accelerator card
+    (Mercury, TransWarp, Gemini, VANDAL and others, or the SE's own 68000) or lets it run at the Pi's full
+    speed, its clock and a calibration, the rate measured; a change applies at once and is kept on the SD
+    card (mac.accel= in cmdline.txt sets the card at the start). Needs kernel 0.23 or later.
 Aurora68 Agent - files and programs for the Pi's remote control: aurora68.py ls, pull, push, open,
     apps and quit from another computer (docs/13, "Files and applications"). It does nothing
     until the remote control asks; without remote=on in cmdline.txt it only waits.

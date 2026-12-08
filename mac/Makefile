@@ -33,7 +33,7 @@ CORE_SRC = $(wildcard $(CORE)/*.c)
 CORE_H   = $(wildcard $(CORE)/include/*.h)
 SANITIZE ?= -fsanitize=address,undefined
 
-all: $(B)/psmac-se.declrom $(B)/Aurora68-Machine.bin $(B)/Aurora68-Disk.bin $(B)/Aurora68-Network.bin $(B)/Aurora68-WiFi.bin $(B)/Aurora68-Bluetooth.bin $(B)/Aurora68-Status.bin $(B)/Aurora68-Ping.bin $(B)/Aurora68-Screens.bin $(B)/Aurora68-Colour.bin $(B)/Aurora68-Log.bin $(B)/Aurora68-Depth.bin $(B)/Aurora68-MenuExtras.bin $(B)/Aurora68-Mouse.bin $(B)/Aurora68-Keyboard.bin $(B)/Aurora68-ScreenSetup.bin $(B)/Aurora68-Display.bin $(B)/Aurora68-Sound.bin $(B)/Aurora68-Slots.bin $(B)/Aurora68-Play.bin $(B)/Aurora68-Agent.bin $(B)/Aurora68-VideoDecoder.bin $(B)/Aurora68-Video.bin $(B)/Aurora68-PC.bin $(B)/Aurora68-AppleII.bin $(B)/psmac.declrom $(B)/psmac_wifi.declrom $(B)/psmac_wifi_video.declrom declrom-sizes declrom-wifi-sizes declrom-se-sizes
+all: $(B)/psmac-se.declrom $(B)/Aurora68-Machine.bin $(B)/Aurora68-Disk.bin $(B)/Aurora68-Network.bin $(B)/Aurora68-WiFi.bin $(B)/Aurora68-Bluetooth.bin $(B)/Aurora68-Status.bin $(B)/Aurora68-Ping.bin $(B)/Aurora68-Screens.bin $(B)/Aurora68-Colour.bin $(B)/Aurora68-Log.bin $(B)/Aurora68-Depth.bin $(B)/Aurora68-MenuExtras.bin $(B)/Aurora68-Mouse.bin $(B)/Aurora68-Keyboard.bin $(B)/Aurora68-Accelerator.bin $(B)/Aurora68-ScreenSetup.bin $(B)/Aurora68-Display.bin $(B)/Aurora68-Sound.bin $(B)/Aurora68-Slots.bin $(B)/Aurora68-Play.bin $(B)/Aurora68-Agent.bin $(B)/Aurora68-VideoDecoder.bin $(B)/Aurora68-Video.bin $(B)/Aurora68-PC.bin $(B)/Aurora68-AppleII.bin $(B)/psmac.declrom $(B)/psmac_wifi.declrom $(B)/psmac_wifi_video.declrom declrom-sizes declrom-wifi-sizes declrom-se-sizes
 
 $(B)/%.o: %.s
 	@mkdir -p $(B)
@@ -478,6 +478,26 @@ $(B)/kbdcp.elf: $(KC_OBJ) mousecp/cdev.ld
 	$(LD) -T mousecp/cdev.ld --emit-relocs --gc-sections --no-warn-rwx-segments -z noexecstack -o $@ $(KC_OBJ) $(LIBGCC)
 $(B)/Aurora68-Keyboard.bin: $(B)/kbdcp.elf ../tools/mac/elf2cdev.py ../tools/mac/macelf.py ../tools/mac/rsrc.py $(ICONS)
 	$(PY) ../tools/mac/elf2cdev.py $< --name "Aurora68 Keyboard" --creator A68K --icons keyboard --panel keyboard --version 1.0 -o $@
+
+# ---- the Aurora68 Accelerator control panel: a 'cdev' in C (mac/accelcp), the period accelerator card the 68k keeps
+# to (docs/08 item 185, 8 December 2026); the mouse panel's entry and Toolbox list ----
+$(B)/ac/toolbox_glue.s $(B)/ac/toolbox_gen.h: $(B)/mousecp_traps.txt ../tools/mac/mktraps.py
+	@mkdir -p $(B)/ac
+	$(PY) ../tools/mac/mktraps.py $< -s $(B)/ac/toolbox_glue.s -H $(B)/ac/toolbox_gen.h
+$(B)/ac/entry.o: mousecp/entry.s
+	@mkdir -p $(B)/ac
+	$(AS) -o $@ $<
+$(B)/ac/toolbox_glue.o: $(B)/ac/toolbox_glue.s
+	$(AS) -o $@ $<
+$(B)/ac/accelcp.o: accelcp/accelcp.c c/toolbox.h $(B)/ac/toolbox_gen.h
+	$(CC) $(subst -I$(B),-I$(B)/ac,$(CFLAGS)) -c -o $@ $<
+$(B)/ac/libc.o: c/libc.c c/toolbox.h $(B)/ac/toolbox_gen.h
+	$(CC) $(subst -I$(B),-I$(B)/ac,$(CFLAGS)) -c -o $@ $<
+AC_OBJ = $(B)/ac/entry.o $(B)/ac/accelcp.o $(B)/ac/toolbox_glue.o $(B)/ac/libc.o
+$(B)/accelcp.elf: $(AC_OBJ) mousecp/cdev.ld
+	$(LD) -T mousecp/cdev.ld --emit-relocs --gc-sections --no-warn-rwx-segments -z noexecstack -o $@ $(AC_OBJ) $(LIBGCC)
+$(B)/Aurora68-Accelerator.bin: $(B)/accelcp.elf ../tools/mac/elf2cdev.py ../tools/mac/macelf.py ../tools/mac/rsrc.py $(ICONS)
+	$(PY) ../tools/mac/elf2cdev.py $< --name "Aurora68 Accelerator" --creator A68C --icons accel --panel accel --version 1.0 -o $@
 
 # ---- the Aurora68 Agent: an INIT in C (mac/piagent), files and programs for the remote control (docs/13) ----
 # entry.s carries its own glue for the File Manager, Process Manager and Apple Event calls; c/traps.txt only

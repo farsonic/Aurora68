@@ -1075,6 +1075,29 @@ void psmac_jit_purge_space(uint64_t ttbr)
     __m68k_state->JIT_CACHE_FREE = tlsf_get_free_size(jit_tlsf);
     if (n) kprintf("[PSMAC:MMU]   %u translated blocks of the space dropped\n", n);
 }
+
+/* Every translated block goes, from the JIT loop between two blocks (core 0): a choice made at translation time has
+   changed (psmac_accel.c: a card switched on or off from the Aurora68 Accelerator panel changes inner_loop and the
+   dbf's timer reads). Returns how many went. */
+uint32_t psmac_jit_purge_all(void)
+{
+    uint32_t n = 0;
+    for (int h = 0; h < EMU68_HASHSIZE; h++) {
+        struct Node *node, *next;
+        ForeachNodeSafe(&ICache[h], node, next) {
+            struct M68KTranslationUnit *u = (struct M68KTranslationUnit *)node;
+            REMOVE(&u->mt_LRUNode);
+            REMOVE(&u->mt_HashNode);
+            tlsf_free(jit_tlsf, u);
+            __m68k_state->JIT_UNIT_COUNT--;
+            n++;
+        }
+    }
+    __m68k_state->JIT_CACHE_FREE = tlsf_get_free_size(jit_tlsf);
+    LRU_InvalidateAll();
+    __asm__ volatile("mov "CTX_LAST_PC_ASM", %w0"::"r"(0xffffffff));
+    return n;
+}
 #endif
 
 /*

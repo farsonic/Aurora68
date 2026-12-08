@@ -784,10 +784,15 @@ void JITLoop()
         ARMCode();
         PSMAC_SP_CHECK();
 #ifdef PSMAC
-        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0) */
+        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0).
+           psmac_accel.c and what it calls (kprintf, the card change) are built to the plain C ABI, which may use
+           the registers that hold the 68k's: they are kept in ctx across the call, as for the translator. */
         if (unlikely(vgetq_lane_u64(reserved_reg_q20, 0) >= psmac_accel_next))
         {
-            psmac_accel_wait(&ctx->INT64, vgetq_lane_u64(reserved_reg_q20, 0));
+            uint64_t count = vgetq_lane_u64(reserved_reg_q20, 0);
+            M68K_SaveContext(ctx);
+            psmac_accel_wait(&ctx->INT64, count);
+            M68K_LoadContext(ctx);
         }
 #endif
 
@@ -887,10 +892,15 @@ void JITLoopWithCRC32()
         ARMCode();
         PSMAC_SP_CHECK();
 #ifdef PSMAC
-        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0) */
+        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0).
+           psmac_accel.c and what it calls (kprintf, the card change) are built to the plain C ABI, which may use
+           the registers that hold the 68k's: they are kept in ctx across the call, as for the translator. */
         if (unlikely(vgetq_lane_u64(reserved_reg_q20, 0) >= psmac_accel_next))
         {
-            psmac_accel_wait(&ctx->INT64, vgetq_lane_u64(reserved_reg_q20, 0));
+            uint64_t count = vgetq_lane_u64(reserved_reg_q20, 0);
+            M68K_SaveContext(ctx);
+            psmac_accel_wait(&ctx->INT64, count);
+            M68K_LoadContext(ctx);
         }
 #endif
 

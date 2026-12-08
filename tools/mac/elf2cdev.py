@@ -40,7 +40,17 @@ KEYBOARD_ITEMS = [
     (USER, 68, 4, 252, 296, ''),                        # 2 I_BODY: the page
 ]
 KEYBOARD_PANEL = (-1, 0, 258, 300)
-PANELS = {'mouse': (MOUSE_ITEMS, PANEL), 'keyboard': (KEYBOARD_ITEMS, KEYBOARD_PANEL)}
+# the Aurora68 Accelerator panel (mac/accelcp/accelcp.c, 8 December 2026)
+ACCEL_ITEMS = [
+    (USER, 46, 6, 182, 196, ''),                        # 1 I_LIST: None and the kernel's cards, a line each
+    (USER, 60, 204, 76, 294, ''),                       # 2 I_CLOCK: [<] 16 MHz [>]
+    (USER, 94, 204, 110, 294, ''),                      # 3 I_SCALE: [<] 100% [>]
+    (BUTTON, 200, 216, 220, 292, 'Revert'),             # 4 I_REVERT: cmdline.txt's card
+    (USER | DISABLED, 116, 204, 160, 296, ''),          # 5 I_INFO: the rate asked and measured, the time waited
+]
+ACCEL_PANEL = (-1, 0, 232, 300)
+PANELS = {'mouse': (MOUSE_ITEMS, PANEL), 'keyboard': (KEYBOARD_ITEMS, KEYBOARD_PANEL),
+          'accel': (ACCEL_ITEMS, ACCEL_PANEL)}
 
 
 def ditl(items):
@@ -58,7 +68,7 @@ ap.add_argument('elf'); ap.add_argument('--name', required=True); ap.add_argumen
 ap.add_argument('-o', required=True)
 ap.add_argument('--icons', help="the panel's key in mkicons.py")
 ap.add_argument('--version', default='1.0')
-ap.add_argument('--panel', default='mouse', choices=sorted(PANELS), help="whose items and size: mouse (the default) or keyboard")
+ap.add_argument('--panel', default='mouse', choices=sorted(PANELS), help="whose items and size: mouse (the default), keyboard or accel")
 a = ap.parse_args()
 img, nrel = build_image(a.elf)
 rf = ResourceFork()

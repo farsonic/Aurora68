@@ -891,6 +891,11 @@ static uint32_t dbf_turns_per_ms(void)
     if (per_ms > 0x7fff) per_ms = 0x7fff;
     return (uint32_t)per_ms;
 }
+/* TimeDBRA for the card running now (psmac_accel.c writes it again when the Aurora68 Accelerator panel changes card) */
+uint32_t psmac_mbox_time_dbra(void)
+{
+    return dbf_turns_per_ms();
+}
 void psmac_mbox_set_calib(uint32_t bus_latency_us)
 {
     if (!win) return;
