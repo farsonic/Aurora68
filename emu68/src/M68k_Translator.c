@@ -644,6 +644,14 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
     }
 
     if (orig_m68kcodeptr != ctx.tc_M68kCodePtr) inner_loop = FALSE;
+#ifdef PSMAC
+    /* mac.accel= (psmac/psmac_accel.c): a loop back to the block's start would run here until an interrupt is
+       pending, never seen by the JIT loop that keeps the 68k to the card's speed; each pass goes back to it instead */
+    if (unlikely(psmac_accel_on != 0))
+    {
+        inner_loop = FALSE;
+    }
+#endif
 
     uint32_t *out_code = ctx.tc_CodePtr;
     uint32_t *tmpptr = ctx.tc_CodePtr;

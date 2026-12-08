@@ -783,6 +783,13 @@ void JITLoop()
         /* Call the code */
         ARMCode();
         PSMAC_SP_CHECK();
+#ifdef PSMAC
+        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0) */
+        if (unlikely(vgetq_lane_u64(reserved_reg_q20, 0) >= psmac_accel_next))
+        {
+            psmac_accel_wait(&ctx->INT64, vgetq_lane_u64(reserved_reg_q20, 0));
+        }
+#endif
 
         /* Check if any interrupts are pending, modify PC and stack if necessary */
         if (unlikely(ctx->INT64 != 0))
@@ -879,6 +886,13 @@ void JITLoopWithCRC32()
         /* Call the code */
         ARMCode();
         PSMAC_SP_CHECK();
+#ifdef PSMAC
+        /* mac.accel= (psmac_accel.c): the 68k at a period accelerator card's speed (off: psmac_accel_next is ~0) */
+        if (unlikely(vgetq_lane_u64(reserved_reg_q20, 0) >= psmac_accel_next))
+        {
+            psmac_accel_wait(&ctx->INT64, vgetq_lane_u64(reserved_reg_q20, 0));
+        }
+#endif
 
         /* Check if any interrupts are pending, modify PC and stack if necessary */
         if (unlikely(ctx->INT64 != 0))

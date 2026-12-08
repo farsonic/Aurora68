@@ -48,6 +48,20 @@ const struct pdg_opt pdg_opts[] = {
       "The compact Mac's own memory in MB, where its screen and sound buffers are (at its top). Default: what the board has, else 4." },
     { "mac.fpu", PDG_G_MACHINE, 0, A, "exact|on|double|none", 0,
       "The Mac's FPU: exact, a 68882 in extended precision (the default; on is the same); double, faster, in double precision; none, no FPU, as a real compact Mac." },
+    { "mac.accel", PDG_G_MACHINE, 0, A,
+      "off|se|mercury|performer|marathon|bolle|transwarp|gemini|powercache|quik30|vandal|se30", 0,
+      "The 68k slowed to a period accelerator card's speed (docs/02, the accelerators of the compact Macs): "
+      "se, the SE's own 68000; mercury, performer or marathon, a 16 MHz 68030; bolle or transwarp, 25 MHz; "
+      "gemini or powercache, 33 MHz; quik30, 40 MHz; vandal, 50 MHz; se30, an SE/30 with its 68882. The cards had "
+      "no FPU unless one was added: mac.fpu=exact adds a 68882. off (the default): full speed." },
+    { "mac.accel.mhz", PDG_G_MACHINE, 0, A, "#|#.#", 0,
+      "With mac.accel: the card's clock in MHz, for a card sold in several speeds (TransWarp 16 to 40, "
+      "Quik30 40 or 50)." },
+    { "mac.accel.scale", PDG_G_MACHINE, 0, A, "#", "100",
+      "With mac.accel: its speed in percent of the kernel's estimate, to match a real card's Speedometer score." },
+    { "mac.mmu", PDG_G_MACHINE, 0, A, "full", 0,
+      "full: the 68030's MMU emulated, for System 7's virtual memory and A/UX (experimental, slower; "
+      "docs/23-mmu.md)." },
     { "mac.sane", PDG_G_MACHINE, 0, A, "rom|se", 0, "Which SANE (floating point): the IIci ROM's own (rom), or the SE ROM's software SANE (se)." },
     { "mac.serom", PDG_G_MACHINE, 0, PDG_PLUSFAM | PDG_SOLO | PDG_IICI, "*", "MacSE.rom",
       "An SE ROM image in the card's root to take exact SANE from (the SE board reads its own ROM)." },

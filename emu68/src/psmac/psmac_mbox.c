@@ -876,6 +876,9 @@ int psmac_mbox_poll(void)
 static uint32_t dbf_turns_per_ms(void)
 {
     extern uint32_t psmac_dbf_slow;
+    extern uint32_t psmac_accel_per_ms(void);
+    uint32_t card = psmac_accel_per_ms();                /* mac.accel=: the card's own rate (psmac_accel.c) */
+    if (card) return card < 64 ? 64 : card > 0x7fff ? 0x7fff : card;
     if (!psmac_dbf_slow) return 0x7fff;                  /* mac.dbfslow=0: the loops are free, "large" it is */
     volatile uint32_t *clo = (volatile uint32_t *)(uintptr_t)(PSMAC_PERIPH_HI + 0x3004);
     uint32_t sink = 0;
@@ -899,7 +902,10 @@ void psmac_mbox_set_calib(uint32_t bus_latency_us)
     const uint16_t addr[4] = { 0xd00, 0xd02, 0xb24, 0xcea };
     const uint16_t val[4]  = { (uint16_t)dbra, (uint16_t)per_ms, (uint16_t)per_ms, (uint16_t)per_ms };
     for (int i = 0; i < 4; i++) { wr16(t + 4 * i, addr[i]); wr16(t + 4 * i + 2, val[i]); }
-    kprintf("[PSMAC:MBOX] calibration table: TimeDBRA %u (dbf turns per ms, measured), bus loops %u per ms (%u us per access)\n", dbra, per_ms, bus_latency_us);
+    extern uint32_t psmac_accel_per_ms(void);
+    const char *source = psmac_accel_per_ms() ? "the accelerator card's (mac.accel)" : "measured";
+    kprintf("[PSMAC:MBOX] calibration table: TimeDBRA %u (dbf turns per ms, %s), bus loops %u per ms "
+            "(%u us per access)\n", dbra, source, per_ms, bus_latency_us);
 }
 
 void psmac_mbox_heartbeat(void)

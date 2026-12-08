@@ -267,7 +267,16 @@ const char *psmac_option_nth(const char *key, int nth)
     }
     return NULL;
 }
-const char *psmac_option(const char *key) { return psmac_option_nth(key, 0); }
+/* a key cmdline.txt does not give may still have a value: the accelerator card's (mac.accel=, psmac_accel.c) */
+const char *psmac_option(const char *key)
+{
+    const char *value = psmac_option_nth(key, 0);
+    if (!value) {
+        extern const char *psmac_accel_default(const char *key);
+        value = psmac_accel_default(key);
+    }
+    return value;
+}
 
 // mac.usertrace= (psmac.h, docs/23 section 21): the ring (with a header: 'UTRC', entries written, ring size) to PATH,
 // or the Mac's memory to PATH.ram
@@ -473,8 +482,9 @@ static void psmac_read_options(void)
        there, and Gestalt's 'fpu ' (ROM $40816600, which tests that bit before its FSAVE) answers 0.
        A 68000 Mac (the SE, later the Plus) has none, and programs with an FPU build would otherwise
        run their 68881 code at Emu68's 64-bit precision (issue #27). */
-    if ((tok = find_token(args, "mac.fpu="))) {
-        tok += 8;
+    /* mac.accel= (psmac_accel.c): its card's FPU is mac.fpu's default */
+    {   extern void psmac_accel_init(void); psmac_accel_init(); }
+    if ((tok = psmac_option("mac.fpu"))) {
         if (strncmp(tok, "none", 4) == 0 || strncmp(tok, "off", 3) == 0) globals.fpu_disable = true;
         else if (strncmp(tok, "on", 2) == 0 || strncmp(tok, "double", 6) == 0 || strncmp(tok, "exact", 5) == 0)
             globals.fpu_disable = false;    /* which FPU (exact, the default, or double): psmac_fpu_init, issue #27 */
@@ -970,6 +980,17 @@ void psmac_service_core(void)
                     kprintf("[PSMAC]   JIT: %u M instructions in 5 s (%u MIPS), %u blocks translated, %u in the cache, %u of %u KB free\n",
                             (uint32_t)((insn - insn_last) / 1000000u), (uint32_t)((insn - insn_last) / 5000000u), miss - miss_last,
                             m->JIT_UNIT_COUNT, m->JIT_CACHE_FREE >> 10, m->JIT_CACHE_TOTAL >> 10);
+                    {   /* mac.accel= (psmac_accel.c): the time the 68k waited to keep to the card's speed */
+                        extern volatile uint32_t psmac_accel_on; extern volatile uint64_t psmac_accel_waited;
+                        static uint64_t waited_last; uint64_t waited = psmac_accel_waited;
+                        if (psmac_accel_on)
+                        {
+                            uint32_t ms = (uint32_t)((waited - waited_last) * 1000u / cnt_frq());
+                            kprintf("[PSMAC]   accelerator (mac.accel): the 68k waited %u ms of the last 5 s to "
+                                    "keep to the card's speed\n", ms);
+                        }
+                        waited_last = waited;
+                    }
                     {   /* the 68k's time in STOP (the translated code's WFE, M68k_LINE4.c), counted when it wakes, and the
                            interrupt word it waits on: a level asserted with no instruction run is a 68k nobody woke
                            (27 November 2026, docs/23 section 20) */

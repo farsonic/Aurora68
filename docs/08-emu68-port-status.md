@@ -8548,3 +8548,49 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      (Quake's timedemo with each setting and on 0.19).
    - Tested: `tools/jitrom.sh` (with and without `mac.jitcheck=1`), `jitfar.s` with the guard off and on, and
      `mac.framecheck=on mac.frametest=100`: the block entered after its call was caught and recovered (1 of 1).
+
+185. **Period accelerator cards: the 68k at a card's speed (`mac.accel=`, 8 December 2026).** The owner asked whether
+   period-correct options to slow the 68k down were worth having, "and let people pretend they are using some
+   specific vintage accelerator card variant", then: "list the 030 cards of the period as options, enabling MMU,
+   FPU etc". Under Emu68 the Mac's 68k runs as fast as the Pi can take it; some games of 1990 are unplayable at that.
+   - **The limiter** (`psmac_accel.c`, under `PSMAC`). Translated code counts the 68k's instructions (v20,
+     `EMU68_INSN_COUNTER`). After each block the JIT loops (`JITLoop`, `JITLoopWithCRC32` in `ExecutionLoop.c`)
+     compare the count with `psmac_accel_next`; when it is reached, `psmac_accel_wait` works out when that many
+     instructions are due at the card's rate and waits on the kernel's clock (`yield`) until then. The next look is
+     50 us of the card's time later, so the clock is not read after every block: in QEMU that read cost more than
+     a 50 MHz card's blocks. The wait ends early when a new interrupt is posted (`INT64` changes), so the VIA and
+     the VBL are taken on time and the rest of the wait comes after the next block. Behind (a STOP, a wait on the
+     SE's bus, a transfer), up to 2 ms of lost time is made up at full speed and the rest forgotten. With no card,
+     `psmac_accel_next` is all ones and the loop pays one compare per block.
+   - **Loops.** A block whose last branch goes back to its own start loops in ARM code until an interrupt is pending
+     (`M68k_Translator.c`, `inner_loop`), never returning to the JIT loop: with interrupts masked a 2-instruction
+     loop ran 8 million instructions in 0.12 s under the Mercury setting. With a card, the translator leaves that
+     loop-back out, so each pass (at most 256 instructions) returns to the JIT loop.
+   - **Delay loops.** A `dbf` that loops on itself reads the system timer at each turn (`mac.dbfslow`, item 27) and
+     TimeDBRA was that loop's measured rate. With a card the wait paces those loops, so the read is left out (unless
+     `mac.dbfslow` is given) and TimeDBRA is the card's own instructions a millisecond (`psmac_mbox.c`), as the ROM of
+     a Mac with that card would have measured.
+   - **The cards** (docs/02, "The accelerators of the compact Macs", for the record): `se` (the SE's 68000 at
+     7.8336 MHz), `mercury`, `performer`, `marathon` (16 MHz), `bolle`, `transwarp` (25 MHz), `gemini`, `powercache`
+     (33 MHz), `quik30` (40 MHz), `vandal` (50 MHz), and `se30` (the SE/30 at 15.6672 MHz with its 68882) to compare
+     against. A rate is an estimate, since Emu68 counts instructions, not cycles: a 68030 one instruction in four
+     clocks (caches on, the card's own memory), the compact Mac's 68000 one in ten (four to ten clocks an instruction,
+     and the screen and sound take a share of the bus). `mac.accel.mhz=` changes the clock, `mac.accel.scale=` the
+     result in percent, to match Speedometer on a real card.
+   - **FPU and MMU.** A card's FPU is `mac.fpu`'s default (`psmac_option` asks `psmac_accel_default` for a key
+     cmdline.txt does not give): `none` for the cards, whose 68882 was optional, `exact` for `se30`. A `mac.fpu=` in
+     cmdline.txt wins. `psmac_read_options` now reads `mac.fpu` through `psmac_option` for that. The Mac always sees a
+     68030 (CPUFlag 3); with `se` only the speed is a 68000's. Every 68030 had its MMU, but the emulated one
+     (`mac.mmu=full`) is still experimental, so a card does not turn it on. Setup and Recovery's Options tab lists
+     `mac.accel`, `mac.accel.mhz`, `mac.accel.scale` and now `mac.mmu` (`psmac_diag.c`).
+   - **Measured** in QEMU on the solo board, with a stand-in ROM (interrupts masked; three rounds each) running
+     8 million instructions as 1.6 million 5-instruction iterations ending in an indirect jump (a block each), then as
+     a 2-instruction loop: full speed 0.20-0.29 s and 0.02 s; `mercury` 2.00-2.07 s and 1.99-2.01 s (2.00 expected);
+     `transwarp` 1.28-1.30 s and 1.28 s (1.28); `vandal` 0.63-0.65 s and 0.63-0.65 s (0.64); `se` 10.22 s and
+     10.22-10.24 s (10.21). System 7.1 reaches the Finder with `se` (47 s), `mercury` (48 s) and `se30` (32 s, its
+     68882 found at start-up: HWCfgFlags $FC00), as without a card (31 s); `mercury mac.fpu=exact mac.mmu=full`
+     reaches the desktop. `mac.accel=warp9` says it is not a card the kernel knows and runs at full speed.
+     `tools/diag_test.sh` passes (8462 checks).
+   - **To be confirmed on the SE:** Speedometer 3.23's CPU score with `se` against a stock SE (about 1.0) and with
+     `se30` against an SE/30, then `mac.accel.scale` or the factors adjusted; sound and the floppy at a card's speed;
+     how the limiter's `yield` loop sits with the Pi's power and heat (core 0 spins while it waits).
