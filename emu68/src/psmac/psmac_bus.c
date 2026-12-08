@@ -905,8 +905,24 @@ void psmac_check_pc(uint32_t pc)
 static void con_start_async(void), con_drain(void);   /* the serial log's ring (below, beside con_putc) */
 /* counter ticks since boot of the bus core's turns that served a 68k bus cycle (alice_psmac_status.c) */
 volatile uint64_t psmac_bus_busy_ticks;
+/* set on core 0 once debug-once.txt's and aurora68-period.txt's options are in the boot arguments and read
+   (psmac_setup_memory).
+   The service core starts (start.c, core 2) before core 0 gets there and reads the options at once: it waits for them,
+   or the period machine's mac.ram=, mac.accel= and the rest would be read from cmdline.txt instead. */
+static volatile uint32_t options_ready;
 void psmac_service_core(void)
 {
+    {   /* not with mac.cpu=ppc: core 0 starts the PowerPC instead and never gets to psmac_setup_memory */
+        extern uint64_t psmac_counter(void);
+        extern int psmac_ppc_active(void);
+        uint64_t t0 = psmac_counter(), limit = cnt_frq() * 3;    /* at most 3 s: a card that does not answer */
+        while (!psmac_ppc_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE) && psmac_counter() - t0 < limit) {
+            __asm__ volatile("yield");
+        }
+        if (!psmac_ppc_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE)) {
+            kprintf("[PSMAC] service core: the start's own options were not ready after 3 s; cmdline.txt's are used\n");
+        }
+    }
     psmac_read_options();
     if (transport_none) transport_up = 1;
     else if (use_gpio) gpio_bring_up();
@@ -2025,7 +2041,10 @@ void psmac_setup_memory(void *rom, uint32_t rom_sz)
     /* a one-shot debug start (debug-once.txt, Setup and Recovery's Diagnostics tab, docs/08 item 122): its words go
        into the boot arguments before anything reads them, and the file is renamed so that it happens once */
     { extern void psmac_recovery_once_early(const void *, uint32_t); psmac_recovery_once_early(rom, rom_sz); }
+    /* the period machine (aurora68-period.txt, psmac_period.c): its options over cmdline.txt's, before anything reads them */
+    { extern void psmac_period_early(const void *, uint32_t); psmac_period_early(rom, rom_sz); }
     psmac_read_options();
+    __atomic_store_n(&options_ready, 1, __ATOMIC_RELEASE);   /* read once, here: the service core goes on */
     {   /* the call frame's guard (psmac.h) */
         const char *g = psmac_option("mac.framecheck"), *m = psmac_option("mac.mmu"), *l = psmac_option("mac.linux");
         if (g && g[0]) {

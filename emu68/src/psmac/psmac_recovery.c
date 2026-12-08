@@ -1756,6 +1756,21 @@ static const char *bootargs_now(void)
 
 /* ---- the one-shot debug start, at the next start: core 0, first thing in psmac_setup_memory ---- */
 static char once_args[4096];
+/* before core 3 starts, the card mounted (psmac_card_early): is this start going to be Setup and Recovery, for phase
+   1's reasons (mac.recovery=1, recovery.ap=on, a recovery.txt flag or the boot counter)? The programmer's switch,
+   phase 2, is known only later. For debug-once.txt here and the period machine (psmac_period.c), which a recovery
+   start leaves alone. */
+int psmac_recovery_expected(void)
+{
+    const char *o = psmac_option("mac.recovery"); int rec = o && o[0] == '1';
+    o = psmac_option("recovery.ap"); if (o && ((o[0] == 'o' && o[1] == 'n') || o[0] == '1')) rec = 1;
+    if (!rec) {
+        int count = -1, fl = -1, lim = 3; char flag[8];
+        if ((o = psmac_option("mac.bootcount"))) { if (o[0] == 'o') lim = 0; else { lim = 0; while (*o >= '0' && *o <= '9') lim = lim * 10 + (*o++ - '0'); } }
+        if (!psmac_card_boot_read(&count, flag, sizeof flag, &fl) && (fl >= 0 || (lim && count >= lim))) rec = 1;
+    }
+    return rec;
+}
 void psmac_recovery_once_early(const void *initramfs, uint32_t len)
 {
     const uint8_t *p = initramfs;
@@ -1768,13 +1783,7 @@ void psmac_recovery_once_early(const void *initramfs, uint32_t len)
     if (n < 0) return;
     /* a start that is going to be Setup and Recovery keeps it for the next normal one (phase 1's reasons; the
        programmer's switch, phase 2, is known only later: card_first_look puts the file back then) */
-    o = psmac_option("mac.recovery"); int rec = o && o[0] == '1';
-    o = psmac_option("recovery.ap"); if (o && ((o[0] == 'o' && o[1] == 'n') || o[0] == '1')) rec = 1;
-    if (!rec) {
-        int count = -1, fl = -1, lim = 3; char flag[8];
-        if ((o = psmac_option("mac.bootcount"))) { if (o[0] == 'o') lim = 0; else { lim = 0; while (*o >= '0' && *o <= '9') lim = lim * 10 + (*o++ - '0'); } }
-        if (!psmac_card_boot_read(&count, flag, sizeof flag, &fl) && (fl >= 0 || (lim && count >= lim))) rec = 1;
-    }
+    int rec = psmac_recovery_expected();
     if (rec) { kprintf("[DEBUG] debug-once.txt is on the card: kept for the next normal start (this one is Setup and Recovery)\n"); return; }
     o = psmac_option("mac.card");
     if (o && o[0] == 'r' && o[1] == 'o') { kprintf("[DEBUG] debug-once.txt is on the card, but mac.card=ro: not used (it could not be taken away, and would happen at every start)\n"); return; }

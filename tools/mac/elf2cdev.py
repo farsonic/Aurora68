@@ -42,13 +42,9 @@ KEYBOARD_ITEMS = [
 KEYBOARD_PANEL = (-1, 0, 258, 300)
 # the Aurora68 Accelerator panel (mac/accelcp/accelcp.c, 8 December 2026)
 ACCEL_ITEMS = [
-    (USER, 46, 6, 182, 196, ''),                        # 1 I_LIST: None and the kernel's cards, a line each
-    (USER, 60, 204, 76, 294, ''),                       # 2 I_CLOCK: [<] 16 MHz [>]
-    (USER, 94, 204, 110, 294, ''),                      # 3 I_SCALE: [<] 100% [>]
-    (BUTTON, 200, 216, 220, 292, 'Revert'),             # 4 I_REVERT: cmdline.txt's card
-    (USER | DISABLED, 116, 204, 160, 296, ''),          # 5 I_INFO: the rate asked and measured, the time waited
+    (USER, 44, 4, 268, 296, ''),                        # 1 I_BODY: the tabs (Speed, Period Machine) and the page, drawn by the panel
 ]
-ACCEL_PANEL = (-1, 0, 232, 300)
+ACCEL_PANEL = (-1, 0, 270, 300)
 PANELS = {'mouse': (MOUSE_ITEMS, PANEL), 'keyboard': (KEYBOARD_ITEMS, KEYBOARD_PANEL),
           'accel': (ACCEL_ITEMS, ACCEL_PANEL)}
 

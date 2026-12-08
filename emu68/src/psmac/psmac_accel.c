@@ -21,8 +21,9 @@
  * wait states) and the SE's 68000 one in ten (four to ten clocks an instruction and a quarter of the bus taken by
  * the screen and the sound). These are averages; Speedometer on the owner's SE is the calibration, and
  * mac.accel.scale= (percent) corrects the result without a new kernel. Its FPU is the default for mac.fpu=
- * (psmac_option, psmac_bus.c): none for the cards sold without one, exact (a 68882) for the SE/30. Words in
- * cmdline.txt win: mac.fpu=exact puts the optional 68882 on any card. The Mac always sees a 68030 (CPUFlag 3),
+ * (psmac_option, psmac_bus.c): exact (a 68882) for a card that came with one (Bolle's, the Gemini, the VANDAL, the
+ * SE/30), none for the others, most of which had a socket for an optional one (the period machine's "FPU socket"
+ * box, psmac_period.c). Words in cmdline.txt win: mac.fpu=exact puts a 68882 on any card. The Mac always sees a 68030 (CPUFlag 3),
  * as Aurora68 always presents one, so the stock SE's word gives its speed only. Every 68030 had its MMU; the
  * emulated one (mac.mmu=full, docs/23-mmu.md) stays a separate choice, as it is still experimental.
  *
@@ -56,6 +57,7 @@ int32_t psmac_card_read_file(const char *name, uint8_t *buf, uint32_t max);
 int psmac_card_writable(void);
 uint32_t psmac_card_cluster_bytes(void);
 extern uint32_t psmac_dbf_slow;
+int psmac_period_on(void);                                   /* psmac_period.c */
 
 #define SLACK_US 2000u                      /* lost time made up at full speed, at most */
 #define CHECK_US 50u                        /* the clock is read once in this much of the card's time */
@@ -73,21 +75,39 @@ struct psmac_accel_card {
     const char *label;                      /* the panel's list (at most 31 characters) */
     uint32_t khz;                           /* the clock, in kHz */
     uint8_t cpu;                            /* 0 the logic board's 68000, 3 a 68030 */
-    uint8_t fpu;                            /* 1: a 68882 came with it (the default for mac.fpu) */
+    uint8_t fpu;                            /* 0 none, 1 a 68882 came with it (the default for mac.fpu), 2 a socket for one */
+    uint16_t year;                          /* the period machine (psmac_period.c): when it came out, */
+    uint16_t ram_max_mb;                    /* the most memory a Mac with it had, */
+    uint16_t os_max;                        /* the newest System it ran, as SysVersion (0x0710: 7.1), */
+    uint16_t price;                         /* and what it cost then, in US dollars */
 };
 
+/* The facts are from the period's magazines and makers' papers, as docs/08 item 186 lists them with their sources
+   (MacUser August 1990 and April 1993, Macworld August 1990, December 1991 and June 1993, the VANDAL user's guide,
+   DayStar's 1994 catalogue, Steve Taylor's survey of 68k accelerators, Apple's notes on System 7.6). The SE's own board
+   takes 4 MB, and its ROM is not 32-bit clean, so no SE ever had 32-bit addressing: the cards with SIMM sockets of
+   their own took 16 MB, which the Mac reached above 4 MB only through Connectix's Compact Virtual (here it is plain
+   memory). System 7.5 changed the Memory Manager in a way most of these cards' software could not follow, so 7.1 was
+   their last System unless the maker said otherwise (DayStar certified 7.5.1); 7.5.5 was the SE's own last, and the
+   SE/30's (Apple's 7.6 wants a 32-bit clean ROM and leaves both out). Prices are the period's list or mail-order
+   figures for the configuration named, some of them from 1993. */
 static const struct psmac_accel_card cards[] = {
-    { "se", "Macintosh SE, no accelerator: its 68000", "Macintosh SE, no card (68000)", 7834, 0, 0 },
-    { "mercury", "Total Systems Mercury 030", "Total Systems Mercury 030", 16000, 3, 0 },
-    { "performer", "MicroMac Performer", "MicroMac Performer", 16000, 3, 0 },
-    { "marathon", "Dove MaraThon Racer 030", "Dove MaraThon Racer 030", 16000, 3, 0 },
-    { "bolle", "Bolle's SE 68030 (the MacEffects remake)", "Bolle SE 68030 (MacEffects)", 25000, 3, 0 },
-    { "transwarp", "Applied Engineering TransWarp SE (Warp 030)", "Applied Engineering TransWarp", 25000, 3, 0 },
-    { "gemini", "Total Systems Gemini Integra", "Total Systems Gemini Integra", 33000, 3, 0 },
-    { "powercache", "DayStar PowerCache SE/Classic adapter", "DayStar PowerCache", 33000, 3, 0 },
-    { "quik30", "Novy Quik30, RailGun 030, Mobius 030", "Novy Quik30, RailGun, Mobius", 40000, 3, 0 },
-    { "vandal", "Extreme Systems VANDAL/SE", "Extreme Systems VANDAL/SE", 50000, 3, 0 },
-    { "se30", "Macintosh SE/30, for comparison: its 68030 and 68882", "Macintosh SE/30 (comparison)", 15667, 3, 1 },
+    { "se", "Macintosh SE, no accelerator: its 68000", "Macintosh SE, no card (68000)", 7834, 0, 0, 1987, 4, 0x0755,
+      2900 },
+    { "mercury", "Total Systems Mercury 030", "Total Systems Mercury 030", 16000, 3, 2, 1990, 4, 0x0710, 695 },
+    { "performer", "MicroMac Performer", "MicroMac Performer", 16000, 3, 2, 1995, 4, 0x0755, 249 },
+    { "marathon", "Dove MaraThon Racer 030", "Dove MaraThon Racer 030", 16000, 3, 2, 1990, 4, 0x0710, 695 },
+    { "bolle", "Bolle's SE 68030 (the MacEffects remake)", "Bolle SE 68030 (MacEffects)", 25000, 3, 1, 2024, 4, 0x0755,
+      165 },
+    { "transwarp", "Applied Engineering TransWarp SE (Warp 030)", "Applied Engineering TransWarp", 25000, 3, 2, 1991, 16,
+      0x0710, 829 },
+    { "gemini", "Total Systems Gemini Integra", "Total Systems Gemini Integra", 33000, 3, 1, 1992, 16, 0x0710, 1893 },
+    { "powercache", "DayStar PowerCache SE/Classic adapter", "DayStar PowerCache", 33000, 3, 2, 1992, 16, 0x0751, 999 },
+    { "quik30", "Novy Quik30, RailGun 030, Mobius 030", "Novy Quik30, RailGun, Mobius", 40000, 3, 2, 1990, 16, 0x0710,
+      1490 },
+    { "vandal", "Extreme Systems VANDAL/SE", "Extreme Systems VANDAL/SE", 50000, 3, 1, 1992, 16, 0x0710, 999 },
+    { "se30", "Macintosh SE/30, for comparison: its 68030 and 68882", "Macintosh SE/30 (comparison)", 15667, 3, 1,
+      1989, 128, 0x0755, 4400 },
 };
 
 #define CARD_COUNT ((int)(sizeof cards / sizeof cards[0]))
@@ -197,7 +217,35 @@ const char *psmac_accel_default(const char *key)
     if (i < 0) {
         return 0;
     }
-    return cards[i].fpu ? "exact" : "none";
+    return cards[i].fpu == 1 ? "exact" : "none";
+}
+
+/* for the period machine (psmac_period.c) */
+int psmac_accel_card_find(const char *word)
+{
+    return card_index(word);
+}
+const char *psmac_accel_card_word(int i)
+{
+    return i >= 0 && i < CARD_COUNT ? cards[i].word : 0;
+}
+const char *psmac_accel_card_name(int i)
+{
+    return i >= 0 && i < CARD_COUNT ? cards[i].name : 0;
+}
+int psmac_accel_card_facts(int i, uint32_t *ram_max_mb, uint32_t *os_max, int *fpu)
+{
+    if (i < 0 || i >= CARD_COUNT) {
+        return -1;
+    }
+    *ram_max_mb = cards[i].ram_max_mb;
+    *os_max = cards[i].os_max;
+    *fpu = cards[i].fpu;
+    return 0;
+}
+int psmac_accel_running(void)
+{
+    return cur_index;
 }
 
 /* index -1: full speed; khz_asked 0: the card's own clock. At the start, or on core 0 between two blocks. */
@@ -304,7 +352,7 @@ void psmac_accel_init(void)
     boot_index = index;
     boot_khz_asked = cur_khz_asked;
     boot_scale = cur_scale;
-    log_choice("mac.accel in cmdline.txt");
+    log_choice(psmac_period_on() ? "the period machine, aurora68-period.txt" : "mac.accel in cmdline.txt");
 }
 
 /* the card's 68k instructions in a millisecond (a self-looping dbf's turns, TimeDBRA), or 0 with no card */
@@ -428,7 +476,12 @@ static void publish(volatile struct alice_accel_set *b, int whole)
             copy_text(c->word, i < CARD_COUNT ? cards[i].word : "", sizeof c->word);
             copy_text(c->label, i < CARD_COUNT ? cards[i].label : "", sizeof c->label);
             c->khz = i < CARD_COUNT ? cards[i].khz : 0;
-            c->kind = i < CARD_COUNT ? (uint32_t)cards[i].cpu | (cards[i].fpu ? 0x100u : 0) : 0;
+            c->kind = i < CARD_COUNT ? (uint32_t)cards[i].cpu | (cards[i].fpu == 1 ? ALICE_ACC_KIND_FPU : 0) |
+                                           (cards[i].fpu == 2 ? ALICE_ACC_KIND_FPUOPT : 0) : 0;
+            c->year = i < CARD_COUNT ? cards[i].year : 0;
+            c->ram_max_mb = i < CARD_COUNT ? cards[i].ram_max_mb : 0;
+            c->os_max = i < CARD_COUNT ? cards[i].os_max : 0;
+            c->price = i < CARD_COUNT ? cards[i].price : 0;
         }
         b->cards = (uint32_t)CARD_COUNT;
         b->cur_fpu = (uint32_t)fpu_present;
@@ -444,7 +497,7 @@ static void publish(volatile struct alice_accel_set *b, int whole)
     b->rate = index >= 0 ? cur_per_second / 1000u : 0;
     b->measured = index >= 0 ? meter_measured : 0;
     b->waited = index >= 0 ? meter_waited_pm : 0;
-    b->version = 1;
+    b->version = 2;
     barrier();
     b->magic = ALICE_IN_ACC_MAGIC;
 }
@@ -500,6 +553,9 @@ static void file_load(void)
     uint32_t scale = file_value(t, (uint32_t)n, "scale", v, sizeof v) ? number(v, &digits) : 100;
     if (index < 0 && cur_index < 0) {
         return;                                 /* no card either way */
+    }
+    if (index < 0 && psmac_period_on()) {
+        return;                                 /* the period machine always has one: the SE's own 68000 at least */
     }
     post(index, khz, scale, SETTINGS_FILE " (the Aurora68 Accelerator panel's choice, over cmdline.txt)");
 }
@@ -567,6 +623,7 @@ void psmac_accel_poll(volatile struct alice_accel_set *b)
         file_load();
     }
     meter();
+    psmac_period_poll(b);
     if (!b) {
         return;
     }
@@ -590,6 +647,9 @@ void psmac_accel_poll(volatile struct alice_accel_set *b)
     }
     uint32_t card = b->req_card;
     int index = card >= 1 && card <= (uint32_t)CARD_COUNT ? (int)card - 1 : -1;
+    if (index < 0 && psmac_period_on()) {
+        index = 0;                              /* full speed is not of the period: the SE's own 68000 */
+    }
     uint32_t khz = b->req_khz;
     uint32_t scale = b->req_scale;
     if (khz && (khz < KHZ_MIN || khz > KHZ_MAX)) {

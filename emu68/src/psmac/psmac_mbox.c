@@ -348,6 +348,7 @@ static volatile uint32_t mbox_resets;
 void psmac_startup_reset(void)
 {
     __atomic_store_n(&mbox_resets, mbox_resets + 1, __ATOMIC_RELEASE);
+    { extern void psmac_period_reset(void); psmac_period_reset(); }                   /* SysVersion zeroed: the next one is the new start's */
     { extern void psmac_card_flush_soon(const char *); psmac_card_flush_soon("the Mac restarts"); }   /* the card images' writes now (psmac_card.c) */
     startup_mode_get();
     for (int i = 0; i < 4; i++) startup_view[i] = startup_rec[i];
@@ -657,6 +658,57 @@ static void usb_req_step(volatile uint8_t *c)
     if (e) usb_finish(c, e);
 }
 
+/* ---- the startup disk's boot blocks, for the period machine (psmac_period.c, docs/08 item 186) ----
+   The Start Manager reads a disk's first two blocks and starts from it when they begin with 'LK' (bbID). boot_note
+   is called with each read of an image's block 0: the last image whose boot blocks were taken is the disk the Mac
+   is starting from, and an image the period machine refused (a System newer than it could run) has its 'LK' turned
+   into zeros on the way to the Mac, so that the Start Manager passes it over, as an SE passed over a disk it could
+   not start, and the File Manager still mounts it (it reads block 2 on). Core 3 only. */
+static uint32_t boot_hidden;                     /* bit per PiDisk unit */
+static int boot_dev = -1;
+static void boot_note(int bi, uint8_t *block0)
+{
+    if (block0[0] != 'L' || block0[1] != 'K') {
+        return;
+    }
+    if (bi < 32 && (boot_hidden & (1u << bi))) {
+        block0[0] = 0;
+        block0[1] = 0;
+        return;
+    }
+    boot_dev = bi;
+}
+/* the image the Mac took its boot blocks from last (its name into name), or -1 */
+int psmac_mbox_boot_dev(char *name, uint32_t cap)
+{
+    int i = boot_dev;
+    if (i < 0 || i >= nbdev) {
+        return -1;
+    }
+    uint32_t k = 0;
+    for (; cap && k + 1 < cap && bdev[i].name[k]; k++) {
+        name[k] = bdev[i].name[k];
+    }
+    if (cap) {
+        name[k] = 0;
+    }
+    return i;
+}
+void psmac_mbox_boot_hide(int bi, int hide)
+{
+    if (bi < 0 || bi >= 32) {
+        return;
+    }
+    if (hide) {
+        boot_hidden |= 1u << bi;
+    } else {
+        boot_hidden &= ~(1u << bi);
+    }
+    if (boot_dev == bi) {
+        boot_dev = -1;
+    }
+}
+
 /* ---- a READ or WRITE on a disk image served from the card (24 November 2026): in the background, as a USB
    stick's. Each turn of core 3's loop serves what the card's cache holds and at most one card operation
    (psmac_card_img_io), moving the progress word, so PiDisk waits on and core 3's other services keep their
@@ -688,6 +740,7 @@ static void card_req_step(volatile uint8_t *c)
         if (cr.write) { int e = mac_copy(cr.buf, sector_buf, NULL, n * 512, 0); if (e) { card_finish(c, e); return; } }
         int k = psmac_card_img_io(b->card - 1, cr.write, b->first + cr.lba, n, sector_buf, 0);
         if (k < 0) { card_finish(c, PSMB_E_IO); return; }
+        if (!cr.write && k && cr.lba == 0) boot_note(cr.bdev, sector_buf);
         if (!cr.write && k) { int e = mac_copy(cr.buf, NULL, sector_buf, (uint32_t)k * 512, 1); if (e) { card_finish(c, e); return; } }
         cr.done += (uint32_t)k; cr.left -= (uint32_t)k; cr.lba += (uint32_t)k; cr.buf += (uint32_t)k * 512;
         if ((uint32_t)k < n) return;                      /* the card was used (or is another core's): the rest on the next turn */
@@ -772,7 +825,8 @@ static int run_cmd(int idx, uint16_t type, volatile uint8_t *c, uint32_t req)   
             break;
         }
         if (cmd == PSMB_BLK_READ)       { static int first = 1; if (first) { first = 0; psmac_boot_mark("PiDisk: first block read (device %u, block %u)", a0, a1); psmac_splash_status("Starting from the disk image on the SD card..."); }
-                                          blk_cmd_busy = c; status = blk_xfer(0, b, a1, a2, buf); blk_cmd_busy = NULL; if (!status) { xfer = a2 * 512; extern uint32_t psmac_icache_epoch; psmac_icache_epoch++; } }
+                                          blk_cmd_busy = c; status = blk_xfer(0, b, a1, a2, buf); blk_cmd_busy = NULL; if (!status) { xfer = a2 * 512; extern uint32_t psmac_icache_epoch; psmac_icache_epoch++; }
+                                          if (!status && a1 == 0 && a2) { uint8_t bb[2]; if (!mac_copy(buf, bb, NULL, 2, 0)) { uint8_t was0 = bb[0]; boot_note((int)a0, bb); if (bb[0] != was0) mac_copy(buf, NULL, bb, 2, 1); } } }
         else if (cmd == PSMB_BLK_WRITE) { blk_cmd_busy = c; status = blk_xfer(1, b, a1, a2, buf); blk_cmd_busy = NULL; if (!status) xfer = a2 * 512; }
         else if (cmd == PSMB_BLK_FLUSH || cmd == PSMB_BLK_EJECT) status = 0;
         else status = PSMB_E_BADCMD;

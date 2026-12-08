@@ -8622,3 +8622,79 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      `se30` against an SE/30, then `mac.accel.scale` or the factors adjusted; sound and the floppy at a card's speed;
      how the limiter's `yield` loop sits with the Pi's power and heat (core 0 spins while it waits); the panel on the
      SE's 512x342 screen.
+186. **The period machine: the whole Mac as it was with a card of its time (8 December 2026).** With the cards' speeds
+   in (item 185), the owner asked for the rest to follow: "be able to disable things such as BT, Wifi etc that aren't
+   period accurate", "restrict them from running specific amounts of RAM as well as restrictions on realistic OS
+   versions when in period correct mode", and the control panel "as user friendly and comprehensive as possible".
+   - **The file and the overlay** (`emu68/src/psmac/psmac_period.c`). The panel writes `aurora68-period.txt` on the
+     card, one line: `period=on ram=4 os=enforce fpu=no off=wifi,bt,usb,hdmi,sound,hdmiaudio,video,usbdisk,exchange,remote,pointer`
+     (`ram=0` the most the card took; `off=none`). At the next start, on core 0 in `psmac_setup_memory` after
+     debug-once.txt's words (item 122) and before anything reads an option, `psmac_period_early` reads it from the card
+     (mounted early, the container or `mac.cardearly=1` rule) and sets its options over cmdline.txt's in the boot
+     arguments, as debug-once does: `mac.accel=CARD`, `mac.ram=N`, `mac.fpu=exact|none`, and for each bit of `off=`
+     (`ALICE_PER_*`, `alice_psmac.h`) `wifi=off`, `bt=off`, `usb=off`, `eth=off`, `mac.hdmi=mirror` (only on a compact
+     board: elsewhere HDMI is the only screen), `mac.sndcard=off`, `mac.audio=off`, `mac.video=off`, `mac.usbdisk=off`,
+     `mac.exchange=off`, `remote=off`, `mac.pointer=classic mac.wheel=off`. cmdline.txt is never changed, so `period=off`
+     (the panel's box) gives everything back. The card is aurora68-accel.txt's, else cmdline.txt's `mac.accel=`, else
+     the SE's own 68000; in period mode `card=off` is not taken and the panel cannot choose None. Not applied with
+     `mac.cpu=ppc` (start.c decides the CPU before), nor on a start that is going to be Setup and Recovery
+     (`psmac_recovery_expected`, split out of `psmac_recovery_once_early`), so the recovery page can always turn it off.
+     One line says what was set: `[PERIOD] the period machine (aurora68-period.txt): Total Systems Mercury 030, 4 MB,
+     FPU none, System up to 7.1 (a newer one not started); off: wifi bt`.
+   - **A race found on the way.** The service core (core 2, `psmac_service_core`) starts before core 0 reaches
+     `psmac_setup_memory` and read the options at once, so the first test ran with cmdline.txt's 16 MB although the
+     `[PERIOD]` line was there (and debug-once.txt's words could be missed the same way). The service core now waits
+     (at most 3 s) until core 0 has applied both files and read the options (`options_ready`, psmac_bus.c).
+   - **The cards' facts** (psmac_accel.c's table; the panel shows them): year, list or mail-order price, the most
+     memory, the newest System, and the FPU (`fpu` 0 none, 1 a 68882 came with it, 2 a socket for one; the panel's
+     "FPU socket" box puts one in). SE (1987, $2,900, 4 MB, 7.5.5); Mercury and MaraThon (1990, $695, 4 MB, 7.1, socket);
+     Performer (1995, $249, 4 MB, 7.5.5, socket); Bolle's SE 68030 (2024, $165, 4 MB, 7.5.5, 68882); TransWarp SE (1991,
+     $829, 16 MB, 7.1, socket); Gemini Integra (1992, $1,893, 16 MB, 7.1, 68882); PowerCache SE/Classic (1992, $999,
+     16 MB, 7.5.1, socket); Quik30 (1990, $1,490, 16 MB, 7.1, socket); VANDAL/SE (1992, $999, 16 MB, 7.1, 68882); SE/30
+     (1989, $4,400, 128 MB, 7.5.5, 68882). The reasoning: the SE's board takes 4 MB and its ROM is not 32-bit clean, so
+     no SE had 32-bit addressing, and the cards' own SIMM sockets (16 MB) were reached above 4 MB only through
+     Connectix Compact Virtual (here it is plain memory, which the panel notes); System 7.5's Memory Manager broke most
+     of these cards' software, so 7.1 was their last System unless the maker said otherwise (DayStar certified 7.5.1);
+     7.5.5 was the SE's own last and the SE/30's, since 7.6 wants a 32-bit clean ROM. System 7 needs 2 MB, 7.5 needs
+     4 MB (the panel warns). Sources: MacUser August 1990 and April 1993, Macworld August 1990, December 1991 and June
+     1993, the VANDAL/SE user's guide, DayStar's 1994 catalogue, Steve Taylor's survey of 68k accelerators, Apple's notes
+     on System 7.5 and 7.6. Prices are for the configuration named; some are 1993 figures.
+   - **The System** (`os=enforce|warn|off`). Core 3 (`watch_system`, from `psmac_period_poll`) reads SysVersion ($15A);
+     it is zeroed at each 68k RESET (`psmac_period_reset`, from `psmac_startup_reset`), so the first valid value after a
+     reset is the System starting. The disk it came from is known by its boot blocks: PiDisk's READ paths
+     (`boot_note`, psmac_mbox.c: the synchronous one for images in memory, `card_req_step` for those served from the
+     card) record the last image whose block 0 the Start Manager read with 'LK' in it. Too new with `enforce`: that
+     image's 'LK' is hidden in every read of block 0 from then until the Pi restarts, and the 68k is restarted at once,
+     so the Start Manager passes over it and the File Manager (which mounts from block 2) mounts it as a data disk. If no
+     other System starts within 45 s (no other startup disk: the Mac would sit at the question mark), it is shown again
+     and started after all, and the panel says so ("No other startup disk: System 7.5.5 was started all the same"). A
+     disk that is not one of the card's images (a real SCSI disk, BlueSCSI, the testbed's semihost disk) cannot be passed
+     over: it is named, as with `warn`. `mac.period.limit=0700` (hexadecimal SysVersion) lowers the limit, for testing
+     `os=` with the System at hand.
+   - **Input safety.** `in_put` (alice_psmac.c) notes which of Bluetooth and USB has brought a keyboard or mouse
+     (`psmac_input_seen`, published as `p_input`). Turning period mode on leaves that one on, and if it is ticked
+     afterwards the panel says what that means ("A Bluetooth keyboard or mouse is in use: without Bluetooth, use the
+     Mac's ADB ones").
+   - **The panel, redesigned** (`mac/accelcp/accelcp.c`, version 2.0, 300 by 270, one USER item drawn in QuickDraw;
+     `InvertRoundRect` and `ShutDown` added to `mac/mousecp/traps.txt`). Two tabs (or Tab): *Speed*, as item 185 with
+     each card's year, price, memory, System and FPU under the list, and *Period Machine*: the on box; the machine
+     (the card's name and facts); Memory, a stepper through 1, 2, 4, 5, 8, 16, 32, 64, 128 MB up to the card's most;
+     the FPU socket box where the card had one (otherwise what it had); System: Not started, Named or Ignored, with the
+     limit and the System running ("This Mac runs 7.1: fine", or "too new", and the memory it needs); and "Leave out
+     what the Pi adds:", twelve boxes in two columns (HDMI second screen dimmed off a compact board). Changes go out
+     through the block's `preq_*` 30 ticks after the last click, so a run of clicks is one write to the card (its queue
+     holds three); the status line says Saving..., then "Kept on the SD card. Restart to use it"; Restart (enabled once
+     the file differs from what runs) asks the Pi to restart with the Mac (INFO 12, `PSMB_INFO_DISPRESTART`, as PiDisplay uses it: item 81) and calls
+     `ShutDown(ShutDwnStart)`. Version 2 of the block (`ALICE_ACC_CARDS` 12, the cards' facts, the `p_*`, `s_*` and
+     `preq_*` fields) is checked to fit the 4 KB input page; a version 1 kernel gets "needs kernel 0.23 or later".
+   - **Tested** in QEMU (solo board, System 7.1, the panel opened from Startup Items, `mac.inputclick=` clicks, FAT32
+     card images): `aurora68-period.txt` with Mercury gives 4 MB, no FPU, `wifi=off bt=off` and the card from the
+     first instruction, and "System 7.1 starting"; the Speed page dims None; the Period Machine page as above.
+     With `mac.period.limit=0700` and the 7.1 image served from the card: refused at 35 s, hidden, the Mac restarted
+     and sat with no startup disk, then after 45 s the image was started after all and the Finder reached (117 s);
+     the testbed's semihost SCSI disk is only named. In the panel, ticking USB and then Sound card wrote the file
+     after the clicks stopped ("written and read back"), and Restart restarted the Pi, whose next start applied
+     `off=wifi,bt,sound`. `tools/diag_test.sh` (8462 checks) and `tools/cmdline_test.sh` pass.
+   - **Not tested here:** a second, older System on another card image taking over from a refused one (no space for
+     one in this testbed); the SE board (`mac.hdmi=mirror`, compact flag); real Bluetooth and USB input with the
+     input warning; the panel on the SE's 512x342 screen.

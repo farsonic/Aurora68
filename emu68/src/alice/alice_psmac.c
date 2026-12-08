@@ -153,8 +153,16 @@ void psmac_input_put(uint32_t type, int32_t a, int32_t b, int32_t c)
 }
 int psmac_input_attached(void) { return inr && inr->attached; }
 uint32_t psmac_input_backlog(void) { return inr && inr->attached ? inr->head - inr->tail : 0; }   /* events .PiInput has not taken yet */
+/* the sources a keyboard or a mouse has been used from since the start: bit 0 Bluetooth, bit 1 USB (the period
+   machine's panel, psmac_period.c: it warns before the radio a keyboard needs is turned off) */
+volatile uint32_t psmac_input_seen;
 static void in_put(uint32_t type, int32_t a, int32_t b, int32_t c)
 {
+    if (in_src == ALICE_SRC_USB) {
+        psmac_input_seen |= 2u;
+    } else if (in_src >= ALICE_SRC_BT0 && in_src <= ALICE_SRC_BT3) {
+        psmac_input_seen |= 1u;
+    }
     if (type == ALICE_IN_KEY) {
         if (in_altcmd < 0) { extern const char *psmac_option(const char *); const char *o = psmac_option("mac.altcmd"); in_altcmd = o && o[0] == '1'; }
         if (in_altcmd) {
