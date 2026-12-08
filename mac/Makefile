@@ -479,7 +479,7 @@ $(B)/kbdcp.elf: $(KC_OBJ) mousecp/cdev.ld
 $(B)/Aurora68-Keyboard.bin: $(B)/kbdcp.elf ../tools/mac/elf2cdev.py ../tools/mac/macelf.py ../tools/mac/rsrc.py $(ICONS)
 	$(PY) ../tools/mac/elf2cdev.py $< --name "Aurora68 Keyboard" --creator A68K --icons keyboard --panel keyboard --version 1.0 -o $@
 
-# ---- the Aurora68 Accelerator control panel: a 'cdev' in C (mac/accelcp), the period accelerator card the 68k keeps
+# ---- the Aurora68 Accelerator control panel: a 'cdev' in C (mac/accelcp), the vintage accelerator card the 68k keeps
 # to (docs/08 item 185, 8 December 2026); the mouse panel's entry and Toolbox list ----
 $(B)/ac/toolbox_glue.s $(B)/ac/toolbox_gen.h: $(B)/mousecp_traps.txt ../tools/mac/mktraps.py
 	@mkdir -p $(B)/ac

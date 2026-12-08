@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  *
- * psmac_period.c - the period machine: a Macintosh SE with an accelerator card of its time, as it was (docs/08 item
+ * psmac_classic.c - Classic mode: a Macintosh SE with an accelerator card of its time, as it was (docs/08 item
  * 186).
  *
  * Backstory (8 December 2026). With the accelerator cards' speeds in (psmac_accel.c, item 185), the owner asked for
@@ -10,22 +10,22 @@
  * SE 128 MB, a second screen, 16-bit sound, WiFi, Bluetooth and USB; a 1990 owner with a Mercury card had 4 MB, the
  * SE's own screen and speaker, and System 6 or 7.
  *
- * What it does. The Aurora68 Accelerator panel (mac/accelcp) writes aurora68-period.txt on the SD card, one line:
- *     period=on ram=4 os=enforce fpu=no off=wifi,bt,hdmi,sound,hdmiaudio,video,usbdisk,exchange,remote,pointer
+ * What it does. The Aurora68 Accelerator panel (mac/accelcp) writes aurora68-classic.txt on the SD card, one line:
+ *     classic=on ram=4 os=enforce fpu=no off=wifi,bt,hdmi,sound,hdmiaudio,video,usbdisk,exchange,remote,pointer
  * At the next start, on core 0 before any option is read (psmac_setup_memory, after debug-once.txt), the kernel turns
  * that into options and sets them over cmdline.txt's in the boot arguments it was given, so every part of the kernel
- * that reads an option sees the period machine's, and cmdline.txt itself is never changed (turning period mode off is
+ * that reads an option sees Classic mode's, and cmdline.txt itself is never changed (turning Classic mode off is
  * one word in the file). The card is the accelerator's (aurora68-accel.txt's card, else cmdline.txt's mac.accel=, else
  * the SE's own 68000), and gives the rest:
  *     mac.accel=CARD                    the card from the first instruction;
  *     mac.ram=N                         the memory asked for, at most what a Mac with that card had;
  *     mac.fpu=exact|none                the card's FPU: a 68882 if one came with it, or if its socket was filled;
- *     wifi=off bt=off usb=off eth=off   each of what off= names, as the ALICE_PER_* bits say (alice_psmac.h);
+ *     wifi=off bt=off usb=off eth=off   each of what off= names, as the ALICE_CLS_* bits say (alice_psmac.h);
  *     mac.hdmi=mirror mac.sndcard=off mac.audio=off mac.video=off mac.usbdisk=off mac.exchange=off remote=off
  *     mac.pointer=classic mac.wheel=off
  * A start that is going to be Setup and Recovery leaves the file alone (psmac_recovery_expected), so the recovery
- * page, its WiFi and its keyboard menu are always there to turn period mode off. With mac.cpu=ppc nothing is applied:
- * the period machine is a 68k Mac.
+ * page, its WiFi and its keyboard menu are always there to turn Classic mode off. With mac.cpu=ppc nothing is applied:
+ * Classic mode is for a 68k Mac.
  *
  * The System. Each card carries the newest System it ran (psmac_accel.c: 7.1 for most cards, whose makers stopped there, up to
  * the SE/30). Core 3 reads SysVersion ($15A) as each start of the Mac goes on (it is zeroed at each 68k RESET, so the
@@ -65,27 +65,27 @@ int psmac_accel_card_facts(int i, uint32_t *ram_max_mb, uint32_t *os_max, int *f
 extern volatile uint32_t psmac_input_seen;
 extern struct M68KState *__m68k_state;
 
-#define PERIOD_FILE "aurora68-period.txt"
+#define CLASSIC_FILE "aurora68-classic.txt"
 #define ACCEL_FILE "aurora68-accel.txt"
 #define LENIENT_S 45u                       /* after a refusal, the seconds within which another System must start */
 #define RAM_MAX_MB 128u
-#define OFF_ALL ((1u << ALICE_PER_COUNT) - 1u)
-/* the default when period mode is turned on: everything the Pi adds, but a wired port (the SE's Ethernet cards) */
-#define OFF_DEFAULT (OFF_ALL & ~ALICE_PER_ETH)
+#define OFF_ALL ((1u << ALICE_CLS_COUNT) - 1u)
+/* the default when Classic mode is turned on: everything the Pi adds, but a wired port (the SE's Ethernet cards) */
+#define OFF_DEFAULT (OFF_ALL & ~ALICE_CLS_ETH)
 
-struct period_settings {
+struct classic_settings {
     uint32_t on, ram_mb, off, os, fpu;      /* ram_mb 0: the most the card took */
 };
 
-/* the names in off=, in ALICE_PER_* bit order, and the options each sets */
-static const char *const feature_word[ALICE_PER_COUNT] = {
+/* the names in off=, in ALICE_CLS_* bit order, and the options each sets */
+static const char *const feature_word[ALICE_CLS_COUNT] = {
     "wifi", "bt", "usb", "eth", "hdmi", "sound", "hdmiaudio", "video", "usbdisk", "exchange", "remote", "pointer"
 };
 struct overlay_word {
     const char *key;
     const char *value;
 };
-static const struct overlay_word feature_options[ALICE_PER_COUNT][2] = {
+static const struct overlay_word feature_options[ALICE_CLS_COUNT][2] = {
     { { "wifi", "off" }, { 0, 0 } },
     { { "bt", "off" }, { 0, 0 } },
     { { "usb", "off" }, { 0, 0 } },
@@ -101,12 +101,12 @@ static const struct overlay_word feature_options[ALICE_PER_COUNT][2] = {
 };
 
 /* what the file holds (saved), what this start runs (running) */
-static struct period_settings saved = { 0, 0, OFF_DEFAULT, ALICE_PER_OS_ENFORCE, 0 };
-static struct period_settings running;
+static struct classic_settings saved = { 0, 0, OFF_DEFAULT, ALICE_CLS_OS_ENFORCE, 0 };
+static struct classic_settings running;
 static int running_card = -1;               /* psmac_accel.c's index */
 static uint32_t running_limit;              /* the newest System of running_card */
-static uint32_t flags;                      /* ALICE_PER_F_* */
-static char boot_args[4096];                /* the boot arguments with the period machine's options */
+static uint32_t flags;                      /* ALICE_CLS_F_* */
+static char boot_args[4096];                /* the boot arguments with Classic mode's options */
 
 /* the System's watch (core 3), and core 0's mark of each 68k RESET */
 static volatile uint32_t resets;
@@ -189,7 +189,7 @@ static void parse_off(const char *v, uint32_t *off)
         while (*v && *v != ',') {
             v++;
         }
-        for (int i = 0; i < ALICE_PER_COUNT; i++) {
+        for (int i = 0; i < ALICE_CLS_COUNT; i++) {
             if (same_text(w, (uint32_t)(v - w), feature_word[i])) {
                 mask |= 1u << i;
             }
@@ -204,10 +204,10 @@ static void parse_off(const char *v, uint32_t *off)
     *off = mask;
 }
 
-static void settings_parse(const char *t, uint32_t n, struct period_settings *s)
+static void settings_parse(const char *t, uint32_t n, struct classic_settings *s)
 {
     char v[160];
-    if (pcl_get(t, n, "period", v, sizeof v) == 1) {
+    if (pcl_get(t, n, "classic", v, sizeof v) == 1) {
         s->on = same_text(v, text_length(v), "on") || same_text(v, text_length(v), "1");
     }
     if (pcl_get(t, n, "ram", v, sizeof v) == 1) {
@@ -218,8 +218,8 @@ static void settings_parse(const char *t, uint32_t n, struct period_settings *s)
     }
     if (pcl_get(t, n, "os", v, sizeof v) == 1) {
         uint32_t l = text_length(v);
-        s->os = same_text(v, l, "off") ? ALICE_PER_OS_OFF : same_text(v, l, "warn") ? ALICE_PER_OS_WARN
-                                                                                        : ALICE_PER_OS_ENFORCE;
+        s->os = same_text(v, l, "off") ? ALICE_CLS_OS_OFF : same_text(v, l, "warn") ? ALICE_CLS_OS_WARN
+                                                                                        : ALICE_CLS_OS_ENFORCE;
     }
     if (pcl_get(t, n, "fpu", v, sizeof v) == 1) {
         s->fpu = same_text(v, text_length(v), "yes") || same_text(v, text_length(v), "1");
@@ -229,7 +229,7 @@ static void settings_parse(const char *t, uint32_t n, struct period_settings *s)
     }
 }
 
-static uint32_t settings_text(const struct period_settings *s, char *t, uint32_t cap)
+static uint32_t settings_text(const struct classic_settings *s, char *t, uint32_t cap)
 {
     uint32_t k = 0;
 #define PUT(str)                                                                                                       \
@@ -238,7 +238,7 @@ static uint32_t settings_text(const struct period_settings *s, char *t, uint32_t
             t[k++] = *p_;                                                                                              \
         }                                                                                                              \
     } while (0)
-    PUT("period=");
+    PUT("classic=");
     PUT(s->on ? "on" : "off");
     PUT(" ram=");
     char d[12];
@@ -252,12 +252,12 @@ static uint32_t settings_text(const struct period_settings *s, char *t, uint32_t
         t[k++] = d[--nd];
     }
     PUT(" os=");
-    PUT(s->os == ALICE_PER_OS_OFF ? "off" : s->os == ALICE_PER_OS_WARN ? "warn" : "enforce");
+    PUT(s->os == ALICE_CLS_OS_OFF ? "off" : s->os == ALICE_CLS_OS_WARN ? "warn" : "enforce");
     PUT(" fpu=");
     PUT(s->fpu ? "yes" : "no");
     PUT(" off=");
     int any = 0;
-    for (int i = 0; i < ALICE_PER_COUNT; i++) {
+    for (int i = 0; i < ALICE_CLS_COUNT; i++) {
         if (s->off & (1u << i)) {
             if (any) {
                 PUT(",");
@@ -293,7 +293,7 @@ static int set_word(uint32_t *len, const char *key, const char *value)
     static char tmp[sizeof boot_args];
     int r = pcl_set(boot_args, *len, tmp, sizeof boot_args - 1, key, value);
     if (r < 0) {
-        kprintf("[PERIOD] %s=%s could not be set (%s)\n", key, value, r == -1 ? "the boot arguments are full" : "bad");
+        kprintf("[CLASSIC] %s=%s could not be set (%s)\n", key, value, r == -1 ? "the boot arguments are full" : "bad");
         return -1;
     }
     for (int i = 0; i < r; i++) {
@@ -304,8 +304,8 @@ static int set_word(uint32_t *len, const char *key, const char *value)
     return 0;
 }
 
-/* the card of the period machine: aurora68-accel.txt's, else cmdline.txt's, else the SE's own 68000 */
-static int period_card(void)
+/* the card of Classic mode: aurora68-accel.txt's, else cmdline.txt's, else the SE's own 68000 */
+static int classic_card(void)
 {
     static char t[256];
     char v[16];
@@ -323,7 +323,7 @@ static int period_card(void)
     return index;
 }
 
-void psmac_period_early(const void *initramfs, uint32_t len)
+void psmac_classic_early(const void *initramfs, uint32_t len)
 {
     const uint8_t *p = initramfs;
     const char *o = psmac_option("mac.cardearly");
@@ -332,31 +332,31 @@ void psmac_period_early(const void *initramfs, uint32_t len)
         return;                             /* no card to read (a bare-ROM testbed run, psmac_hdmi_early's rule) */
     }
     static char t[512];
-    int32_t n = psmac_card_read_file(PERIOD_FILE, (uint8_t *)t, sizeof t - 1);
+    int32_t n = psmac_card_read_file(CLASSIC_FILE, (uint8_t *)t, sizeof t - 1);
     if (n <= 0) {
         return;
     }
     t[n] = 0;
     settings_parse(t, (uint32_t)n, &saved);
     if (!saved.on) {
-        kprintf("[PERIOD] %s: period mode is off\n", PERIOD_FILE);
+        kprintf("[CLASSIC] %s: Classic mode is off\n", CLASSIC_FILE);
         return;
     }
     if (psmac_ppc_active()) {
-        flags |= ALICE_PER_F_PPC;
-        kprintf("[PERIOD] %s asks for the period machine, but mac.cpu=ppc: it is a 68k Mac, not applied\n", PERIOD_FILE);
+        flags |= ALICE_CLS_F_PPC;
+        kprintf("[CLASSIC] %s asks for Classic mode, but mac.cpu=ppc: it is a 68k Mac, not applied\n", CLASSIC_FILE);
         return;
     }
     if (psmac_recovery_expected()) {
-        flags |= ALICE_PER_F_RECOVERY;
-        kprintf("[PERIOD] a recovery start: the period machine is not applied (WiFi and the rest stay as cmdline.txt "
+        flags |= ALICE_CLS_F_RECOVERY;
+        kprintf("[CLASSIC] a recovery start: Classic mode is not applied (WiFi and the rest stay as cmdline.txt "
                 "has them)\n");
         return;
     }
     of_node_t *c = dt_find_node("/chosen");
     of_property_t *pp = c ? dt_find_property(c, "bootargs") : 0;
     if (!pp || !pp->op_value) {
-        kprintf("[PERIOD] no boot arguments to set the period machine's options in\n");
+        kprintf("[CLASSIC] no boot arguments to set Classic mode's options in\n");
         return;
     }
     const char *args = pp->op_value;
@@ -368,9 +368,9 @@ void psmac_period_early(const void *initramfs, uint32_t len)
         boot_args[i] = args[i];
     }
     if (compact_board(boot_args, an)) {
-        flags |= ALICE_PER_F_COMPACT;
+        flags |= ALICE_CLS_F_COMPACT;
     }
-    int card = period_card();
+    int card = classic_card();
     uint32_t ram_max = 4, limit = 0x0755;
     int fpu = 0;
     psmac_accel_card_facts(card, &ram_max, &limit, &fpu);
@@ -399,11 +399,11 @@ void psmac_period_early(const void *initramfs, uint32_t len)
     int bad = set_word(&an, "mac.accel", psmac_accel_card_word(card));
     bad |= set_word(&an, "mac.ram", ram_text);
     bad |= set_word(&an, "mac.fpu", with_fpu ? "exact" : "none");
-    for (int i = 0; i < ALICE_PER_COUNT; i++) {
+    for (int i = 0; i < ALICE_CLS_COUNT; i++) {
         if (!(saved.off & (1u << i))) {
             continue;
         }
-        if (i == 4 && !(flags & ALICE_PER_F_COMPACT)) {
+        if (i == 4 && !(flags & ALICE_CLS_F_COMPACT)) {
             continue;                       /* the HDMI screen is the only one off a compact Mac */
         }
         for (int k = 0; k < 2 && feature_options[i][k].key; k++) {
@@ -411,7 +411,7 @@ void psmac_period_early(const void *initramfs, uint32_t len)
         }
     }
     if (bad) {
-        kprintf("[PERIOD] the period machine is not applied: cmdline.txt's options stay as they are\n");
+        kprintf("[CLASSIC] Classic mode is not applied: cmdline.txt's options stay as they are\n");
         return;
     }
     pp->op_value = boot_args;
@@ -420,8 +420,8 @@ void psmac_period_early(const void *initramfs, uint32_t len)
     running.ram_mb = ram;
     running.fpu = (uint32_t)with_fpu;
     running_card = card;
-    {   /* mac.period.limit=0700 (hexadecimal SysVersion): a lower limit, for testing os= with the System at hand */
-        const char *l = psmac_option("mac.period.limit");
+    {   /* mac.classic.limit=0700 (hexadecimal SysVersion): a lower limit, for testing os= with the System at hand */
+        const char *l = psmac_option("mac.classic.limit");
         uint32_t v = 0;
         for (; l && *l; l++) {
             uint32_t d = *l >= '0' && *l <= '9' ? (uint32_t)(*l - '0') : *l >= 'a' && *l <= 'f' ? (uint32_t)(*l - 'a' + 10) : 99;
@@ -440,7 +440,7 @@ void psmac_period_early(const void *initramfs, uint32_t len)
     char shown[96];
     uint32_t k = 0;
     shown[0] = 0;
-    for (int i = 0; i < ALICE_PER_COUNT && k + 12 < sizeof shown; i++) {
+    for (int i = 0; i < ALICE_CLS_COUNT && k + 12 < sizeof shown; i++) {
         if (saved.off & (1u << i)) {
             for (const char *w = feature_word[i]; *w; w++) {
                 shown[k++] = *w;
@@ -449,16 +449,16 @@ void psmac_period_early(const void *initramfs, uint32_t len)
         }
     }
     shown[k ? k - 1 : 0] = 0;
-    kprintf("[PERIOD] the period machine (%s): %s, %u MB, FPU %s, System up to %s (%s); off: %s\n", PERIOD_FILE,
+    kprintf("[CLASSIC] Classic mode (%s): %s, %u MB, FPU %s, System up to %s (%s); off: %s\n", CLASSIC_FILE,
             psmac_accel_card_name(card), ram, with_fpu ? "a 68882" : "none", sv,
-            saved.os == ALICE_PER_OS_OFF ? "not looked at" : saved.os == ALICE_PER_OS_WARN ? "named if newer"
+            saved.os == ALICE_CLS_OS_OFF ? "not looked at" : saved.os == ALICE_CLS_OS_WARN ? "named if newer"
                                                                                            : "a newer one not started",
             k ? shown : "nothing");
 }
 
 /* core 0, at each 68k RESET (psmac_bus.c, through psmac_startup_reset): a new start of the Mac, whose System is not
    known until it sets SysVersion again */
-void psmac_period_reset(void)
+void psmac_classic_reset(void)
 {
     if (!running.on) {
         return;
@@ -471,7 +471,7 @@ void psmac_period_reset(void)
     __atomic_store_n(&resets, resets + 1u, __ATOMIC_RELEASE);
 }
 
-int psmac_period_on(void)
+int psmac_classic_on(void)
 {
     return (int)running.on;
 }
@@ -500,7 +500,7 @@ static void watch_system(void)
             /* nothing else started: the refused disk after all */
             char rv[8];
             version_text(refused, rv);
-            kprintf("[PERIOD] no other System started within %u s: %s (System %s) is started after all; the panel says "
+            kprintf("[CLASSIC] no other System started within %u s: %s (System %s) is started after all; the panel says "
                     "so\n", LENIENT_S, refused_disk, rv);
             lenient = 1;
             refused_at = 0;
@@ -517,15 +517,15 @@ static void watch_system(void)
     char sv[8], lim[8];
     version_text(v, sv);
     version_text(running_limit, lim);
-    if (v <= running_limit || running.os == ALICE_PER_OS_OFF) {
-        kprintf("[PERIOD] System %s starting%s\n", sv, v <= running_limit ? "" : " (newer than the machine's, not looked at)");
+    if (v <= running_limit || running.os == ALICE_CLS_OS_OFF) {
+        kprintf("[CLASSIC] System %s starting%s\n", sv, v <= running_limit ? "" : " (newer than the machine's, not looked at)");
         return;
     }
     char disk[32];
     int dev = psmac_mbox_boot_dev(disk, sizeof disk);
-    if (running.os == ALICE_PER_OS_WARN || lenient || dev < 0) {
-        kprintf("[PERIOD] System %s is newer than %s ran (%s at most)%s%s\n", sv, psmac_accel_card_name(running_card),
-                lim, dev < 0 && running.os == ALICE_PER_OS_ENFORCE && !lenient
+    if (running.os == ALICE_CLS_OS_WARN || lenient || dev < 0) {
+        kprintf("[CLASSIC] System %s is newer than %s ran (%s at most)%s%s\n", sv, psmac_accel_card_name(running_card),
+                lim, dev < 0 && running.os == ALICE_CLS_OS_ENFORCE && !lenient
                          ? ": its disk is not one of the card's images, so it cannot be passed over (named only)"
                          : "",
                 lenient ? ": started all the same (no other startup disk)" : "");
@@ -543,7 +543,7 @@ static void watch_system(void)
     for (uint32_t i = 0; i < sizeof refused_disk; i++) {
         refused_disk[i] = disk[i];
     }
-    kprintf("[PERIOD] System %s on %s is newer than %s ran (%s at most): not started from, as the SE would not have "
+    kprintf("[CLASSIC] System %s on %s is newer than %s ran (%s at most): not started from, as the SE would not have "
             "been. The disk stays as a data disk until the Pi restarts; the Mac starts again\n",
             sv, disk, psmac_accel_card_name(running_card), lim);
     psmac_mbox_boot_hide(dev, 1);
@@ -557,26 +557,26 @@ static void take_request(volatile struct alice_accel_set *b)
     if (seq == ack_seq) {
         return;
     }
-    struct period_settings s;
+    struct classic_settings s;
     s.on = b->preq_on ? 1u : 0u;
     s.ram_mb = b->preq_ram_mb > RAM_MAX_MB ? RAM_MAX_MB : b->preq_ram_mb;
     s.off = b->preq_off & OFF_ALL;
-    s.os = b->preq_os <= ALICE_PER_OS_ENFORCE ? b->preq_os : ALICE_PER_OS_ENFORCE;
+    s.os = b->preq_os <= ALICE_CLS_OS_ENFORCE ? b->preq_os : ALICE_CLS_OS_ENFORCE;
     s.fpu = b->preq_fpu ? 1u : 0u;
     static char t[256];
     uint32_t n = settings_text(&s, t, sizeof t);
-    int ok = psmac_card_writable() && psmac_card_put_file(PERIOD_FILE, t, n) == 0;
+    int ok = psmac_card_writable() && psmac_card_put_file(CLASSIC_FILE, t, n) == 0;
     if (ok) {
         saved = s;
     }
     file_state = ok ? 1u : 2u;
     t[n ? n - 1 : 0] = 0;
-    kprintf("[PERIOD] from the next start (the Aurora68 Accelerator panel): %s%s\n", t,
+    kprintf("[CLASSIC] from the next start (the Aurora68 Accelerator panel): %s%s\n", t,
             ok ? "" : " - not kept: no writable SD card");
     ack_seq = seq;
 }
 
-void psmac_period_poll(volatile struct alice_accel_set *b)
+void psmac_classic_poll(volatile struct alice_accel_set *b)
 {
     if (running.on) {
         watch_system();
@@ -602,7 +602,7 @@ void psmac_period_poll(volatile struct alice_accel_set *b)
     }
     b->p_lenient = lenient;
     b->p_input = psmac_input_seen;
-    b->p_flags = flags | (psmac_card_writable() ? 0 : ALICE_PER_F_NOCARD);
+    b->p_flags = flags | (psmac_card_writable() ? 0 : ALICE_CLS_F_NOCARD);
     b->p_ram_now = psmac_mac_ram_mb();
     b->s_on = saved.on;
     b->s_ram_mb = saved.ram_mb;

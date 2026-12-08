@@ -28,6 +28,6 @@ A94B - PlotIcon(const Rect *r:l, void *icon:l)
 # the mouse
 A972 - GetMouse(Point *pt:l)
 A973 b StillDown()
-# the Aurora68 Accelerator panel (8 December 2026): its tabs and buttons, and the restart after a period machine change
+# the Aurora68 Accelerator panel (8 December 2026): its tabs and buttons, and the restart after a Classic mode change
 A8B3 - InvertRoundRect(const Rect *r:l, int ow:w, int oh:w)
 A895 - ShutDown(int selector:w)

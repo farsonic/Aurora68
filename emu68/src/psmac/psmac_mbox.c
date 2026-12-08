@@ -348,7 +348,7 @@ static volatile uint32_t mbox_resets;
 void psmac_startup_reset(void)
 {
     __atomic_store_n(&mbox_resets, mbox_resets + 1, __ATOMIC_RELEASE);
-    { extern void psmac_period_reset(void); psmac_period_reset(); }                   /* SysVersion zeroed: the next one is the new start's */
+    { extern void psmac_classic_reset(void); psmac_classic_reset(); }                   /* SysVersion zeroed: the next one is the new start's */
     { extern void psmac_card_flush_soon(const char *); psmac_card_flush_soon("the Mac restarts"); }   /* the card images' writes now (psmac_card.c) */
     startup_mode_get();
     for (int i = 0; i < 4; i++) startup_view[i] = startup_rec[i];
@@ -658,10 +658,10 @@ static void usb_req_step(volatile uint8_t *c)
     if (e) usb_finish(c, e);
 }
 
-/* ---- the startup disk's boot blocks, for the period machine (psmac_period.c, docs/08 item 186) ----
+/* ---- the startup disk's boot blocks, for Classic mode (psmac_classic.c, docs/08 item 186) ----
    The Start Manager reads a disk's first two blocks and starts from it when they begin with 'LK' (bbID). boot_note
    is called with each read of an image's block 0: the last image whose boot blocks were taken is the disk the Mac
-   is starting from, and an image the period machine refused (a System newer than it could run) has its 'LK' turned
+   is starting from, and an image Classic mode refused (a System newer than it could run) has its 'LK' turned
    into zeros on the way to the Mac, so that the Start Manager passes it over, as an SE passed over a disk it could
    not start, and the File Manager still mounts it (it reads block 2 on). Core 3 only. */
 static uint32_t boot_hidden;                     /* bit per PiDisk unit */

@@ -1758,7 +1758,7 @@ static const char *bootargs_now(void)
 static char once_args[4096];
 /* before core 3 starts, the card mounted (psmac_card_early): is this start going to be Setup and Recovery, for phase
    1's reasons (mac.recovery=1, recovery.ap=on, a recovery.txt flag or the boot counter)? The programmer's switch,
-   phase 2, is known only later. For debug-once.txt here and the period machine (psmac_period.c), which a recovery
+   phase 2, is known only later. For debug-once.txt here and Classic mode (psmac_classic.c), which a recovery
    start leaves alone. */
 int psmac_recovery_expected(void)
 {

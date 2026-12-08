@@ -1,18 +1,18 @@
-/* mac/accelcp/accelcp.c - Aurora68 Accelerator, the control panel for the period accelerator card whose speed the
- * 68k keeps to, and for the period machine around it. MPL-2.0. 8 December 2026 (docs/08 items 185 and 186).
+/* mac/accelcp/accelcp.c - Aurora68 Accelerator, the control panel for the vintage accelerator card whose speed the
+ * 68k keeps to, and for Classic mode around it. MPL-2.0. 8 December 2026 (docs/08 items 185 and 186).
  *
  * Under Emu68 the Mac runs as fast as the Pi can take it. The kernel can keep it to the speed of an accelerator card
  * of the compact Macs' time instead (emu68/src/psmac/psmac_accel.c), and can make the whole machine one of that time
- * (psmac_period.c): its memory, its FPU, the newest System it ran, and none of what the Pi adds. This panel talks to
+ * (psmac_classic.c): its memory, its FPU, the newest System it ran, and none of what the Pi adds. This panel talks to
  * the kernel through a block in the card's input page (struct alice_accel_set, alice_psmac.h, version 2), as Aurora68
  * Mouse does. Two pages, chosen by the tabs at the top (or Tab):
  *   Speed           the cards, None (full speed) first; the clock (a step of 1 MHz) and the calibration (5 %); the
  *                   rate asked and measured; each card's year, price, memory and System. A change applies at once and
  *                   is kept in aurora68-accel.txt.
- *   Period Machine  period mode on or off; the memory (at most what a Mac with the card had); the optional 68882;
+ *   Classic Mode    Classic mode on or off; the memory (at most what a Mac with the card had); the optional 68882;
  *                   what to do with a System newer than the machine ran (not start from it, name it, or nothing);
  *                   what the Pi adds, each to leave out (WiFi, Bluetooth, the HDMI screen...). Those are decided when
- *                   the Pi starts: the choice is kept in aurora68-period.txt and Restart applies it.
+ *                   the Pi starts: the choice is kept in aurora68-classic.txt and Restart applies it.
  * Drawn with QuickDraw in one bit, for the SE's screen (the panel is 300 by 270). The entry (mac/mousecp/entry.s)
  * copies and relocates this image at initDev and calls c_cdev for every message.
  */
@@ -59,12 +59,12 @@ struct accset {
 #define OS_OFF 0
 #define OS_WARN 1
 #define OS_ENFORCE 2
-#define PER_BT (1UL << 1)
-#define PER_USB (1UL << 2)
-#define PER_ETH (1UL << 3)
-#define PER_HDMI 4
+#define CLS_BT (1UL << 1)
+#define CLS_USB (1UL << 2)
+#define CLS_ETH (1UL << 3)
+#define CLS_HDMI 4
 #define OFF_ALL ((1UL << NFEAT) - 1)
-#define OFF_DEFAULT (OFF_ALL & ~PER_ETH)
+#define OFF_DEFAULT (OFF_ALL & ~CLS_ETH)
 static const char *const feat_label[NFEAT] = {
 	"WiFi", "Bluetooth", "USB (all of it)", "Wired Ethernet", "HDMI second screen", "Sound card",
 	"Sound on HDMI", "Video decoder card", "USB disks", "Mac Exchange disk", "Remote control", "Wheel, new pointer"
@@ -83,13 +83,13 @@ static volatile struct accset *blk(void) { return (volatile struct accset *)(win
 static void *dlg;
 static short nitems;
 static short have;                                  /* the kernel answers with a version 2 block */
-static short page;                                  /* 0 Speed, 1 Period Machine */
+static short page;                                  /* 0 Speed, 1 Classic Mode */
 static short ncards;
 static short sel;                                   /* 0 none, 1.. a card */
 static long khz, scale = 100;
 static unsigned long seq, shown_measured = 0xffffffffUL, shown_waited = 0xffffffffUL, acked_shown;
 static short saved_shown = -1, have_shown = -1;
-/* the period page's choice (for the next start), sent once the clicks stop */
+/* the Classic Mode page's choice (for the next start), sent once the clicks stop */
 static unsigned long w_on, w_ram, w_off, w_os, w_fpu;
 static unsigned long pseq;
 static short dirty;
@@ -202,14 +202,14 @@ static const char *label_of(short i)
 }
 static long own_khz(short i) { return i >= 1 && i <= ncards ? (long)card_at(i)->khz : 0; }
 static unsigned long kind_of(short i) { return i >= 1 && i <= ncards ? card_at(i)->kind : 0; }
-static short machine(void) { return sel ? sel : 1; }   /* the period machine's card: the SE's own 68000 without one */
+static short machine(void) { return sel ? sel : 1; }   /* Classic mode's card: the SE's own 68000 without one */
 static unsigned long ram_max(void) { return card_at(machine())->ram_max_mb ? card_at(machine())->ram_max_mb : 4; }
-static int period_running(void) { return have && blk()->p_on; }
-/* the newest System for the machine shown: the kernel's own while it runs that machine (mac.period.limit= lowers it) */
+static int classic_running(void) { return have && blk()->p_on; }
+/* the newest System for the machine shown: the kernel's own while it runs that machine (mac.classic.limit= lowers it) */
 static unsigned long os_limit(void)
 {
 	volatile struct accset *b = blk();
-	if (period_running() && b->p_limit && b->p_card == (unsigned long)machine()) return b->p_limit;
+	if (classic_running() && b->p_limit && b->p_card == (unsigned long)machine()) return b->p_limit;
 	return card_at(machine())->os_max;
 }
 
@@ -224,13 +224,13 @@ static void draw_tabs(void)
 		FrameRoundRect(&r, 8, 8);
 		small();
 		TextFace(1);
-		const char *s = i ? "Period Machine" : "Speed";
+		const char *s = i ? "Classic Mode" : "Speed";
 		str_at((short)((r.left + r.right - width(s)) / 2), (short)(r.top + 11), s);
 		normal();
 		if (i == page) InvertRoundRect(&r, 8, 8);
 	}
 	small();
-	if (have) str_at((short)(L + 222), 57, blk()->p_on ? "Period: on" : "Period: off");
+	if (have) str_at((short)(L + 222), 57, blk()->p_on ? "Classic: on" : "Classic: off");
 	normal();
 }
 static void draw_header(void)
@@ -245,7 +245,7 @@ static void draw_header(void)
 	str_at((short)(L + 50), 20, "Aurora68 Accelerator");
 	small();
 	str_at((short)(L + 50), 33, page ? "Your Mac as it was, with a card of its time" :
-	       "The 68k at a period accelerator card's speed");
+	       "The 68k at a vintage accelerator card's speed");
 	normal();
 	hline(42);
 	draw_tabs();
@@ -352,7 +352,7 @@ static void draw_row(short i)
 	if (i == sel) TextFace(1);
 	str_at((short)(line.left + 15), (short)(line.top + 9), label_of(i));
 	normal();
-	if (i == 0 && period_running()) dim(&line);    /* full speed is not of the period */
+	if (i == 0 && classic_running()) dim(&line);    /* full speed is not of the period */
 }
 static void draw_list(void)
 {
@@ -449,7 +449,7 @@ static void draw_speed_status(void)
 	str_at(r.left, (short)(r.top + 46), b->ack_seq != seq ? "Changing card..." :
 	       b->saved == 1 ? "Applied at once, and kept on the SD card." :
 	       b->saved == 2 ? "Applied; the SD card cannot keep it." :
-	       period_running() ? "Memory, FPU, System: the Period Machine page." : "A change applies at once.");
+	       classic_running() ? "Memory, FPU, System: the Classic Mode page." : "A change applies at once.");
 	char *p = put(t, "FPU now: ");
 	p = put(p, b->cur_fpu ? "68882" : "none");
 	put(p, b->cur_mmu ? ".  MMU: emulated." : ".");
@@ -490,7 +490,7 @@ static void send(void)
 static void choose(short i)
 {
 	if (i < 0 || i > ncards || i == sel) return;
-	if (i == 0 && period_running()) { SysBeep(1); return; }
+	if (i == 0 && classic_running()) { SysBeep(1); return; }
 	short old = sel;
 	sel = i;
 	khz = own_khz(i);
@@ -536,7 +536,7 @@ static void revert(void)
 {
 	volatile struct accset *b = blk();
 	short i = (short)(b->boot_card <= (unsigned long)ncards ? b->boot_card : 0);
-	if (i == 0 && period_running()) i = 1;
+	if (i == 0 && classic_running()) i = 1;
 	short old = sel;
 	sel = i;
 	khz = i ? (b->boot_khz ? (long)b->boot_khz : own_khz(i)) : 0;
@@ -563,7 +563,7 @@ static void hit_speed(Point pt)
 	if (inside(pt, &r) && track_button(&r)) revert();
 }
 
-/* ======== the Period Machine page ======== */
+/* ======== the Classic Mode page ======== */
 static const unsigned long ram_steps[] = { 1, 2, 4, 5, 8, 16, 32, 64, 128 };
 static const unsigned long os_value[3] = { OS_ENFORCE, OS_WARN, OS_OFF };
 static unsigned long ram_shown(void) { unsigned long m = ram_max(); return w_ram && w_ram < m ? w_ram : m; }
@@ -662,7 +662,7 @@ static void p_draw_feats(void)
 	unsigned long flags = have ? blk()->p_flags : 0;
 	for (short i = 0; i < NFEAT; i++) {
 		Rect f; p_feat_rect(i, &f);
-		int usable = w_on && !(i == PER_HDMI && !(flags & F_COMPACT));
+		int usable = w_on && !(i == CLS_HDMI && !(flags & F_COMPACT));
 		checkbox(f.left, f.top, feat_label[i], (w_off >> i) & 1, usable, 0);
 	}
 }
@@ -679,13 +679,13 @@ static void p_draw_status(void)
 		c = "needs kernel 0.23 or later.";
 	} else if (b->p_flags & F_PPC) {
 		a = "Not applied: the Pi runs a PowerPC Mac";
-		c = "(mac.cpu=ppc). Period mode is for the 68k.";
+		c = "(mac.cpu=ppc). Classic mode is for the 68k.";
 	} else if (dirty || b->pack_seq != pseq) {
 		a = "Saving...";
-	} else if (w_on && (w_off & PER_BT) && (b->p_input & 1)) {
+	} else if (w_on && (w_off & CLS_BT) && (b->p_input & 1)) {
 		a = "A Bluetooth keyboard or mouse is in use:";
 		c = "without Bluetooth, use the Mac's ADB ones.";
-	} else if (w_on && (w_off & PER_USB) && (b->p_input & 2)) {
+	} else if (w_on && (w_off & CLS_USB) && (b->p_input & 2)) {
 		a = "A USB keyboard or mouse is in use:";
 		c = "without USB, use the Mac's ADB ones.";
 	} else if (pending()) {
@@ -706,7 +706,7 @@ static void p_draw_status(void)
 		put(p, ")");
 		c = u;
 	} else if (b->p_on) {
-		a = "This start runs the period machine.";
+		a = "This start runs Classic mode.";
 		c = "Turn it off here; Restart brings back the rest.";
 	} else {
 		a = "Off: the Mac has all the Pi gives it.";
@@ -718,10 +718,10 @@ static void p_draw_status(void)
 	Rect rs; p_restart_rect(&rs);
 	button(&rs, "Restart", pending() && !dirty);
 }
-static void draw_period(void)
+static void draw_classic(void)
 {
 	Rect r; p_on_rect(&r);
-	checkbox(r.left, r.top, "Period mode: this Mac as it was", (int)w_on, have && !(blk()->p_flags & F_PPC), 1);
+	checkbox(r.left, r.top, "Classic mode: this Mac as it was", (int)w_on, have && !(blk()->p_flags & F_PPC), 1);
 	if (!have) { p_draw_status(); return; }
 	Rect m; rect(&m, (short)(L + 6), 80, (short)(L + 296), 102);
 	EraseRect(&m);
@@ -744,8 +744,8 @@ static void draw_period(void)
 	shown_sig = 0xffffffffUL;
 }
 
-static void period_send_later(void) { dirty = 1; dirty_at = LM_TICKS; p_draw_status(); }
-static void period_send(void)
+static void classic_send_later(void) { dirty = 1; dirty_at = LM_TICKS; p_draw_status(); }
+static void classic_send(void)
 {
 	volatile struct accset *b = blk();
 	dirty = 0;
@@ -756,7 +756,7 @@ static void period_send(void)
 	b->preq_os = w_os;
 	b->preq_fpu = w_fpu;
 	b->preq_seq = ++pseq;
-	mlog("period: on, off", (long)w_on, (long)w_off);
+	mlog("classic: on, off", (long)w_on, (long)w_off);
 }
 static void p_step_ram(int up)
 {
@@ -775,9 +775,9 @@ static void p_step_ram(int up)
 	w_ram = nv >= m ? 0 : nv;
 	p_draw_ram();
 	p_draw_os();
-	period_send_later();
+	classic_send_later();
 }
-static void hit_period(Point pt)
+static void hit_classic(Point pt)
 {
 	Rect r;
 	volatile struct accset *b = blk();
@@ -787,15 +787,15 @@ static void hit_period(Point pt)
 		w_on = !w_on;
 		if (w_on && !b->s_on) {                     /* the defaults: everything the Pi adds but a wired port... */
 			w_off = OFF_DEFAULT;
-			if (b->p_input & 1) w_off &= ~PER_BT;   /* ...and the radio a keyboard in use needs */
-			if (b->p_input & 2) w_off &= ~PER_USB;
+			if (b->p_input & 1) w_off &= ~CLS_BT;   /* ...and the radio a keyboard in use needs */
+			if (b->p_input & 2) w_off &= ~CLS_USB;
 			w_ram = 0;
 			w_os = OS_ENFORCE;
 			if (!sel) choose(1);                    /* full speed is not of the period */
 		}
 		draw_tabs();
-		draw_period();
-		period_send_later();
+		draw_classic();
+		classic_send_later();
 		return;
 	}
 	if (!w_on) return;
@@ -813,26 +813,26 @@ static void hit_period(Point pt)
 	if (inside(pt, &r) && (card_at(machine())->kind & KIND_FPUOPT)) {
 		w_fpu = !w_fpu;
 		p_draw_fpu();
-		period_send_later();
+		classic_send_later();
 		return;
 	}
 	for (short i = 0; i < 3; i++) {
 		p_os_rect(i, &r);
-		if (inside(pt, &r)) { w_os = os_value[i]; p_draw_os(); period_send_later(); return; }
+		if (inside(pt, &r)) { w_os = os_value[i]; p_draw_os(); classic_send_later(); return; }
 	}
 	for (short i = 0; i < NFEAT; i++) {
 		p_feat_rect(i, &r);
 		if (inside(pt, &r)) {
-			if (i == PER_HDMI && !(b->p_flags & F_COMPACT)) return;
+			if (i == CLS_HDMI && !(b->p_flags & F_COMPACT)) return;
 			w_off ^= 1UL << i;
 			checkbox(r.left, r.top, feat_label[i], (w_off >> i) & 1, 1, 0);
-			period_send_later();
+			classic_send_later();
 			return;
 		}
 	}
 	p_restart_rect(&r);
 	if (inside(pt, &r) && pending() && !dirty && track_button(&r)) {
-		mlog("restart for the period machine: on, off", (long)b->s_on, (long)b->s_off);
+		mlog("restart for Classic mode: on, off", (long)b->s_on, (long)b->s_off);
 		info(12, 0, 0);                             /* PSMB_INFO_DISPRESTART: the Pi restarts with the Mac */
 		ShutDown(2);                                /* ShutDwnStart: programs quit, disks put away, then the restart */
 	}
@@ -843,14 +843,14 @@ static void draw_page(void)
 {
 	Rect r; rect(&r, (short)(L + 4), 63, (short)(L + 296), 268);
 	EraseRect(&r);
-	if (page) draw_period(); else draw_speed();
+	if (page) draw_classic(); else draw_speed();
 }
 static void draw_all(void)
 {
 	draw_header();
 	draw_page();
 }
-static unsigned long period_sig(void)                 /* what the period page shows that the kernel can change */
+static unsigned long classic_sig(void)                 /* what the Classic Mode page shows that the kernel can change */
 {
 	volatile struct accset *b = blk();
 	return b->p_sysversion ^ (b->p_refused << 12) ^ (b->p_lenient << 28) ^ (b->p_input << 30) ^ (b->p_saved << 24) ^
@@ -897,7 +897,7 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 			}
 		}
 		if (!have) return 0;
-		if (page) hit_period(pt); else hit_speed(pt);
+		if (page) hit_classic(pt); else hit_speed(pt);
 		return 0;
 	}
 	case keyEvtDev: {                                 /* the arrow keys move through the list; Tab changes page */
@@ -905,7 +905,7 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 		char ch = (char)(ev->message & 0xff);
 		if (ch == 9) { page = (short)!page; draw_all(); return 0; }
 		if (!have || page) return 0;
-		if (ch == 0x1E && sel > (period_running() ? 1 : 0)) choose((short)(sel - 1));
+		if (ch == 0x1E && sel > (classic_running() ? 1 : 0)) choose((short)(sel - 1));
 		else if (ch == 0x1F && sel < ncards) choose((short)(sel + 1));
 		return 0;
 	}
@@ -914,9 +914,9 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 		short h2 = b->magic == ACC_MAGIC && b->version >= 2;
 		if (h2 != have_shown) { read_kernel(); have_shown = have; draw_all(); return 0; }
 		if (!have) return 0;
-		if (dirty && LM_TICKS - dirty_at >= 30) { period_send(); if (page) p_draw_status(); }
+		if (dirty && LM_TICKS - dirty_at >= 30) { classic_send(); if (page) p_draw_status(); }
 		if (page) {
-			unsigned long sig = period_sig();
+			unsigned long sig = classic_sig();
 			if (sig != shown_sig) { shown_sig = sig; draw_tabs(); p_draw_os(); p_draw_status(); }
 			return 0;
 		}
@@ -925,7 +925,7 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 		return 0;
 	}
 	case closeDev:
-		if (dirty) period_send();
+		if (dirty) classic_send();
 		return 0;
 	case updateDev:
 		draw_all();

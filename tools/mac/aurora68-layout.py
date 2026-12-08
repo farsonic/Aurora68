@@ -116,10 +116,10 @@ Aurora68 Keyboard - the control panel for the Pi's USB and Bluetooth keyboards: 
     while held, the last key's name and code, the Pi's sound volume), a key map (a key becomes another key or a
     combination, a Mac key such as Power or Help, or a volume key; Option and Command swapped for a Mac
     layout) and the Mac's special keys on a PC keyboard. Needs kernel 0.21 or later.
-Aurora68 Accelerator - the control panel that keeps the 68k to the speed of a period accelerator card
+Aurora68 Accelerator - the control panel that keeps the 68k to the speed of a vintage accelerator card
     (Mercury, TransWarp, Gemini, VANDAL and others, or the SE's own 68000) or lets it run at the Pi's full
     speed, its clock and a calibration, the rate measured; a change applies at once and is kept on the SD
-    card (mac.accel= in cmdline.txt sets the card at the start). Its Period Machine page makes the whole
+    card (mac.accel= in cmdline.txt sets the card at the start). Its Classic Mode page makes the whole
     Mac one of the card's time from the next start: the memory and FPU it had, no System newer than it
     ran, and WiFi, Bluetooth, USB, the HDMI screen and the rest of what the Pi adds left out, each with
     its own box. Needs kernel 0.23 or later.

@@ -112,10 +112,10 @@ struct alice_keyboard_set {
 /* the Aurora68 Accelerator control panel (mac/accelcp, 8 December 2026; psmac/psmac_accel.c): the kernel lists its
    cards and says which runs, the panel asks for another; the kernel applies it between two 68k blocks and keeps it in
    aurora68-accel.txt. Card numbers count from 1 in list[]; 0 is no card (full speed).
-   Version 2 (8 December 2026, psmac/psmac_period.c, docs/08 item 186): each card's facts (its year, the memory it
-   took, the newest System it ran, its FPU) and the period machine: an SE with that card as it was, with its memory
+   Version 2 (8 December 2026, psmac/psmac_classic.c, docs/08 item 186): each card's facts (its year, the memory it
+   took, the newest System it ran, its FPU) and Classic mode: an SE with that card as it was, with its memory
    and its System, and without what the Pi adds (WiFi, Bluetooth, the HDMI screen...). Those are decided at the start
-   (aurora68-period.txt on the card, read before cmdline.txt's options are used), so the panel's choice is for the
+   (aurora68-classic.txt on the card, read before cmdline.txt's options are used), so the panel's choice is for the
    next start; p_* is what this start runs, s_* what the file holds. */
 #define ALICE_IN_ACC_OFF        3072u
 #define ALICE_IN_ACC_MAGIC      0x41364143u     /* 'A6AC' */
@@ -132,23 +132,23 @@ struct alice_accel_card {
     uint16_t os_max;                            /* the newest System it ran, as SysVersion: 0x0755 for 7.5.5 */
     uint16_t price;                             /* what it cost then, US dollars */
 };
-/* the period machine's off[] bits: what the Pi adds that a Mac of the time had not (aurora68-period.txt off=) */
-#define ALICE_PER_WIFI          (1u << 0)       /* wifi=off */
-#define ALICE_PER_BT            (1u << 1)       /* bt=off: Bluetooth keyboards, mice and pads too */
-#define ALICE_PER_USB           (1u << 2)       /* usb=off: USB keyboards, mice, sticks and Ethernet adapters */
-#define ALICE_PER_ETH           (1u << 3)       /* eth=off (Ethernet cards for the SE existed: kept by default) */
-#define ALICE_PER_HDMI          (1u << 4)       /* mac.hdmi=mirror: no second screen, HDMI shows the SE's */
-#define ALICE_PER_SOUND         (1u << 5)       /* mac.sndcard=off: no 16-bit stereo card */
-#define ALICE_PER_HDMIAUDIO     (1u << 6)       /* mac.audio=off: the SE's own speaker only */
-#define ALICE_PER_VIDEO         (1u << 7)       /* mac.video=off: no video decoder card */
-#define ALICE_PER_USBDISK       (1u << 8)       /* mac.usbdisk=off */
-#define ALICE_PER_EXCHANGE      (1u << 9)       /* mac.exchange=off: no Mac Exchange disk */
-#define ALICE_PER_REMOTE        (1u << 10)      /* remote=off */
-#define ALICE_PER_POINTER       (1u << 11)      /* mac.pointer=classic mac.wheel=off */
-#define ALICE_PER_COUNT         12
-#define ALICE_PER_OS_OFF        0               /* p_os, s_os: the System is not looked at */
-#define ALICE_PER_OS_WARN       1               /* one too new is named in the panel and the log */
-#define ALICE_PER_OS_ENFORCE    2               /* one too new is not started from (its disk is a data disk) */
+/* Classic mode's off[] bits: what the Pi adds that a Mac of the time had not (aurora68-classic.txt off=) */
+#define ALICE_CLS_WIFI          (1u << 0)       /* wifi=off */
+#define ALICE_CLS_BT            (1u << 1)       /* bt=off: Bluetooth keyboards, mice and pads too */
+#define ALICE_CLS_USB           (1u << 2)       /* usb=off: USB keyboards, mice, sticks and Ethernet adapters */
+#define ALICE_CLS_ETH           (1u << 3)       /* eth=off (Ethernet cards for the SE existed: kept by default) */
+#define ALICE_CLS_HDMI          (1u << 4)       /* mac.hdmi=mirror: no second screen, HDMI shows the SE's */
+#define ALICE_CLS_SOUND         (1u << 5)       /* mac.sndcard=off: no 16-bit stereo card */
+#define ALICE_CLS_HDMIAUDIO     (1u << 6)       /* mac.audio=off: the SE's own speaker only */
+#define ALICE_CLS_VIDEO         (1u << 7)       /* mac.video=off: no video decoder card */
+#define ALICE_CLS_USBDISK       (1u << 8)       /* mac.usbdisk=off */
+#define ALICE_CLS_EXCHANGE      (1u << 9)       /* mac.exchange=off: no Mac Exchange disk */
+#define ALICE_CLS_REMOTE        (1u << 10)      /* remote=off */
+#define ALICE_CLS_POINTER       (1u << 11)      /* mac.pointer=classic mac.wheel=off */
+#define ALICE_CLS_COUNT         12
+#define ALICE_CLS_OS_OFF        0               /* p_os, s_os: the System is not looked at */
+#define ALICE_CLS_OS_WARN       1               /* one too new is named in the panel and the log */
+#define ALICE_CLS_OS_ENFORCE    2               /* one too new is not started from (its disk is a data disk) */
 struct alice_accel_set {
     uint32_t magic, version;                    /* kernel: ALICE_IN_ACC_MAGIC, 2 */
     uint32_t cards;                             /* kernel: entries in list[] */
@@ -160,7 +160,7 @@ struct alice_accel_set {
     uint32_t req_seq, req_card, req_khz, req_scale;     /* panel: req_khz 0 for the card's own clock */
     uint32_t ack_seq, saved;                    /* kernel: saved 1 on the card, 2 the card cannot */
     uint32_t boot_card, boot_khz, boot_scale;   /* kernel: cmdline.txt's choice (the panel's Revert); boot_khz 0 own */
-    /* the period machine (version 2) */
+    /* Classic mode (version 2) */
     uint32_t p_on, p_card, p_ram_mb, p_off, p_os, p_fpu;  /* kernel: this start's (p_card as cur_card counts) */
     uint32_t p_sysversion;                      /* kernel: the running System's SysVersion, 0 not yet known */
     uint32_t p_limit;                           /* kernel: the newest System this start's machine ran (0x0755) */
@@ -168,20 +168,20 @@ struct alice_accel_set {
     char     p_refused_disk[32];                /* kernel: that disk image's name */
     uint32_t p_lenient;                         /* kernel: 1 no other disk could start, so it was started all the same */
     uint32_t p_input;                           /* kernel: bit 0 a Bluetooth, bit 1 a USB keyboard or mouse used */
-    uint32_t p_flags;                           /* kernel: ALICE_PER_F_* */
-    uint32_t p_ram_now;                         /* kernel: the Mac's memory now, MB (with or without the period machine) */
-    uint32_t s_on, s_ram_mb, s_off, s_os, s_fpu;   /* kernel: what aurora68-period.txt holds (s_ram_mb 0: the most) */
-    uint32_t preq_seq, preq_on, preq_ram_mb, preq_off, preq_os, preq_fpu;   /* panel: a new aurora68-period.txt */
+    uint32_t p_flags;                           /* kernel: ALICE_CLS_F_* */
+    uint32_t p_ram_now;                         /* kernel: the Mac's memory now, MB (with or without Classic mode) */
+    uint32_t s_on, s_ram_mb, s_off, s_os, s_fpu;   /* kernel: what aurora68-classic.txt holds (s_ram_mb 0: the most) */
+    uint32_t preq_seq, preq_on, preq_ram_mb, preq_off, preq_os, preq_fpu;   /* panel: a new aurora68-classic.txt */
     uint32_t pack_seq, p_saved;                 /* kernel: preq_seq taken; 1 written to the card, 2 it cannot be */
     uint32_t p_res[4];
     struct alice_accel_card list[ALICE_ACC_CARDS];
 };
-#define ALICE_PER_F_PPC         1u              /* mac.cpu=ppc: the period machine is not applied */
-#define ALICE_PER_F_RECOVERY    2u              /* a recovery start: not applied */
-#define ALICE_PER_F_NOCARD      4u              /* no writable SD card: nothing can be kept */
-#define ALICE_PER_F_COMPACT     8u              /* the Pi sits in a compact Mac (mac.board=se and its kin) */
+#define ALICE_CLS_F_PPC         1u              /* mac.cpu=ppc: Classic mode is not applied */
+#define ALICE_CLS_F_RECOVERY    2u              /* a recovery start: not applied */
+#define ALICE_CLS_F_NOCARD      4u              /* no writable SD card: nothing can be kept */
+#define ALICE_CLS_F_COMPACT     8u              /* the Pi sits in a compact Mac (mac.board=se and its kin) */
 void psmac_accel_poll(volatile struct alice_accel_set *b);     /* psmac_accel.c: from core 3, every pass */
-void psmac_period_poll(volatile struct alice_accel_set *b);    /* psmac_period.c: from psmac_accel_poll */
+void psmac_classic_poll(volatile struct alice_accel_set *b);    /* psmac_classic.c: from psmac_accel_poll */
 
 /* where an event came from (24 November 2026): each source's mouse buttons and keyboard state are kept apart and OR'd,
    and a source that goes away (a Bluetooth link down, a USB enumeration) lets go of what it held */

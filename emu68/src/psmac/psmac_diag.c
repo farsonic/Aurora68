@@ -50,7 +50,7 @@ const struct pdg_opt pdg_opts[] = {
       "The Mac's FPU: exact, a 68882 in extended precision (the default; on is the same); double, faster, in double precision; none, no FPU, as a real compact Mac." },
     { "mac.accel", PDG_G_MACHINE, 0, A,
       "off|se|mercury|performer|marathon|bolle|transwarp|gemini|powercache|quik30|vandal|se30", 0,
-      "The 68k slowed to a period accelerator card's speed (docs/02, the accelerators of the compact Macs): "
+      "The 68k slowed to a vintage accelerator card's speed (docs/02, the accelerators of the compact Macs): "
       "se, the SE's own 68000; mercury, performer or marathon, a 16 MHz 68030; bolle or transwarp, 25 MHz; "
       "gemini or powercache, 33 MHz; quik30, 40 MHz; vandal, 50 MHz; se30, an SE/30 with its 68882. The cards had "
       "no FPU unless one was added: mac.fpu=exact adds a 68882. off (the default): full speed." },

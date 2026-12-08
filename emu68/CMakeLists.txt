@@ -351,7 +351,7 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/psmac/psmac_cmdline.c
                     src/psmac/psmac_diag.c
                     src/psmac/psmac_accel.c
-                    src/psmac/psmac_period.c
+                    src/psmac/psmac_classic.c
                     src/psmac/psmac_apnet.c
                     src/alice/alice_psmac.c
                     src/psmac/psmac_ppc.cpp

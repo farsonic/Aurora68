@@ -22,8 +22,8 @@
  * the screen and the sound). These are averages; Speedometer on the owner's SE is the calibration, and
  * mac.accel.scale= (percent) corrects the result without a new kernel. Its FPU is the default for mac.fpu=
  * (psmac_option, psmac_bus.c): exact (a 68882) for a card that came with one (Bolle's, the Gemini, the VANDAL, the
- * SE/30), none for the others, most of which had a socket for an optional one (the period machine's "FPU socket"
- * box, psmac_period.c). Words in cmdline.txt win: mac.fpu=exact puts a 68882 on any card. The Mac always sees a 68030 (CPUFlag 3),
+ * SE/30), none for the others, most of which had a socket for an optional one (Classic mode's "FPU socket"
+ * box, psmac_classic.c). Words in cmdline.txt win: mac.fpu=exact puts a 68882 on any card. The Mac always sees a 68030 (CPUFlag 3),
  * as Aurora68 always presents one, so the stock SE's word gives its speed only. Every 68030 had its MMU; the
  * emulated one (mac.mmu=full, docs/23-mmu.md) stays a separate choice, as it is still experimental.
  *
@@ -57,7 +57,7 @@ int32_t psmac_card_read_file(const char *name, uint8_t *buf, uint32_t max);
 int psmac_card_writable(void);
 uint32_t psmac_card_cluster_bytes(void);
 extern uint32_t psmac_dbf_slow;
-int psmac_period_on(void);                                   /* psmac_period.c */
+int psmac_classic_on(void);                                   /* psmac_classic.c */
 
 #define SLACK_US 2000u                      /* lost time made up at full speed, at most */
 #define CHECK_US 50u                        /* the clock is read once in this much of the card's time */
@@ -76,7 +76,7 @@ struct psmac_accel_card {
     uint32_t khz;                           /* the clock, in kHz */
     uint8_t cpu;                            /* 0 the logic board's 68000, 3 a 68030 */
     uint8_t fpu;                            /* 0 none, 1 a 68882 came with it (the default for mac.fpu), 2 a socket for one */
-    uint16_t year;                          /* the period machine (psmac_period.c): when it came out, */
+    uint16_t year;                          /* Classic mode (psmac_classic.c): when it came out, */
     uint16_t ram_max_mb;                    /* the most memory a Mac with it had, */
     uint16_t os_max;                        /* the newest System it ran, as SysVersion (0x0710: 7.1), */
     uint16_t price;                         /* and what it cost then, in US dollars */
@@ -220,7 +220,7 @@ const char *psmac_accel_default(const char *key)
     return cards[i].fpu == 1 ? "exact" : "none";
 }
 
-/* for the period machine (psmac_period.c) */
+/* for Classic mode (psmac_classic.c) */
 int psmac_accel_card_find(const char *word)
 {
     return card_index(word);
@@ -352,7 +352,7 @@ void psmac_accel_init(void)
     boot_index = index;
     boot_khz_asked = cur_khz_asked;
     boot_scale = cur_scale;
-    log_choice(psmac_period_on() ? "the period machine, aurora68-period.txt" : "mac.accel in cmdline.txt");
+    log_choice(psmac_classic_on() ? "Classic mode, aurora68-classic.txt" : "mac.accel in cmdline.txt");
 }
 
 /* the card's 68k instructions in a millisecond (a self-looping dbf's turns, TimeDBRA), or 0 with no card */
@@ -554,8 +554,8 @@ static void file_load(void)
     if (index < 0 && cur_index < 0) {
         return;                                 /* no card either way */
     }
-    if (index < 0 && psmac_period_on()) {
-        return;                                 /* the period machine always has one: the SE's own 68000 at least */
+    if (index < 0 && psmac_classic_on()) {
+        return;                                 /* Classic mode always has one: the SE's own 68000 at least */
     }
     post(index, khz, scale, SETTINGS_FILE " (the Aurora68 Accelerator panel's choice, over cmdline.txt)");
 }
@@ -623,7 +623,7 @@ void psmac_accel_poll(volatile struct alice_accel_set *b)
         file_load();
     }
     meter();
-    psmac_period_poll(b);
+    psmac_classic_poll(b);
     if (!b) {
         return;
     }
@@ -647,7 +647,7 @@ void psmac_accel_poll(volatile struct alice_accel_set *b)
     }
     uint32_t card = b->req_card;
     int index = card >= 1 && card <= (uint32_t)CARD_COUNT ? (int)card - 1 : -1;
-    if (index < 0 && psmac_period_on()) {
+    if (index < 0 && psmac_classic_on()) {
         index = 0;                              /* full speed is not of the period: the SE's own 68000 */
     }
     uint32_t khz = b->req_khz;
