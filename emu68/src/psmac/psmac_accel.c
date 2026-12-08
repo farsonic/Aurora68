@@ -39,7 +39,8 @@
  * milliseconds. TimeDBRA, the delay loops' count a millisecond, is written again in the Mac's low memory. The
  * choice is kept in aurora68-accel.txt on the card ("card=mercury khz=0 scale=100", khz 0 the card's own clock)
  * and wins over cmdline.txt's mac.accel= from the next start's first second; the FPU and the MMU stay as
- * cmdline.txt set them, as on a real Mac, where they are found at the start.
+ * cmdline.txt set them, as on a real Mac, where they are found at the start. The panel's Disk page keeps its drive in
+ * the same file (disk=WORD, psmac_disktime.c).
  */
 #include <stdint.h>
 #include "psmac.h"
@@ -58,6 +59,8 @@ int psmac_card_writable(void);
 uint32_t psmac_card_cluster_bytes(void);
 extern uint32_t psmac_dbf_slow;
 int psmac_classic_on(void);                                   /* psmac_classic.c */
+void psmac_disktime_from_file(const char *word);              /* psmac_disktime.c */
+const char *psmac_disktime_saved_word(void);
 
 #define SLACK_US 2000u                      /* lost time made up at full speed, at most */
 #define CHECK_US 50u                        /* the clock is read once in this much of the card's time */
@@ -539,6 +542,9 @@ static void file_load(void)
     if (n <= 0) {
         return;
     }
+    if (file_value(t, (uint32_t)n, "disk", v, sizeof v)) {
+        psmac_disktime_from_file(v);            /* the Disk page's choice (psmac_disktime.c) */
+    }
     const char *word = file_value(t, (uint32_t)n, "card", v, sizeof v);
     if (!word) {
         return;
@@ -560,9 +566,10 @@ static void file_load(void)
     post(index, khz, scale, SETTINGS_FILE " (the Aurora68 Accelerator panel's choice, over cmdline.txt)");
 }
 
-static void file_save(volatile struct alice_accel_set *b)
+/* aurora68-accel.txt with what runs: 1 written, 2 the card cannot keep it */
+static int settings_write(void)
 {
-    static char t[64];
+    static char t[96];
     const char *word = cur_index >= 0 ? cards[cur_index].word : "off";
     uint32_t k = 0;
     const char *p = "card=";
@@ -589,8 +596,36 @@ static void file_save(volatile struct alice_accel_set *b)
             t[k++] = d[--nd];
         }
     }
+    const char *disk = psmac_disktime_saved_word();
+    if (disk) {
+        for (p = " disk="; *p; p++) {
+            t[k++] = *p;
+        }
+        while (*disk && k < sizeof t - 2) {
+            t[k++] = *disk++;
+        }
+    }
     t[k++] = '\n';
-    b->saved = psmac_card_writable() && psmac_card_put_file(SETTINGS_FILE, t, k) == 0 ? 1 : 2;
+    return psmac_card_writable() && psmac_card_put_file(SETTINGS_FILE, t, k) == 0 ? 1 : 2;
+}
+
+static void file_save(volatile struct alice_accel_set *b)
+{
+    b->saved = (uint32_t)settings_write();
+}
+
+/* for the Disk page (psmac_disktime.c, core 3, as this file's own saving) */
+int psmac_accel_save_settings(void)
+{
+    return settings_write();
+}
+int psmac_accel_current_card(void)
+{
+    return cur_index;
+}
+int psmac_accel_card_year(int i)
+{
+    return i >= 0 && i < CARD_COUNT ? (int)cards[i].year : 1987;
 }
 
 static void meter(void)

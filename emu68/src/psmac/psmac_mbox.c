@@ -709,6 +709,30 @@ void psmac_mbox_boot_hide(int bi, int hide)
     }
 }
 
+/* ---- the period drive (8 December 2026, docs/08 item 187, psmac_disktime.c): a READ or WRITE's answer held back
+   until the drive mac.drive= (or the Aurora68 Accelerator panel's Disk page) names would have finished it, counted
+   from when the command was taken. The progress word moves meanwhile, so .PiDisk goes on waiting; the Mac giving up
+   (a new command, a 68k reset) ends the hold. USB disks are not held. ---- */
+static struct { int active; uint32_t req, resets; uint64_t due; } dh;
+static int disk_hold(uint32_t req, uint64_t t0, int bi, int write, uint32_t lba, uint32_t n)
+{
+    extern uint64_t psmac_disktime_ticks(int, uint32_t, int, uint32_t, uint32_t, uint64_t);
+    if (bi < 0 || bi >= nbdev || bdev[bi].usb || !n) return 0;
+    uint64_t t = psmac_disktime_ticks(bi, (uint32_t)bdev[bi].blocks, write, lba, n, t0);
+    if (!t || cnt_now() >= t0 + t) return 0;
+    dh.active = 1; dh.req = req; dh.due = t0 + t; dh.resets = __atomic_load_n(&mbox_resets, __ATOMIC_ACQUIRE);
+    return 1;
+}
+static void disk_hold_step(volatile uint8_t *c)
+{
+    wr32(c + 48, rd32(c + 48) + 1);                       /* progress: the driver goes on waiting */
+    __asm__ volatile("dmb ish" ::: "memory");
+    if (rd32(c) != dh.req || __atomic_load_n(&mbox_resets, __ATOMIC_ACQUIRE) != dh.resets) { dh.active = 0; return; }
+    if (cnt_now() < dh.due) return;
+    __atomic_store_n((volatile uint32_t *)(c + 4), dh.req, __ATOMIC_RELEASE);
+    dh.active = 0;
+}
+
 /* ---- a READ or WRITE on a disk image served from the card (24 November 2026): in the background, as a USB
    stick's. Each turn of core 3's loop serves what the card's cache holds and at most one card operation
    (psmac_card_img_io), moving the progress word, so PiDisk waits on and core 3's other services keep their
@@ -720,8 +744,9 @@ static void card_finish(volatile uint8_t *c, int32_t status)
     stats_cmds++; if (status) stats_err++;
     wr32(c + 36, (uint32_t)status); wr32(c + 40, 0); wr32(c + 44, cr.done * 512);
     __asm__ volatile("dmb ish" ::: "memory");
-    __atomic_store_n((volatile uint32_t *)(c + 4), cr.req, __ATOMIC_RELEASE);
     cr.active = 0;
+    if (!status && disk_hold(cr.req, cr.t0, cr.bdev, cr.write, cr.lba - cr.done, cr.done)) return;   /* the drive's time */
+    __atomic_store_n((volatile uint32_t *)(c + 4), cr.req, __ATOMIC_RELEASE);
 }
 static void card_req_step(volatile uint8_t *c)
 {
@@ -869,6 +894,7 @@ void psmac_mbox_init(uintptr_t window_phys, uintptr_t ramp, uint32_t rams)
     /* the Alice68 boards inside the window (alice_psmac.h): network board, status page, input ring */
     { extern void psmac_alice_init(uint8_t *win); psmac_alice_init(win); }
     { extern void psmac_display_init(uint8_t *win); psmac_display_init(win); }
+    { extern void psmac_disktime_attach(uint8_t *win); psmac_disktime_attach(win); }   /* the Disk page (psmb.h, "The drive") */
     { extern void psmac_log_attach(uint8_t *win); psmac_log_attach(win); }   /* the kernel's log for PiLog (psmb.h) */   /* the second display (psmac_display.c) */
     uint32_t pa[5] = { ALICE_NET_WINDOW_OFF, ALICE_STATUS_WINDOW_OFF, ALICE_INPUT_WINDOW_OFF, 0, 0 };
     svc_set(3, PSMB_SVC_ALICE, 0, pa);
@@ -898,16 +924,21 @@ int psmac_mbox_poll(void)
     if (!win) return 0;
     int did = 0;
     usb_sync();                                            /* USB sticks come and go (psmac_usbdisk.c) */
+    { extern void psmac_disktime_poll(void); psmac_disktime_poll(); }   /* the Disk page (psmac_disktime.c) */
     for (int i = 0; i < 3; i++) {
         volatile uint8_t *c = win + PSMB_OFF_CMD + i * 64;
         if (i == 1 && ur.active) { usb_req_step(c); did = 1; continue; }   /* the block service waits for a USB disk */
         if (i == 1 && cr.active) { card_req_step(c); did = 1; continue; }   /* ... or for the card, for an image served from it */
+        if (i == 1 && dh.active) { disk_hold_step(c); did = 1; continue; }  /* ... or for the period drive's time */
         uint32_t req = __atomic_load_n((volatile uint32_t *)c, __ATOMIC_ACQUIRE);
         uint32_t done = *(volatile uint32_t *)(c + 4);
         if (req == done) continue;
         uint16_t type = rd16(win + PSMB_OFF_SERVICES + i * 32);
+        uint64_t taken = cnt_now();
         if (run_cmd(i, type, c, req)) { did = 1; continue; }
         __asm__ volatile("dmb ish" ::: "memory");
+        if (i == 1 && type == PSMB_SVC_BLOCK && (rd16(c + 8) == PSMB_BLK_READ || rd16(c + 8) == PSMB_BLK_WRITE) && !rd32(c + 36) &&
+            disk_hold(req, taken, (int)rd32(c + 12), rd16(c + 8) == PSMB_BLK_WRITE, rd32(c + 16), rd32(c + 20))) { did = 1; continue; }
         __atomic_store_n((volatile uint32_t *)(c + 4), req, __ATOMIC_RELEASE);
         did = 1;
     }

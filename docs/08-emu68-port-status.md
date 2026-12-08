@@ -8700,3 +8700,42 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
    - **Not tested here:** a second, older System on another card image taking over from a refused one (no space for
      one in this testbed); the SE board (`mac.hdmi=mirror`, compact flag); real Bluetooth and USB input with the
      input warning; the panel on the SE's 512x342 screen.
+
+187. **Period disk and memory speed (8 December 2026).** With the cards' speeds (item 185) and Classic mode (item
+   186), the owner asked: "How can we account for our ram and disk speed being a lot faster than period", then "Do
+   both, disk first". Both were the Pi's: a disk image answered in microseconds, and the throttle counted
+   instructions, so one that touched memory cost no more than one that did not.
+   - **The drive** (`emu68/src/psmac/psmac_disktime.c`, `mac.drive=`). `.PiDisk`'s Prime waits until the Pi answers
+     (`mac/pidisk.s`), as the SE's SCSI Manager waited on its drive, so the kernel holds each READ or WRITE's answer
+     back (`psmac_mbox.c`, `disk_hold`) until the drive would have finished, counted from when the command was
+     taken, moving the progress word meanwhile; core 3 is free in the meantime. The time is a 2 ms command
+     overhead; a seek that grows with the square root of the distance from the last block, from track-to-track to a
+     full stroke set so that the average over random cylinders (8/15 of the way) is the drive's average seek; the
+     wait for the block to come under the head, with the platters turning with the kernel's clock, so a Mac slow
+     between two reads misses its sector and waits a whole turn, as on a drive without a buffer; and the transfer at
+     the drive's rate or the Mac's SCSI's, whichever is lower. A drive with a buffer (the ProDrives' 64 KB) reads
+     ahead after a read: the next blocks come from it at the bus's rate. An image larger than the drive is spread
+     over the drive's cylinders. `mac.drive.scale=` (percent) and `mac.drive.bus=` (KB/s) are there for calibration
+     against a real drive. USB disks are never held.
+   - **The drives.** `sc20`: the SE's internal 20 MB drive and Apple's 20SC, a MiniScribe 8425S, "68 msec average
+     access" and 5 Mbit/s (625 KB/s) in MiniScribe's brochure; its track-to-track time is not given, 20 ms is taken.
+     `prodrive40`, `prodrive80`: Apple's 40SC and 80SC, the Quantum ProDrive 40S and 80S, "Seek time / track
+     19.0 / 6.0 ms", a 64 KB buffer and 1.25 MB/s internal in Quantum's technical reference (834 cylinders, 35
+     sectors a track, 3 or 6 heads). 3,600 rpm for both (the rate of the ST-506-class drives they descend from; not
+     in the papers read). The Mac's SCSI, from MacUser's February 1990 Buyer's Guide as Low End Mac quotes it: the
+     Plus at most 2,104 kbit/s (263 KB/s), the SE 5,248 kbit/s (656 KB/s), the Mac II 11,200 kbit/s (1,400 KB/s).
+     The cards on an SE kept its SCSI, so the SE's figure stands for all of them.
+   - **The choice.** `mac.drive=` in cmdline.txt (`pi`, the default, is the Pi's own speed); over it the Aurora68
+     Accelerator panel's new **Disk** page (a third tab), which applies at once and keeps it in `aurora68-accel.txt`
+     (`disk=WORD`, written with the card); in Classic mode with neither, the drive of the card's time (before 1989
+     the 20 MB, to 1990 the 40SC, later the 80SC). The page lists the drives with their facts, what this Mac's SCSI
+     takes, how long a 400 KB file takes, and a meter (KB moved and the share of the last second the Mac waited on
+     the drive, the last command's time). The kernel's page is `struct psmb_drives` at window offset `0x5B000`
+     (`psmb.h`, "The drive"); one line in the log says what runs: `[DISK] the disk images answer as ...`.
+   - **Tested** in QEMU (solo board, Classic mode on the SE's own 68000, System 7.1 from a card image): the Finder at
+     48.8 s at the Pi's speed, 52.9 s with the ProDrive 40S, 58.4 s with the 20 MB drive; the Disk page drawn, a
+     click on the 40SC applied at once ("[DISK] ... (the Aurora68 Accelerator panel)") and wrote
+     `card=se khz=0 scale=100 disk=prodrive40`, which the next start took over Classic mode's 20 MB.
+     `tools/diag_test.sh` (8462 checks) and `tools/cmdline_test.sh` (29) pass.
+   - **Not tested here:** a real SE with a real drive to calibrate against (Speedometer's disk test, or a timed copy
+     of a large file on both); the Plus board's 263 KB/s.

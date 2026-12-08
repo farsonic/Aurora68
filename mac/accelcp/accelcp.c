@@ -5,7 +5,7 @@
  * of the compact Macs' time instead (emu68/src/psmac/psmac_accel.c), and can make the whole machine one of that time
  * (psmac_classic.c): its memory, its FPU, the newest System it ran, and none of what the Pi adds. This panel talks to
  * the kernel through a block in the card's input page (struct alice_accel_set, alice_psmac.h, version 2), as Aurora68
- * Mouse does. Two pages, chosen by the tabs at the top (or Tab):
+ * Mouse does. Three pages, chosen by the tabs at the top (or Tab):
  *   Speed           the cards, None (full speed) first; the clock (a step of 1 MHz) and the calibration (5 %); the
  *                   rate asked and measured; each card's year, price, memory and System. A change applies at once and
  *                   is kept in aurora68-accel.txt.
@@ -13,6 +13,9 @@
  *                   what to do with a System newer than the machine ran (not start from it, name it, or nothing);
  *                   what the Pi adds, each to leave out (WiFi, Bluetooth, the HDMI screen...). Those are decided when
  *                   the Pi starts: the choice is kept in aurora68-classic.txt and Restart applies it.
+ *   Disk            the disk images at the Pi's speed or a period drive's (psmac_disktime.c, docs/08 item 187), its
+ *                   facts and a meter; applies at once, kept in aurora68-accel.txt. The kernel's page for it is
+ *                   struct psmb_drives at window + 0x5B000 (psmb.h).
  * Drawn with QuickDraw in one bit, for the SE's screen (the panel is 300 by 270). The entry (mac/mousecp/entry.s)
  * copies and relocates this image at initDev and calls c_cdev for every message.
  */
@@ -83,7 +86,7 @@ static volatile struct accset *blk(void) { return (volatile struct accset *)(win
 static void *dlg;
 static short nitems;
 static short have;                                  /* the kernel answers with a version 2 block */
-static short page;                                  /* 0 Speed, 1 Classic Mode */
+static short page;                                  /* 0 Speed, 1 Classic Mode, 2 Disk */
 static short ncards;
 static short sel;                                   /* 0 none, 1.. a card */
 static long khz, scale = 100;
@@ -214,23 +217,28 @@ static unsigned long os_limit(void)
 }
 
 /* ---- the tabs and the header ---- */
-static void tab_rect(short i, Rect *r) { rect(r, (short)(L + 8 + i * 104), 46, (short)(L + 8 + i * 104 + 100), 61); }
+#define PAGES 3
+static void tab_rect(short i, Rect *r)                /* Speed, Classic Mode, Disk */
+{
+	static const short x[PAGES + 1] = { 8, 68, 164, 216 };
+	rect(r, (short)(L + x[i]), 46, (short)(L + x[i + 1] - 4), 61);
+}
 static void draw_tabs(void)
 {
 	Rect all; rect(&all, (short)(L + 4), 45, (short)(L + 296), 62);
 	EraseRect(&all);
-	for (short i = 0; i < 2; i++) {
+	for (short i = 0; i < PAGES; i++) {
 		Rect r; tab_rect(i, &r);
 		FrameRoundRect(&r, 8, 8);
 		small();
 		TextFace(1);
-		const char *s = i ? "Classic Mode" : "Speed";
+		const char *s = i == 2 ? "Disk" : i ? "Classic Mode" : "Speed";
 		str_at((short)((r.left + r.right - width(s)) / 2), (short)(r.top + 11), s);
 		normal();
 		if (i == page) InvertRoundRect(&r, 8, 8);
 	}
 	small();
-	if (have) str_at((short)(L + 222), 57, blk()->p_on ? "Classic: on" : "Classic: off");
+	if (have) str_at((short)(L + 224), 57, blk()->p_on ? "Classic: on" : "Classic: off");
 	normal();
 }
 static void draw_header(void)
@@ -244,8 +252,8 @@ static void draw_header(void)
 	TextFace(1);
 	str_at((short)(L + 50), 20, "Aurora68 Accelerator");
 	small();
-	str_at((short)(L + 50), 33, page ? "Your Mac as it was, with a card of its time" :
-	       "The 68k at a vintage accelerator card's speed");
+	str_at((short)(L + 50), 33, page == 2 ? "Disk images at the speed of a drive of the time" :
+	       page ? "Your Mac as it was, with a card of its time" : "The 68k at a vintage accelerator card's speed");
 	normal();
 	hline(42);
 	draw_tabs();
@@ -838,12 +846,190 @@ static void hit_classic(Point pt)
 	}
 }
 
+/* ======== the Disk page ======== */
+/* the kernel's page for the drive (psmb.h struct psmb_drives, psmac_disktime.c), at window + 0x5B000 */
+#define DRIVES 6
+#define DRV_MAGIC 0x41364453UL                      /* 'A6DS' */
+struct drv {
+	char word[12];
+	char label[40];
+	unsigned short year, mb, seek10, t2t10, rpm, media_kbs, cache_kb, res;
+};
+struct drvpage {
+	unsigned long magic, version, count, cur, from, bus_kbs, scale;
+	unsigned long req_seq, req_drive, ack_seq, saved;
+	unsigned long cmds, blocks, last_us, last_blocks, busy_pm, kbs_now;
+	unsigned long board;                                /* 1 the Plus, 2 the SE, 3 another Mac */
+	unsigned long res[3];
+	struct drv list[DRIVES];
+};
+static volatile struct drvpage *dpg(void) { return (volatile struct drvpage *)(window() + 0x5B000); }
+static short dhave, dcount, dsel;                   /* the page answers; its drives; 0 the Pi, 1.. a drive */
+static unsigned long dseq, d_acked_shown = 0xffffffffUL, d_saved_shown = 0xffffffffUL, d_meter_shown = 0xffffffffUL;
+static void d_read(void)
+{
+	volatile struct drvpage *d = dpg();
+	dhave = d->magic == DRV_MAGIC && d->version >= 1;
+	if (!dhave) return;
+	dcount = (short)(d->count > DRIVES ? DRIVES : d->count);
+	dsel = (short)(d->cur <= (unsigned long)dcount ? d->cur : 0);
+	dseq = d->req_seq > d->ack_seq ? d->req_seq : d->ack_seq;
+}
+static void d_row_rect(short i, Rect *r) { rect(r, (short)(L + 8), (short)(90 + i * 13), (short)(L + 290), (short)(90 + i * 13 + ROW)); }
+static const char *d_label(short i)
+{
+	static char t[44];
+	if (i == 0) return "As fast as the Pi reads them (no waiting)";
+	volatile struct drv *v = &dpg()->list[i - 1];
+	short k = 0;
+	for (; k < 39 && v->label[k]; k++) t[k] = v->label[k];
+	t[k] = 0;
+	return t;
+}
+static char *ms10(char *p, unsigned long tenths)    /* "19" or "6.5" */
+{
+	p = num(p, (long)(tenths / 10));
+	if (tenths % 10) { *p++ = '.'; *p++ = (char)('0' + tenths % 10); *p = 0; }
+	return p;
+}
+static void d_draw_facts(void)
+{
+	Rect r; rect(&r, (short)(L + 6), 146, (short)(L + 296), 202);
+	EraseRect(&r);
+	volatile struct drvpage *d = dpg();
+	small();
+	char t[90], *p;
+	short v = 156;
+	if (!dsel) {
+		str_at((short)(L + 8), v, "A block in microseconds, megabytes a second: a");
+		str_at((short)(L + 8), (short)(v + 11), "hundred times a drive of 1987. Programs that");
+		str_at((short)(L + 8), (short)(v + 22), "load as they go (games, installers) finish at once.");
+		normal();
+		return;
+	}
+	volatile struct drv *e = &d->list[dsel - 1];
+	p = put(t, "Average seek ");
+	p = ms10(p, e->seek10);
+	p = put(p, " ms (");
+	p = ms10(p, e->t2t10);
+	p = put(p, " to the next track), ");
+	p = num(p, e->rpm);
+	put(p, " rpm");
+	str_at((short)(L + 8), v, t);
+	unsigned long rate = e->media_kbs < d->bus_kbs ? e->media_kbs : d->bus_kbs;
+	p = num(t, e->media_kbs);
+	p = put(p, " KB/s off the platters, ");
+	if (e->cache_kb) { p = num(p, e->cache_kb); put(p, " KB buffer"); } else put(p, "no buffer");
+	str_at((short)(L + 8), (short)(v + 11), t);
+	p = put(t, d->board == 1 ? "The Plus's SCSI" : d->board == 2 ? "The SE's SCSI" : "This Mac's SCSI");
+	p = put(p, " takes ");
+	p = num(p, (long)d->bus_kbs);
+	p = put(p, " KB/s at most: ");
+	p = num(p, (long)rate);
+	put(p, " KB/s it is.");
+	str_at((short)(L + 8), (short)(v + 22), t);
+	/* a 400 KB file in one read, from somewhere else on the disk: the command, an average seek, half a turn, the transfer */
+	unsigned long ms = 2 + e->seek10 / 10 + 30000UL / (e->rpm ? e->rpm : 3600) + 400UL * 1000 / (rate ? rate : 1);
+	if (d->scale && d->scale != 100) ms = ms * d->scale / 100;
+	p = put(t, "A 400 KB file takes about ");
+	p = num(p, (long)(ms / 1000));
+	*p++ = '.';
+	p = num(p, (long)(ms % 1000 / 100));
+	put(p, d->scale != 100 ? " s (scaled)." : " s; at the Pi's speed, none.");
+	str_at((short)(L + 8), (short)(v + 33), t);
+	normal();
+}
+static void d_draw_meter(void)
+{
+	Rect r; rect(&r, (short)(L + 6), 206, (short)(L + 296), 230);
+	EraseRect(&r);
+	volatile struct drvpage *d = dpg();
+	small();
+	char t[90], *p;
+	p = put(t, "Last second: ");
+	p = num(p, (long)d->kbs_now);
+	p = put(p, " KB moved");
+	if (dsel) { p = put(p, "; the Mac waited "); p = num(p, (long)((d->busy_pm + 5) / 10)); put(p, "% of it on the drive."); }
+	else put(p, ".");
+	str_at((short)(L + 8), 216, t);
+	if (d->cmds && dsel) {
+		p = put(t, "The last read or write: ");
+		p = num(p, (long)d->last_blocks);
+		p = put(p, d->last_blocks == 1 ? " block, " : " blocks, ");
+		p = num(p, (long)(d->last_us / 1000));
+		*p++ = '.';
+		p = num(p, (long)(d->last_us % 1000 / 100));
+		put(p, " ms as the drive.");
+		str_at((short)(L + 8), 227, t);
+	}
+	normal();
+	d_meter_shown = d->kbs_now ^ (d->busy_pm << 16) ^ d->cmds;
+}
+static void d_draw_status(void)
+{
+	Rect r; rect(&r, (short)(L + 6), 236, (short)(L + 296), 268);
+	EraseRect(&r);
+	volatile struct drvpage *d = dpg();
+	small();
+	if (!dhave) {
+		str_at((short)(L + 8), 246, "No Aurora68 kernel answers: this page");
+		str_at((short)(L + 8), 257, "needs kernel 0.23 or later.");
+		normal();
+		return;
+	}
+	str_at((short)(L + 8), 246, d->ack_seq != dseq ? "Changing..." :
+	       d->saved == 1 ? "Applied at once, and kept on the SD card." :
+	       d->saved == 2 ? "Applied; the SD card cannot keep it." :
+	       d->from == 3 ? "Classic mode's choice: the drive of the card's time." :
+	       d->from == 1 ? "As cmdline.txt says (mac.drive=)." : "A change applies at once.");
+	str_at((short)(L + 8), 257, "Disk images only: USB disks and SCSI keep their pace.");
+	normal();
+	d_acked_shown = d->ack_seq;
+	d_saved_shown = d->saved;
+}
+static void draw_disk(void)
+{
+	d_read();
+	small();
+	str_at((short)(L + 8), 76, "The disk images on the SD card answer as fast as the");
+	str_at((short)(L + 8), 86, "Pi reads them, or as a hard disk of the time did:");
+	for (short i = 0; i <= (dhave ? dcount : 0); i++) {
+		Rect r; d_row_rect(i, &r);
+		radio(r.left, (short)(r.top + 2), d_label(i), dhave && i == dsel, dhave);
+	}
+	hline(144);
+	if (dhave) { d_draw_facts(); hline(204); d_draw_meter(); }
+	hline(234);
+	d_draw_status();
+}
+static void d_choose(short i)
+{
+	if (!dhave || i < 0 || i > dcount || i == dsel) return;
+	Rect r;
+	d_row_rect(dsel, &r); radio(r.left, (short)(r.top + 2), d_label(dsel), 0, 1);
+	dsel = i;
+	d_row_rect(dsel, &r); radio(r.left, (short)(r.top + 2), d_label(dsel), 1, 1);
+	volatile struct drvpage *d = dpg();
+	d->req_drive = (unsigned long)i;
+	d->req_seq = ++dseq;
+	mlog("disk: drive", i, 0);
+	d_draw_facts();
+	d_draw_status();
+}
+static void hit_disk(Point pt)
+{
+	for (short i = 0; i <= dcount; i++) {
+		Rect r; d_row_rect(i, &r);
+		if (inside(pt, &r)) { d_choose(i); return; }
+	}
+}
+
 /* ======== the whole ======== */
 static void draw_page(void)
 {
 	Rect r; rect(&r, (short)(L + 4), 63, (short)(L + 296), 268);
 	EraseRect(&r);
-	if (page) draw_classic(); else draw_speed();
+	if (page == 2) draw_disk(); else if (page) draw_classic(); else draw_speed();
 }
 static void draw_all(void)
 {
@@ -889,13 +1075,14 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 	case hitDev: {
 		if (item - numItems != I_BODY) return 0;
 		Point pt; GetMouse(&pt);
-		for (short i = 0; i < 2; i++) {
+		for (short i = 0; i < PAGES; i++) {
 			Rect t; tab_rect(i, &t);
 			if (inside(pt, &t)) {
 				if (i != page) { page = i; draw_all(); }
 				return 0;
 			}
 		}
+		if (page == 2) { hit_disk(pt); return 0; }
 		if (!have) return 0;
 		if (page) hit_classic(pt); else hit_speed(pt);
 		return 0;
@@ -903,7 +1090,12 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 	case keyEvtDev: {                                 /* the arrow keys move through the list; Tab changes page */
 		if (!ev) return 0;
 		char ch = (char)(ev->message & 0xff);
-		if (ch == 9) { page = (short)!page; draw_all(); return 0; }
+		if (ch == 9) { page = (short)((page + 1) % PAGES); draw_all(); return 0; }
+		if (page == 2) {
+			if (ch == 0x1E && dsel > 0) d_choose((short)(dsel - 1));
+			else if (ch == 0x1F && dsel < dcount) d_choose((short)(dsel + 1));
+			return 0;
+		}
 		if (!have || page) return 0;
 		if (ch == 0x1E && sel > (classic_running() ? 1 : 0)) choose((short)(sel - 1));
 		else if (ch == 0x1F && sel < ncards) choose((short)(sel + 1));
@@ -913,6 +1105,20 @@ long c_cdev(long message, long item, long numItems, EventRecord *ev, void *dialo
 		volatile struct accset *b = blk();
 		short h2 = b->magic == ACC_MAGIC && b->version >= 2;
 		if (h2 != have_shown) { read_kernel(); have_shown = have; draw_all(); return 0; }
+		if (page == 2) {
+			volatile struct drvpage *d = dpg();
+			short h3 = d->magic == DRV_MAGIC && d->version >= 1;
+			if (h3 != dhave) { draw_page(); return 0; }
+			if (!dhave) return 0;
+			if (d->ack_seq != d_acked_shown || d->saved != d_saved_shown) d_draw_status();
+			static unsigned long meter_tick;           /* at most twice a second: the SE draws slowly */
+			if ((d->kbs_now ^ (d->busy_pm << 16) ^ d->cmds) != d_meter_shown && LM_TICKS - meter_tick >= 30) {
+				meter_tick = LM_TICKS;
+				d_draw_meter();
+			}
+			if (dirty && LM_TICKS - dirty_at >= 30) classic_send();
+			return 0;
+		}
 		if (!have) return 0;
 		if (dirty && LM_TICKS - dirty_at >= 30) { classic_send(); if (page) p_draw_status(); }
 		if (page) {

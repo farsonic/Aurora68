@@ -42,7 +42,7 @@ KEYBOARD_ITEMS = [
 KEYBOARD_PANEL = (-1, 0, 258, 300)
 # the Aurora68 Accelerator panel (mac/accelcp/accelcp.c, 8 December 2026)
 ACCEL_ITEMS = [
-    (USER, 44, 4, 268, 296, ''),                        # 1 I_BODY: the tabs (Speed, Classic Mode) and the page, drawn by the panel
+    (USER, 44, 4, 268, 296, ''),                        # 1 I_BODY: the tabs (Speed, Classic Mode, Disk) and the page, drawn by the panel
 ]
 ACCEL_PANEL = (-1, 0, 270, 300)
 PANELS = {'mouse': (MOUSE_ITEMS, PANEL), 'keyboard': (KEYBOARD_ITEMS, KEYBOARD_PANEL),

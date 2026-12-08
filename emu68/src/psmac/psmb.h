@@ -48,6 +48,41 @@
 #define PSMB_BOUNCE_SIZE     0x80000
 #define PSMB_OFF_DISPLAY2    0x59000         /* struct psmb_display of the SE board's HDMI screen (below, "Two screens") */
 /* 0x52000 and 0x5A000: the Aurora68 Agent's transfer buffer and request block (below, PSMB_OFF_AGENTBUF, PSMB_OFF_AGENT) */
+#define PSMB_OFF_DRIVES      0x5B000         /* struct psmb_drives: the disk images' period drive (below, "The drive") */
+
+/* ---- The drive (8 December 2026, docs/08 item 187, psmac_disktime.c) ---------------------------------------
+   PiDisk's volumes (disk images on the SD card or in the container) answer as fast as the Pi reads them, a
+   hundred times a drive of 1987. The kernel can hold each answer back for as long as a period drive would have
+   taken: the command, a seek over the distance from the last block, half a turn of the platters, and the
+   transfer at the drive's rate or the Mac's SCSI's, whichever is lower. The Aurora68 Accelerator panel's Disk
+   page lists the drives here and asks for one; the choice applies at once and is kept in aurora68-accel.txt
+   (disk=WORD). USB disks are not held. Native order (the kernel is big-endian, as the 68k). */
+#define PSMB_DRIVES_MAGIC    0x41364453u     /* 'A6DS' */
+#define PSMB_DRIVES_MAX      6
+struct psmb_drive {
+    char word[12];                           /* mac.drive=WORD, NUL-terminated */
+    char label[40];                          /* for the panel's list, NUL-terminated */
+    uint16_t year, mb;                       /* when it came out, its capacity in MB */
+    uint16_t seek_avg_ms10, seek_t2t_ms10;   /* average and track-to-track seek, tenths of a millisecond */
+    uint16_t rpm, media_kbs;                 /* the platters' speed, the rate off them in KB/s */
+    uint16_t cache_kb, res;                  /* its buffer (read-ahead), KB */
+};
+struct psmb_drives {
+    uint32_t magic, version, count;          /* kernel: PSMB_DRIVES_MAGIC, 1, entries in list[] */
+    uint32_t cur;                            /* kernel: 0 the Pi's own speed, 1.. list[cur - 1] */
+    uint32_t from;                           /* kernel: 0 nothing asked, 1 cmdline.txt, 2 the panel (the file), 3 Classic mode */
+    uint32_t bus_kbs;                        /* kernel: what this Mac's SCSI takes at most, KB/s */
+    uint32_t scale;                          /* kernel: mac.drive.scale, percent of the drive's time */
+    uint32_t req_seq, req_drive;             /* panel: req_drive as cur */
+    uint32_t ack_seq, saved;                 /* kernel: saved 1 on the card, 2 the card cannot keep it */
+    uint32_t cmds, blocks;                   /* kernel: reads and writes held, and their blocks, since the start */
+    uint32_t last_us, last_blocks;           /* kernel: the last one's time as the drive's, and its blocks */
+    uint32_t busy_pm;                        /* kernel: per mille of the last second the Mac waited on the drive */
+    uint32_t kbs_now;                        /* kernel: KB moved in the last second */
+    uint32_t board;                          /* kernel: whose SCSI bus_kbs is: 1 the Plus's, 2 the SE's, 3 another Mac's */
+    uint32_t res[3];
+    struct psmb_drive list[PSMB_DRIVES_MAX];
+};
 
 /* ---- the 400K drive's speed (25 November 2026, docs/08 item 146) ------------------------------------
    The 400K single-sided drive of the 128K and 512K turns at the speed the Mac's sound buffer tells it: the

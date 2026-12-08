@@ -122,7 +122,8 @@ Aurora68 Accelerator - the control panel that keeps the 68k to the speed of a vi
     card (mac.accel= in cmdline.txt sets the card at the start). Its Classic Mode page makes the whole
     Mac one of the card's time from the next start: the memory and FPU it had, no System newer than it
     ran, and WiFi, Bluetooth, USB, the HDMI screen and the rest of what the Pi adds left out, each with
-    its own box. Needs kernel 0.23 or later.
+    its own box. Its Disk page makes the disk images answer as a hard disk of the time (Apple's 20 MB
+    drive of 1987, the 40SC or 80SC) instead of as fast as the Pi reads them. Needs kernel 0.23 or later.
 Aurora68 Agent - files and programs for the Pi's remote control: aurora68.py ls, pull, push, open,
     apps and quit from another computer (docs/13, "Files and applications"). It does nothing
     until the remote control asks; without remote=on in cmdline.txt it only waits.

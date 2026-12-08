@@ -497,7 +497,7 @@ AC_OBJ = $(B)/ac/entry.o $(B)/ac/accelcp.o $(B)/ac/toolbox_glue.o $(B)/ac/libc.o
 $(B)/accelcp.elf: $(AC_OBJ) mousecp/cdev.ld
 	$(LD) -T mousecp/cdev.ld --emit-relocs --gc-sections --no-warn-rwx-segments -z noexecstack -o $@ $(AC_OBJ) $(LIBGCC)
 $(B)/Aurora68-Accelerator.bin: $(B)/accelcp.elf ../tools/mac/elf2cdev.py ../tools/mac/macelf.py ../tools/mac/rsrc.py $(ICONS)
-	$(PY) ../tools/mac/elf2cdev.py $< --name "Aurora68 Accelerator" --creator A68C --icons accel --panel accel --version 2.0 -o $@
+	$(PY) ../tools/mac/elf2cdev.py $< --name "Aurora68 Accelerator" --creator A68C --icons accel --panel accel --version 2.1 -o $@
 
 # ---- the Aurora68 Agent: an INIT in C (mac/piagent), files and programs for the remote control (docs/13) ----
 # entry.s carries its own glue for the File Manager, Process Manager and Apple Event calls; c/traps.txt only
