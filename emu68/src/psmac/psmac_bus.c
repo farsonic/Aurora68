@@ -46,6 +46,12 @@ uintptr_t mmu_virt2phys(uintptr_t addr);
 #define KERNEL_ALIAS     0xffffff9000000000ull
 
 extern struct M68KState *__m68k_state;
+
+/* mac.accel= (psmac_accel.c's meter): the 68k's instructions counted beside the card's quarter clocks */
+uint64_t psmac_insns_run(void)
+{
+    return __m68k_state ? __m68k_state->PSMAC_INSNS : 0;
+}
 extern struct MemoryBlock *sys_memory;
 
 static uintptr_t ram_phys, rom_phys;
@@ -999,13 +1005,20 @@ void psmac_service_core(void)
                     {   /* mac.accel= (psmac_accel.c): the time the 68k waited to keep to the card's speed */
                         extern volatile uint32_t psmac_accel_on; extern volatile uint64_t psmac_accel_waited;
                         static uint64_t waited_last; uint64_t waited = psmac_accel_waited;
+                        static uint64_t insns_last; uint64_t insns = m->PSMAC_INSNS;
                         if (psmac_accel_on)
                         {
+                            /* with a card, INSN_COUNT above counts the card's quarter clocks (psmac_memcost.c) */
                             uint32_t ms = (uint32_t)((waited - waited_last) * 1000u / cnt_frq());
+                            uint64_t n = insns - insns_last, q = insn - insn_last;
+                            uint32_t c100 = n ? (uint32_t)(q * 25u / n) : 0;
                             kprintf("[PSMAC]   accelerator (mac.accel): the 68k waited %u ms of the last 5 s to "
-                                    "keep to the card's speed\n", ms);
+                                    "keep to the card's speed; %u thousand instructions a second, %u.%02u of the "
+                                    "card's clocks each (the JIT line counts quarter clocks)\n", ms,
+                                    (uint32_t)(n / 5000u), c100 / 100u, c100 % 100u);
                         }
                         waited_last = waited;
+                        insns_last = insns;
                     }
                     {   /* the 68k's time in STOP (the translated code's WFE, M68k_LINE4.c), counted when it wakes, and the
                            interrupt word it waits on: a level asserted with no instruction run is a 68k nobody woke

@@ -8576,7 +8576,8 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      against. A rate is an estimate, since Emu68 counts instructions, not cycles: a 68030 one instruction in four
      clocks (caches on, the card's own memory), the compact Mac's 68000 one in ten (four to ten clocks an instruction,
      and the screen and sound take a share of the bus). `mac.accel.mhz=` changes the clock, `mac.accel.scale=` the
-     result in percent, to match Speedometer on a real card.
+     result in percent, to match Speedometer on a real card. (Since item 187 each instruction is costed in the card's
+     clocks, its memory included, and these flat rates are gone.)
    - **FPU and MMU.** A card's FPU is `mac.fpu`'s default (`psmac_option` asks `psmac_accel_default` for a key
      cmdline.txt does not give): `none` for the cards, whose 68882 was optional, `exact` for `se30`. A `mac.fpu=` in
      cmdline.txt wins. `psmac_read_options` now reads `mac.fpu` through `psmac_option` for that. The Mac always sees a
@@ -8732,10 +8733,47 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      takes, how long a 400 KB file takes, and a meter (KB moved and the share of the last second the Mac waited on
      the drive, the last command's time). The kernel's page is `struct psmb_drives` at window offset `0x5B000`
      (`psmb.h`, "The drive"); one line in the log says what runs: `[DISK] the disk images answer as ...`.
+   - **The memory** (`emu68/src/psmac/psmac_memcost.c`). The throttle counted instructions at a flat rate, a 68030
+     one in four clocks and the SE's 68000 one in ten, whatever they did. Now, with a card chosen, the translator
+     (`M68k_Translator.c`) costs each instruction it translates in the card's quarter clocks, from its words alone: how
+     long it is, what it reads and writes and in what sizes, and what it does inside. The block adds those to
+     `INSN_COUNT` instead of its instructions (its instructions go to a new `M68KState.PSMAC_INSNS`, for the panel's
+     MIPS and the log), and `psmac_accel_wait` keeps the quarter clocks to the card's clock. The 68000 (the stock SE)
+     costs four clocks for each word on the bus, its own and its data's, times 1.15 for the bus cycles the SE's video
+     and sound take, plus what Motorola's MC68000 tables give it inside: built without the video's share, 57
+     instructions come out at the manual's clocks exactly (`tools/memcost_test.sh`). The 68030 costs its "cache case"
+     time (MC68030 tables, rounded), then its memory: one fetch in sixteen misses the 256-byte instruction cache, three
+     data reads in ten the data cache, every write goes out (write-through). On the SE's RAM, which the 16 MHz cards
+     and Bolle's used, a 16-bit word costs 651 ns (four SE clocks, the video's share, half a clock to fall into step),
+     some 10 of a 16 MHz card's clocks and 16 of a 25 MHz one's; a write a third of that (5/16), as a card's glue
+     took the write and let the 68030 go on. On a card's own 32-bit RAM an access costs the card's clocks for it, a new
+     `mem` column in the cards' table: 5 for the SE/30, the TransWarp and the Gemini, 6 for the Quik30 at 40 MHz, 7
+     for the VANDAL at 50, 3 for DayStar's cached PowerCache (estimates from the clocks and the DRAM of the period;
+     no maker's figure was found). A 68882 instruction costs the coprocessor's time (FADD 50, FMUL 70, FDIV 100, the
+     transcendental ones 400 to 500). Changing card now drops every translated block (each counts what it costs on the
+     card it was translated for), and TimeDBRA is the card's turns of a `dbf` that loops on itself a millisecond: 696
+     for the SE (0x2B8), 2,206 for a 16 MHz card on the SE's RAM, 4,000 for the TransWarp.
+   - **The calibration.** On a mix of instructions typical of a compiled Mac application (`mix[]` in the file: moves,
+     frame accesses through A6, tests and branches, calls, a Toolbox trap in a hundred) the SE comes to 12.4 clocks an
+     instruction, 0.63 million a second; a 16 MHz 68030 on the SE's RAM (the Performer) to 3.1 times that, where a
+     68kMLA owner's Speedometer gave 3.3; the SE/30 to 4.1 times, the usual figure being about 4; the cards with their
+     own RAM to 5 to 7 clocks an instruction (the TransWarp 6.6 times the SE, the VANDAL 11.6), those on the SE's RAM
+     to 8 to 11 (Bolle's 25 MHz card 3.8 times: the faster the card, the more of its clocks the SE's bus takes). The
+     hit rates and the posted writes were set to land on those two figures. The panel's "asked" is the mix's rate; its
+     "now" is counted.
    - **Tested** in QEMU (solo board, Classic mode on the SE's own 68000, System 7.1 from a card image): the Finder at
      48.8 s at the Pi's speed, 52.9 s with the ProDrive 40S, 58.4 s with the 20 MB drive; the Disk page drawn, a
      click on the 40SC applied at once ("[DISK] ... (the Aurora68 Accelerator panel)") and wrote
      `card=se khz=0 scale=100 disk=prodrive40`, which the next start took over Classic mode's 20 MB.
-     `tools/diag_test.sh` (8462 checks) and `tools/cmdline_test.sh` (29) pass.
+     With the memory costed, same image and drive: the Finder at 61.4 s on the SE (it was 52.9 s at the flat ten
+     clocks), 45.0 s with the Performer, 41.6 s with the TransWarp. Measured while booting the SE averaged 11.9 to 14
+     clocks an instruction (the mix says 12.4); at the Finder the Performer 9.2 (1.73 million a second) and the
+     TransWarp 6.6 (3.79 million; the panel: "asked: 4.15 MIPS, now: 3.79 MIPS, waiting: 41%"). A click on the
+     Performer while the TransWarp ran dropped 19,356 blocks, the new costs came in (9.24 clocks), and the file kept
+     `card=performer`. `tools/diag_test.sh` (8462 checks), `tools/cmdline_test.sh` (29) and `tools/memcost_test.sh`
+     (57 + 12) pass.
    - **Not tested here:** a real SE with a real drive to calibrate against (Speedometer's disk test, or a timed copy
-     of a large file on both); the Plus board's 263 KB/s.
+     of a large file on both); the Plus board's 263 KB/s. Speedometer's CPU rating on the owner's SE under `se` and
+     under a card, against the stock SE's 1.0 (`mac.accel.scale=` corrects the absolute speed; the ratios between the
+     cards come from the memory model). The screen, on the SE's board, costs a card with its own RAM no more than its
+     own memory: nothing here knows the address an instruction touches.

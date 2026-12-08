@@ -48,6 +48,7 @@ int32_t _pc_rel = 0;
 
 #ifdef PSMAC
 #include "psmac/psmac.h"
+#include "psmac/psmac_memcost.h"
 /* Aurora68, mac.mmu=full: the translator's fault table (psmac/psmac_mmufault.c, docs/23-mmu.md) */
 extern int psmac_mmu_full;
 void psmac_mmu_jit_begin(void);
@@ -258,6 +259,46 @@ uint8_t reg_Load96;
 uint8_t reg_Save96;
 uint32_t val_FPIAR;
 
+#ifdef PSMAC
+/* mac.accel= (psmac/psmac_memcost.c, docs/08 item 187): with a card chosen when the block is translated, the block
+   counts the card's quarter clocks in INSN_COUNT, each instruction what it costs on that card with its memory, and its
+   instructions in M68KState.PSMAC_INSNS; without one, its instructions in INSN_COUNT, as before. psmac_accel.c drops
+   every translated block when the card changes. */
+uint32_t psmac_cost_on;                 /* the block being translated counts the card's quarter clocks */
+static uint32_t psmac_cost_done;        /* the instructions translated so far, in those */
+static uint32_t psmac_cost_cur;         /* the one being translated (an exit inside it counts it: insn_fixup) */
+
+static uint32_t psmac_count(uint32_t insn_fixup)
+{
+    return psmac_cost_on ? psmac_cost_done + insn_fixup * psmac_cost_cur : insn_count + insn_fixup;
+}
+
+/* x0 += what the block has run to here (up to 24 bits) */
+static void psmac_emit_count(struct TranslatorContext *ctx, uint32_t insn_fixup)
+{
+    uint32_t n = psmac_count(insn_fixup);
+    EMIT(ctx, add64_immed(0, 0, n & 0xfff));
+    if (n & 0xfff000) {
+        EMIT(ctx, add64_immed_lsl12(0, 0, (n >> 12) & 0xfff));
+    }
+}
+
+/* PSMAC_INSNS += the block's instructions to here; x0 and x1 are free (the register allocator keeps x0-x3 out) */
+static void psmac_emit_insns(struct TranslatorContext *ctx, uint32_t insn_fixup)
+{
+    if (!psmac_cost_on) {
+        return;
+    }
+    uint32_t n = insn_count + insn_fixup;
+    EMIT(ctx,
+        mov_simd_to_reg(1, CTX_POINTER),
+        ldr64_offset(1, 0, __builtin_offsetof(struct M68KState, PSMAC_INSNS)),
+        add64_immed(0, 0, n & 0xfff),
+        str64_offset(1, 0, __builtin_offsetof(struct M68KState, PSMAC_INSNS))
+    );
+}
+#endif
+
 void EMIT_LocalExit(struct TranslatorContext *ctx, uint32_t insn_fixup)
 {
 #if EMU68_INSN_COUNTER
@@ -274,10 +315,16 @@ void EMIT_LocalExit(struct TranslatorContext *ctx, uint32_t insn_fixup)
     RA_StoreFPSR(ctx);
 
 #if EMU68_INSN_COUNTER
+#ifdef PSMAC
+    psmac_emit_count(ctx, insn_fixup);
+    EMIT(ctx, mov_reg_to_simd(CTX_INSN_COUNT, 0));
+    psmac_emit_insns(ctx, insn_fixup);
+#else
     EMIT(ctx,
         add64_immed(0, 0, (insn_count + insn_fixup) & 0xfff),
         mov_reg_to_simd(CTX_INSN_COUNT, 0)
     );
+#endif
 #else
     (void)insn_fixup;
 #endif
@@ -368,6 +415,11 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
     conditionals_count = 0;
 
     insn_count = 0;
+#ifdef PSMAC
+    psmac_cost_on = psmac_accel_on != 0;
+    psmac_cost_done = 0;
+    psmac_cost_cur = 0;
+#endif
 
     (void)prologue_size;
     (void)lr_is_saved;
@@ -463,6 +515,10 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
            fault inside it can be restarted. Nothing is emitted or recorded without the option. */
         if (unlikely(psmac_mmu_full))
             psmac_mmu_jit_insn(&ctx, ctx.tc_M68kCodePtr);
+        if (psmac_cost_on) {
+            int words = M68K_GetINSNLength(in_code);
+            psmac_cost_cur = psmac_memcost_insn(in_code, words > 0 ? (uint32_t)words : 1u);
+        }
 #endif
 
         insn_consumed = EmitINSN(&ctx);
@@ -484,6 +540,9 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
             for (int k = 0; k < insn_consumed; k++)
             {
                 int words = M68K_GetINSNLength(end);
+                if (psmac_cost_on)
+                    psmac_cost_done += k == 0 ? psmac_cost_cur
+                                              : psmac_memcost_insn(end, words > 0 ? (uint32_t)words : 1u);
                 end += words > 0 ? words : 1;
             }
             if (end > m68k_high)
@@ -668,7 +727,11 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
     RA_FlushFPSR(&ctx);
 
 #if EMU68_INSN_COUNTER
+#ifdef PSMAC
+    psmac_emit_count(&ctx, 0);
+#else
     EMIT(&ctx, add64_immed(0, 0, insn_count & 0xfff));
+#endif
 #endif
 
     uint8_t tmp2 = RA_AllocARMRegister(&ctx);
@@ -679,6 +742,9 @@ static inline uintptr_t M68K_Translate(uint16_t *M68kCodePtr, uint32_t *arm_star
     }
 #if EMU68_INSN_COUNTER
     EMIT(&ctx, mov_reg_to_simd(CTX_INSN_COUNT, 0));
+#ifdef PSMAC
+    psmac_emit_insns(&ctx, 0);
+#endif
 #endif
     if (val_FPIAR != 0xffffffff)
     {

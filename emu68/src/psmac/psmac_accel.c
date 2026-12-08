@@ -16,11 +16,14 @@
  * wait on the SE's bus, a disk transfer), up to SLACK_US of the lost time is made up at full speed and the rest is
  * forgotten, so the Mac never races to catch up.
  *
- * What a card is. Its clock and processor give a rate of instructions, not cycles: Emu68 does not count cycles,
- * so a 68030 is taken to average one instruction in four clocks (its caches on, the card's own memory without
- * wait states) and the SE's 68000 one in ten (four to ten clocks an instruction and a quarter of the bus taken by
- * the screen and the sound). These are averages; Speedometer on the owner's SE is the calibration, and
- * mac.accel.scale= (percent) corrects the result without a new kernel. Its FPU is the default for mac.fpu=
+ * What a card is. Its clock, its processor and its memory. Until 8 December a card was a rate of instructions (a
+ * 68030 one in four clocks, the SE's 68000 one in ten, whatever they did). Now the translator counts what each
+ * instruction costs on the card in its quarter clocks, its memory included (psmac_memcost.c): the 68000's four clocks
+ * a bus word, the 68030's caches, the SE's 16-bit RAM for the cards that ran from it (mem 0 below) and their own RAM's
+ * clocks for the others. The block counts those, and the wait here keeps them to the card's clock. On a typical
+ * application's mix that makes the SE 0.63 million instructions a second, a 16 MHz card on the SE's RAM 3.1 times
+ * that, the SE/30 4.1 times; Speedometer on the owner's SE is the calibration, and mac.accel.scale= (percent)
+ * corrects the result without a new kernel. Its FPU is the default for mac.fpu=
  * (psmac_option, psmac_bus.c): exact (a 68882) for a card that came with one (Bolle's, the Gemini, the VANDAL, the
  * SE/30), none for the others, most of which had a socket for an optional one (Classic mode's "FPU socket"
  * box, psmac_classic.c). Words in cmdline.txt win: mac.fpu=exact puts a 68882 on any card. The Mac always sees a 68030 (CPUFlag 3),
@@ -34,9 +37,9 @@
  * a block in the input page (struct alice_accel_set, alice_psmac.h), which core 3 reads (psmac_accel_poll). The
  * change itself is made on core 0, between two 68k blocks, where nothing of the old rate is in use: core 3 posts
  * it and sets psmac_accel_next to 0, so the JIT loop calls psmac_accel_wait at once. Two things are decided when
- * a block is translated, the inner loop (M68k_Translator.c) and a dbf's timer reads: switching a card on or off
- * drops every translated block (psmac_jit_purge_all), and the Mac translates again what it runs, in a few
- * milliseconds. TimeDBRA, the delay loops' count a millisecond, is written again in the Mac's low memory. The
+ * a block is translated, the inner loop (M68k_Translator.c), a dbf's timer reads and each instruction's cost on the
+ * card: changing card drops every translated block (psmac_jit_purge_all), and the Mac translates again what it runs,
+ * in a few milliseconds. TimeDBRA, the delay loops' count a millisecond, is written again in the Mac's low memory. The
  * choice is kept in aurora68-accel.txt on the card ("card=mercury khz=0 scale=100", khz 0 the card's own clock)
  * and wins over cmdline.txt's mac.accel= from the next start's first second; the FPU and the MMU stay as
  * cmdline.txt set them, as on a real Mac, where they are found at the start. The panel's Disk page keeps its drive in
@@ -45,6 +48,7 @@
 #include <stdint.h>
 #include "psmac.h"
 #include "../alice/alice_psmac.h"
+#include "psmac_memcost.h"
 
 void kprintf(const char *format, ...);
 const char *psmac_option(const char *key);
@@ -57,6 +61,7 @@ int psmac_card_put_file(const char *name, const char *text, uint32_t len);
 int32_t psmac_card_read_file(const char *name, uint8_t *buf, uint32_t max);
 int psmac_card_writable(void);
 uint32_t psmac_card_cluster_bytes(void);
+uint64_t psmac_insns_run(void);                               /* psmac_bus.c: M68KState.PSMAC_INSNS */
 extern uint32_t psmac_dbf_slow;
 int psmac_classic_on(void);                                   /* psmac_classic.c */
 void psmac_disktime_from_file(const char *word);              /* psmac_disktime.c */
@@ -65,7 +70,7 @@ const char *psmac_disktime_saved_word(void);
 #define SLACK_US 2000u                      /* lost time made up at full speed, at most */
 #define CHECK_US 50u                        /* the clock is read once in this much of the card's time */
 #define MAX_WAIT_US 100000u                 /* one wait, at most (a block of a long loop at the slowest rate) */
-#define REBASE_COUNT (1ull << 30)           /* instructions after which the reckoning starts again from here */
+#define REBASE_COUNT (1ull << 30)           /* quarter clocks after which the reckoning starts again from here */
 #define KHZ_MIN 1000u
 #define KHZ_MAX 200000u
 #define SCALE_MIN 10u
@@ -83,6 +88,10 @@ struct psmac_accel_card {
     uint16_t ram_max_mb;                    /* the most memory a Mac with it had, */
     uint16_t os_max;                        /* the newest System it ran, as SysVersion (0x0710: 7.1), */
     uint16_t price;                         /* and what it cost then, in US dollars */
+    uint8_t mem;                            /* psmac_memcost.c: 0 it ran from the SE's RAM; else its own RAM's clocks
+                                               for one access, in quarter clocks (estimates from the clock and the
+                                               DRAM of the period: 5 for the SE/30 and at 25 to 33 MHz, 6 at 40,
+                                               7 at 50, 3 with DayStar's cache) */
 };
 
 /* The facts are from the period's magazines and makers' papers, as docs/08 item 186 lists them with their sources
@@ -96,38 +105,39 @@ struct psmac_accel_card {
    figures for the configuration named, some of them from 1993. */
 static const struct psmac_accel_card cards[] = {
     { "se", "Macintosh SE, no accelerator: its 68000", "Macintosh SE, no card (68000)", 7834, 0, 0, 1987, 4, 0x0755,
-      2900 },
-    { "mercury", "Total Systems Mercury 030", "Total Systems Mercury 030", 16000, 3, 2, 1990, 4, 0x0710, 695 },
-    { "performer", "MicroMac Performer", "MicroMac Performer", 16000, 3, 2, 1995, 4, 0x0755, 249 },
-    { "marathon", "Dove MaraThon Racer 030", "Dove MaraThon Racer 030", 16000, 3, 2, 1990, 4, 0x0710, 695 },
+      2900, 0 },
+    { "mercury", "Total Systems Mercury 030", "Total Systems Mercury 030", 16000, 3, 2, 1990, 4, 0x0710, 695, 0 },
+    { "performer", "MicroMac Performer", "MicroMac Performer", 16000, 3, 2, 1995, 4, 0x0755, 249, 0 },
+    { "marathon", "Dove MaraThon Racer 030", "Dove MaraThon Racer 030", 16000, 3, 2, 1990, 4, 0x0710, 695, 0 },
     { "bolle", "Bolle's SE 68030 (the MacEffects remake)", "Bolle SE 68030 (MacEffects)", 25000, 3, 1, 2024, 4, 0x0755,
-      165 },
+      165, 0 },
     { "transwarp", "Applied Engineering TransWarp SE (Warp 030)", "Applied Engineering TransWarp", 25000, 3, 2, 1991, 16,
-      0x0710, 829 },
-    { "gemini", "Total Systems Gemini Integra", "Total Systems Gemini Integra", 33000, 3, 1, 1992, 16, 0x0710, 1893 },
-    { "powercache", "DayStar PowerCache SE/Classic adapter", "DayStar PowerCache", 33000, 3, 2, 1992, 16, 0x0751, 999 },
+      0x0710, 829, 20 },
+    { "gemini", "Total Systems Gemini Integra", "Total Systems Gemini Integra", 33000, 3, 1, 1992, 16, 0x0710, 1893,
+      20 },
+    { "powercache", "DayStar PowerCache SE/Classic adapter", "DayStar PowerCache", 33000, 3, 2, 1992, 16, 0x0751, 999,
+      12 },
     { "quik30", "Novy Quik30, RailGun 030, Mobius 030", "Novy Quik30, RailGun, Mobius", 40000, 3, 2, 1990, 16, 0x0710,
-      1490 },
-    { "vandal", "Extreme Systems VANDAL/SE", "Extreme Systems VANDAL/SE", 50000, 3, 1, 1992, 16, 0x0710, 999 },
+      1490, 24 },
+    { "vandal", "Extreme Systems VANDAL/SE", "Extreme Systems VANDAL/SE", 50000, 3, 1, 1992, 16, 0x0710, 999, 28 },
     { "se30", "Macintosh SE/30, for comparison: its 68030 and 68882", "Macintosh SE/30 (comparison)", 15667, 3, 1,
-      1989, 128, 0x0755, 4400 },
+      1989, 128, 0x0755, 4400, 20 },
 };
 
 #define CARD_COUNT ((int)(sizeof cards / sizeof cards[0]))
 _Static_assert(sizeof cards / sizeof cards[0] <= ALICE_ACC_CARDS, "the panel's block lists every card");
 
 volatile uint32_t psmac_accel_on;           /* nonzero: the 68k is kept to a card's speed */
-uint64_t psmac_accel_next = ~0ull;          /* ExecutionLoop.c: at this instruction count, call psmac_accel_wait */
+uint64_t psmac_accel_next = ~0ull;          /* ExecutionLoop.c: at this INSN_COUNT, call psmac_accel_wait */
 volatile uint64_t psmac_accel_waited;      /* every tick spent waiting, for the heartbeat (psmac_bus.c) */
 
 /* core 0's reckoning */
-static uint64_t ticks_per_insn_q16;         /* the kernel clock's ticks for one 68k instruction, 16.16 */
+static uint64_t ticks_per_unit_q16;         /* the kernel clock's ticks for one of the card's quarter clocks, 16.16 */
 static uint64_t slack_ticks;
 static uint64_t max_wait_ticks;
-static uint64_t base_time;                  /* when base_count instructions were due */
+static uint64_t base_time;                  /* when base_count quarter clocks were due */
 static uint64_t base_count;
-static uint64_t check_count;                /* the card's instructions in CHECK_US */
-static volatile uint64_t last_count;        /* the count at the last call, for the panel's measured rate */
+static uint64_t check_count;                /* the card's quarter clocks in CHECK_US */
 
 /* what runs (written on core 0, or at the start before the 68k; read by core 3) */
 static volatile int cur_index = -1;         /* cards[], or -1 */
@@ -268,14 +278,18 @@ static void configure(int index, uint32_t khz_asked, uint32_t scale)
     if (scale < SCALE_MIN || scale > SCALE_MAX) {
         scale = 100;
     }
-    /* instructions a second: a 68030 one in four clocks, the compact Mac's 68000 one in ten (above) */
-    uint64_t per_second = (uint64_t)khz * 1000u / (card->cpu == 0 ? 10u : 4u) * scale / 100u;
+    /* the translator counts the card's quarter clocks (psmac_memcost.c); the instructions a second are those of a
+       typical application's mix, for the log and the panel; a dbf that loops, TimeDBRA's, costs its own */
+    psmac_memcost_card(card->cpu, khz, fpu_present, card->mem);
+    uint64_t units = (uint64_t)khz * 4000u * scale / 100u;
+    uint64_t per_second = (uint64_t)khz * 1000u * 256u / psmac_memcost_mix_q8() * scale / 100u;
+    static const uint16_t dbf[2] = { 0x51c8, 0xfffe };
     uint64_t frequency = counter_frequency();
-    ticks_per_insn_q16 = (frequency << 16) / per_second;
+    ticks_per_unit_q16 = (frequency << 16) / units;
     slack_ticks = frequency / 1000000u * SLACK_US;
     max_wait_ticks = frequency / 1000000u * MAX_WAIT_US;
-    check_count = per_second * CHECK_US / 1000000u + 1u;
-    card_per_ms = (uint32_t)(per_second / 1000u);
+    check_count = units * CHECK_US / 1000000u + 1u;
+    card_per_ms = (uint32_t)(units / 1000u / psmac_memcost_insn(dbf, 2));
     cur_per_second = (uint32_t)per_second;
     cur_index = index;
     cur_khz = khz;
@@ -301,10 +315,13 @@ static void log_choice(const char *from)
         return;
     }
     const struct psmac_accel_card *card = &cards[cur_index];
-    kprintf("[PSMAC] accelerator: %s at %u.%03u MHz (%s), about %u thousand 68k instructions a second%s; "
-            "FPU %s; MMU %s\n",
-            card->name, cur_khz / 1000u, cur_khz % 1000u, from, cur_per_second / 1000u,
-            cur_scale != 100 ? " (scaled)" : "", fpu_present ? "a 68882" : "none",
+    uint32_t mix = psmac_memcost_mix_q8();
+    kprintf("[PSMAC] accelerator: %s at %u.%03u MHz (%s), %s; about %u thousand 68k instructions a second on a "
+            "typical mix, %u.%02u clocks each%s; FPU %s; MMU %s\n",
+            card->name, cur_khz / 1000u, cur_khz % 1000u, from,
+            card->cpu == 0 ? "the SE's bus" : card->mem ? "its own RAM" : "the SE's RAM", cur_per_second / 1000u,
+            mix / 256u, (mix % 256u) * 100u / 256u, cur_scale != 100 ? " (scaled)" : "",
+            fpu_present ? "a 68882" : "none",
             mmu_full ? "emulated (mac.mmu=full)" : "the ROM's own use only (mac.mmu=full for the 68030's)");
 }
 
@@ -358,7 +375,7 @@ void psmac_accel_init(void)
     log_choice(psmac_classic_on() ? "Classic mode, aurora68-classic.txt" : "mac.accel in cmdline.txt");
 }
 
-/* the card's 68k instructions in a millisecond (a self-looping dbf's turns, TimeDBRA), or 0 with no card */
+/* the card's turns of a dbf that loops on itself in a millisecond (TimeDBRA), or 0 with no card */
 uint32_t psmac_accel_per_ms(void)
 {
     return psmac_accel_on ? card_per_ms : 0;
@@ -372,8 +389,8 @@ static void take_request(void)
     uint32_t was_on = psmac_accel_on;
     configure(req_index, req_khz, req_scale);
     uint32_t dropped = 0;
-    if (was_on != psmac_accel_on) {
-        dropped = psmac_jit_purge_all();
+    if (was_on || psmac_accel_on) {
+        dropped = psmac_jit_purge_all();    /* each block counts what it costs on the card it was translated for */
     }
     if (psmac_boot_mac_talking()) {
         /* TimeDBRA ($0D00), the count of a dbf delay loop's turns a millisecond, as the ROM measured it at the start */
@@ -384,15 +401,16 @@ static void take_request(void)
     }
     log_choice(req_from ? req_from : "the Aurora68 Accelerator panel");
     if (dropped) {
-        kprintf("[PSMAC] accelerator: %u translated blocks dropped, to be translated again %s the card's pacing\n",
-                dropped, psmac_accel_on ? "with" : "without");
+        kprintf("[PSMAC] accelerator: %u translated blocks dropped, to be translated again %s\n", dropped,
+                psmac_accel_on ? "with the card's costs" : "without a card's pacing");
     }
     barrier();
     req_taken = posted;
 }
 
-/* After a translated block, once count (the 68k's instruction count) reaches psmac_accel_next; pending is its
-   ctx->INT64. Waits until count instructions are due at the card's rate, or until an interrupt is posted, and sets
+/* After a translated block, once count (INSN_COUNT: with a card, its quarter clocks) reaches psmac_accel_next; pending
+   is its ctx->INT64. Waits until count quarter clocks are due at the card's clock, or until an interrupt is posted, and
+   sets
    the count at which to look again: CHECK_US of the card's time later, so that the clock is not read after every
    block (in QEMU that read cost more than the blocks of a 50 MHz card). */
 void psmac_accel_wait(const volatile uint64_t *pending, uint64_t count)
@@ -410,14 +428,13 @@ void psmac_accel_wait(const volatile uint64_t *pending, uint64_t count)
         return;
     }
     uint64_t now = psmac_counter();
-    last_count = count;
     psmac_accel_next = count + check_count;
     if (base_time == 0 || count - base_count >= REBASE_COUNT) {
         base_time = now;
         base_count = count;
         return;
     }
-    uint64_t due = base_time + (((count - base_count) * ticks_per_insn_q16) >> 16);
+    uint64_t due = base_time + (((count - base_count) * ticks_per_unit_q16) >> 16);
     if (due <= now) {
         if (now - due > slack_ticks) {
             /* behind: forget all but SLACK_US of it */
@@ -634,7 +651,7 @@ static void meter(void)
     uint64_t frequency = counter_frequency();
     if (meter_time == 0) {
         meter_time = now;
-        meter_count = last_count;
+        meter_count = psmac_insns_run();
         meter_waited = psmac_accel_waited;
         return;
     }
@@ -642,7 +659,7 @@ static void meter(void)
     if (elapsed < frequency) {
         return;
     }
-    uint64_t count = last_count;
+    uint64_t count = psmac_insns_run();     /* instructions, counted beside the quarter clocks */
     uint64_t waited = psmac_accel_waited;
     uint64_t ms = elapsed * 1000u / frequency;
     meter_measured = ms && count >= meter_count ? (uint32_t)((count - meter_count) / ms) : 0;

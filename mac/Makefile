@@ -249,6 +249,7 @@ check: ../tools/mac/an_offsets.c ../tools/mac/check_offsets.py ../emu68/src/alic
 	sh ../tools/fatfs_test.sh
 	sh ../tools/hfsview_test.sh
 	sh ../tools/cmdline_test.sh $(abspath $(B))
+	sh ../tools/memcost_test.sh $(abspath $(B))
 	sh ../tools/diag_test.sh $(abspath $(B))
 	sh ../tools/apnet_test.sh $(abspath $(B))
 	sh ../tools/ip_test.sh $(abspath $(B))

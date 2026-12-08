@@ -118,6 +118,11 @@ struct M68KState
     uint32_t JIT_CONTROL2;
 
     volatile uint8_t * PPC_EE_FLAG;
+#ifdef PSMAC
+    /* mac.accel= (psmac/psmac_memcost.c): while a card is chosen INSN_COUNT counts the card's quarter clocks, and the
+       translated code counts the 68k's instructions here */
+    uint64_t PSMAC_INSNS;
+#endif
 };
 
 struct M68KTranslationUnit
