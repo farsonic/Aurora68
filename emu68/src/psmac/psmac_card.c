@@ -2323,7 +2323,8 @@ static void card_start(void)
     pram_load();
     macip_load();
     { extern int psmac_ppc_active(void);               /* AuroraPPC: no 68k Macintosh to load disk images for; the PowerPC machine's files are served in place (psmac_card_ppc_file) */
-      if (psmac_ppc_active()) { fl.img = -1; return; } }
+      extern int psmac_lisa_active(void);                /* nor in the Lisa mode (psmac_lisa.c) */
+      if (psmac_ppc_active() || psmac_lisa_active()) { fl.img = -1; return; } }
     if (psmac_recovery_on()) {
         /* Aurora68 Setup and Recovery: no disk image loaded, nothing of the Mac's written, and aurora68.log left as
            the last start wrote it, since the recovery page shows it */

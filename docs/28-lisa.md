@@ -223,7 +223,8 @@ Section 10 says what was built of this on 13 December 2026; the table is the pla
 1. **The MMU model and its test** (this branch, 13 December 2026).
 2. **The CPU spike.** A cycle-counted 68000 interpreter on one Pi core, measured running the boot ROM.
 3. **Lisa 2/5, boot ROM H, on the Pi alone.** Its self-test passes, the boot screen shows, the keyboard and mouse
-   work. On the host, the self-test passed and the Startup From menu showed on 13 December 2026 (section 10).
+   work. On the host, the self-test passed and the Startup From menu showed on 13 December 2026 (section 10); the
+   same day the bare-metal kernel did the same in QEMU's Raspberry Pi 3, with USB keys reaching it (section 11).
 4. **Floppy and ProFile.** Lisa OS 3.1 from a ProFile image, then Lisa Office.
 5. **Boot ROM 3A and MacWorks** (the XL), then **the Lisa 1 with Twiggy**.
 6. **In a real Lisa:** the Pi in the CPU board's place. This is a hardware project of its own.
@@ -290,4 +291,69 @@ With those, the CPU, memory and I/O boards pass and the ROM shows its Startup Fr
 - The floppy drive: the state machine PROM (341-0172-A) and the Sony drive with disk images, so the disk ROM sees a
   drive. The menu shows no floppy yet.
 - A ProFile on the parallel port, with an image on the card.
-- Keys and the mouse from the host into the COPS model; the Pi kernel (HDMI screen, USB and Bluetooth input).
+- Keys and the mouse from the host into the COPS model; the Pi kernel (HDMI screen, USB and Bluetooth input). Done
+  in the kernel the same day: section 11.
+
+## 11. In the kernel: `mac.cpu=lisa`, 13 December 2026
+
+After the host bring-up the owner set the order: the Lisa and Lisa OS first and foremost (the Macintosh is already
+there, so MacWorks matters little), on bare metal, and the 68000's speed set from inside the Lisa. The board went
+into the Aurora68 kernel the way AuroraPPC's PowerPC did (`docs/ppc/05-kernel.md`), as `emu68/src/psmac/psmac_lisa.c`.
+
+### 11.1 How it is put together
+
+| Core | What it does in the Lisa mode |
+|---|---|
+| 0 | `psmac_lisa_boot` (from `start.c`, before the 68k Macintosh is set up): the ROMs from the container, 2 MiB of RAM carved from the pool, then the run loop: input into the COPS, 1 ms of Lisa time, then wait for real time to catch up. Falling more than 50 ms behind gives the time up rather than running to catch up. |
+| 1 | The USB controller's start, then its enumerations (`psmac_lisa_core1`). |
+| 2 | The serial log and a heartbeat every 5 s: Lisa time, PC, speed, how busy core 0 is, time lost, keys, frames. |
+| 3 | USB and Bluetooth polls and the picture (`psmac_lisa_core3`). |
+
+- **ROMs.** They go in the initramfs container with the Bluetooth firmware. For example:
+  `tools/mkcontainer.py -o lisa.cpio 341-0175-H 341-0176-H 341-0290-B BCM43430A1.hcd`. The kernel finds them by part
+  number in the file name: 0175 and 0176 (8 KiB each), 0290 (4 KiB) and 0229 (the video state ROM, 256 bytes).
+- **The picture.** The 720 × 364 frame goes into a VideoCore buffer as 720 × 546, each row shown once or twice in turn,
+  so the Lisa's tall pixels keep their shape. The buffer is widened to the monitor's aspect, and the firmware scales it.
+  Rows are compared with what was last drawn, and only the changed ones are written, at most 30 times a second and for
+  a third of a millisecond per turn, so the USB polls keep their time.
+- **Keys.** Lisa key codes are the Hardware Reference Manual's row times 16 plus column. Shift goes to Shift, Alt to
+  Option, and the Windows/Command keys to the Apple key. Caps Lock is the locking Alpha Lock. The PC's arrows go to the
+  numeric pad's arrow keys, Escape and ` go to ` ~, and F11 is the Lisa's Enter. The mouse goes through the COPS as
+  movement and one button.
+- **Hooks.** These sit where AuroraPPC's are, and each asks `psmac_lisa_active()` first: `start.c`, `psmac_bus.c` (core
+  2, and the options wait), `alice_psmac.c` (cores 1 and 3), `psmac_adb.c` (input), `psmac_card.c` (no Macintosh disk
+  images) and `psmac_usbdisk.c` (no PiDisk volumes).
+- **The build.** CMake builds Musashi's `m68kmake` with the host's compiler and generates `m68kops.c/.h` in the build
+  directory. Musashi is compiled with its FPU off (the F-line exception, as on a 68000) and with GCC's built-in setjmp,
+  so it needs no C library.
+
+### 11.2 The 68000's speed
+
+The board counts the 68000's own cycles and turns them into machine cycles at `speed16 / 16` (`lisaSetSpeed`). Video,
+the VIAs, the COPS and the floppy's 6504 keep the real machine's time while the 68000 runs faster, as an accelerator
+card would. Above 1× instructions no longer wait for the video's memory slots.
+
+- **The panel.** F12 opens it over the Lisa's screen. It offers 1×, 2×, 4×, 8× and MAX, and shows the 68000's clock
+  and how busy the Pi is. Left and Right, or 1 to 5, choose; F12, Escape or Return close. Keys go to the panel while
+  it is open.
+- **MAX.** Once a second the speed rises by an eighth while core 0 has more than 15 % to spare. It falls while Lisa time
+  is being lost, between 1× and 64×.
+- **At the start.** `lisa.speed=1|2|4|8|max` in `cmdline.txt` sets the speed.
+
+On the host (`lisarun --speed`), boot ROM H passed its self-test and showed Startup From at 1×, 2×, 4× and 8×.
+
+### 11.3 Tested, and not yet
+
+In QEMU's Raspberry Pi 3 (`tools/run-solo.sh` with `CONTAINER=lisa.cpio` and `mac.cpu=lisa`), the kernel showed boot
+ROM H's Startup From menu on the emulated HDMI screen. Lisa time kept up with real time (+1000 ms a second, none
+lost), with core 0 busy about 45 % at 1×. With QEMU's USB keyboard, F12 opened the panel and two presses of Right chose
+4×. QEMU could not keep up at 4× (core 0 at 100 %, a fifth of Lisa time lost); how far a real Pi 3 or 4 goes is for
+the owner's hardware to show. Closing the panel restored the Lisa's screen.
+
+Not yet:
+- a real Pi;
+- Bluetooth input in this mode;
+- the speed chosen in the panel kept across starts;
+- a Lisa OS tool for the speed (it needs the Lisa Workshop);
+- sound;
+- the floppy drive and the ProFile (section 10.3).

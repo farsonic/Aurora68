@@ -2231,6 +2231,8 @@ void psmac_alice_core1(void)
 {
     { extern int psmac_ppc_active(void); extern void psmac_ppc_core1(void);   /* AuroraPPC (mac.cpu=ppc): this core's work for the Power Macintosh, for ever (psmac_ppc.cpp) */
       if (psmac_ppc_active()) psmac_ppc_core1(); }
+    { extern int psmac_lisa_active(void); extern void psmac_lisa_core1(void);   /* the Lisa mode (mac.cpu=lisa, psmac_lisa.c) */
+      if (psmac_lisa_active()) psmac_lisa_core1(); }
     while (!__atomic_load_n(&alice_ready, __ATOMIC_ACQUIRE)) __asm__ volatile("yield");
     {   /* mac.mboxstress=S (testbed): for S seconds core 1 asks the firmware's mailbox through alice_net.c's
            call (the board revision) every millisecond, as the USB start's power request does once, while
@@ -2320,6 +2322,8 @@ void __attribute__((noreturn)) psmac_alice_core(void)
 {
     { extern int psmac_ppc_active(void); extern void psmac_ppc_core3(void);   /* AuroraPPC (mac.cpu=ppc): this core's work for the Power Macintosh, for ever (psmac_ppc.cpp) */
       if (psmac_ppc_active()) psmac_ppc_core3(); }
+    { extern int psmac_lisa_active(void); extern void psmac_lisa_core3(void);   /* the Lisa mode (mac.cpu=lisa, psmac_lisa.c) */
+      if (psmac_lisa_active()) psmac_lisa_core3(); }
     while (!__atomic_load_n(&alice_ready, __ATOMIC_ACQUIRE)) __asm__ volatile("yield");
     kprintf("[PSMAC] core 3: Alice68 services (network board, Bluetooth, USB input, status) and the mailbox\n");
     psmac_boot_mark("core 3: the service loop begins");

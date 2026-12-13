@@ -116,7 +116,8 @@ static int mode_get(void)
         if (o && strncmp(o, "off", 3) && strncmp(o, "all", 3) && strncmp(o, "on", 2))
             kprintf("[USB] mac.usbdisk=%s not understood: on, all or off; on it is\n", o);
         { extern int psmac_ppc_active(void);            /* AuroraPPC: the sticks are PiDisk volumes of the 68k Macintosh, which is not there */
-          if (psmac_ppc_active()) mode = MODE_OFF; }
+          extern int psmac_lisa_active(void);             /* the Lisa mode: no Macintosh either */
+          if (psmac_ppc_active() || psmac_lisa_active()) mode = MODE_OFF; }
         if (mode == MODE_OFF)
             kprintf("[USB] disks: off (mac.usbdisk=off): USB flash drives are left alone\n");
     }

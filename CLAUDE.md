@@ -18,7 +18,8 @@ since 0.20, experimental): `docs/27-linux.md` is its record, and `tools/linux/` 
 Mac with OrbStack or Docker Desktop (`build-debian-image.sh`, the kernel's configuration `aurora68.config`).
 An Apple Lisa mode is being designed on the branch `lisa` only (13 December 2026): `docs/28-lisa.md` is the plan,
 `emu68/src/lisa/` the board (Musashi as its 68000, MIT; section 10 of the note), `tools/lisa/build.sh` builds
-`lisarun` on the host, `tools/lisa_mmu_test.sh` tests the MMU. LisaEm (GPL-3) and LisaFPGA (no
+`lisarun` on the host, `tools/lisa_mmu_test.sh` tests the MMU. In the kernel it is `mac.cpu=lisa`
+(`emu68/src/psmac/psmac_lisa.c`, section 11: ROMs in the initramfs container, F12 speed panel, `lisa.speed=`). LisaEm (GPL-3) and LisaFPGA (no
 licence) are for reading only; the Lisa OS source at the CHM is study-only and never copied in; Lisa ROMs are the user's.
 
 ## The Power Macintosh (read this first)

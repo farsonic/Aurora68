@@ -365,6 +365,17 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/psmac/psmac_ppc_scsi.cpp
                     src/psmac/psmac_ppc_se_screen.cpp
                     ${PPCSYS_FILES}
+                    src/psmac/psmac_lisa.c
+                    src/lisa/lisa_board.c
+                    src/lisa/lisa_mmu.c
+                    src/lisa/lisa_via.c
+                    src/lisa/lisa_cops.c
+                    src/lisa/lisa_video.c
+                    src/lisa/lisa_fdc.c
+                    src/lisa/lisa_6504.c
+                    src/lisa/lisa_scc.c
+                    src/lisa/musashi/m68kcpu.c
+                    ${CMAKE_BINARY_DIR}/lisa/m68kops.c
                     src/alice/alice_net.c
                     src/alice/alice_status.c
                     src/alice/alice_psmac_status.c
@@ -391,6 +402,20 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/alice/usb/frf_usb_native_hid.c
                 )
                 include_directories(src/alice)
+                # The Lisa mode (mac.cpu=lisa, docs/28-lisa.md): Musashi's opcode tables come from its own m68kmake,
+                # built with the host's compiler at build time, as tools/lisa/build.sh does on the host
+                find_program(LISA_HOST_CC NAMES cc gcc clang REQUIRED)
+                set(LISA_GEN ${CMAKE_BINARY_DIR}/lisa)
+                add_custom_command(OUTPUT ${LISA_GEN}/m68kops.c ${LISA_GEN}/m68kops.h
+                    COMMAND ${CMAKE_COMMAND} -E make_directory ${LISA_GEN}
+                    COMMAND ${LISA_HOST_CC} -O1 -w -o ${LISA_GEN}/m68kmake ${CMAKE_SOURCE_DIR}/src/lisa/musashi/m68kmake.c
+                    COMMAND ${LISA_GEN}/m68kmake ${LISA_GEN} ${CMAKE_SOURCE_DIR}/src/lisa/musashi/m68k_in.c
+                    DEPENDS src/lisa/musashi/m68kmake.c src/lisa/musashi/m68k_in.c
+                    COMMENT "Musashi's opcode tables for the Lisa mode")
+                set_source_files_properties(src/lisa/musashi/m68kcpu.c ${LISA_GEN}/m68kops.c PROPERTIES
+                    INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/src/lisa/musashi;${LISA_GEN};${CMAKE_SOURCE_DIR}/src/lisa"
+                    COMPILE_FLAGS "-w"
+                    OBJECT_DEPENDS ${LISA_GEN}/m68kops.h)
                 # mac.mmu=full's abort side reads and writes the 68k registers held in x19-x29, as vectors.c does
                 set_source_files_properties(src/psmac/psmac_mmufault.c PROPERTIES COMPILE_FLAGS
                      "-ffixed-x19 -ffixed-x20 -ffixed-x21 -ffixed-x22 -ffixed-x23 -ffixed-x24 -ffixed-x25 -ffixed-x26 \

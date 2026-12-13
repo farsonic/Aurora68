@@ -649,7 +649,8 @@ void make_emu68_node()
 #ifdef PSMAC
     {   // AuroraPPC (mac.cpu=ppc): the 68k JIT never runs, so its 64 MiB pool is the Power Macintosh's (docs/ppc/05-kernel.md)
         extern int psmac_ppc_active(void);
-        if (psmac_ppc_active()) {
+        extern int psmac_lisa_active(void);     // the Lisa mode too: its 68000 is an interpreter (psmac_lisa.c)
+        if (psmac_ppc_active() || psmac_lisa_active()) {
             *(uint32_t *)dt_find_property(e, "m68k-jit-size")->op_value = 2;
         }
     }
@@ -1482,6 +1483,9 @@ void boot(void *dtree)
         // AuroraPPC: with mac.cpu=ppc the PowerPC core takes the machine and this does not return
         extern int psmac_ppc_boot(void *image, uint32_t size);
         psmac_ppc_boot(initramfs_loc, (uint32_t)initramfs_size);
+        // The Lisa mode (mac.cpu=lisa, docs/28-lisa.md): likewise an Apple Lisa instead
+        extern int psmac_lisa_boot(void *image, uint32_t size);
+        psmac_lisa_boot(initramfs_loc, (uint32_t)initramfs_size);
     }
     psmac_setup_memory(initramfs_loc, (uint32_t)initramfs_size);
 #else

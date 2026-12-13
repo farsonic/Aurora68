@@ -922,10 +922,12 @@ void psmac_service_core(void)
         extern uint64_t psmac_counter(void);
         extern int psmac_ppc_active(void);
         uint64_t t0 = psmac_counter(), limit = cnt_frq() * 3;    /* at most 3 s: a card that does not answer */
-        while (!psmac_ppc_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE) && psmac_counter() - t0 < limit) {
+        extern int psmac_lisa_active(void);     /* nor with mac.cpu=lisa (psmac_lisa.c) */
+        while (!psmac_ppc_active() && !psmac_lisa_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE) &&
+               psmac_counter() - t0 < limit) {
             __asm__ volatile("yield");
         }
-        if (!psmac_ppc_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE)) {
+        if (!psmac_ppc_active() && !psmac_lisa_active() && !__atomic_load_n(&options_ready, __ATOMIC_ACQUIRE)) {
             kprintf("[PSMAC] service core: the start's own options were not ready after 3 s; cmdline.txt's are used\n");
         }
     }
@@ -945,6 +947,12 @@ void psmac_service_core(void)
             for (;;) {
                 con_drain();
                 psmac_ppc_core2();
+            }
+        }        extern int psmac_lisa_active(void); extern void psmac_lisa_core2(void);    /* the Lisa mode, likewise */
+        if (psmac_lisa_active()) {
+            for (;;) {
+                con_drain();
+                psmac_lisa_core2();
             }
         }
     }
