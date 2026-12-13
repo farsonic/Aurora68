@@ -26,6 +26,7 @@
 #include "lisa_cops.h"
 #include "lisa_fdc.h"
 #include "lisa_mmu.h"
+#include "lisa_profile.h"
 #include "lisa_scc.h"
 #include "lisa_via.h"
 #include "lisa_video.h"
@@ -42,6 +43,7 @@ struct LisaMachine {
     struct LisaMmu mmu;
     struct LisaVia via_kbd;         /* $DD80: COPS, FDIR, CRDY, speaker */
     struct LisaVia via_par;         /* $D900: parallel port (ProFile) */
+    struct LisaProfile profile;     /* on the parallel port; attached by the caller */
     struct LisaCops cops;
     struct LisaVideo video;
     struct LisaFdc fdc;
@@ -71,6 +73,7 @@ struct LisaMachine {
     /* a printf format with at most two unsigned values: the host or kernel formats it */
     void (*log)(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b);
     uint32_t bus_errors;
+    uint32_t halt_resets;       /* resets after the 68000 halted (lisa_board.c, haltReset) */
     uint32_t last_bus_error_address;
 };
 

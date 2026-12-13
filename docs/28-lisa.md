@@ -411,3 +411,86 @@ segment faults handled on the way, at 1× and 4×.
 
 Next: a ProFile on the parallel port with an image on the card, so Install has somewhere to go; then the drive in the
 kernel, the PROM and images from the card.
+
+## 13. The ProFile, 800 KB disks, and Lisa OS installed, 13 December 2026
+
+Install, on the installer disk, needs a hard disk. The Lisa 2/5's is a ProFile on the parallel port.
+
+### 13.1 The ProFile
+
+`lisa_profile.[ch]` is the drive, written from the boot ROM's ProFile code ($FE1F70 to $FE2144) and from Lisa OS's
+driver (PROFILEASM and PROFILE in the Lisa OS source, read for the protocol only). The parallel VIA's port B carries
+the handshake lines (OCD, BSY, enable, direction, CMD), port A the bytes; BSY also drives CA1. Each step of a transfer
+is a byte from the drive (`$01` ready for a command, `$02` read, `$03` write, `$04` write with verify, `$06` after
+the data) that the Lisa answers with `$55`. Block $FFFFFF is the identity block, from which Lisa OS learns it has a
+5 MB ProFile. Images are DiskCopy 4.2 with 532-byte blocks (20 tag bytes and 512 data).
+
+Three things the board needed:
+
+1. Lisa OS reaches the VIA at $FCD801 as well as $FCD901, and resets the drive through the keyboard VIA's PB7 at
+   its alias $FCDC01. The I/O decode now takes both.
+2. Reads through register 1 strobe the drive (CA2), as the ROM's handshake expects; offset $78 reads without one.
+3. With a blank image, the ROM reads block 0 twice and stops with error 84 (no boot signature), as a new drive
+   would.
+
+### 13.2 800 KB disks
+
+Office System 3.0 comes on five disks, and the third is a double-sided 800 KB disk. The disk ROM (341-0290-B) and
+Lisa OS 3 handle double-sided drives: the ROM reads sense 6 for the number of sides, and formats with $22 instead of
+$02. The drive in `lisa_sony.c` now has two heads, chosen by SEL as on the Macintosh. The address field's side byte
+is $20 for the second head, with bit 0 the track's high bit. Lisa OS numbers the blocks of side 0 from track 0 out
+to 79 and then side 1 from 79 back to 0. The image holds them in the Macintosh's order (each track's side 0 then its
+side 1); the tag links between blocks confirmed it (505 of 505 at a constant offset). `sonytest` checks both heads,
+and that a 400 KB disk's second side has no flux.
+
+### 13.3 Installing
+
+`lisarun` gained `--profile FILE` (a new 5 MB image if FILE does not exist, written back when Lisa OS writes),
+`--click S:X,Y` (Lisa OS moves the pointer two screen pixels for three vertical counts, so the clicks scale Y by
+3/2), a queue of up to eight `--floppy` disks that go in two seconds after each eject, and `--pm FILE`.
+
+The run: Apple-3 for Startup From, Apple-2 for the floppy, Install, OK (the disk on the parallel connector),
+Continue (erase it), Don't Share (with MacWorks). Lisa OS initialised the ProFile, asked for disks 2 to 5 and then
+disk 1 again, and said "The Lisa Office System software has been installed": 14,297 blocks written, by about 480 s
+of emulated time at 4×.
+
+Booting from that ProFile then stopped with error 10738 (`stup_find_boot`, no driver found for the boot device).
+Lisa OS looks up its boot device's driver in parameter memory, 64 bytes of the floppy controller's RAM from $C0
+($FCC181 to the 68000), kept by the Lisa's battery, with a copy in the volume's MDDF. A new process started with it
+empty. `--pm FILE` now keeps it from run to run, as the battery does, and the kernel will keep it on the card.
+
+With parameter memory kept, the boot ROM stopped with error 91 (no card in slot 1) before reading the ProFile. The
+ROM takes its boot device from the high nibble of byte 4 (BootVol), and it held 3. A trace of writes to that byte
+found the 68000 writing all 64 bytes at once: Lisa OS had found parameter memory invalid and copied in the snapshot
+from the installer disk's MDDF, which carries BootVol 3. A real Lisa with a flat battery does the same. The installer
+writes BootVol only when Finished is clicked (slot × 3 + channel − 1 for a card, 2 for the parallel port), then asks
+whether to turn the Lisa off or start up from the disk.
+
+### 13.4 Restarting, and I/O at the Lisa's own speed
+
+Clicking Start Up blanked the screen and left the 68000 halted. Lisa OS restarts a Lisa by making a double address
+error ("generate double address error; reset machine", `GiveUpGhost` in the OS's `fsinit`), and the Lisa answers a
+halted 68000 with a system reset. The board now does the same (`haltReset` in `lisa_board.c`, with
+`m68k_is_halted()` added to Musashi): the MMU, video, the VIAs, the floppy controller and the SCC are reset; the COPS
+is not, as it is not on that line.
+
+At 1× the restart then reached the ProFile. At 4× the boot ROM stopped with error 42 (the CPU board). That test masks
+and unmasks the vertical retrace interrupt and reads the status register at $FCF801 until bit 2 shows the retrace,
+giving up after about 3,600 reads: a frame at 1×, a third of one at 4×. Whether it passes depends on where in the
+frame it starts. The cold start happens to land well, and the restart did not. An access to I/O space now takes the
+Lisa's bus time above 1×, as on an accelerator card: at least 30 machine cycles, a pass of such a loop at the Lisa's
+own speed, whatever the 68000's speed. With that, restarts at 4× and 8× at several points in the frame all reached
+Startup From. The install took about 30 s more of emulated time at 4×, since floppy and ProFile transfers now run at
+the bus's pace.
+
+### 13.5 The result
+
+One run of `lisarun` at 4×, 900 s of emulated time: boot from
+disk 1, Install, the five disks, "The Lisa Office System software has been installed", Finished, Start Up. The Lisa
+restarts itself, shows "Lisa 7/7, Office System Release 3.1", and comes up on the Office System desktop from the
+ProFile (the menu bar with Desk, File/Print, Edit and Housekeeping; Preferences, Wastebasket, Clipboard and the
+disk). Later runs boot that ProFile image straight to the desktop, with `--pm` keeping parameter memory. Lisa OS then
+says the clock/calendar is not set: the COPS clock starts at zero.
+
+Next: set the COPS clock from the Pi's time; in the kernel, the ProFile image and parameter memory from the card and
+saved back to it; then the same run in QEMU.

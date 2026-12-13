@@ -225,11 +225,21 @@ static void putSync(struct Writer *w, int n)
 
 static const uint8_t no_tags[12];
 
-static void buildTrack(struct LisaSony *s, int track)
+/* the image block at track, side and sector, or -1 where the disk has none (side 1 of a 400 KB disk) */
+static int32_t blockAt(const struct LisaSony *s, int track, int head, int sec)
+{
+    int first = lisaSonyFirstSector(track);
+
+    if (s->sides == 2) {
+        return 2 * first + head * lisaSonySectorsOnTrack(track) + sec;
+    }
+    return head ? -1 : first + sec;
+}
+
+static void buildTrack(struct LisaSony *s, int track, int head)
 {
     struct Writer w;
     int n = lisaSonySectorsOnTrack(track);
-    int first = lisaSonyFirstSector(track);
     uint32_t total = trackBits(track);
     int order[12];
     int used[12];
@@ -248,11 +258,19 @@ static void buildTrack(struct LisaSony *s, int track)
     gap = (int)((total - (uint32_t)n * SECTOR_BITS) / (uint32_t)n / 10);
     w.bits = s->bits;
     w.pos = 0;
+    s->nbits = total;
+    s->cached = (int16_t)track;
+    s->cached_head = (uint8_t)head;
+    s->track_dirty = 0;
+    if (blockAt(s, track, head, 0) < 0) {
+        memset(s->bits, 0, sizeof(s->bits));   /* an unformatted side: no flux changes */
+        return;
+    }
     for (i = 0; i < n; i++) {
         int sec = order[i];
-        uint32_t block = (uint32_t)(first + sec);
-        uint8_t side = (uint8_t)((track >> 6) & 1);
-        uint8_t format = 0x02;
+        uint32_t block = (uint32_t)blockAt(s, track, head, sec);
+        uint8_t side = (uint8_t)((head ? 0x20 : 0) | ((track >> 6) & 1));
+        uint8_t format = s->sides == 2 ? 0x22 : 0x02;
         uint8_t nib[703];
         int k;
 
@@ -284,9 +302,6 @@ static void buildTrack(struct LisaSony *s, int track)
     while (w.pos < total) {
         putBit(&w, 1);
     }
-    s->nbits = total;
-    s->cached = (int16_t)track;
-    s->track_dirty = 0;
 }
 
 static int getBit(const struct LisaSony *s, uint32_t pos)
@@ -297,7 +312,8 @@ static int getBit(const struct LisaSony *s, uint32_t pos)
 void lisaSonyFlush(struct LisaSony *s)
 {
     int track = s->cached;
-    int n, first;
+    int head = s->cached_head;
+    int n;
     uint32_t pos, end;
     uint8_t reg = 0;
     int state = 0;              /* 0 hunting, 1-2 D5 AA seen, 3 address, 4 data */
@@ -312,7 +328,6 @@ void lisaSonyFlush(struct LisaSony *s)
     }
     s->track_dirty = 0;
     n = lisaSonySectorsOnTrack(track);
-    first = lisaSonyFirstSector(track);
     end = 2 * s->nbits;
     for (pos = 0; pos < end; pos++) {
         uint8_t b;
@@ -334,12 +349,12 @@ void lisaSonyFlush(struct LisaSony *s)
 
                 sector = -1;
                 if (t >= 0 && sc >= 0 && sd >= 0 && f >= 0 && ck == (t ^ sc ^ sd ^ f) && t == (track & 0x3f) &&
-                    sc < n) {
+                    sc < n && ((sd & 0x20) != 0) == head && blockAt(s, track, head, sc) >= 0) {
                     sector = sc;
                 }
             } else if (sector >= 0 && gcrDecode(field[0]) == sector) {
                 uint8_t tag[12], data[512];
-                uint32_t block = (uint32_t)(first + sector);
+                uint32_t block = (uint32_t)blockAt(s, track, head, sector);
 
                 if (lisaSonyDecodeSector(field + 1, tag, data)) {
                     int tags_differ = s->tags && memcmp(s->tags + block * 12, tag, 12);
@@ -374,9 +389,9 @@ void lisaSonyFlush(struct LisaSony *s)
 
 static void ensureTrack(struct LisaSony *s)
 {
-    if (s->cached != s->track) {
+    if (s->cached != s->track || s->cached_head != s->sel) {
         lisaSonyFlush(s);
-        buildTrack(s, s->track);
+        buildTrack(s, s->track, s->sel);
     }
 }
 
@@ -388,11 +403,12 @@ void lisaSonyInit(struct LisaSony *s)
     s->cached = -1;
 }
 
-void lisaSonyInsert(struct LisaSony *s, uint8_t *data, uint8_t *tags, int writable)
+void lisaSonyInsert(struct LisaSony *s, uint8_t *data, uint8_t *tags, int sides, int writable)
 {
     lisaSonyFlush(s);
     s->data = data;
     s->tags = tags;
+    s->sides = (uint8_t)(sides == 2 ? 2 : 1);
     s->inserted = data != 0;
     s->wprot = !writable;
     s->dskchg = 1;
@@ -409,19 +425,20 @@ void lisaSonyEject(struct LisaSony *s)
 
 int lisaSonyImage(uint8_t *file, uint32_t size, uint8_t **data, uint8_t **tags)
 {
-    if (size == 409600) {
+    if (size == 409600 || size == 819200) {
         *data = file;
         *tags = 0;
-        return 1;
+        return (int)(size / 409600);
     }
     if (size >= 84 + 409600 && file[0] < 64) {
         uint32_t dsize = ((uint32_t)file[64] << 24) | ((uint32_t)file[65] << 16) | ((uint32_t)file[66] << 8) | file[67];
         uint32_t tsize = ((uint32_t)file[68] << 24) | ((uint32_t)file[69] << 16) | ((uint32_t)file[70] << 8) | file[71];
 
-        if (dsize == 409600 && file[82] == 0x01 && file[83] == 0x00 && 84 + dsize + tsize <= size) {
+        if ((dsize == 409600 || dsize == 819200) && file[82] == 0x01 && file[83] == 0x00 &&
+            84 + dsize + tsize <= size) {
             *data = file + 84;
-            *tags = tsize >= 9600 ? file + 84 + dsize : 0;
-            return 1;
+            *tags = tsize >= dsize / 512 * 12 ? file + 84 + dsize : 0;
+            return (int)(dsize / 409600);
         }
     }
     return 0;
@@ -538,8 +555,10 @@ int lisaSonySense(struct LisaSony *s, uint64_t now)
         return 0;
     case 0xe:
         return !(s->inserted && s->motor && now - s->motor_since >= READY_AFTER);
+    case 0x6:
+        return 1;                       /* a double-sided drive */
     default:
-        return 0;                       /* 4, c: read data; 5 no SuperDrive; 6 one side; 7 drive there; d GCR; f */
+        return 0;                       /* 4, c: read data; 5 no SuperDrive; 7 drive there; d GCR; f */
     }
 }
 

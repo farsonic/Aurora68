@@ -17,6 +17,12 @@
  * into the image when the head leaves the track or the motor stops.
  *
  * Images: DiskCopy 4.2 (84-byte header, data, then 12 tag bytes a sector) or bare 409,600 bytes (tags zero).
+ *
+ * Later the same day: the drive is an 800 KB double-sided one, as Lisa OS 3 and the disk ROM both support (the
+ * ROM reads the SIDES status and writes format $22), because one of the Office System 3 disks is 800 KB. It
+ * reads 400 KB disks as such a drive does. SEL picks the side to read or write, as on the Macintosh. An 800 KB
+ * image holds each track's side 0, then its side 1 (the Macintosh's order; Lisa OS numbers its blocks its own
+ * way, side 0 from the outside in and side 1 from the inside out, and asks for side, track and sector).
  * Times are in state machine clocks (4 MHz, the floppy controller's own clock).
  */
 #ifndef LISA_SONY_H
@@ -24,14 +30,15 @@
 
 #include <stdint.h>
 
-#define LISA_SONY_SECTORS     800
+#define LISA_SONY_SECTORS     800              /* a side */
 #define LISA_SONY_TRACKS      80
 #define LISA_SONY_TRACK_BITS  73728            /* the longest track (407 rpm), rounded up */
 #define LISA_SONY_CELL        8                /* state machine clocks per bit cell */
 
 struct LisaSony {
-    uint8_t *data;              /* LISA_SONY_SECTORS * 512, the caller's */
-    uint8_t *tags;              /* LISA_SONY_SECTORS * 12, the caller's */
+    uint8_t *data;              /* sides * LISA_SONY_SECTORS * 512, the caller's */
+    uint8_t *tags;              /* sides * LISA_SONY_SECTORS * 12, the caller's, or 0 */
+    uint8_t sides;              /* the disk's: 1 (400 KB) or 2 (800 KB) */
     uint8_t inserted;
     uint8_t wprot;
     uint8_t changed;            /* the image was written since lisaSonyTakeChanged */
@@ -43,6 +50,7 @@ struct LisaSony {
     uint8_t sel;
     uint8_t track_dirty;        /* the cached track's bits were written */
     int16_t cached;             /* the track in bits[], -1 none */
+    uint8_t cached_head;        /* and its side */
     uint32_t nbits;             /* its length */
     uint64_t motor_since;       /* when the motor was switched on */
     uint64_t ejected_at;
@@ -50,10 +58,11 @@ struct LisaSony {
 };
 
 void lisaSonyInit(struct LisaSony *s);
-/* a disk goes in: data and tags as lisaSonyImage found them */
-void lisaSonyInsert(struct LisaSony *s, uint8_t *data, uint8_t *tags, int writable);
+/* a disk goes in: data and tags as lisaSonyImage found them, sides as it returned */
+void lisaSonyInsert(struct LisaSony *s, uint8_t *data, uint8_t *tags, int sides, int writable);
 void lisaSonyEject(struct LisaSony *s);
-/* finds data and tags in an image file; returns 0 if it is neither DiskCopy 4.2 of 400 KB nor 409,600 bytes */
+/* finds data and tags in an image file (DiskCopy 4.2, or bare, of 400 or 800 KB); returns the disk's sides, 0 if
+ * it is none of these */
 int lisaSonyImage(uint8_t *file, uint32_t size, uint8_t **data, uint8_t **tags);
 /* rewrites a DiskCopy 4.2 header's checksums after the data or tags changed */
 void lisaSonyDc42Checksums(uint8_t *file);

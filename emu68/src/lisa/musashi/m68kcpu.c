@@ -1131,6 +1131,12 @@ void m68k_use_cycles(int cycles)
 	USE_CYCLES(cycles);
 }
 
+/* Aurora68 (Lisa): whether the HALT state was entered (a bus or address error while stacking one). */
+int m68k_is_halted(void)
+{
+	return (CPU_STOPPED & STOP_LEVEL_HALT) != 0;
+}
+
 /* Aurora68 (Lisa): a bus error on a 68000, with what its group 0 frame records: the access address,
  * read (1) or write (0), and the function code. Called from a memory handler; does not return. */
 void m68k_bus_error_68000(unsigned int address, int read, unsigned int fc)

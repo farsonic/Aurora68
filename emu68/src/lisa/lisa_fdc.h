@@ -32,6 +32,11 @@
 #include "lisa_6504.h"
 #include "lisa_sony.h"
 
+/* Parameter memory: 64 bytes of the controller's RAM from $C0 (the 68000 sees them at $FCC181, odd bytes),
+ * kept by the Lisa's battery while the machine is off. Lisa OS keeps its device list there. */
+#define LISA_PM_OFFSET 0xc0
+#define LISA_PM_SIZE 64
+
 struct LisaFdc {
     a65_cpu cpu;
     uint8_t ram[1024];

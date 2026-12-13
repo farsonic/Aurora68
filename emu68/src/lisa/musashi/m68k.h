@@ -362,6 +362,8 @@ void m68k_pulse_bus_error(void);
 void m68k_bus_error_68000(unsigned int address, int read, unsigned int fc);
 /* Aurora68 (Lisa): spend extra cycles in the current timeslice (wait states). */
 void m68k_use_cycles(int cycles);
+/* Aurora68 (Lisa): whether the CPU has halted (a double bus or address error); the board resets it. */
+int m68k_is_halted(void);
 
 
 /* Context switching to allow multiple CPUs */

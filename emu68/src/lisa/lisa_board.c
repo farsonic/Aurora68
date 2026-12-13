@@ -83,7 +83,9 @@ static void syncTo(struct LisaMachine *m, uint64_t t)
     lisaCopsAdvance(&m->cops, t);
     /* the floppy controller's lines into the VIAs */
     lisaViaSetPortB(&m->via_kbd, (uint8_t)((m->via_kbd.pb_in & ~0x10) | (lisaFdcInterrupt(&m->fdc) ? 0x10 : 0)));
-    lisaViaSetPortB(&m->via_par, (uint8_t)((m->via_par.pb_in & ~0x40) | (lisaFdcDiag(&m->fdc) ? 0x40 : 0)));
+    lisaProfileAdvance(&m->profile, t);
+    lisaViaSetPortB(&m->via_par, (uint8_t)((lisaProfilePortB(&m->profile) & ~0x40) | (lisaFdcDiag(&m->fdc) ? 0x40 : 0)));
+    lisaViaSetCa1(&m->via_par, (lisaProfilePortB(&m->profile) >> 1) & 1);
     m->synced = t;
 }
 
@@ -111,6 +113,10 @@ static uint64_t nextEvent(struct LisaMachine *m)
             next = e;
         }
     }
+    e = lisaProfileNextEvent(&m->profile, t);
+    if (e < next) {
+        next = e;
+    }
     e = lisaCopsNextEvent(&m->cops, t);
     if (e < next) {
         next = e;
@@ -122,6 +128,39 @@ static uint64_t nextEvent(struct LisaMachine *m)
         next = 256;                     /* keep the 6504 close to the 68000 for the shared RAM */
     }
     return next ? next : 1;
+}
+
+/* ---------------- the ProFile on the parallel port VIA ---------------- */
+
+static void parPortB(void *ctx, uint8_t value, uint8_t ddr)
+{
+    struct LisaMachine *m = ctx;
+
+    (void)ddr;
+    lisaProfileLines(&m->profile, value, lisaViaPortAPins(&m->via_par), now(m));
+}
+
+static void parPortARead(void *ctx)
+{
+    struct LisaMachine *m = ctx;
+
+    lisaProfileAdvance(&m->profile, now(m));
+    m->via_par.pa_in = lisaProfileBus(&m->profile);
+}
+
+static void parHandshake(void *ctx, int write)
+{
+    struct LisaMachine *m = ctx;
+
+    lisaProfileStrobe(&m->profile, write, m->via_par.ora);
+}
+
+static void kbdPortB(void *ctx, uint8_t value, uint8_t ddr)
+{
+    struct LisaMachine *m = ctx;
+
+    /* PB7 resets the ProFile while it is an output and low */
+    lisaProfileResetLine(&m->profile, !(ddr & 0x80) || (value & 0x80), now(m));
 }
 
 /* ---------------- I/O space ---------------- */
@@ -193,6 +232,19 @@ static void sccWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
     lisaSccWrite(&m->scc, (a & 2) ? LISA_SCC_A : LISA_SCC_B, (a & 4) != 0, v);
 }
 
+/* Above 1×, an access to I/O space still takes the Lisa's bus time, as on an accelerator card: the boot ROM
+ * times things by counting passes of loops that read a device (the vertical retrace check gives up after
+ * about 3,600 reads of the status register, a frame at 1×). An access costs at least a pass of such a loop
+ * at the Lisa's own speed, IO_BUS_CYCLES machine cycles, whatever the 68000's speed. */
+#define IO_BUS_CYCLES 30
+
+static void ioBusTime(struct LisaMachine *m)
+{
+    if (m->speed16 > 16 && m->executing) {
+        m68k_use_cycles((int)(IO_BUS_CYCLES * (m->speed16 - 16) / 16));
+    }
+}
+
 static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
 {
     a &= 0xffff;
@@ -206,11 +258,14 @@ static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
     if (a >= 0xd240 && a < 0xd248) {
         return (a & 1) ? sccRead(m, a) : 0xff;
     }
-    if (a >= 0xd900 && a < 0xd980) {
-        return (a & 1) ? lisaViaRead(&m->via_par, (int)((a >> 3) & 15)) : 0xff;
+    if ((a & 0xfc00) == 0xd800) {
+        uint8_t v = (a & 1) ? lisaViaRead(&m->via_par, (int)((a >> 3) & 15)) : 0xff;
+
+        updateIrq(m);
+        return v;
     }
-    if (a >= 0xdd80 && a < 0xdda0) {
-        uint8_t v = (a & 1) ? lisaViaRead(&m->via_kbd, (int)(((a - 0xdd80) >> 1) & 15)) : 0xff;
+    if ((a & 0xfc00) == 0xdc00) {
+        uint8_t v = (a & 1) ? lisaViaRead(&m->via_kbd, (int)((a >> 1) & 15)) : 0xff;
 
         lisaCopsAdvance(&m->cops, now(m));
         updateIrq(m);
@@ -254,13 +309,14 @@ static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
         if (a & 1) {
             sccWrite(m, a, v);
         }
-    } else if (a >= 0xd900 && a < 0xd980) {
+    } else if ((a & 0xfc00) == 0xd800) {
         if (a & 1) {
             lisaViaWrite(&m->via_par, (int)((a >> 3) & 15), v);
         }
-    } else if (a >= 0xdd80 && a < 0xdda0) {
+        updateIrq(m);
+    } else if ((a & 0xfc00) == 0xdc00) {
         if (a & 1) {
-            lisaViaWrite(&m->via_kbd, (int)(((a - 0xdd80) >> 1) & 15), v);
+            lisaViaWrite(&m->via_kbd, (int)((a >> 1) & 15), v);
         }
         lisaCopsAdvance(&m->cops, now(m));
     } else if (a >= 0xe000 && a < 0xe020) {
@@ -367,6 +423,7 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
             return v;
         }
     case LISA_TO_IO:
+        ioBusTime(m);
         if (write) {
             if (size == 1) {
                 ioWrite8(m, out, (uint8_t)value);
@@ -502,6 +559,11 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     lisaVideoInit(&m->video, vsrom);
     m->via_kbd.ctx = m;
     m->via_par.ctx = m;
+    m->via_par.port_b_changed = parPortB;
+    m->via_par.port_a_read = parPortARead;
+    m->via_par.ora_handshake = parHandshake;
+    m->via_kbd.port_b_changed = kbdPortB;
+    lisaProfileInit(&m->profile);
     lisaViaReset(&m->via_kbd);
     lisaViaReset(&m->via_par);
     lisaCopsInit(&m->cops, &m->via_kbd, LISA_CPU_HZ);
@@ -514,9 +576,10 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     return 0;
 }
 
-void lisaReset(struct LisaMachine *m)
+/* What the reset line reaches: the MMU (back to setup mode), video, the VIAs, the floppy controller and the
+ * SCC. The COPS is not on it: it keeps the time and the keyboard through a reset. */
+static void resetLine(struct LisaMachine *m)
 {
-    cur = m;
     lisaMmuReset(&m->mmu);
     m->video.base = 0x3f;
     m->video.vtmsk = 0;
@@ -529,14 +592,31 @@ void lisaReset(struct LisaMachine *m)
     lisaViaReset(&m->via_par);
     lisaFdcReset(&m->fdc);
     lisaSccReset(&m->scc);
-    lisaCopsPowerOn(&m->cops, m->cycles);
-    m->powered = 1;
     m->synced = m->cycles;
     m->speed_base_cpu = m->cpu_cycles;
     m->speed_base_cycles = m->cycles;
     m->fc = 6;
     m->irq_level = 0;
     m68k_set_irq(0);
+}
+
+void lisaReset(struct LisaMachine *m)
+{
+    cur = m;
+    resetLine(m);
+    lisaCopsPowerOn(&m->cops, m->cycles);
+    m->powered = 1;
+    m68k_pulse_reset();
+}
+
+/* A halted 68000 (a double bus or address error) resets the whole machine on a Lisa, and Lisa OS restarts
+ * that way ("generate double address error; reset machine", GiveUpGhost in the OS's fsinit). */
+static void haltReset(struct LisaMachine *m)
+{
+    resetLine(m);
+    lisaViaSetPortB(&m->via_kbd, (uint8_t)(m->cops.crdy ? 0xff : 0xbf));
+    m->halt_resets++;
+    logf_(m, "lisa: the 68000 halted; machine reset at cycle %u", (unsigned)m->cycles, 0);
     m68k_pulse_reset();
 }
 
@@ -567,6 +647,9 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
         m->cpu_cycles += (uint64_t)used;
         m->cycles = machineAt(m, m->cpu_cycles);
         syncTo(m, m->cycles);
+        if (m68k_is_halted()) {
+            haltReset(m);
+        }
     }
     return m->cycles - start;
 }

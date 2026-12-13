@@ -373,6 +373,7 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/lisa/lisa_video.c
                     src/lisa/lisa_fdc.c
                     src/lisa/lisa_sony.c
+                    src/lisa/lisa_profile.c
                     src/lisa/lisa_6504.c
                     src/lisa/lisa_scc.c
                     src/lisa/musashi/m68kcpu.c

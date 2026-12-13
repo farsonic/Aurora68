@@ -21,12 +21,12 @@ for f in musashi/m68kcpu musashi/m68kdasm; do
     $cc $flags -w -c "$src/$f.c" -o "$out/$(basename $f).o"
 done
 $cc $flags -w -c "$out/gen/m68kops.c" -o "$out/m68kops.o"
-for f in lisa_board lisa_mmu lisa_via lisa_cops lisa_video lisa_fdc lisa_sony lisa_6504 lisa_scc; do
+for f in lisa_board lisa_mmu lisa_via lisa_cops lisa_video lisa_fdc lisa_sony lisa_profile lisa_6504 lisa_scc; do
     $cc $flags -Wall -Wextra -Werror -c "$src/$f.c" -o "$out/$f.o"
 done
 $cc $flags -Wall -Wextra -Werror -c "$top/tools/lisa/lisarun.c" -o "$out/lisarun.o"
 cd "$out"
-$cc -o lisarun lisarun.o lisa_board.o lisa_mmu.o lisa_via.o lisa_cops.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_6504.o \
+$cc -o lisarun lisarun.o lisa_board.o lisa_mmu.o lisa_via.o lisa_cops.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o \
     lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 $cc $flags -Wall -Wextra -Werror -o sonytest "$top/tools/lisa/sonytest.c" lisa_sony.o
 echo "lisarun: $out/lisarun"

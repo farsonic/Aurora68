@@ -23,7 +23,8 @@ Changed here, marked "Aurora68 (Lisa)" in the files:
   `__builtin_setjmp`/`__builtin_longjmp` instead of `<setjmp.h>`, and `assert` compiled out), so the CPU
   links into the freestanding Aurora68 kernel with no C library.
 - `m68kcpu.c`, `m68k.h`: `m68k_bus_error_68000()` raises a bus error from a memory handler with the
-  access address, read/write and function code; `m68k_use_cycles()` adds wait states.
+  access address, read/write and function code; `m68k_use_cycles()` adds wait states; `m68k_is_halted()`
+  tells the board the CPU has halted (a double bus or address error), which on a Lisa resets the machine.
 
 `m68kops.c` and `m68kops.h` are not here: `m68kmake` generates them from `m68k_in.c` at build time
 (`tools/lisa/build.sh`).
