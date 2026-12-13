@@ -27,9 +27,14 @@ static void logf_(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b
     }
 }
 
+static uint64_t machineAt(const struct LisaMachine *m, uint64_t cpu)
+{
+    return m->speed_base_cycles + (cpu - m->speed_base_cpu) * 16 / m->speed16;
+}
+
 static uint64_t now(const struct LisaMachine *m)
 {
-    return m->slice_base + (uint64_t)m68k_cycles_run();
+    return machineAt(m, m->cpu_cycles + (uint64_t)m68k_cycles_run());
 }
 
 /* ---------------- devices in step with the CPU ---------------- */
@@ -450,7 +455,7 @@ void lisaCpuInstructionHook(unsigned int pc)
 {
     uint64_t t = now(cur);
 
-    if (t & 3) {
+    if (cur->speed16 == 16 && (t & 3)) {
         m68k_use_cycles((int)(4 - (t & 3)));
     }
     if (cur->on_instruction) {
@@ -485,6 +490,7 @@ uint32_t lisaCpuPc(void)
 int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom)
 {
     memset(m, 0, sizeof(*m));
+    m->speed16 = 16;
     m->ram = ram;
     m->ram_size = LISA_RAM_MAX;
     memcpy(m->rom, rom, sizeof(m->rom));
@@ -526,7 +532,8 @@ void lisaReset(struct LisaMachine *m)
     lisaCopsPowerOn(&m->cops, m->cycles);
     m->powered = 1;
     m->synced = m->cycles;
-    m->slice_base = m->cycles;
+    m->speed_base_cpu = m->cpu_cycles;
+    m->speed_base_cycles = m->cycles;
     m->fc = 6;
     m->irq_level = 0;
     m68k_set_irq(0);
@@ -539,26 +546,40 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
 
     cur = m;
     while (m->cycles < end) {
-        uint64_t slice;
+        uint64_t slice, budget;
         int used;
 
-        m->slice_base = m->cycles;
         syncTo(m, m->cycles);
         updateIrq(m);
         slice = nextEvent(m);
         if (slice > end - m->cycles) {
             slice = end - m->cycles;
         }
+        /* the CPU's cycles from where it is to the CPU cycle at which machine time reaches the slice's end */
+        budget = m->speed_base_cpu + ((m->cycles + slice - m->speed_base_cycles) * m->speed16 + 15) / 16;
+        budget = budget > m->cpu_cycles ? budget - m->cpu_cycles : 1;
         m->executing = 1;
-        used = m68k_execute((int)slice);
+        used = m68k_execute((int)budget);
         m->executing = 0;
         if (used <= 0) {
-            used = (int)slice;
+            used = (int)budget;
         }
-        m->cycles += (uint64_t)used;
+        m->cpu_cycles += (uint64_t)used;
+        m->cycles = machineAt(m, m->cpu_cycles);
         syncTo(m, m->cycles);
     }
     return m->cycles - start;
+}
+
+void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16)
+{
+    if (speed16 < 16) {
+        speed16 = 16;
+    }
+    m->speed_base_cycles = machineAt(m, m->cpu_cycles);
+    m->speed_base_cpu = m->cpu_cycles;
+    m->cycles = m->speed_base_cycles;
+    m->speed16 = speed16;
 }
 
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height)

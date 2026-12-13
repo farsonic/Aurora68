@@ -5,7 +5,7 @@
  *
  * Backstory (13 December 2026): the first Lisa boot happened here, before any Pi kernel. Usage:
  *   lisarun --hi 341-0175-H --lo 341-0176-H [--io 341-0290-B] [--vsrom FILE] [--seconds S] [--screen out.pbm]
- *           [--trace N] [--log]
+ *           [--speed X] [--trace N] [--log]     (--speed: the 68000 at X times the Lisa's own, the rest as it was)
  * The ROMs are the user's; nothing here carries any.
  */
 #include <stdio.h>
@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     static uint8_t hi[8192], lo[8192], rom[16384], io[4096], vs[256];
     static struct LisaMachine m;
     const char *hi_path = 0, *lo_path = 0, *io_path = 0, *vs_path = 0, *screen = "lisa-screen.pbm";
-    double seconds = 5;
+    double seconds = 5, speed = 1;
     uint8_t *ram;
     int i;
     uint64_t total;
@@ -100,6 +100,8 @@ int main(int argc, char **argv)
             screen = argv[++i];
         } else if (!strcmp(argv[i], "--trace") && i + 1 < argc) {
             trace_left = atol(argv[++i]);
+        } else if (!strcmp(argv[i], "--speed") && i + 1 < argc) {
+            speed = atof(argv[++i]);
         } else if (!strcmp(argv[i], "--log")) {
             log_on = 1;
         } else {
@@ -129,6 +131,7 @@ int main(int argc, char **argv)
     m.log = logLine;
     m.on_instruction = onInstruction;
     lisaReset(&m);
+    lisaSetSpeed(&m, (uint32_t)(speed * 16));
     total = (uint64_t)(seconds * LISA_CPU_HZ);
     while (m.cycles < total) {
         lisaRun(&m, LISA_CPU_HZ / 10);

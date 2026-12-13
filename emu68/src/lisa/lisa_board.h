@@ -45,8 +45,13 @@ struct LisaMachine {
     struct LisaCops cops;
     struct LisaVideo video;
     struct LisaFdc fdc;
-    uint64_t cycles;                /* CPU cycles at the start of the current slice */
-    uint64_t slice_base;
+    uint64_t cycles;                /* machine cycles (5.09376 MHz) at the start of the current slice */
+    /* The 68000's speed against the machine's (lisaSetSpeed): 16 is the Lisa's own. The devices keep machine
+     * time; the CPU's cycles are turned into machine cycles from the last change of speed on. */
+    uint32_t speed16;
+    uint64_t cpu_cycles;            /* the CPU's own cycles run, at any speed */
+    uint64_t speed_base_cpu;
+    uint64_t speed_base_cycles;
     uint64_t synced;                /* the devices are up to this cycle */
     uint8_t fc;                     /* the 68000's function code for the access in progress */
     uint8_t irq_level;
@@ -74,6 +79,9 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
 void lisaReset(struct LisaMachine *m);
 /* run at least `cycles` CPU cycles; returns the cycles run */
 uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles);
+/* The 68000 at speed16/16 of 5.09376 MHz, the rest of the machine as it was: 16 the Lisa's own, 32 twice it.
+ * Faster than 16, instructions no longer wait for the video's memory slots. Not inside lisaRun. */
+void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16);
 /* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
 /* the 68000's registers for diagnostics */
