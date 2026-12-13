@@ -1,0 +1,237 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+# 28. An Apple Lisa mode: design note
+
+*13 December 2026.* After 0.23.1 the owner asked: "should we add an Apple Lisa mode to this? And would it be difficult
+for original Lisa ROMs, not xl", then "I know the Lisa is very fussy about CPU speed", and then: "write the Lisa design
+note in docs and make this a totally different branch at this stage. Get underway with the MMU design for this. There
+is open source Lisa emulation right? And FPGA implementation". This note is the answer and the start of that work. It
+lives on the branch `lisa`, cut from `main` at b7a49ed, and nothing in it touches the Macintosh modes. What was built
+that day is the MMU model (section 6) and its host test. Everything else here is a plan. Where something is our
+reading and not an observation, it says *inference*.
+
+## 1. What exists, and what we may use
+
+There is open-source Lisa emulation, and there is a working FPGA Lisa. Each was read on 13 December 2026. Their
+licences decide what each one can be to us.
+
+| Project | What it is | Licence | Its use here |
+|---|---|---|---|
+| **LisaEm** (Ray Arachelian; github.com/arcanebyte/lisaem, read at 01787fd, 14 Oct 2026) | The long-standing Lisa emulator, C, with a 68000 core derived from Generator. This fork's own table marks MacWorks XL 3.0 working, Lisa Office System 3.x with issues (its installer stops on an odd-address exception) and Xenix and UniPlus untested. Its author died in 2023; 1.2.7 stopped at RC4. | `LICENSE.txt` GPL-3; `COPYING` GPL-2 | **Reading only.** GPL-3 cannot go into an MPL/GPL-2 kernel. Its Lisa OS error-code table (`los-error-codes.c`) is useful for reading crashes. |
+| **MAME** `lisa` driver (`src/mame/apple/lisa.cpp`, `lisammu.cpp`, `lisammu.h`, master) | A rewrite with a separate MMU device. Machines: Lisa, Lisa 2, Lisa 2/10, Mac XL. | BSD-3-Clause | Reading. Could be used with attribution; we wrote our own instead (section 6), because MAME's and the schematic's readings differ in places. |
+| **LisaFPGA** (Alex Anderson-McLeod; github.com/alexthecat123/LisaFPGA, read at 1ff2ee5, 3 Dec 2026) | A Lisa 1 or 2/5 in an Artix-7, re-created from the schematics, with fx68k as its 68000, a 6502 core for the floppy controller and the T400 core for the COPS. ProFile and floppy emulation on board. Boards sold since May 2026. | No licence file; the README says "fully open-source" | **Reading only** until it has a licence. `CPU_board.sv` is the best account of the CPU board we have: it was read for the MMU's decode. |
+| **Apple-Lisa_MiSTer** (github.com/MiSTer-devel/Apple-Lisa_MiSTer, 69060a5, 21 Jul 2026) | The MiSTer port of LisaFPGA. | "Follows the licensing of the upstream LisaFPGA project" | Reading only. Its `rtl/` names the ROM files a user must supply. |
+| **Lisa Hardware Reference Manual**, July 1981 (archive.org text) | Apple's preliminary manual: the MMU, the memory map, the latches. | Apple document | The design reference for section 5. |
+| **Lisa OS 3.1 source** (Computer History Museum, 2023) | The operating system, Pascal and assembly. | Apple Academic License | **Study only.** It is never copied into this repository or redistributed. It is the place to settle the stack-expansion question (section 6.5). |
+| **Musashi** (68000 interpreter) | A cycle-counted 68000/010/020 core in C. | MIT | A candidate CPU core (section 3). |
+
+The ROMs (boot ROM, I/O board disk ROM, video state ROM, and the COPS firmware if the COPS is emulated at that
+level) are Apple's. The user supplies them, as with the Macintosh ROM. They are never committed.
+
+## 2. Which Lisa
+
+The owner asked for the original Lisa's ROMs, not the Mac XL's. MAME's driver comments sort the machines like this:
+
+- **Lisa (Lisa 1):** two Twiggy drives, the old motherboard (parallel-port VIA on the 500 kHz E clock), I/O board
+  disk ROM `40`, boot ROMs A to F.
+- **Lisa 2 (2/5):** one 400K Sony drive, the old motherboard, disk ROM `A8`, boot ROMs up to H.
+- **Lisa 2/10:** the new motherboard (parallel-port VIA at 20.37504 MHz / 16 = 1.27 MHz), internal Widget disk,
+  disk ROM `A8`, boot ROM F, G or H.
+- **Macintosh XL:** boot ROM `3A`, disk ROM `88`, a different screen aspect, and no serial number in the video
+  state ROM, so Lisa Office will not run on it.
+
+The order we plan is in section 8. The first target is a **Lisa 2/5 with boot ROM H**. It is one of the two machines LisaFPGA
+re-creates, its 400K Sony floppy is close to the IWM work Aurora68 already has, and the ProFile hard disk is a simple
+parallel protocol. The Lisa 1's Twiggy drives come last.
+
+The serial number matters. Lisa Office reads it from the video state ROM through the MMU's register reads (bit 15,
+section 5). The board must therefore present a VSROM image with one.
+
+## 3. The 68000
+
+On the Mac SE, Emu68's JIT runs the 68000's programs as 68020/68030 code at ARM speed. A Lisa cannot run that way.
+
+- **Every access goes through the MMU.** Its segments start on 512-byte boundaries, and a page can be absent or past
+  its limit. The JIT's memory accesses are direct loads and stores on ARM pages of 4 KiB (docs/23), and they cannot
+  follow that (section 6.4).
+- **The 68000 is not a 68020.** A Lisa expects 6-byte exception frames (no format word), MOVE from SR allowed in
+  user mode, no VBR, address errors on odd word accesses, and the 68000's 14-byte bus-error frame. Lisa OS restarts
+  instructions after a bus error (section 6.5). How exact that frame must be is not yet known.
+- **Timing matters** (section 4).
+
+There are three ways to run the CPU:
+
+1. **Emu68's JIT with software translation inline.** Every load and store becomes a segment-table lookup, limit
+   compare and add: about 8 ARM instructions per access, plus a way out to the bus-error path. It is the fastest
+   option, but it is invasive. It would touch the JIT's every memory opcode. It also does not give cycle counts.
+2. **Emu68's interpreter with a 68000 personality.** It exists, but it was not written to count cycles.
+3. **A dedicated 68000 interpreter, cycle-counted, with the MMU on its bus.** The Lisa needs about 0.7 MIPS. An
+   interpreter on one Cortex-A53 core at 1.4 GHz has more than ten times that to spare (*inference*, to be
+   measured). The way Aurora65 runs its 6502 on its own core (`psmac_a2.c`) is the model.
+
+**Recommendation: option 3**, either Musashi (MIT) or one written for the purpose. The first spike should measure an
+interpreter running the boot ROM's memory test on the Pi before anything is committed to. The MMU model is written so
+that any of the three can use it: plain C, no kernel calls, one call per access.
+
+## 4. Speed and timing
+
+The owner is right that the Lisa is fussy. The clocks all come from one 20.37504 MHz crystal (MAME, LisaFPGA):
+
+| What | Clock |
+|---|---|
+| 68000 | 20.37504 MHz / 4 = **5.09376 MHz** |
+| Video | 20.37504 MHz dot clock; the CPU and video share the RAM in alternate slots |
+| VIAs, old motherboard | the 68000's E clock, 20.37504 / 40 = 509 kHz |
+| Parallel-port VIA, new motherboard | 20.37504 / 16 = 1.27 MHz |
+| COPS (I/O board and keyboard) | 3.93216 MHz COP421s |
+| Floppy controller | a 6504 on the I/O board, with its own disk ROM |
+
+MAME holds every CPU memory access to a 4-cycle boundary (`lisammu.cpp`: an access at a cycle count not divisible by
+4 waits for the next). That is the video interleave seen from the CPU. LisaFPGA acknowledges a CPU memory cycle only
+in the CPU's half of the RAM's time (`CPU_board.sv`, `_CDACK`). The plan:
+
+- **Run the 68000 at 5.09376 MHz by its own cycle count.** Each instruction is charged its 68000 cycles, and each
+  memory access is rounded up to the next 4-cycle slot. The core then waits on the ARM's timer to keep in step with
+  real time.
+- **Time every device from its own clock**, counted in CPU cycles: the VIAs' timers, the COPS's messages, the
+  floppy controller's handshake, the ProFile's. A device answers when the CPU's cycle count says it would have, and
+  not when the ARM gets round to it.
+- **No turbo at first.** LisaFPGA offers up to 3.75 times speed, so some of the software tolerates more. That can
+  come later as an option, the way `mac.accel=` does on the Mac.
+
+## 5. The MMU, as the hardware has it
+
+Confirmed in the 1981 manual and in both re-creations:
+
+- **Addresses.** 24 logical bits: 128 segments of 128 KiB (A23-A17), each 256 pages of 512 bytes (A16-A9).
+- **Contexts.** Four sets of 128 segment registers. Supervisor accesses use context 0. User accesses use the context
+  chosen by the SEG1 and SEG2 latches. In I/O space, $E008 and $E00A clear and set SEG1, and $E00C and $E00E clear
+  and set SEG2. (The addresses here are I/O-space addresses. With I/O space in segment 126, as the boot ROM maps it,
+  the CPU sees them at $FCE0xx.)
+- **Registers.** Each segment has a 12-bit **origin** (SOR, in 512-byte units) and a 12-bit **limit** register (SLR:
+  bits 7-0 the limit SLIM, bits 11-8 the control).
+- **Physical address** = (SOR << 9) + (logical & $1FFFF), in 21 bits (2 MiB). The board's adder has no carry out,
+  so the sum wraps. MAME does not wrap; we follow the board.
+- **The limit is a carry.** The board adds the page number to SLIM.
+  - For a normal segment, a carry out of 8 bits means the page is past the end. A segment of L pages has SLIM = 256 − L.
+  - For a stack segment the adder's carry-in is 1. *No* carry means the page is below the stack. The pages
+    255 − SLIM to 255 are allowed, and the stack grows down.
+- **Control codes** (SLR 11-8, active-low _MEM _IO _RO _STK): $4 read-only stack, $5 read-only, $6 read/write stack,
+  $7 read/write, $9 I/O space, $C not present, $F special I/O. The manual calls the rest unpredictable. We treat them
+  as not present.
+- **SETUP.** SETUP is set at reset; $E010 sets it and $E012 clears it. That is the manual's table ("$00E010 SETUP
+  Register Set", "$00E012 Reset") and MAME's. LisaEm's `cops.h` names the two addresses the other way round
+  (`SETUPRESET` $FCE010, `SETUPSET` $FCE012). We follow the manual. In SETUP, an address with bit 14 clear is
+  special I/O, decoded from the *logical* bits 16-15:
+  - 00: the boot ROM (its low 14 bits);
+  - 01: the MMU registers. The segment is A23-A17, the context is the SEG latches, and bit 3 selects the origin (1)
+    or the limit (0);
+  - 1x: nothing.
+
+  An address with bit 14 set is translated as usual. That is how a ROM in SETUP still runs from RAM it has mapped.
+- **Special I/O through a segment** ($F) outside SETUP behaves the same way. It is not limit-checked and the origin
+  is not added. This is the schematic's reading (LisaFPGA). MAME limit-checks it and adds the origin to the ROM's
+  address.
+- **Register reads** return the serial-number bit from the video state ROM in bit 15.
+- **Bus errors** come from a not-present segment, a page past the limit, a write to a read-only segment, or I/O past
+  its limit. An I/O access that nobody answers ends after about 200 µs (a 555 timer) as a bus error.
+
+The CPU board's own latches ($E000-$E01E: diagnostic, soft and hard memory errors, vertical retrace mask; $E800
+video base; $F000 the parity error address; $F800 status) sit in I/O space beside the MMU's. They belong to the
+board model, not the MMU.
+
+## 6. The MMU, as Aurora68 does it
+
+`emu68/src/lisa/lisa_mmu.[ch]`, written on 13 December 2026.
+
+### 6.1 The shape
+
+`struct LisaMmu` holds the four contexts' SOR and SLR exactly as written, plus a **decoded segment table** beside
+them, `struct LisaSegment { base, first_page, last_page, kind, writable }`. The table is recomputed whenever a
+register is written. An access then needs no arithmetic on the limit: index by context and segment, compare the page
+with two bytes, check writable, add the base.
+
+The functions:
+
+- `lisaMmuTranslate(mmu, logical, write, supervisor, &out)` returns `LisaTarget`: RAM or I/O with a physical address,
+  the ROM with an offset, an MMU register, nothing, or a bus error.
+- `lisaMmuRegisterRead/Write` take the logical address of a register access (byte masks for byte writes).
+- `lisaMmuControlAccess` takes any access to I/O space $E008-$E013 and says whether it was the MMU's.
+- `lisaMmuReset` handles the 68000's RESET.
+
+### 6.2 What it does not do
+
+- It does not decide what is at a physical address. RAM size and mirroring, the I/O board and the latches belong to
+  the board model.
+- It does not raise the bus error. It returns `LISA_BUS_ERROR`, and the CPU core builds the frame.
+
+### 6.3 Tested
+
+`tools/lisa_mmu_test.c` (in `make -C mac check`):
+
+- **Every control code × every SLIM × every page × read and write** (with random origins and offsets) against a
+  second statement of the hardware written the board's way: the 8-bit add with its carry, and the 21-bit sum.
+- **The sequences a ROM and an OS go through:**
+  - the reset vectors from the ROM in SETUP;
+  - loading context 0 through the special I/O addresses, then clearing SETUP;
+  - RAM, I/O and special segments;
+  - normal and stack limits at their edges;
+  - read-only writes and not-present segments;
+  - the 2 MiB wrap;
+  - user contexts against the supervisor's context 0;
+  - SETUP again from RAM;
+  - byte writes to registers, the serial bit, and RESET.
+
+The first run found two mistakes, both in the test. One was an address with bit 16 set. The other loaded registers
+outside SETUP: the segment loaded is the address's own A23-A17, so outside SETUP only segment 127's registers can be
+reached. The result: **2,097,264 checks, 0 failures.**
+
+### 6.4 Why not the ARM's MMU
+
+docs/23 runs the 68030's MMU on the ARM's own page tables through a soft TLB of 4 KiB pages. Lisa segments start
+anywhere on a 512-byte boundary and end on any 512-byte page. Two segments can share an ARM page, so the ARM cannot
+tell them apart. The only way to use ARM pages would be to give each 512-byte page its own 4 KiB ARM page in a
+sparse map, eight times the memory and a remap on every register write. A software table per access is simpler and,
+for a 5 MHz machine, fast enough (*inference*, to be measured in the CPU spike).
+
+### 6.5 Bus errors and Lisa OS
+
+Lisa OS grows stacks automatically. Its error 10197, "Automatic stack expansion fault occurred in system code
+(Check_Stack)" (LisaEm's table), shows a check made in software. What is not known yet is whether Lisa OS also
+relies on a bus error from a stack segment's lower limit and restarts the faulting instruction from the 68000's
+frame. The 68000 cannot restart instructions in general, which is why the 68010 was made, so the OS more likely
+checks first (*inference*). Reading Lisa OS's stack code at the CHM settles it. Until then, the CPU core must at
+least build the 68000's 14-byte group-0 frame exactly: function code, access address, instruction register, SR, PC.
+
+## 7. The rest of the machine (to do)
+
+| Part | What it needs |
+|---|---|
+| RAM | 512 KiB to 2 MiB physical behind the MMU; parity errors are never raised (the latches read clean). |
+| Video | 720 × 364 mono from RAM at the video base latch, shown on the HDMI screen and, in a real Lisa later, on its own monitor. The vertical retrace interrupt is timed from the dot clock. |
+| VIAs | Two 6522s: the COPS's and the parallel port's (ProFile). |
+| COPS | Keyboard, mouse, clock, power. First as a high-level model of its messages; the T400-level emulation with the user's COPS ROM is an option. |
+| Floppy | The I/O board's 6504 runs its disk ROM against shared RAM. The disk ROM is the user's, so the 6504 is emulated (Aurora65's 6502 core is the start), with the Sony drive's IWM-like timing from Aurora68's IWM work. |
+| ProFile / Widget | The parallel ProFile protocol with an image on the card (the ESProFile protocol notes are useful reading). |
+| Serial | The SCC (Aurora68's Z8530 model). |
+| Sound | The VIA's shift register into the speaker, as on the Lisa. |
+| Input | USB and Bluetooth keyboards and mice through the COPS model. |
+
+## 8. Stages
+
+1. **The MMU model and its test** (this branch, 13 December 2026).
+2. **The CPU spike.** A cycle-counted 68000 interpreter on one Pi core, measured running the boot ROM.
+3. **Lisa 2/5, boot ROM H, on the Pi alone.** Its self-test passes, the boot screen shows, the keyboard and mouse
+   work.
+4. **Floppy and ProFile.** Lisa OS 3.1 from a ProFile image, then Lisa Office.
+5. **Boot ROM 3A and MacWorks** (the XL), then **the Lisa 1 with Twiggy**.
+6. **In a real Lisa:** the Pi in the CPU board's place. This is a hardware project of its own.
+
+## 9. Open questions
+
+- How exact the bus-error frame must be for Lisa OS (section 6.5).
+- Whether the COPS must be emulated at instruction level for the clock and power-off to satisfy Lisa OS, or whether a
+  message-level model is enough.
+- The serial number's form in the VSROM, and how a user's own Lisa's VSROM is read.
+- Whether MAME's limit check on special segments matches any machine. It differs from the schematic reading. A boot
+  ROM listing would show which one the ROM depends on.
+- The interpreter's speed on a Pi 3A+ against a Pi 4 (stage 2).

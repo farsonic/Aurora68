@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: MPL-2.0
+ *
+ * lisa_mmu.h — the Apple Lisa's memory management unit, as a model any 68000 core can put on its bus
+ * (docs/28-lisa.md, section 6).
+ *
+ * Backstory (13 December 2026). The owner asked whether Aurora68 should have an Apple Lisa mode, for the original
+ * Lisa's ROMs rather than the Macintosh XL's, then for a design note on a branch of its own and the MMU's design to be
+ * got under way. The MMU is the part of the Lisa nothing in Aurora68 already has: every access the 68000 makes goes
+ * through it, and its segments start on 512-byte boundaries, which the ARM's 4 KiB pages cannot follow (the design
+ * note, section 6.4). So it is written first, as plain C with no kernel calls, tested on the host
+ * (tools/lisa_mmu_test.c), before any CPU core or board is chosen.
+ *
+ * What it follows. The Lisa Hardware Reference Manual of July 1981 ("The Memory Management Unit" to "Loading the MMU
+ * Registers") for the design; where that preliminary manual and the machine Apple shipped could differ, LisaFPGA's
+ * CPU_board.sv (a re-creation from the schematics) and MAME's lisammu.cpp (BSD-3-Clause) were read as well, and where
+ * those two differ the schematic reading is followed and the note says so. No code was taken from either.
+ *
+ * The model.
+ *  - 128 segments of 128 KiB (logical A23-A17), each 256 pages of 512 bytes (A16-A9); four contexts of 128 segment
+ *    origin (SOR) and segment limit (SLR) registers, 12 bits each.
+ *  - Physical = (SOR << 9) + (logical & $1FFFF), 21 bits (2 MiB): the hardware's adder drops its carry.
+ *  - The limit: page + SLIM (+1 for a stack segment) carries out of 8 bits on a page beyond a normal segment, and
+ *    fails to carry on a page below a stack segment.
+ *  - The control bits (SLR 11-8): $4 read-only stack, $5 read-only, $6 read/write stack, $7 read/write, $9 I/O space,
+ *    $F special I/O (the boot ROM and the MMU's own registers); anything else is not present (a bus error).
+ *  - Supervisor accesses use context 0, user accesses the context SEG1 and SEG2 select; MMU register accesses always
+ *    the SEG bits.
+ *  - SETUP (set at reset): an address with bit 14 clear is special I/O, decoded from the logical address (bits 16-15:
+ *    00 the ROM, 01 the MMU registers, bit 3 picking the origin (1) or the limit (0)); bit 14 set is translated as usual.
+ */
+#ifndef LISA_MMU_H
+#define LISA_MMU_H
+
+#include <stdint.h>
+
+/* where a translated access goes */
+enum LisaTarget {
+    LISA_BUS_ERROR = 0,     /* not present, beyond the limit, or a write to a read-only segment */
+    LISA_TO_RAM,            /* main memory: the physical address */
+    LISA_TO_IO,             /* I/O space: the physical address */
+    LISA_TO_ROM,            /* special I/O, the boot ROM: the offset in the ROM (0-$3FFF) */
+    LISA_TO_MMU_REGISTER,   /* special I/O, an SOR or SLR: give the logical address to lisaMmuRegisterRead/Write */
+    LISA_TO_NOTHING         /* special I/O with bit 16 set: nothing is decoded there */
+};
+
+/* what a segment's control bits make of it */
+enum LisaSegmentKind {
+    LISA_SEG_ABSENT = 0,
+    LISA_SEG_RAM_RO_STACK,
+    LISA_SEG_RAM_RO,
+    LISA_SEG_RAM_RW_STACK,
+    LISA_SEG_RAM_RW,
+    LISA_SEG_IO,
+    LISA_SEG_SPECIAL
+};
+
+/* one segment as the translation uses it, recomputed whenever its SOR or SLR is written */
+struct LisaSegment {
+    uint32_t base;          /* physical address of the segment's page 0: (SOR & $FFF) << 9 */
+    uint8_t first_page;     /* the pages first_page..last_page may be used (always some: a limit never empties a */
+    uint8_t last_page;      /* segment, the smallest has one page) */
+    uint8_t kind;           /* enum LisaSegmentKind */
+    uint8_t writable;
+};
+
+struct LisaMmu {
+    uint16_t sor[4][128];
+    uint16_t slr[4][128];
+    struct LisaSegment segment[4][128];
+    uint8_t seg_bits;       /* SEG1 in bit 0, SEG2 in bit 1: the user context */
+    uint8_t setup;          /* the SETUP latch: 1 from reset until the boot ROM clears it */
+};
+
+void lisaMmuInit(struct LisaMmu *mmu);      /* power on: registers clear (not present), context 0, SETUP set */
+void lisaMmuReset(struct LisaMmu *mmu);     /* the 68000's RESET line: SETUP set and SEG1, SEG2 clear; registers kept */
+
+/* the system control latches in I/O space ($E008-$E013: SEG1, SEG2, SETUP), set or cleared by any access at their
+   address; 1 if the address was one of them */
+int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address);
+
+/* translates one access; *out gets the address for the target (see enum LisaTarget) */
+enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, int write, int supervisor,
+                                 uint32_t *out);
+
+/* the MMU registers, at a logical address lisaMmuTranslate sent to LISA_TO_MMU_REGISTER. A read gives the 12 bits with
+   the video state ROM's serial number bit in bit 15; a write takes the bytes mask selects ($FF00, $00FF or $FFFF) */
+uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int serial_bit);
+void lisaMmuRegisterWrite(struct LisaMmu *mmu, uint32_t logical, uint16_t value, uint16_t mask);
+
+/* for diagnostics and tests: the context an access uses */
+static inline int lisaMmuContext(const struct LisaMmu *mmu, int supervisor)
+{
+    return supervisor ? 0 : mmu->seg_bits;
+}
+
+#endif

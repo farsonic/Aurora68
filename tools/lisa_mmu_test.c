@@ -1,0 +1,247 @@
+/* SPDX-License-Identifier: MPL-2.0
+ *
+ * lisa_mmu_test.c — the Lisa MMU model (emu68/src/lisa/lisa_mmu.c, docs/28-lisa.md section 6) on the host.
+ *
+ * Backstory (13 December 2026): the first code of the Lisa mode. Two kinds of test:
+ *  - every control code, limit, page and direction against a second, deliberately different statement of the
+ *    hardware: the board's own sums (page + SLIM, plus one for a stack, and whether that carries out of 8 bits;
+ *    the origin added to the offset in 21 bits), where the model keeps first and last pages per segment;
+ *  - the sequences a boot ROM and an operating system go through: SETUP at reset, the ROM and the registers in
+ *    special I/O, loading context 0, clearing SETUP, user contexts, the supervisor's context 0, stacks, read-only
+ *    segments, I/O, the 21-bit wrap, byte writes to the registers, the serial number bit.
+ * Run by tools/lisa_mmu_test.sh (and `make -C mac check`).
+ */
+#include "lisa_mmu.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+static int checks, failures;
+
+static void check(int ok, const char *what, unsigned long a, unsigned long b)
+{
+    checks++;
+    if (!ok) {
+        failures++;
+        if (failures < 30) {
+            printf("FAIL %s (%lx, %lx)\n", what, a, b);
+        }
+    }
+}
+
+/* ---------------- the board's statement ---------------- */
+
+static enum LisaTarget board(uint16_t sor, uint16_t slr, uint32_t logical, int write, uint32_t *out)
+{
+    unsigned control = (slr >> 8) & 0xf;
+    unsigned mem_n = (control >> 3) & 1, io_n = (control >> 2) & 1, ro_n = (control >> 1) & 1, stk_n = control & 1;
+    unsigned page = (logical >> 9) & 0xff;
+    unsigned sum = page + (slr & 0xff) + ((mem_n == 0 && stk_n == 0) ? 1 : 0);
+    unsigned carry = sum > 0xff;
+    unsigned outside = (mem_n == 0 && stk_n == 0) ? !carry : carry;
+
+    if (mem_n == 0 && io_n == 1) {                       /* main memory ($4-$7) */
+        if (outside || (write && ro_n == 0)) {
+            return LISA_BUS_ERROR;
+        }
+        *out = ((uint32_t)(sor & 0xfff) * 512 + (logical & 0x1ffff)) % 0x200000;
+        return LISA_TO_RAM;
+    }
+    if (control == 0x9) {                                /* I/O space */
+        if (outside) {
+            return LISA_BUS_ERROR;
+        }
+        *out = ((uint32_t)(sor & 0xfff) * 512 + (logical & 0x1ffff)) % 0x200000;
+        return LISA_TO_IO;
+    }
+    if (control == 0xf) {                                /* special I/O: no limit */
+        unsigned sel = (logical >> 15) & 3;
+        *out = sel == 0 ? (logical & 0x3fff) : logical;
+        return sel == 0 ? LISA_TO_ROM : sel == 1 ? LISA_TO_MMU_REGISTER : LISA_TO_NOTHING;
+    }
+    return LISA_BUS_ERROR;
+}
+
+static void exhaustive(void)
+{
+    struct LisaMmu mmu;
+    unsigned control, slim, page, write;
+    unsigned long seed = 12345;
+
+    lisaMmuInit(&mmu);
+    lisaMmuControlAccess(&mmu, 0xe012);                  /* SETUP off */
+    lisaMmuControlAccess(&mmu, 0xe00a);                  /* user context 1 */
+    for (control = 0; control < 16; control++) {
+        for (slim = 0; slim < 256; slim++) {
+            uint16_t sor;
+            seed = seed * 1103515245 + 12345;
+            sor = (uint16_t)((seed >> 8) & 0xfff);
+            lisaMmuRegisterWrite(&mmu, (37u << 17) | 0x8008, sor, 0xffff);
+            lisaMmuRegisterWrite(&mmu, (37u << 17) | 0x8000, (uint16_t)(control << 8 | slim), 0xffff);
+            for (page = 0; page < 256; page++) {
+                for (write = 0; write < 2; write++) {
+                    uint32_t a, b = 0, c = 0;
+                    enum LisaTarget m, r;
+                    seed = seed * 1103515245 + 12345;
+                    a = (37u << 17) | (page << 9) | ((seed >> 4) & 0x1ff);
+                    m = lisaMmuTranslate(&mmu, a, write, 0, &b);
+                    r = board(sor, (uint16_t)(control << 8 | slim), a, write, &c);
+                    check(m == r && (m == LISA_BUS_ERROR || b == c), "against the board's sums", a,
+                          (unsigned long)control << 8 | slim);
+                }
+            }
+        }
+    }
+}
+
+/* ---------------- sequences ---------------- */
+
+static uint32_t reg_addr(int segment, int origin)
+{
+    return ((uint32_t)segment << 17) | 0x8000 | (origin ? 8 : 0);
+}
+
+static void set_segment(struct LisaMmu *mmu, int segment, uint16_t sor, uint16_t slr)
+{
+    uint32_t out;
+    int was_setup = mmu->setup;
+    /* through translation, as the ROM and the OS do it: SETUP on, the register's address, SETUP back off.
+     * The segment loaded is the address's own A23-17, so outside SETUP only segment 127's can be reached. */
+    lisaMmuControlAccess(mmu, 0xe010);
+    check(lisaMmuTranslate(mmu, reg_addr(segment, 1), 1, 1, &out) == LISA_TO_MMU_REGISTER, "SOR reachable",
+          (unsigned long)segment, 0);
+    lisaMmuRegisterWrite(mmu, out, sor, 0xffff);
+    check(lisaMmuTranslate(mmu, reg_addr(segment, 0), 1, 1, &out) == LISA_TO_MMU_REGISTER, "SLR reachable",
+          (unsigned long)segment, 0);
+    lisaMmuRegisterWrite(mmu, out, slr, 0xffff);
+    if (!was_setup) {
+        lisaMmuControlAccess(mmu, 0xe012);
+    }
+}
+
+static void expect(const struct LisaMmu *mmu, uint32_t a, int write, int sup, enum LisaTarget t, uint32_t to,
+                   const char *what)
+{
+    uint32_t out = 0xdeadbeef;
+    enum LisaTarget got = lisaMmuTranslate(mmu, a, write, sup, &out);
+    check(got == t && (t == LISA_BUS_ERROR || out == to), what, a, (unsigned long)got << 24 | (out & 0xffffff));
+}
+
+static void sequences(void)
+{
+    struct LisaMmu mmu;
+    int s;
+
+    /* reset: SETUP, so the vectors and the boot program come from the ROM at any segment */
+    lisaMmuInit(&mmu);
+    check(mmu.setup == 1 && mmu.seg_bits == 0, "SETUP at power on", 0, 0);
+    expect(&mmu, 0x000000, 0, 1, LISA_TO_ROM, 0x0000, "reset vector from the ROM");
+    expect(&mmu, 0x000004, 0, 1, LISA_TO_ROM, 0x0004, "reset PC from the ROM");
+    expect(&mmu, 0xfe1234, 0, 1, LISA_TO_ROM, 0x1234, "the ROM in segment 127");
+    expect(&mmu, 0xfe3ffe, 0, 1, LISA_TO_ROM, 0x3ffe, "the ROM's last word");
+    expect(&mmu, 0x0a8008, 0, 1, LISA_TO_MMU_REGISTER, 0x0a8008, "an SOR in SETUP");
+    expect(&mmu, 0x0a9ff0, 1, 1, LISA_TO_MMU_REGISTER, 0x0a9ff0, "an SLR, mirrored");
+    expect(&mmu, 0x010000, 0, 1, LISA_TO_NOTHING, 0x010000, "bit 16: nothing decoded");
+    expect(&mmu, 0x004000, 0, 1, LISA_BUS_ERROR, 0, "bit 14 in SETUP: translated, and nothing is loaded yet");
+
+    /* the manual's boot: context 0, RAM in segments 0-15, I/O in 126, special I/O in 127 */
+    for (s = 0; s < 16; s++) {
+        set_segment(&mmu, s, (uint16_t)(s * 256), 0x700);
+    }
+    set_segment(&mmu, 126, 0x000, 0x900);
+    set_segment(&mmu, 127, 0x000, 0xf00);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(3, 1), 0) == 0x300, "SOR read back", 0, 0);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(3, 0), 1) == 0x8700, "SLR read back, serial bit 15", 0, 0);
+    expect(&mmu, 0x005000, 0, 1, LISA_TO_RAM, 0x005000, "bit 14 in SETUP: RAM once loaded");
+    check(lisaMmuControlAccess(&mmu, 0xe012) == 1 && mmu.setup == 0, "SETUP cleared at $E012", 0, 0);
+    expect(&mmu, 0x001000, 0, 1, LISA_TO_RAM, 0x001000, "RAM, segment 0");
+    expect(&mmu, 0x1ffffe, 1, 1, LISA_TO_RAM, 0x1ffffe, "RAM, segment 15's last word");
+    expect(&mmu, 0x200000, 0, 1, LISA_BUS_ERROR, 0, "segment 16 not present");
+    expect(&mmu, 0xfc0000 | 0xd241, 1, 1, LISA_TO_IO, 0xd241, "the SCC through segment 126");
+    expect(&mmu, 0xfe0400, 0, 1, LISA_TO_ROM, 0x0400, "the ROM through segment 127");
+    expect(&mmu, 0xfe8008, 1, 1, LISA_TO_MMU_REGISTER, 0xfe8008, "the registers through segment 127");
+
+    /* limits: a normal segment of L pages has SLIM = 256 - L */
+    set_segment(&mmu, 20, 0x040, 0x700 | (256 - 4));
+    expect(&mmu, 0x280000 | 0x7fe, 1, 1, LISA_TO_RAM, 0x8000 + 0x7fe, "4 pages: page 3");
+    expect(&mmu, 0x280000 | 0x800, 1, 1, LISA_BUS_ERROR, 0, "4 pages: page 4");
+    set_segment(&mmu, 21, 0x040, 0x7ff);
+    expect(&mmu, 0x2a0000 | 0x1fe, 0, 1, LISA_TO_RAM, 0x8000 + 0x1fe, "SLIM $FF: one page");
+    expect(&mmu, 0x2a0000 | 0x200, 0, 1, LISA_BUS_ERROR, 0, "SLIM $FF: no second page");
+
+    /* stacks grow down from the top of the segment: SLIM s leaves pages 255 - s to 255 */
+    set_segment(&mmu, 22, 0x100, 0x601);
+    expect(&mmu, 0x2c0000 | 0x1fffe, 1, 1, LISA_TO_RAM, (0x100 << 9) + 0x1fffe, "stack: the top word");
+    expect(&mmu, 0x2c0000 | 0x1fc00, 1, 1, LISA_TO_RAM, (0x100 << 9) + 0x1fc00, "stack: page 254");
+    expect(&mmu, 0x2c0000 | 0x1fbfe, 1, 1, LISA_BUS_ERROR, 0, "stack: page 253 is below it");
+    set_segment(&mmu, 23, 0x100, 0x600);
+    expect(&mmu, 0x2e0000 | 0x1fe00, 1, 1, LISA_TO_RAM, (0x100 << 9) + 0x1fe00, "stack SLIM 0: page 255 only");
+    expect(&mmu, 0x2e0000 | 0x1fdfe, 1, 1, LISA_BUS_ERROR, 0, "stack SLIM 0: not page 254");
+    set_segment(&mmu, 24, 0x100, 0x4ff);
+    expect(&mmu, 0x300000, 0, 1, LISA_TO_RAM, 0x100 << 9, "read-only stack SLIM $FF: every page");
+    expect(&mmu, 0x300000, 1, 1, LISA_BUS_ERROR, 0, "read-only stack: no write");
+
+    /* read-only code */
+    set_segment(&mmu, 25, 0x200, 0x500);
+    expect(&mmu, 0x320010, 0, 1, LISA_TO_RAM, (0x200 << 9) + 0x10, "read-only: read");
+    expect(&mmu, 0x320010, 1, 1, LISA_BUS_ERROR, 0, "read-only: write");
+
+    /* not present, and the codes the manual calls unpredictable */
+    set_segment(&mmu, 26, 0x200, 0xc00);
+    expect(&mmu, 0x340000, 0, 1, LISA_BUS_ERROR, 0, "not present ($C)");
+    set_segment(&mmu, 26, 0x200, 0x000);
+    expect(&mmu, 0x340000, 0, 1, LISA_BUS_ERROR, 0, "code $0");
+
+    /* I/O has a limit too; special I/O does not */
+    set_segment(&mmu, 27, 0x000, 0x9ff);
+    expect(&mmu, 0x3601fe, 1, 1, LISA_TO_IO, 0x1fe, "I/O, one page");
+    expect(&mmu, 0x360200, 1, 1, LISA_BUS_ERROR, 0, "I/O beyond its limit");
+    set_segment(&mmu, 28, 0x123, 0xfff);
+    expect(&mmu, 0x381400, 0, 1, LISA_TO_ROM, 0x1400, "special I/O ignores SLIM and SOR");
+
+    /* the adder's 21 bits */
+    set_segment(&mmu, 29, 0xfff, 0x700);
+    expect(&mmu, 0x3bfffe, 0, 1, LISA_TO_RAM, 0x1fdfe, "origin + offset wraps at 2 MiB");
+
+    /* user contexts: SEG1 and SEG2 pick them; the supervisor stays in context 0 */
+    lisaMmuControlAccess(&mmu, 0xe00a);
+    lisaMmuControlAccess(&mmu, 0xe00e);
+    check(mmu.seg_bits == 3, "SEG1 and SEG2 set: context 3", 0, 0);
+    set_segment(&mmu, 0, 0x800, 0x700);                    /* goes to context 3, whatever the mode */
+    expect(&mmu, 0x000100, 0, 0, LISA_TO_RAM, (0x800 << 9) + 0x100, "user: context 3's segment 0");
+    expect(&mmu, 0x000100, 0, 1, LISA_TO_RAM, 0x000100, "supervisor: context 0's segment 0");
+    expect(&mmu, 0x200000, 0, 0, LISA_BUS_ERROR, 0, "user: context 3 has nothing else");
+    check(lisaMmuRegisterRead(&mmu, reg_addr(0, 1), 0) == 0x800, "registers read in the SEG context", 0, 0);
+    lisaMmuControlAccess(&mmu, 0xe00b);                    /* odd address, either byte */
+    check(mmu.seg_bits == 3, "SEG1 set again at $E00B", 0, 0);
+    lisaMmuControlAccess(&mmu, 0xe008);
+    check(mmu.seg_bits == 2, "SEG1 cleared at $E008: context 2", 0, 0);
+    lisaMmuControlAccess(&mmu, 0xe00c);
+    check(mmu.seg_bits == 0, "SEG2 cleared at $E00C", 0, 0);
+    check(lisaMmuControlAccess(&mmu, 0xe014) == 0, "$E014 is not the MMU's", 0, 0);
+
+    /* SETUP again, to load a context from RAM: code runs where bit 14 is set */
+    lisaMmuControlAccess(&mmu, 0xe010);
+    expect(&mmu, 0x004010, 0, 1, LISA_TO_RAM, 0x004010, "SETUP from RAM: bit 14 set runs on");
+    expect(&mmu, 0x0c8008, 1, 1, LISA_TO_MMU_REGISTER, 0x0c8008, "SETUP from RAM: registers at bit 14 clear");
+    lisaMmuControlAccess(&mmu, 0xe012);
+
+    /* byte writes to a register */
+    lisaMmuRegisterWrite(&mmu, reg_addr(40, 1), 0x0034, 0x00ff);
+    lisaMmuRegisterWrite(&mmu, reg_addr(40, 1), 0x1200, 0xff00);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(40, 1), 0) == 0x234, "byte writes, 12 bits kept", 0, 0);
+
+    /* the 68000's RESET: SETUP and context 0 again, the registers kept */
+    lisaMmuControlAccess(&mmu, 0xe00a);
+    lisaMmuReset(&mmu);
+    check(mmu.setup == 1 && mmu.seg_bits == 0, "RESET: SETUP, SEG clear", 0, 0);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(3, 1), 0) == 0x300, "RESET keeps the registers", 0, 0);
+}
+
+int main(void)
+{
+    exhaustive();
+    sequences();
+    printf("lisa_mmu_test: %d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}
