@@ -63,7 +63,8 @@ struct LisaMachine {
     uint8_t powered;
     /* debugging: called before each instruction when set */
     void (*on_instruction)(struct LisaMachine *m, uint32_t pc);
-    void (*log)(struct LisaMachine *m, const char *line);
+    /* a printf format with at most two unsigned values: the host or kernel formats it */
+    void (*log)(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b);
     uint32_t bus_errors;
     uint32_t last_bus_error_address;
 };

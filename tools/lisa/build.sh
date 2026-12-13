@@ -16,7 +16,7 @@ mkdir -p "$out/gen"
 $cc -O1 -w -o "$out/m68kmake" "$src/musashi/m68kmake.c"
 "$out/m68kmake" "$out/gen" "$src/musashi/m68k_in.c" > /dev/null
 flags="-O2 -g -std=gnu11 -I$src -I$src/musashi -I$out/gen"
-for f in musashi/m68kcpu musashi/m68kdasm musashi/softfloat/softfloat; do
+for f in musashi/m68kcpu musashi/m68kdasm; do
     $cc $flags -w -c "$src/$f.c" -o "$out/$(basename $f).o"
 done
 $cc $flags -w -c "$out/gen/m68kops.c" -o "$out/m68kops.o"
@@ -26,5 +26,5 @@ done
 $cc $flags -Wall -Wextra -Werror -c "$top/tools/lisa/lisarun.c" -o "$out/lisarun.o"
 cd "$out"
 $cc -o lisarun lisarun.o lisa_board.o lisa_mmu.o lisa_via.o lisa_cops.o lisa_video.o lisa_fdc.o lisa_6504.o \
-    lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o softfloat.o -lm
+    lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 echo "lisarun: $out/lisarun"

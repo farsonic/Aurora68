@@ -257,6 +257,16 @@ int lisaCpuInterruptAck(int level);
  * chip has some enabled PMMU added to every memory access, so enable this only
  * if it's useful.
  */
+/* Aurora68 (Lisa): a 68000 has no FPU; with this off SoftFloat is not compiled in */
+#ifndef M68K_EMULATE_FPU
+#define M68K_EMULATE_FPU            M68K_OPT_OFF
+#endif
+
+/* Aurora68 (Lisa): the compiler's __builtin_setjmp instead of the C library's (the kernel has none) */
+#ifndef M68K_BUILTIN_SETJMP
+#define M68K_BUILTIN_SETJMP         M68K_OPT_ON
+#endif
+
 #ifndef M68K_EMULATE_PMMU
 #define M68K_EMULATE_PMMU           M68K_OPT_OFF
 #endif

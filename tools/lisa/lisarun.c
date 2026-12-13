@@ -38,11 +38,12 @@ static long trace_left;
 static uint32_t pc_ring[64];
 static unsigned pc_pos;
 
-static void logLine(struct LisaMachine *m, const char *line)
+static void logLine(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b)
 {
     (void)m;
     if (log_on) {
-        printf("%s\n", line);
+        printf(fmt, a, b);
+        printf("\n");
     }
 }
 

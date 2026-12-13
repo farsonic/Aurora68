@@ -11,7 +11,6 @@
  */
 #include "lisa_board.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "musashi/m68k.h"
@@ -23,13 +22,9 @@ static struct LisaMachine *cur;
 
 static void logf_(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b)
 {
-    char line[160];
-
-    if (!m->log) {
-        return;
+    if (m->log) {
+        m->log(m, fmt, a, b);
     }
-    snprintf(line, sizeof(line), fmt, a, b);
-    m->log(m, line);
 }
 
 static uint64_t now(const struct LisaMachine *m)
@@ -470,7 +465,7 @@ void lisaCpuResetInstruction(void)
     lisaViaReset(&cur->via_kbd);
     lisaViaReset(&cur->via_par);
     lisaViaSetPortB(&cur->via_kbd, (uint8_t)(cur->cops.crdy ? 0xff : 0xbf));
-    logf_(cur, "lisa: RESET instruction at cycle %u%.0u", (unsigned)cur->cycles, 0);
+    logf_(cur, "lisa: RESET instruction at cycle %u", (unsigned)cur->cycles, 0);
     updateIrq(cur);
 }
 

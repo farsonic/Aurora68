@@ -48,8 +48,16 @@ extern void m68ki_build_opcode_table(void);
 #include "m68kops.h"
 #include "m68kcpu.h"
 
+#if M68K_EMULATE_FPU
 #include "m68kfpu.c"
 #include "m68kmmu.h" // uses some functions from m68kfpu.c which are static !
+#else
+/* Aurora68 (Lisa): no FPU and no PMMU, so none of SoftFloat. The opcode table still names these: an F-line
+ * instruction takes the F-line exception, as on a 68000. */
+void m68040_fpu_op0(void) { m68ki_exception_1111(); }
+void m68040_fpu_op1(void) { m68ki_exception_1111(); }
+void m68881_mmu_ops(void) { m68ki_exception_1111(); }
+#endif
 
 /* ======================================================================== */
 /* ================================= DATA ================================= */
@@ -608,7 +616,9 @@ static void default_instr_hook_callback(unsigned int pc)
 
 
 #if M68K_EMULATE_ADDRESS_ERROR
+	#if !M68K_BUILTIN_SETJMP
 	#include <setjmp.h>
+	#endif
 	#ifdef _BSD_SETJMP_H
 	sigjmp_buf m68ki_aerr_trap;
 	#else

@@ -5,7 +5,7 @@ Musashi 4.60 by Karl Stenerud (https://github.com/kstenerud/Musashi, commit 313e
 licence (`LICENSE`), copied on 13 December 2026 to be the Lisa mode's CPU (docs/28-lisa.md): an
 interpreter, cycle-counted, with the 68000's bus-error frame, which the Lisa's MMU depends on and Emu68's
 JIT does not give. `softfloat/` is John R. Hauser's SoftFloat 2b as Musashi ships it (its terms in
-`softfloat/README.txt`); only the FPU code uses it, which a 68000 never runs.
+`softfloat/README.txt`); only the FPU code uses it, which a 68000 never runs, and it is not built.
 
 Changed here, marked "Aurora68 (Lisa)" in the files:
 
@@ -14,6 +14,10 @@ Changed here, marked "Aurora68 (Lisa)" in the files:
   (`lisaCpuSetFc`, `lisaCpuInstructionHook`, `lisaCpuResetInstruction`, `lisaCpuInterruptAck`).
 - `m68kcpu.h`: a bus error on a 68000 stacks the 68000's 14-byte group 0 frame (Musashi stacked the
   68010's).
+- `m68kconf.h`, `m68kcpu.c`: `M68K_EMULATE_FPU` (off: the FPU and PMMU entry points take the F-line
+  exception, as on a 68000, and `m68kfpu.c` and SoftFloat are not compiled) and `M68K_BUILTIN_SETJMP` (on:
+  `__builtin_setjmp`/`__builtin_longjmp` instead of `<setjmp.h>`, and `assert` compiled out), so the CPU
+  links into the freestanding Aurora68 kernel with no C library.
 - `m68kcpu.c`, `m68k.h`: `m68k_bus_error_68000()` raises a bus error from a memory handler with the
   access address, read/write and function code; `m68k_use_cycles()` adds wait states.
 

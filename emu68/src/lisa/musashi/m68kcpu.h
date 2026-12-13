@@ -39,10 +39,20 @@ extern "C" {
 
 #include "m68k.h"
 
-#include <assert.h>
 #include <limits.h>
 
+/* Aurora68 (Lisa): M68K_BUILTIN_SETJMP uses the compiler's setjmp, for a freestanding kernel; the traps only
+ * ever longjmp with 1, which is all __builtin_longjmp can do */
+#if M68K_BUILTIN_SETJMP
+typedef void *m68k_jmp_buf[5];
+#define jmp_buf m68k_jmp_buf
+#define setjmp(b) __builtin_setjmp(b)
+#define longjmp(b, v) __builtin_longjmp(b, 1)
+#define assert(x) ((void)0)
+#else
+#include <assert.h>
 #include <setjmp.h>
+#endif
 
 /* ======================================================================== */
 /* ==================== ARCHITECTURE-DEPENDANT DEFINES ==================== */
@@ -613,7 +623,9 @@ typedef uint32 uint64;
 
 /* Address error */
 #if M68K_EMULATE_ADDRESS_ERROR
+#if !M68K_BUILTIN_SETJMP
 	#include <setjmp.h>
+#endif
 
 /* sigjmp() on Mac OS X and *BSD in general saves signal contexts and is super-slow, use sigsetjmp() to tell it not to */
 #ifdef _BSD_SETJMP_H
