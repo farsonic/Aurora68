@@ -13,6 +13,16 @@
  *
  * The disk itself (the state machine: a PROM and an LS323, the Disk II's design, and the Sony drive) is the
  * next stage; without it a read of the shift register gives $FF, as with no disk.
+ *
+ * Later the same day: the state machine. Its PROM (342-0172-A, 256 bytes) is addressed as the Disk II's P6:
+ * bit 0 and bits 5-7 the sequence, bit 1 the register's top bit, bit 2 the latch's PROM a2 (Q6), bit 3 its
+ * PROM a3 (Q7, which is also the write gate), bit 4 low for one clock at a flux change from the drive; the
+ * low four bits of the byte read are the register's operation (clear, hold, shift left, shift left with a one,
+ * shift right with the drive's sense line in bit 7, load the 6504's last write), the high four the next
+ * sequence (MAME's wozfdc.cpp, BSD-3, was read for the bit order). It runs at 4 MHz, two clocks per 6504
+ * cycle, only while the latch's clock enable is set, and catches up whenever the 6504 touches the latches;
+ * the 6504 core counts each bus cycle before the access, so the catch-up ends on the very cycle. The drive
+ * is lisa_sony.c.
  */
 #ifndef LISA_FDC_H
 #define LISA_FDC_H
@@ -20,6 +30,7 @@
 #include <stdint.h>
 
 #include "lisa_6504.h"
+#include "lisa_sony.h"
 
 struct LisaFdc {
     a65_cpu cpu;
@@ -32,6 +43,17 @@ struct LisaFdc {
     uint64_t frac;              /* remainder of the 68000-to-6504 clock conversion */
     int64_t credit;             /* 6504 cycles due (negative: run ahead) */
     uint32_t cpu_hz;
+    /* the state machine */
+    uint8_t prom[256];
+    uint8_t have_prom;
+    uint8_t lss_addr;
+    uint8_t lss_data;
+    uint8_t lss_last_write;
+    uint8_t write_line;
+    uint64_t lss_clock;         /* state machine clocks made (two a 6504 cycle) */
+    struct LisaSony drive;
+    uint32_t sense_reads[16];   /* for tracing: sense registers read, controls strobed */
+    uint32_t strobes[16];
 };
 
 #define LISA_FDC_DIS  0x10
@@ -39,6 +61,8 @@ struct LisaFdc {
 #define LISA_FDC_FDIR 0x80
 
 void lisaFdcInit(struct LisaFdc *fdc, const uint8_t *rom4k, uint32_t cpu_hz);
+/* the state machine's PROM (256 bytes); without it the disk reads as absent */
+void lisaFdcSetProm(struct LisaFdc *fdc, const uint8_t *prom);
 void lisaFdcReset(struct LisaFdc *fdc);
 /* run the 6504 for the time `cpu_cycles` 68000 cycles take */
 void lisaFdcRun(struct LisaFdc *fdc, uint64_t cpu_cycles);

@@ -954,6 +954,7 @@ typedef struct
 	uint dar_save[16];  /* Saved Data and Address Registers (pushed onto the
 						   stack when a bus error occurs)*/
 	uint ppc;		   /* Previous program counter */
+	uint instr_start;  /* Aurora68 (Lisa): where the last instruction whose opcode was fetched began */
 	uint pc;           /* Program Counter */
 	uint sp[7];        /* User, Interrupt, and Master Stack Pointers */
 	uint vbr;          /* Vector Base Register (m68010+) */
@@ -1969,6 +1970,29 @@ static inline void m68ki_exception_bus_error(void)
 	if (CPU_TYPE_IS_000(CPU_TYPE)) {
 		/* Aurora68 (Lisa): the 68000's own group 0 frame, 7 words, as for an address error.
 		 * The registers are left as the instruction left them: the 68000 does not undo. */
+		uint pc = REG_PC;
+		if (m68ki_cpu.instr_start != REG_PPC && m68ki_aerr_address == ADDRESS_68K(REG_PPC)) {
+			/* Aurora68 (Lisa): the fault is the fetch of the next opcode, at the target of a jump, a call
+			 * or a return. A 68000 takes it inside that instruction, before a call pushes its return
+			 * address, and stacks the PC the Lisa OS's bus error handler (EXCEPASM, BUS_ERR) expects
+			 * when it backs up to restart a code segment fault: the instruction + 2, + 4 for JSR d(An),
+			 * + 6 for JSR abs.L. REG_IR is still that instruction. */
+			uint start = m68ki_cpu.instr_start;
+			uint ir = REG_IR;
+			pc = start + 2;
+			if (ir == 0x4eb9) {
+				pc = start + 6;
+			} else if ((ir & 0xfff8) == 0x4ea8 || ir == 0x4eba || ir == 0x4eb8) {
+				pc = start + 4;
+			}
+			if ((ir & 0xffc0) == 0x4e80 || (ir & 0xff00) == 0x6100) {
+				REG_A[7] += 4;	/* JSR or BSR: the return address is not pushed yet */
+			}
+		} else if ((REG_IR & 0xff00) == 0x4a00) {
+			/* Aurora68 (Lisa): TST, the compiler's stack probe; the handler backs up 2 to restart it */
+			pc = REG_PPC + 2;
+		}
+		REG_PC = pc;
 		sr = m68ki_init_exception();
 		m68ki_stack_frame_buserr(sr);
 	} else {

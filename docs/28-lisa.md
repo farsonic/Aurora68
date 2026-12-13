@@ -257,7 +257,7 @@ was available. The ROMs stay outside the repository.
 | VIAs | `lisa_via.[ch]` | A full 6522: timers, shift register, handshakes, interrupts. |
 | COPS | `lisa_cops.[ch]` | Message level, from the 1981 hardware manual: commands, reset codes, clock, mouse, keys. |
 | Video | `lisa_video.[ch]` | The VSROM unrolled into a frame; a built-in 720 × 364 frame without one; the serial number. |
-| Floppy controller | `lisa_fdc.[ch]`, `lisa_6504.[ch]`, `a65/` | The 6504 (Aurora65's 6502 core) runs the disk ROM against the shared RAM. No drive yet. |
+| Floppy controller | `lisa_fdc.[ch]`, `lisa_6504.[ch]`, `a65/` | The 6504 (Aurora65's 6502 core) runs the disk ROM against the shared RAM; the drive came later (section 12). |
 | SCC | `lisa_scc.[ch]` | A Z8530 at register level, with local loopback. |
 
 On the PC it runs some 60 times faster than a Lisa (60 emulated seconds in about one second), so speed on the Pi is
@@ -356,4 +356,58 @@ Not yet:
 - the speed chosen in the panel kept across starts;
 - a Lisa OS tool for the speed (it needs the Lisa Workshop);
 - sound;
-- the floppy drive and the ProFile (section 10.3).
+- the floppy drive in the kernel (on the host: section 12), and the ProFile.
+
+## 12. The floppy drive, and Lisa OS from a floppy, 13 December 2026
+
+The owner then asked for Lisa OS booted from floppy images. The 68000 stays Musashi: it is already in the kernel and
+on bare metal.
+
+### 12.1 The drive
+
+| Part | File | What |
+|---|---|---|
+| State machine | `lisa_fdc.c` | The 341-0172-A PROM run as the IWM's ancestor does, two clocks per 6504 cycle, a bit cell every 8 clocks. The PROM is read from the card like the ROMs (`lisaFdcSetProm`); without it the controller reads $FF, as with no disk. |
+| Drive | `lisa_sony.[ch]` | A single-sided 400 KB Sony: the status and control registers as on the Macintosh's drive, five speed zones, tracks built as GCR bit streams from the image and decoded back into it when written. |
+| Images | `lisa_sony.c` | DiskCopy 4.2 (data and the 12-byte tags) or a bare 400 KB image (tags zero). |
+| Test | `tools/lisa/sonytest.c` | Every track read as the head sees it, the image's copy wiped, the bits written back as the controller would, and the decoder must give back the same sectors and tags. |
+
+Found by running the disk ROM (341-0290-B) and reading a disassembly of it:
+
+1. **The state machine runs always.** Latch bit 5 looked like its clock enable, but the disk ROM sets it only around
+   writes; with the machine gated on it, every status read returned 0.
+2. **The drive's SEL is the inverse of latch bit 4 (/HDS).** The other way round, the registers were read in the
+   wrong half and the head ran out to track 79.
+3. **The speed check.** The disk ROM times the tachometer against minimum and maximum tables (at $1100 and $110A) for
+   each zone, and sets the speed itself through a serial byte (CA0 data, MT1 clock). The drive turns at the middle of
+   each window: 407, 443, 489, 545 and 613 rpm from the outer zone in, with 2 µs bit cells.
+4. **Sectors.** Address fields carry track, sector, side and format $02; data fields carry 524 bytes (the tags first)
+   in the 6-and-2 code, with the c1/c2/c3 checksums sent c4, c3, c2, c1. Sectors are laid out 2:1 interleaved, 12 to
+   8 a track, and an image holds them in block order.
+
+With the PROM and a disk at power-on, the drive recalibrates, passes the speed check, and the Startup From menu offers
+the floppy (the plug icon, ⌘2). `lisarun` gained `--prom`, `--floppy`, `--floppy-ro`, `--insert-at`, `--key`
+(Apple-2 is `--key 32:7f+71`), `--every`, `--save` and `--rom-watch`.
+
+### 12.2 Lisa OS
+
+With the Lisa Office System 3.0 disk 1 (the owner's image, not in the repository), Apple-2 started the floppy, the
+loader read its blocks and the hourglass appeared. Then Lisa OS stopped twice:
+
+1. **10707** (the file system volume could not be set up): the disk was offered write-protected. Lisa OS writes to its
+   boot disk; it now goes in writable, and `--save` keeps what was written.
+2. **10201** (a hardware exception in system code). A system call stored its result through a pointer into a
+   read-only code segment. The cause was the bus error frame. Lisa OS swaps code segments in on demand: a JSR, JMP or
+   RTS into an absent segment faults, and its handler (`BUS_ERR` in `SOURCE-EXCEPASM`) backs the stacked PC up by a
+   fixed amount for each instruction (2, 4 for JSR d(An), 6 for JSR abs.L), and for an RTS puts the user's stack
+   pointer back, then restarts it once the segment is in. A 68000 stacks that PC from inside the instruction, before
+   a JSR pushes its return address. Musashi takes the fault on the next opcode fetch, with the target as PC and the
+   return address already pushed, so the restart landed two bytes before the target and a subroutine was skipped.
+   The bus error now stacks what a 68000 does (`musashi/README.md`). The same run at 1× failed the same way, so it
+   was not a matter of speed.
+
+After that, the disk boots to the Office System 3.0 installer (Finished, Repair, Install, Restore), with 40 code
+segment faults handled on the way, at 1× and 4×.
+
+Next: a ProFile on the parallel port with an image on the card, so Install has somewhere to go; then the drive in the
+kernel, the PROM and images from the card.

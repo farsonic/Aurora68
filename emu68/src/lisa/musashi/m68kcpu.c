@@ -1014,6 +1014,7 @@ int m68k_execute(int num_cycles)
 
 			/* Read an instruction and call its handler */
 			REG_IR = m68ki_read_imm_16();
+			m68ki_cpu.instr_start = REG_PPC;	/* Aurora68 (Lisa): see m68ki_exception_bus_error */
 			m68ki_instruction_jump_table[REG_IR]();
 			USE_CYCLES(CYC_INSTRUCTION[REG_IR]);
 

@@ -13,7 +13,11 @@ Changed here, marked "Aurora68 (Lisa)" in the files:
   instruction hook, the RESET instruction and interrupt acknowledge call the Lisa board
   (`lisaCpuSetFc`, `lisaCpuInstructionHook`, `lisaCpuResetInstruction`, `lisaCpuInterruptAck`).
 - `m68kcpu.h`: a bus error on a 68000 stacks the 68000's 14-byte group 0 frame (Musashi stacked the
-  68010's).
+  68010's). When the fault is the fetch of the next opcode (a jump, call or return into an
+  absent code segment), the frame's PC is what a 68000 stacks inside that instruction (+ 2, + 4 for JSR d(An),
+  + 6 for JSR abs.L) and a JSR's or BSR's return address is taken off the stack again, because the Lisa OS
+  backs up from that PC to restart the instruction once the segment is in; TST (its stack probe) stacks + 2.
+  `m68kcpu.c` records where each instruction began (`instr_start`) for this.
 - `m68kconf.h`, `m68kcpu.c`: `M68K_EMULATE_FPU` (off: the FPU and PMMU entry points take the F-line
   exception, as on a 68000, and `m68kfpu.c` and SoftFloat are not compiled) and `M68K_BUILTIN_SETJMP` (on:
   `__builtin_setjmp`/`__builtin_longjmp` instead of `<setjmp.h>`, and `assert` compiled out), so the CPU
