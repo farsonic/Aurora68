@@ -17,7 +17,8 @@ Debian m68k Linux starts directly, without Mac OS, with `mac.linux=vmlinux` (and
 since 0.20, experimental): `docs/27-linux.md` is its record, and `tools/linux/` builds the kernel and a Debian disk image on a
 Mac with OrbStack or Docker Desktop (`build-debian-image.sh`, the kernel's configuration `aurora68.config`).
 An Apple Lisa mode is being designed on the branch `lisa` only (13 December 2026): `docs/28-lisa.md` is the plan,
-`emu68/src/lisa/lisa_mmu.[ch]` the MMU model, `tools/lisa_mmu_test.sh` its test. LisaEm (GPL-3) and LisaFPGA (no
+`emu68/src/lisa/` the board (Musashi as its 68000, MIT; section 10 of the note), `tools/lisa/build.sh` builds
+`lisarun` on the host, `tools/lisa_mmu_test.sh` tests the MMU. LisaEm (GPL-3) and LisaFPGA (no
 licence) are for reading only; the Lisa OS source at the CHM is study-only and never copied in; Lisa ROMs are the user's.
 
 ## The Power Macintosh (read this first)

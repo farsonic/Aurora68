@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Musashi, the Lisa's 68000
+
+Musashi 4.60 by Karl Stenerud (https://github.com/kstenerud/Musashi, commit 313ebf1, 8 March 2026), MIT
+licence (`LICENSE`), copied on 13 December 2026 to be the Lisa mode's CPU (docs/28-lisa.md): an
+interpreter, cycle-counted, with the 68000's bus-error frame, which the Lisa's MMU depends on and Emu68's
+JIT does not give. `softfloat/` is John R. Hauser's SoftFloat 2b as Musashi ships it (its terms in
+`softfloat/README.txt`); only the FPU code uses it, which a 68000 never runs.
+
+Changed here, marked "Aurora68 (Lisa)" in the files:
+
+- `m68kconf.h`: 68000 only (010, 020, 030, 040 and the PMMU off); function codes, address errors, the
+  instruction hook, the RESET instruction and interrupt acknowledge call the Lisa board
+  (`lisaCpuSetFc`, `lisaCpuInstructionHook`, `lisaCpuResetInstruction`, `lisaCpuInterruptAck`).
+- `m68kcpu.h`: a bus error on a 68000 stacks the 68000's 14-byte group 0 frame (Musashi stacked the
+  68010's).
+- `m68kcpu.c`, `m68k.h`: `m68k_bus_error_68000()` raises a bus error from a memory handler with the
+  access address, read/write and function code; `m68k_use_cycles()` adds wait states.
+
+`m68kops.c` and `m68kops.h` are not here: `m68kmake` generates them from `m68k_in.c` at build time
+(`tools/lisa/build.sh`).

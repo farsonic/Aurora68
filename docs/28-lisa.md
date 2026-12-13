@@ -202,11 +202,13 @@ frame. The 68000 cannot restart instructions in general, which is why the 68010 
 checks first (*inference*). Reading Lisa OS's stack code at the CHM settles it. Until then, the CPU core must at
 least build the 68000's 14-byte group-0 frame exactly: function code, access address, instruction register, SR, PC.
 
-## 7. The rest of the machine (to do)
+## 7. The rest of the machine
+
+Section 10 says what was built of this on 13 December 2026; the table is the plan as written before.
 
 | Part | What it needs |
 |---|---|
-| RAM | 512 KiB to 2 MiB physical behind the MMU; parity errors are never raised (the latches read clean). |
+| RAM | 512 KiB to 2 MiB physical behind the MMU. The boot ROM tests the parity circuit (it writes a word with bad parity forced and expects an NMI on reading it), so parity is modelled for that one word. |
 | Video | 720 × 364 mono from RAM at the video base latch, shown on the HDMI screen and, in a real Lisa later, on its own monitor. The vertical retrace interrupt is timed from the dot clock. |
 | VIAs | Two 6522s: the COPS's and the parallel port's (ProFile). |
 | COPS | Keyboard, mouse, clock, power. First as a high-level model of its messages; the T400-level emulation with the user's COPS ROM is an option. |
@@ -221,7 +223,7 @@ least build the 68000's 14-byte group-0 frame exactly: function code, access add
 1. **The MMU model and its test** (this branch, 13 December 2026).
 2. **The CPU spike.** A cycle-counted 68000 interpreter on one Pi core, measured running the boot ROM.
 3. **Lisa 2/5, boot ROM H, on the Pi alone.** Its self-test passes, the boot screen shows, the keyboard and mouse
-   work.
+   work. On the host, the self-test passed and the Startup From menu showed on 13 December 2026 (section 10).
 4. **Floppy and ProFile.** Lisa OS 3.1 from a ProFile image, then Lisa Office.
 5. **Boot ROM 3A and MacWorks** (the XL), then **the Lisa 1 with Twiggy**.
 6. **In a real Lisa:** the Pi in the CPU board's place. This is a hardware project of its own.
@@ -231,7 +233,61 @@ least build the 68000's 14-byte group-0 frame exactly: function code, access add
 - How exact the bus-error frame must be for Lisa OS (section 6.5).
 - Whether the COPS must be emulated at instruction level for the clock and power-off to satisfy Lisa OS, or whether a
   message-level model is enough.
-- The serial number's form in the VSROM, and how a user's own Lisa's VSROM is read.
+- How a real VSROM lays out its serial number (section 10.2 has the ROM's side of it), and how a user's own Lisa's
+  VSROM is read.
 - Whether MAME's limit check on special segments matches any machine. It differs from the schematic reading. A boot
   ROM listing would show which one the ROM depends on.
 - The interpreter's speed on a Pi 3A+ against a Pi 4 (stage 2).
+
+## 10. Bring-up on the host, 13 December 2026
+
+The whole board was written and run on a PC before any Pi kernel, as `tools/lisa/lisarun` (built by
+`tools/lisa/build.sh`), with the owner's own ROMs: boot ROM H (341-0175-H and 341-0176-H) and the Lisa 2/5 I/O
+board's disk ROM (341-0290-B). Their SHA-1 sums match MAME's. No video state ROM, COPS ROM or floppy state PROM
+was available. The ROMs stay outside the repository.
+
+### 10.1 What the board is
+
+| Part | File | State |
+|---|---|---|
+| 68000 | `emu68/src/lisa/musashi/` | Musashi 4.60 (MIT), 68000 only, with the 68000's bus-error frame added (its `README.md`). |
+| MMU | `lisa_mmu.[ch]` | As in section 6, unchanged. |
+| Board | `lisa_board.[ch]` | Memory map, I/O space, CPU-board latches, status register, parity, interrupts, the run loop. |
+| VIAs | `lisa_via.[ch]` | A full 6522: timers, shift register, handshakes, interrupts. |
+| COPS | `lisa_cops.[ch]` | Message level, from the 1981 hardware manual: commands, reset codes, clock, mouse, keys. |
+| Video | `lisa_video.[ch]` | The VSROM unrolled into a frame; a built-in 720 × 364 frame without one; the serial number. |
+| Floppy controller | `lisa_fdc.[ch]`, `lisa_6504.[ch]`, `a65/` | The 6504 (Aurora65's 6502 core) runs the disk ROM against the shared RAM. No drive yet. |
+| SCC | `lisa_scc.[ch]` | A Z8530 at register level, with local loopback. |
+
+On the PC it runs some 60 times faster than a Lisa (60 emulated seconds in about one second), so speed on the Pi is
+not the first worry.
+
+### 10.2 What the boot ROM needed, in the order it asked
+
+Each of these was found by running the ROM, reading where it stopped in a disassembly of the ROM, and fixing the
+model. None came from LisaEm's or LisaFPGA's code.
+
+1. **The COPS reads its command after CRDY rises.** The ROM drives port A about 100 CPU cycles after it sees CRDY fall,
+   often after the 20 µs low time is over, and holds the command there for about 28 µs after CRDY rises. A model that
+   reads the port while CRDY is low lost three of the ROM's four commands. It now reads until 12 µs after the rise.
+2. **Musashi takes interrupts only when a time slice starts.** The parity test reads a word with bad parity and expects
+   the NMI before its next instruction; the NMI came a slice late, after the ROM had put its normal handler back
+   (error 44). The board now ends the slice whenever the interrupt level changes.
+3. **The serial number (error 42).** After the retrace interrupt the ROM reads the MMU registers 2 × 56 times, one read
+   per video state, and takes bit 15 as bit 7 of the VSROM: two 56-bit loops, each an 8-bit run of ones and 12
+   nibbles. Decoded, bytes 24 to 26 are three decimal digits equal to the sum of bytes 0 to 23 and 27, less 60 (the two
+   sync bytes). MAME's older Lisa code (0.230, 0.250) notes that the Lisa's CPU timing is not a bare 68000's here
+   because of video collisions, and Musashi does not time the reads inside one MOVEM, so the model does not sample by
+   cycle: it serves the bits in order, counted from the interrupt's edge. Without a VSROM the board makes up a number with a valid
+   checksum. With a VSROM, the loops are taken from it by a rule that is untested until a real VSROM is supplied.
+4. **The SCC (error 56).** The ROM reads back register 2 on channel A, then sets channel B to local loopback and sends
+   every byte from 0 to 255 to itself. A stub that answered fixed values failed; the Z8530 model passes.
+
+With those, the CPU, memory and I/O boards pass and the ROM shows its Startup From menu.
+
+### 10.3 What is next
+
+- The floppy drive: the state machine PROM (341-0172-A) and the Sony drive with disk images, so the disk ROM sees a
+  drive. The menu shows no floppy yet.
+- A ProFile on the parallel port, with an image on the card.
+- Keys and the mouse from the host into the COPS model; the Pi kernel (HDMI screen, USB and Bluetooth input).

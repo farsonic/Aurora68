@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: MPL-2.0
+ *
+ * lisa_board.h — the Lisa 2/5 as one machine: the 68000 (Musashi), the MMU, RAM, the boot ROM, the CPU board's
+ * latches, video, the two VIAs, the COPS and the floppy controller (docs/28-lisa.md, sections 3 to 7).
+ *
+ * Backstory (13 December 2026). The owner asked for the Lisa mode to be implemented and to boot. This is the
+ * machine as plain C: the host runner (tools/lisa/lisarun.c) and, later, the Pi kernel both drive it with
+ * lisaRun(), give it keys and mouse movement through the COPS, and draw its screen from lisaScreen().
+ *
+ * Time is the 68000's cycle count at 5.09376 MHz. Every device is brought up to the CPU's cycle before the
+ * CPU touches it and at the end of each slice; slices end at the next thing a device does by itself (a VIA
+ * timer, the retrace interrupt, the COPS), so interrupts arrive on the cycle they are due. Each instruction
+ * starts on a 4-cycle boundary: the CPU has the RAM only in alternate slots with the video (docs/28 section 4).
+ *
+ * The memory map (I/O space addresses, the boot ROM maps I/O space at logical $FC0000):
+ *   $0000-$BFFF expansion slots (empty: $FF)       $C000-$C7FF floppy controller RAM, odd bytes
+ *   $D240-$D247 SCC (a stub for now)               $D900-$D97F parallel-port VIA, odd bytes, registers 8 apart
+ *   $DD80-$DD9F keyboard VIA, odd bytes            $E000-$E01F CPU board latches (diag, SEG, SETUP, errors, VTMSK)
+ *   $E800 video base latch                         $F000 parity error address       $F800 status
+ */
+#ifndef LISA_BOARD_H
+#define LISA_BOARD_H
+
+#include <stdint.h>
+
+#include "lisa_cops.h"
+#include "lisa_fdc.h"
+#include "lisa_mmu.h"
+#include "lisa_scc.h"
+#include "lisa_via.h"
+#include "lisa_video.h"
+
+#define LISA_CPU_HZ 5093760u
+#define LISA_RAM_MAX (2u * 1024 * 1024)
+
+struct LisaMachine {
+    uint8_t *ram;                   /* LISA_RAM_MAX bytes, big-endian words */
+    uint32_t ram_size;
+    uint8_t rom[16384];             /* the boot ROM, hi and lo interleaved */
+    uint8_t vsrom[256];
+    uint8_t have_vsrom;
+    struct LisaMmu mmu;
+    struct LisaVia via_kbd;         /* $DD80: COPS, FDIR, CRDY, speaker */
+    struct LisaVia via_par;         /* $D900: parallel port (ProFile) */
+    struct LisaCops cops;
+    struct LisaVideo video;
+    struct LisaFdc fdc;
+    uint64_t cycles;                /* CPU cycles at the start of the current slice */
+    uint64_t slice_base;
+    uint64_t synced;                /* the devices are up to this cycle */
+    uint8_t fc;                     /* the 68000's function code for the access in progress */
+    uint8_t irq_level;
+    uint8_t executing;              /* inside m68k_execute */
+    /* parity, as the CPU board's diagnostic latches test it */
+    uint8_t parity_force;           /* DIAG2: writes store bad parity */
+    uint8_t parity_mask;            /* HERR latch: 1 masks the hard error */
+    uint8_t hard_error;
+    uint32_t bad_parity_address;    /* the one address with bad parity, or ~0 */
+    uint32_t parity_error_address;
+    uint8_t soft_error;
+    uint8_t diag1;
+    struct LisaScc scc;
+    uint8_t powered;
+    /* debugging: called before each instruction when set */
+    void (*on_instruction)(struct LisaMachine *m, uint32_t pc);
+    void (*log)(struct LisaMachine *m, const char *line);
+    uint32_t bus_errors;
+    uint32_t last_bus_error_address;
+};
+
+/* rom: 16 KiB, interleaved (even bytes from the "hi" chip); io_rom: 4 KiB or 0; vsrom: 256 bytes or 0 */
+int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom);
+void lisaReset(struct LisaMachine *m);
+/* run at least `cycles` CPU cycles; returns the cycles run */
+uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles);
+/* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
+const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
+/* the 68000's registers for diagnostics */
+uint32_t lisaCpuPc(void);
+
+#endif

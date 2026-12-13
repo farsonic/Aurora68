@@ -1,0 +1,583 @@
+/* SPDX-License-Identifier: MPL-2.0
+ *
+ * lisa_board.c — the Lisa 2/5 (lisa_board.h says what and why).
+ *
+ * Backstory (13 December 2026). The decode and the latches follow the Lisa Hardware Reference Manual of July
+ * 1981 where the shipped machine kept them, and the shipped addresses where it moved them (the keyboard VIA
+ * from $D180 to $DD80): those are in MAME's lisa.cpp (BSD-3-Clause) and LisaFPGA's re-creation, which agree.
+ * The parity test circuit is modelled the way the boot ROM exercises it: with DIAG2 set, a write stores bad
+ * parity at that address; a later read of it latches a hard error (an NMI) unless the HERR latch masks it,
+ * and the parity error address register gives the address.
+ */
+#include "lisa_board.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "musashi/m68k.h"
+
+static struct LisaMachine *cur;
+
+#define VIA_DIVIDER 10              /* the E clock: CPU / 10 */
+#define NO_ADDRESS 0xffffffffu
+
+static void logf_(struct LisaMachine *m, const char *fmt, unsigned a, unsigned b)
+{
+    char line[160];
+
+    if (!m->log) {
+        return;
+    }
+    snprintf(line, sizeof(line), fmt, a, b);
+    m->log(m, line);
+}
+
+static uint64_t now(const struct LisaMachine *m)
+{
+    return m->slice_base + (uint64_t)m68k_cycles_run();
+}
+
+/* ---------------- devices in step with the CPU ---------------- */
+
+static void updateIrq(struct LisaMachine *m)
+{
+    int level = 0;
+
+    if (lisaFdcInterrupt(&m->fdc) || m->video.pending || lisaViaIrq(&m->via_par)) {
+        level = 1;
+    }
+    if (lisaViaIrq(&m->via_kbd)) {
+        level = 2;
+    }
+    if (lisaSccIrq(&m->scc)) {
+        level = 6;
+    }
+    if (m->hard_error) {
+        level = 7;
+    }
+    if (level != m->irq_level) {
+        m->irq_level = (uint8_t)level;
+        m68k_set_irq((unsigned)level);
+        if (m->executing) {
+            m68k_end_timeslice();       /* Musashi looks at interrupts only when a slice starts */
+        }
+    }
+}
+
+static void syncTo(struct LisaMachine *m, uint64_t t)
+{
+    uint64_t via_now;
+
+    if (t <= m->synced) {
+        return;
+    }
+    lisaFdcRun(&m->fdc, t - m->synced);
+    via_now = t / VIA_DIVIDER;
+    if (via_now > m->via_kbd.now) {
+        lisaViaAdvance(&m->via_kbd, via_now - m->via_kbd.now);
+    }
+    if (via_now > m->via_par.now) {
+        lisaViaAdvance(&m->via_par, via_now - m->via_par.now);
+    }
+    lisaVideoAdvance(&m->video, t);
+    lisaCopsAdvance(&m->cops, t);
+    /* the floppy controller's lines into the VIAs */
+    lisaViaSetPortB(&m->via_kbd, (uint8_t)((m->via_kbd.pb_in & ~0x10) | (lisaFdcInterrupt(&m->fdc) ? 0x10 : 0)));
+    lisaViaSetPortB(&m->via_par, (uint8_t)((m->via_par.pb_in & ~0x40) | (lisaFdcDiag(&m->fdc) ? 0x40 : 0)));
+    m->synced = t;
+}
+
+static void syncNow(struct LisaMachine *m)
+{
+    syncTo(m, now(m));
+    updateIrq(m);
+}
+
+static uint64_t nextEvent(struct LisaMachine *m)
+{
+    uint64_t t = m->cycles, next = 4096, e;
+
+    e = lisaViaNextEvent(&m->via_kbd);
+    if (e != UINT64_MAX) {
+        e = e * VIA_DIVIDER;
+        if (e < next) {
+            next = e;
+        }
+    }
+    e = lisaViaNextEvent(&m->via_par);
+    if (e != UINT64_MAX) {
+        e = e * VIA_DIVIDER;
+        if (e < next) {
+            next = e;
+        }
+    }
+    e = lisaCopsNextEvent(&m->cops, t);
+    if (e < next) {
+        next = e;
+    }
+    if (m->video.next_vint > t && m->video.next_vint - t < next) {
+        next = m->video.next_vint - t;
+    }
+    if (m->fdc.have_rom && next > 256) {
+        next = 256;                     /* keep the 6504 close to the 68000 for the shared RAM */
+    }
+    return next ? next : 1;
+}
+
+/* ---------------- I/O space ---------------- */
+
+static uint16_t statusRegister(struct LisaMachine *m)
+{
+    uint64_t t = now(m);
+    uint32_t s = lisaVideoStateAt(&m->video, t);
+    uint32_t word = lisaVideoBase(&m->video) + (s & LISA_VS_ADDRESS) * 2;
+    uint16_t pixels = 0;
+
+    if (word + 1 < m->ram_size) {
+        pixels = (uint16_t)(m->ram[word] << 8 | m->ram[word + 1]);
+    }
+    return (uint16_t)((m->video.pending ? 0x00 : 0x04) | ((pixels & 0x0100) ? 0x10 : 0) |
+                      ((s & LISA_VS_CSYNC) ? 0x20 : 0) | 0x80 | 0x01 | (m->hard_error ? 0x00 : 0x02));
+}
+
+static void cpuLatch(struct LisaMachine *m, uint32_t a)
+{
+    switch (a & 0x1e) {
+    case 0x00:
+        m->diag1 = 0;
+        break;
+    case 0x02:
+        m->diag1 = 1;
+        break;
+    case 0x04:
+        m->parity_force = 0;
+        break;
+    case 0x06:
+        m->parity_force = 1;
+        m->bad_parity_address = NO_ADDRESS;
+        break;
+    case 0x14:
+        m->soft_error = 1;
+        break;
+    case 0x16:
+        m->soft_error = 0;
+        break;
+    case 0x18:
+        lisaVideoMask(&m->video, 1);
+        break;
+    case 0x1a:
+        lisaVideoMask(&m->video, 0);
+        break;
+    case 0x1c:
+        m->hard_error = 0;
+        m->parity_mask = 1;
+        break;
+    case 0x1e:
+        m->hard_error = 0;
+        m->parity_mask = 0;
+        break;
+    default:
+        lisaMmuControlAccess(&m->mmu, 0xe000 | (a & 0x1e));
+        break;
+    }
+}
+
+/* $D241/$D245 channel B control/data, $D243/$D247 channel A control/data */
+static uint8_t sccRead(struct LisaMachine *m, uint32_t a)
+{
+    return lisaSccRead(&m->scc, (a & 2) ? LISA_SCC_A : LISA_SCC_B, (a & 4) != 0);
+}
+
+static void sccWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
+{
+    lisaSccWrite(&m->scc, (a & 2) ? LISA_SCC_A : LISA_SCC_B, (a & 4) != 0, v);
+}
+
+static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
+{
+    a &= 0xffff;
+    if (a < 0xc000) {
+        return 0xff;
+    }
+    if (a < 0xc800) {
+        return (a & 1) ? lisaFdcRamRead(&m->fdc, a - 0xc000) : 0xff;
+    }
+    syncNow(m);
+    if (a >= 0xd240 && a < 0xd248) {
+        return (a & 1) ? sccRead(m, a) : 0xff;
+    }
+    if (a >= 0xd900 && a < 0xd980) {
+        return (a & 1) ? lisaViaRead(&m->via_par, (int)((a >> 3) & 15)) : 0xff;
+    }
+    if (a >= 0xdd80 && a < 0xdda0) {
+        uint8_t v = (a & 1) ? lisaViaRead(&m->via_kbd, (int)(((a - 0xdd80) >> 1) & 15)) : 0xff;
+
+        lisaCopsAdvance(&m->cops, now(m));
+        updateIrq(m);
+        return v;
+    }
+    if (a >= 0xe000 && a < 0xe020) {
+        cpuLatch(m, a);
+        updateIrq(m);
+        return 0;
+    }
+    if ((a & 0xf800) == 0xe800) {
+        return m->video.base;
+    }
+    if ((a & 0xf800) == 0xf000) {
+        uint16_t w = (uint16_t)(m->parity_error_address >> 5);
+
+        return (a & 1) ? (uint8_t)w : (uint8_t)(w >> 8);
+    }
+    if ((a & 0xf800) == 0xf800) {
+        uint16_t w = statusRegister(m);
+
+        return (a & 1) ? (uint8_t)w : (uint8_t)(w >> 8);
+    }
+    return 0xff;
+}
+
+static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
+{
+    a &= 0xffff;
+    if (a < 0xc000) {
+        return;
+    }
+    if (a < 0xc800) {
+        if (a & 1) {
+            lisaFdcRamWrite(&m->fdc, a - 0xc000, v);
+        }
+        return;
+    }
+    syncNow(m);
+    if (a >= 0xd240 && a < 0xd248) {
+        if (a & 1) {
+            sccWrite(m, a, v);
+        }
+    } else if (a >= 0xd900 && a < 0xd980) {
+        if (a & 1) {
+            lisaViaWrite(&m->via_par, (int)((a >> 3) & 15), v);
+        }
+    } else if (a >= 0xdd80 && a < 0xdda0) {
+        if (a & 1) {
+            lisaViaWrite(&m->via_kbd, (int)(((a - 0xdd80) >> 1) & 15), v);
+        }
+        lisaCopsAdvance(&m->cops, now(m));
+    } else if (a >= 0xe000 && a < 0xe020) {
+        cpuLatch(m, a);
+    } else if ((a & 0xf800) == 0xe800) {
+        m->video.base = v;
+    }
+    updateIrq(m);
+    m68k_end_timeslice();               /* a device may now do something sooner */
+}
+
+/* ---------------- RAM with the parity test ---------------- */
+
+static void parityWrite(struct LisaMachine *m, uint32_t pa)
+{
+    if (m->parity_force) {
+        m->bad_parity_address = pa & ~1u;
+    } else if ((pa & ~1u) == m->bad_parity_address) {
+        m->bad_parity_address = NO_ADDRESS;
+    }
+}
+
+static void parityRead(struct LisaMachine *m, uint32_t pa)
+{
+    if ((pa & ~1u) == m->bad_parity_address && !m->parity_mask) {
+        m->hard_error = 1;
+        m->parity_error_address = pa;
+        updateIrq(m);
+    }
+}
+
+/* ---------------- the 68000's bus ---------------- */
+
+static void busError(struct LisaMachine *m, uint32_t logical, int read)
+{
+    m->bus_errors++;
+    m->last_bus_error_address = logical;
+    m68k_bus_error_68000(logical, read, m->fc);
+}
+
+/* one byte or word access; size 1 or 2 */
+static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
+{
+    struct LisaMachine *m = cur;
+    uint32_t out = 0;
+    int supervisor = (m->fc & 4) != 0;
+    enum LisaTarget t;
+
+    logical &= 0xffffff;
+    t = lisaMmuTranslate(&m->mmu, logical, write, supervisor, &out);
+    switch (t) {
+    case LISA_TO_RAM:
+        if (out >= m->ram_size) {
+            busError(m, logical, !write);
+            return 0;
+        }
+        if (write) {
+            if (m->bad_parity_address != NO_ADDRESS || m->parity_force) {
+                parityWrite(m, out);
+            }
+            if (size == 1) {
+                m->ram[out] = (uint8_t)value;
+            } else {
+                m->ram[out & ~1u] = (uint8_t)(value >> 8);
+                m->ram[(out & ~1u) + 1] = (uint8_t)value;
+            }
+            return 0;
+        }
+        if (m->bad_parity_address != NO_ADDRESS) {
+            parityRead(m, out);
+        }
+        if (size == 1) {
+            return m->ram[out];
+        }
+        return (uint32_t)(m->ram[out & ~1u] << 8 | m->ram[(out & ~1u) + 1]);
+    case LISA_TO_ROM:
+        if (write) {
+            return 0;
+        }
+        if (size == 1) {
+            return m->rom[out & 0x3fff];
+        }
+        return (uint32_t)(m->rom[out & 0x3ffe] << 8 | m->rom[(out & 0x3ffe) + 1]);
+    case LISA_TO_MMU_REGISTER:
+        if (write) {
+            uint16_t mask = 0xffff;
+            uint16_t v = (uint16_t)value;
+
+            if (size == 1) {
+                mask = (logical & 1) ? 0x00ff : 0xff00;
+                v = (uint16_t)((logical & 1) ? value : value << 8);
+            }
+            lisaMmuRegisterWrite(&m->mmu, logical, v, mask);
+            return 0;
+        } else {
+            uint16_t v;
+
+            syncNow(m);                 /* the interrupt's edge restarts the serial number */
+            v = lisaMmuRegisterRead(&m->mmu, logical, lisaVideoSerialRead(&m->video));
+
+            if (size == 1) {
+                return (logical & 1) ? (uint8_t)v : (uint8_t)(v >> 8);
+            }
+            return v;
+        }
+    case LISA_TO_IO:
+        if (write) {
+            if (size == 1) {
+                ioWrite8(m, out, (uint8_t)value);
+            } else {
+                ioWrite8(m, out & ~1u, (uint8_t)(value >> 8));
+                ioWrite8(m, (out & ~1u) + 1, (uint8_t)value);
+            }
+            return 0;
+        }
+        if (size == 1) {
+            return ioRead8(m, out);
+        }
+        return (uint32_t)(ioRead8(m, out & ~1u) << 8 | ioRead8(m, (out & ~1u) + 1));
+    case LISA_TO_NOTHING:
+        return write ? 0 : (size == 1 ? 0xff : 0xffff);
+    case LISA_BUS_ERROR:
+    default:
+        busError(m, logical, !write);
+        return 0;
+    }
+}
+
+unsigned int m68k_read_memory_8(unsigned int address)
+{
+    return access(address, 1, 0, 0);
+}
+
+unsigned int m68k_read_memory_16(unsigned int address)
+{
+    return access(address, 2, 0, 0);
+}
+
+unsigned int m68k_read_memory_32(unsigned int address)
+{
+    uint32_t hi = access(address, 2, 0, 0);
+
+    return (hi << 16) | access(address + 2, 2, 0, 0);
+}
+
+unsigned int m68k_read_disassembler_8(unsigned int address)
+{
+    uint32_t out;
+
+    if (lisaMmuTranslate(&cur->mmu, address & 0xffffff, 0, 1, &out) == LISA_TO_RAM && out < cur->ram_size) {
+        return cur->ram[out];
+    }
+    if (lisaMmuTranslate(&cur->mmu, address & 0xffffff, 0, 1, &out) == LISA_TO_ROM) {
+        return cur->rom[out & 0x3fff];
+    }
+    return 0;
+}
+
+unsigned int m68k_read_disassembler_16(unsigned int address)
+{
+    return m68k_read_disassembler_8(address) << 8 | m68k_read_disassembler_8(address + 1);
+}
+
+unsigned int m68k_read_disassembler_32(unsigned int address)
+{
+    return m68k_read_disassembler_16(address) << 16 | m68k_read_disassembler_16(address + 2);
+}
+
+void m68k_write_memory_8(unsigned int address, unsigned int value)
+{
+    access(address, 1, 1, value);
+}
+
+void m68k_write_memory_16(unsigned int address, unsigned int value)
+{
+    access(address, 2, 1, value);
+}
+
+void m68k_write_memory_32(unsigned int address, unsigned int value)
+{
+    access(address, 2, 1, value >> 16);
+    access(address + 2, 2, 1, value & 0xffff);
+}
+
+/* the hooks m68kconf.h names */
+void lisaCpuSetFc(unsigned int fc)
+{
+    cur->fc = (uint8_t)fc;
+}
+
+void lisaCpuInstructionHook(unsigned int pc)
+{
+    uint64_t t = now(cur);
+
+    if (t & 3) {
+        m68k_use_cycles((int)(4 - (t & 3)));
+    }
+    if (cur->on_instruction) {
+        cur->on_instruction(cur, pc);
+    }
+}
+
+void lisaCpuResetInstruction(void)
+{
+    /* RESET resets the peripherals, not the MMU or the CPU board's latches */
+    syncNow(cur);
+    lisaViaReset(&cur->via_kbd);
+    lisaViaReset(&cur->via_par);
+    lisaViaSetPortB(&cur->via_kbd, (uint8_t)(cur->cops.crdy ? 0xff : 0xbf));
+    logf_(cur, "lisa: RESET instruction at cycle %u%.0u", (unsigned)cur->cycles, 0);
+    updateIrq(cur);
+}
+
+int lisaCpuInterruptAck(int level)
+{
+    (void)level;
+    return M68K_INT_ACK_AUTOVECTOR;
+}
+
+uint32_t lisaCpuPc(void)
+{
+    return m68k_get_reg(NULL, M68K_REG_PC);
+}
+
+/* ---------------- the machine ---------------- */
+
+int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom)
+{
+    memset(m, 0, sizeof(*m));
+    m->ram = ram;
+    m->ram_size = LISA_RAM_MAX;
+    memcpy(m->rom, rom, sizeof(m->rom));
+    if (vsrom) {
+        memcpy(m->vsrom, vsrom, sizeof(m->vsrom));
+        m->have_vsrom = 1;
+    }
+    lisaMmuInit(&m->mmu);
+    lisaVideoInit(&m->video, vsrom);
+    m->via_kbd.ctx = m;
+    m->via_par.ctx = m;
+    lisaViaReset(&m->via_kbd);
+    lisaViaReset(&m->via_par);
+    lisaCopsInit(&m->cops, &m->via_kbd, LISA_CPU_HZ);
+    lisaFdcInit(&m->fdc, io_rom, LISA_CPU_HZ);
+    m->bad_parity_address = NO_ADDRESS;
+    m->parity_mask = 1;
+    cur = m;
+    m68k_init();
+    m68k_set_cpu_type(M68K_CPU_TYPE_68000);
+    return 0;
+}
+
+void lisaReset(struct LisaMachine *m)
+{
+    cur = m;
+    lisaMmuReset(&m->mmu);
+    m->video.base = 0x3f;
+    m->video.vtmsk = 0;
+    m->video.pending = 0;
+    m->hard_error = 0;
+    m->parity_mask = 1;
+    m->parity_force = 0;
+    m->bad_parity_address = NO_ADDRESS;
+    lisaViaReset(&m->via_kbd);
+    lisaViaReset(&m->via_par);
+    lisaFdcReset(&m->fdc);
+    lisaSccReset(&m->scc);
+    lisaCopsPowerOn(&m->cops, m->cycles);
+    m->powered = 1;
+    m->synced = m->cycles;
+    m->slice_base = m->cycles;
+    m->fc = 6;
+    m->irq_level = 0;
+    m68k_set_irq(0);
+    m68k_pulse_reset();
+}
+
+uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
+{
+    uint64_t start = m->cycles, end = m->cycles + cycles;
+
+    cur = m;
+    while (m->cycles < end) {
+        uint64_t slice;
+        int used;
+
+        m->slice_base = m->cycles;
+        syncTo(m, m->cycles);
+        updateIrq(m);
+        slice = nextEvent(m);
+        if (slice > end - m->cycles) {
+            slice = end - m->cycles;
+        }
+        m->executing = 1;
+        used = m68k_execute((int)slice);
+        m->executing = 0;
+        if (used <= 0) {
+            used = (int)slice;
+        }
+        m->cycles += (uint64_t)used;
+        syncTo(m, m->cycles);
+    }
+    return m->cycles - start;
+}
+
+const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height)
+{
+    uint32_t base = lisaVideoBase(&m->video);
+
+    if (width) {
+        *width = m->video.width;
+    }
+    if (height) {
+        *height = m->video.height;
+    }
+    if (base + (uint32_t)m->video.width / 8 * m->video.height > m->ram_size) {
+        return m->ram;
+    }
+    return m->ram + base;
+}

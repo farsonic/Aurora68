@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+#
+# tools/lisa/build.sh — builds lisarun, the Lisa board on the host (docs/28-lisa.md), into a build folder.
+#
+# Backstory (13 December 2026): the Lisa mode was brought up on the host first; this builds it with the
+# host's cc, generating Musashi's opcode tables (m68kops.c/.h) with its own m68kmake.
+#   tools/lisa/build.sh [BUILD_DIR]        (default: build/lisa)
+# Then: BUILD_DIR/lisarun --hi 341-0175-H --lo 341-0176-H --io 341-0290-B --seconds 60 --screen out.pbm
+set -e
+top=$(cd "$(dirname "$0")/../.." && pwd)
+out=${1:-$top/build/lisa}
+src=$top/emu68/src/lisa
+cc=${CC:-cc}
+mkdir -p "$out/gen"
+$cc -O1 -w -o "$out/m68kmake" "$src/musashi/m68kmake.c"
+"$out/m68kmake" "$out/gen" "$src/musashi/m68k_in.c" > /dev/null
+flags="-O2 -g -std=gnu11 -I$src -I$src/musashi -I$out/gen"
+for f in musashi/m68kcpu musashi/m68kdasm musashi/softfloat/softfloat; do
+    $cc $flags -w -c "$src/$f.c" -o "$out/$(basename $f).o"
+done
+$cc $flags -w -c "$out/gen/m68kops.c" -o "$out/m68kops.o"
+for f in lisa_board lisa_mmu lisa_via lisa_cops lisa_video lisa_fdc lisa_6504 lisa_scc; do
+    $cc $flags -Wall -Wextra -Werror -c "$src/$f.c" -o "$out/$f.o"
+done
+$cc $flags -Wall -Wextra -Werror -c "$top/tools/lisa/lisarun.c" -o "$out/lisarun.o"
+cd "$out"
+$cc -o lisarun lisarun.o lisa_board.o lisa_mmu.o lisa_via.o lisa_cops.o lisa_video.o lisa_fdc.o lisa_6504.o \
+    lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o softfloat.o -lm
+echo "lisarun: $out/lisarun"
