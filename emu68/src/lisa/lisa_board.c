@@ -238,10 +238,22 @@ static void sccWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
  * at the Lisa's own speed, IO_BUS_CYCLES machine cycles, whatever the 68000's speed. */
 #define IO_BUS_CYCLES 30
 
-static void ioBusTime(struct LisaMachine *m)
+/* At 1× the VIAs' own wait: the 6522s sit on the 68000's synchronous bus (VPA), so an access waits for the
+ * E clock (CPU / 10) and takes 10 to 18 cycles in all, not 4. Without it the boot ROM's loops that wait for
+ * the ProFile ran out at 1× before the drive answered (docs/28-lisa.md, section 15). */
+#define VPA_EXTRA_CYCLES 6
+
+static void ioBusTime(struct LisaMachine *m, uint32_t address)
 {
-    if (m->speed16 > 16 && m->executing) {
+    if (!m->executing) {
+        return;
+    }
+    if (m->speed16 > 16) {
         m68k_use_cycles((int)(IO_BUS_CYCLES * (m->speed16 - 16) / 16));
+    } else if ((address & 0xf800) == 0xd800) {
+        uint64_t t = now(m);
+
+        m68k_use_cycles((int)(VPA_EXTRA_CYCLES + (VIA_DIVIDER - t % VIA_DIVIDER) % VIA_DIVIDER));
     }
 }
 
@@ -423,7 +435,7 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
             return v;
         }
     case LISA_TO_IO:
-        ioBusTime(m);
+        ioBusTime(m, out);
         if (write) {
             if (size == 1) {
                 ioWrite8(m, out, (uint8_t)value);
@@ -574,6 +586,36 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     m68k_init();
     m68k_set_cpu_type(M68K_CPU_TYPE_68000);
     return 0;
+}
+
+/* 14 December 2026: a later CPU in the 68000's place, as a test (lisa_board.h) */
+int lisaSetCpu(struct LisaMachine *m, unsigned model)
+{
+    static const struct {
+        unsigned model;
+        unsigned type;
+    } types[] = {
+        {68000, M68K_CPU_TYPE_68000}, {68010, M68K_CPU_TYPE_68010}, {68020, M68K_CPU_TYPE_68020},
+        {68030, M68K_CPU_TYPE_68030},
+    };
+
+    for (unsigned i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        if (types[i].model == model) {
+            cur = m;
+            m->cpu_model = model;
+            m68k_set_cpu_type(types[i].type);
+            m68k_set_68000_frames(0);
+            m->cpu_compat = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void lisaSetCpuCompat(struct LisaMachine *m, int on)
+{
+    m->cpu_compat = on != 0;
+    m68k_set_68000_frames(on != 0);
 }
 
 /* What the reset line reaches: the MMU (back to setup mode), video, the VIAs, the floppy controller and the

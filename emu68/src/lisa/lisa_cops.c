@@ -135,6 +135,9 @@ static void command(struct LisaCops *cops, uint8_t c)
                 cops->setting = 1;
             }
         } else {
+            if (cops->setting > 1) {
+                cops->clock_sets++;     /* the 68000 set the clock (lisa_date.h: the real time moves with it) */
+            }
             cops->setting = 0;
         }
         if (!(c & 4)) {

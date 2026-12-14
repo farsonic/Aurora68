@@ -48,6 +48,7 @@ struct LisaCops {
     uint8_t hour, minute, second, tenth;
     uint8_t clock_mode;             /* mm bits */
     uint8_t setting;                /* clock set mode: nibbles taken so far, 1-based; 0 when not setting */
+    uint32_t clock_sets;            /* times the 68000 has set the clock, counted as it leaves set mode */
     uint64_t next_tenth;
     uint64_t reset_at;              /* when the keyboard's reset code is due (0: none) */
     uint64_t now;

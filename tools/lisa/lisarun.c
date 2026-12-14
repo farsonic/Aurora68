@@ -21,12 +21,18 @@
  * one before (--save writes the first; a disk named twice is the same disk).
  * --pm FILE keeps the 64 bytes of parameter memory (the floppy controller's battery-backed RAM, $FCC181) in FILE
  * from one run to the next, as the Lisa's battery does: Lisa OS finds its boot disk's driver there.
+ * 14 December 2026: --date YYYY-MM-DD[THH:MM] (or --date now, the host's local time) sets the COPS clock to
+ * that date's stand-in in 1981-1995 (lisa_date.h); without it the clock starts at 1980, as with a flat battery.
+ * --cpu 68010|68020|68030 puts that CPU in the 68000's place, a test (lisa_board.h, lisaSetCpu); --cpu-compat
+ * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N reports where the first N halts came from.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "lisa_board.h"
+#include "lisa_date.h"
 #include "musashi/m68k.h"
 
 static int load(const char *path, uint8_t *buf, size_t size)
@@ -62,6 +68,16 @@ static void logLine(struct LisaMachine *m, const char *fmt, unsigned a, unsigned
 }
 
 static int rom_watch;
+static int halt_watch;
+static unsigned halts_seen;
+static unsigned user_sr_reads;
+static unsigned left_reports;
+static int vector_watch;
+static unsigned vector_hits[16];
+static uint32_t vector_last_from[16];
+static uint64_t vector_last_cycle[16];
+static uint32_t good_ring[64];    /* the last PCs inside the 68000's 16 MB, for --halt-watch */
+static unsigned good_pos;
 
 static void onInstruction(struct LisaMachine *m, uint32_t pc)
 {
@@ -80,8 +96,86 @@ static void onInstruction(struct LisaMachine *m, uint32_t pc)
         fprintf(stderr, "\n");
         rom_watch--;
     }
+    if (m->halt_resets != halts_seen) {
+        int k;
+
+        /* the 68000 halted (a fault while it stacked a fault) and the board reset the Lisa: where it was */
+        halts_seen = m->halt_resets;
+        if (halt_watch > 0) {
+            fprintf(stderr, "halt reset %u at cycle %llu, last bus error at %06x; the PCs before it:",
+                    m->halt_resets, (unsigned long long)m->cycles, m->last_bus_error_address);
+            for (k = 0; k < 64; k++) {
+                fprintf(stderr, " %06x", pc_ring[(pc_pos + k) & 63]);
+            }
+            fprintf(stderr, "\n  the last inside 16 MB:");
+            for (k = 0; k < 64; k++) {
+                fprintf(stderr, " %06x", good_ring[(good_pos + k) & 63]);
+            }
+            fprintf(stderr, "\n");
+            halt_watch--;
+        }
+    }
+    if (pc >= 0x1000000 && last_pc < 0x1000000 && halt_watch > 0 && left_reports < 3) {
+        int k;
+
+        /* the PC's top byte set (Lisa OS runs some code there, harmless on a 68000; on a 68020 without
+         * lisaSetCpuCompat, a sign of a wrong return): the instructions that took it there, while the MMU still
+         * maps them; three times at most */
+        left_reports++;
+        fprintf(stderr, "PC %08x from %06x at cycle %llu; A7 %08x SR %04x; the last instructions:\n", pc, last_pc,
+                (unsigned long long)m->cycles, m68k_get_reg(0, M68K_REG_A7), m68k_get_reg(0, M68K_REG_SR));
+        for (k = 52; k < 64; k++) {
+            char buf[100];
+            uint32_t at = good_ring[(good_pos + k) & 63];
+
+            m68k_disassemble(buf, at, M68K_CPU_TYPE_68020);
+            fprintf(stderr, "  %06x  %s\n", at, buf);
+        }
+        for (k = 0; k < 8; k++) {
+            uint32_t sp = m68k_get_reg(0, M68K_REG_A7) + 2 * (uint32_t)k;
+
+            fprintf(stderr, " %04x", m68k_read_disassembler_16(sp));
+        }
+        fprintf(stderr, " (the stack)\n");
+    }
+    if (halt_watch > 0 && pc < 0x1000000 && (m68k_read_disassembler_16(pc) & 0xffc0) == 0x40c0 &&
+        !(m68k_get_reg(0, M68K_REG_SR) & 0x2000)) {
+        /* MOVE from SR in user mode: allowed on a 68000, a privilege violation on a 68010 and later */
+        if (user_sr_reads++ < 4) {
+            fprintf(stderr, "MOVE from SR in user mode at %06x, cycle %llu\n", pc, (unsigned long long)m->cycles);
+        }
+    }
+    if (vector_watch > 0 && (m68k_get_reg(0, M68K_REG_SR) & 0x2000)) {
+        unsigned v;
+
+        /* entering the handler of one of the processor's own exceptions (2 to 15) */
+        for (v = 2; v < 16; v++) {
+            uint32_t handler = m68k_read_disassembler_32(v * 4) & 0xffffff;
+
+            if (handler == (pc & 0xffffff) && (last_pc & 0xffffff) != handler) {
+                vector_hits[v]++;
+                vector_last_from[v] = last_pc;
+                vector_last_cycle[v] = m->cycles;
+                if (v == 2 && vector_hits[v] <= (unsigned)vector_watch) {
+                    char buf[100];
+                    int k;
+
+                    m68k_disassemble(buf, last_pc, m->cpu_model >= 68020 ? M68K_CPU_TYPE_68020 : M68K_CPU_TYPE_68000);
+                    fprintf(stderr, "bus error %u from %06x (%s), fault at %06x; frame:", vector_hits[v], last_pc, buf,
+                            m->last_bus_error_address);
+                    for (k = 0; k < 8; k++) {
+                        fprintf(stderr, " %04x", m68k_read_disassembler_16(m68k_get_reg(0, M68K_REG_A7) + 2 * (uint32_t)k));
+                    }
+                    fprintf(stderr, "\n");
+                }
+            }
+        }
+    }
     last_pc = pc;
     pc_ring[pc_pos++ & 63] = pc;
+    if (pc < 0x1000000 && good_ring[(good_pos - 1) & 63] != pc) {
+        good_ring[good_pos++ & 63] = pc;
+    }
     if (trace_left > 0) {
         char buf[100];
 
@@ -213,6 +307,9 @@ int main(int argc, char **argv)
     int nkeys = 0, nclicks = 0;
     const char *profile_path = 0;
     const char *pm_path = 0;
+    const char *date = 0;
+    unsigned cpu = 68000;
+    int cpu_compat = 0;
     uint8_t *profile_file = 0;
     size_t profile_size = 0;
     int floppy_ro = 0;
@@ -270,10 +367,20 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "--profile") && i + 1 < argc) {
             profile_path = argv[++i];
+        } else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) {
+            cpu = (unsigned)atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--date") && i + 1 < argc) {
+            date = argv[++i];
         } else if (!strcmp(argv[i], "--pm") && i + 1 < argc) {
             pm_path = argv[++i];
         } else if (!strcmp(argv[i], "--rom-watch") && i + 1 < argc) {
             rom_watch = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--cpu-compat")) {
+            cpu_compat = 1;
+        } else if (!strcmp(argv[i], "--vector-watch") && i + 1 < argc) {
+            vector_watch = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--halt-watch") && i + 1 < argc) {
+            halt_watch = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--floppy-ro")) {
             floppy_ro = 1;
         } else if (!strcmp(argv[i], "--save") && i + 1 < argc) {
@@ -392,6 +499,37 @@ int main(int argc, char **argv)
             fclose(f);
         }
     }
+    if (cpu != 68000) {
+        if (!lisaSetCpu(&m, cpu)) {
+            fprintf(stderr, "lisarun: --cpu %u: 68000, 68010, 68020 or 68030\n", cpu);
+            return 2;
+        }
+        lisaSetCpuCompat(&m, cpu_compat);
+        fprintf(stderr, "lisarun: a %u in the 68000's place%s\n", cpu,
+                cpu_compat ? ", with the 68000's exception frames and MOVE from SR" : "");
+    }
+    if (date) {
+        int64_t t;
+        unsigned nibble, day, hour, minute, second;
+
+        if (!strcmp(date, "now")) {
+            time_t host = time(0);
+            struct tm local;
+
+            localtime_r(&host, &local);
+            t = lisaDateSeconds(local.tm_year + 1900, (unsigned)local.tm_mon + 1, (unsigned)local.tm_mday,
+                                (unsigned)local.tm_hour, (unsigned)local.tm_min, (unsigned)local.tm_sec);
+        } else {
+            t = lisaDateParse(date, 0);
+        }
+        if (t <= 0 || !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
+            fprintf(stderr, "lisarun: --date %s: give YYYY-MM-DD or YYYY-MM-DDTHH:MM, 1981 or later\n", date);
+            return 2;
+        }
+        lisaCopsSetClock(&m.cops, nibble, day, hour, minute, second);
+        fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (the stand-in for %s)\n", 1980 + nibble, day,
+                hour, minute, second, date);
+    }
     lisaReset(&m);
     lisaSetSpeed(&m, (uint32_t)(speed * 16));
     total = (uint64_t)(seconds * LISA_CPU_HZ);
@@ -475,6 +613,16 @@ int main(int argc, char **argv)
             }
             if (f) {
                 fclose(f);
+            }
+        }
+    }
+    if (vector_watch > 0) {
+        unsigned v;
+
+        for (v = 2; v < 16; v++) {
+            if (vector_hits[v] != 0) {
+                printf("lisarun: vector %u entered %u times, last from %06x at cycle %llu\n", v, vector_hits[v],
+                       vector_last_from[v], (unsigned long long)vector_last_cycle[v]);
             }
         }
     }

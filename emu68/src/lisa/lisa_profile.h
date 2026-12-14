@@ -49,6 +49,8 @@ struct LisaProfile {
     uint8_t buffer[4 + LISA_PROFILE_TAG + 512];
     uint16_t pos, len;
     uint32_t reads, writes;
+    void (*written)(void *context, uint32_t block);    /* called after a block is written, or 0 */
+    void *written_context;
 };
 
 void lisaProfileInit(struct LisaProfile *p);

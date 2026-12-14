@@ -101,6 +101,12 @@ uint    m68ki_aerr_write_mode;
 uint    m68ki_aerr_fc;
 
 jmp_buf m68ki_bus_error_jmp_buf;
+int m68ki_frames_68000;
+
+void m68k_set_68000_frames(int on)
+{
+	m68ki_frames_68000 = on;
+}
 
 /* Used by shift & rotate instructions */
 const uint8 m68ki_shift_8_table[65] =

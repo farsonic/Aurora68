@@ -494,3 +494,134 @@ says the clock/calendar is not set: the COPS clock starts at zero.
 
 Next: set the COPS clock from the Pi's time; in the kernel, the ProFile image and parameter memory from the card and
 saved back to it; then the same run in QEMU.
+
+## 14. The disks and the clock from the card, and Lisa OS installed in QEMU, 14 December 2026
+
+### 14.1 What the kernel takes from the card
+
+The Pi has no floppy drive and no ProFile, so the kernel takes them from the SD card's root (`psmac_lisa.c`):
+
+- **ROMs.** The boot ROM's halves, the floppy controller's ROM and the floppy state machine's PROM can be in the
+  root as well as in the container, found by part number in the file name as before.
+- **Floppies.** `lisa.floppy=A,B,...` names the disk images in the order they go in; without it, every DiskCopy 4.2
+  or raw 400 KB or 800 KB image in the root goes in, by name. Each is read into memory. The next goes in two seconds
+  after Lisa OS ejects the one before, as an installation asks for them. What Lisa OS writes to a floppy stays in
+  memory. `lisa.floppy=none` leaves the drive empty.
+- **ProFile.** `lisa.profile=` names the image, `lisa-profile.dc42` by default. It is a DiskCopy 4.2 image of
+  532-byte blocks, made empty by `tools/lisa/mkprofile.py`. It is read whole at the start. Each block Lisa OS writes
+  is sent back to the card from core 3 (`lisa_profile.c` calls a `written` hook when a write ends).
+- **Parameter memory.** The 64 bytes the Lisa's battery keeps are in `lisa-pm.bin`, read at the start and written
+  when they change.
+
+### 14.2 The video state ROM
+
+With the video state ROM (341-0229) from the card, the boot ROM loops at $FE2DC6 to $FE2DCE with a white screen.
+`lisarun --vsrom` does the same; without the ROM it boots. Our reading of the serial number the boot ROM takes from
+that ROM is not yet right. Until it is, the kernel leaves the ROM out unless `lisa.vsrom=on`, and the board makes the
+timing up as it did before.
+
+### 14.3 The clock
+
+A Lisa's COPS keeps the date while the battery lasts. Lisa OS reads it at start-up and says the clock is not set when
+the year is out of its range. The COPS stores the year as one hexadecimal digit counted from 1980, and Lisa OS 3.1
+takes 1981 to 1995 only. The Pi has no clock of its own either.
+
+- **Where the time comes from**, in this order: `lisa.date=YYYY-MM-DD` (and `lisa.time=HH:MM`) in `cmdline.txt`;
+  otherwise the later of `lisa-clock.txt` and the newest file date in the card's root. The kernel rewrites
+  `lisa-clock.txt` every five minutes, so the next start goes on from about there. The newest file date is
+  whatever the computer that last wrote the card stamped. Without any of them, the Lisa says its clock is not set,
+  as one with a flat battery does.
+- **The year it is told** (`lisa_date.c`). A date after 1995 goes to the year in 1981–1995 whose calendar is the
+  same: January 1 on the same weekday, and a leap year for a leap year. The day of the year and the weekday then
+  both match, so the Lisa's calendar shows the right month, day and weekday. 2026 is told as 1987. A leap year with
+  no twin in that range uses the common year whose calendar matches up to February 28, then the one that matches
+  from March 1. The 29th of February is shown as the 28th. `tools/lisa/datetest.c` checks every day from 1981 to
+  2199 both ways.
+- **Kept up.** Core 0 checks every 10 seconds and resets the COPS when it has drifted more than 2 seconds from real
+  time. When the Lisa sets its own clock (Preferences), the kernel moves its real time by the same amount, and
+  `lisa-clock.txt` is written at once.
+- `lisarun --date YYYY-MM-DD[THH:MM]|now` does the same on the host.
+
+### 14.4 Installing in QEMU
+
+The card for these runs held the ROMs, the five Office System 3.1 disks, an empty ProFile from `mkprofile.py` and no
+parameter memory, with `lisa.speed=4`. QEMU's USB mouse goes through Lisa OS's acceleration, so the clicks were
+placed by a closed loop: move a little, find the pointer on a screen dump, correct.
+
+- **Run A.** ⌘3 opened Startup From, ⌘2 started the installer, and the install went as on the host (section 13.3).
+  The run's 900 s limit ended it at "The Lisa Office System software has been installed", before Finished was
+  clicked.
+- **Run C,** from that card. The boot ROM stopped with error 91. Parameter memory still said the floppy (BootVol 3),
+  since the installer writes the boot device only at Finished. Choosing the ProFile from Startup From gave error
+  10738 (no driver for the boot device), as in section 13.3.
+- **Run D,** a fresh card, with an hour's limit. The same install, then OK, Finished and Start Up. Parameter memory
+  was written twice, with BootVol 3 and then 2. The Lisa restarted itself from the ProFile, onto the Office System
+  desktop, with no note that the clock was not set. The kernel had taken the date from the newest file on the card
+  (the day before) and told the Lisa 1987. About 14,300 ProFile blocks were written, all of them back to the card.
+  Preferences opened. Its date and time line was below the bottom of the window as QEMU showed it, so the date was
+  not read off the screen. The missing alert and the kernel's log are the evidence.
+- **After installing,** the floppy queue put Office System disk 2 back in, and it showed on the desktop. After an
+  install, `lisa.floppy=none` (or taking the disk images off the card) keeps the drive empty.
+
+## 15. Faster, and a 68020 or 68030 in the 68000's place, 14 December 2026
+
+These runs were on the host (`lisarun`), from a copy of the ProFile installed in section 13 and its parameter memory,
+with `--date now`.
+
+### 15.1 Speeds
+
+At 8×, 16× and 64× the Lisa came up on the Office System desktop with no note about the clock, and a click on
+Preferences selected it. A key held during the self-test (Apple-3) was taken at 4× and 8×: the boot ROM went on to
+the ProFile. At 16× Lisa OS came up either way, so these runs do not show whether the key arrived. The keys
+themselves go through the COPS at every speed (section 13.4).
+
+At 1× the same ProFile did not boot. The boot ROM stopped with an icon and a question mark and never read a block;
+2× and above were fine. The ROM gives the ProFile a number of passes of a loop that reads the parallel VIA. The
+6522 VIAs sit on the 68000's synchronous bus (VPA), and an access waits for the E clock (the CPU clock / 10):
+10 to 18 cycles in all, where the board gave 4. So at 1× the loop ran out before the drive answered. Above 1× the
+board's floor of 30 cycles for any I/O access (section 13.4) had hidden it. An access to a VIA at 1× now takes 6
+more cycles plus the wait for the next E clock edge (`ioBusTime` in `lisa_board.c`). With that, 1× boots the ProFile
+to the desktop, and so do 2×, 4×, 8×, 16× and 64×. All of them read the same 1,297 blocks and wrote the same 270.
+
+### 15.2 A 68010, 68020 or 68030
+
+Musashi has all three. `lisaSetCpu` (`lisarun --cpu`, `lisa.cpu=` in `cmdline.txt`) puts one in the 68000's
+place. For the 68020 and 68030 a bus error stacks the long bus fault frame (format $B), and RTE takes it. Since
+Musashi cannot continue an instruction where it stopped, RTE runs the instruction again.
+
+First, all three crashed the host program. A fault while stacking a fault halts the CPU, and Musashi marks that by
+reading $FFFF01. On the Lisa that read is itself a bus error, which came back into the same function until the
+stack ran out. The read is gone.
+
+Then each stopped in the same way: Lisa OS loaded from the ProFile, and the CPU halted and the Lisa restarted, again
+and again. A watch on the PC found the first wrong turn. A trap handler's RTE returned with the stack two bytes off,
+and a later RTS took $FFFFFFFF. From the 68010 on, every exception frame has a format word that the 68000's does
+not. Lisa OS's handlers were written for the 68000's frame. That is not a fault in Lisa OS: Apple sold no Lisa with
+a later processor.
+
+For the test, `lisaSetCpuCompat` gives the later CPU the 68000's frames. No real chip does that. With them, Lisa OS
+started and stopped with its system error 10201. A watch for MOVE from SR in user mode found Lisa OS doing it. A
+68000 allows that; from the 68010 on it is privileged. The switch now allows it too. With both, the 68010 reached
+the desktop. The 68020 and 68030 still stopped with 10201. A watch on the bus error handler showed why: the code
+that works out which PC to stack for a fault on an instruction fetch compared 32-bit values. The 68020's PC keeps a
+top byte that the 68000 drops, and Lisa OS runs code at such addresses. Compared on 24 bits, the 68020 and 68030
+also came up on the Office System desktop, and a click selected Preferences. Each read the same 1,297 ProFile blocks
+as the 68000.
+
+In the kernel, `lisa.cpu=68020` (or `020`, `68010`, `68030`) turns the switch on, and `lisa.cpu=68020-strict` leaves
+the chip as it is. This is a test of what Lisa OS needs. `docs/29-lisa-source.md` lists what the source would have to
+change to run on a real 68020 or 68030.
+
+### 15.3 What is still open
+
+- The 68020's timing in Musashi is its own cycle table, not the Lisa's bus. How it compares with the 68000 at the
+  same clock has not been measured here.
+- Only the desktop and a click have been tried on the later CPUs. LisaWrite, LisaCalc and the rest have not.
+
+### 15.4 The kernel in QEMU
+
+The kernel with these changes booted the card from run D (section 14.4) with `lisa.cpu=020`, `lisa.floppy=none` and
+`lisa.speed=4`. The clock came from `lisa-clock.txt`. The ProFile had been in use when run D was stopped, so Lisa OS
+said the startup disk was in use when the Lisa failed, as it would after a power cut. After Don't Check it came up on
+the Office System desktop with the drive empty and no note about the clock. QEMU's Pi 3 does not keep up at 4×
+(section 11.3), so this run checks only that the kernel works, not its speed.

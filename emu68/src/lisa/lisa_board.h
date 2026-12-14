@@ -51,6 +51,8 @@ struct LisaMachine {
     /* The 68000's speed against the machine's (lisaSetSpeed): 16 is the Lisa's own. The devices keep machine
      * time; the CPU's cycles are turned into machine cycles from the last change of speed on. */
     uint32_t speed16;
+    unsigned cpu_model;             /* 0 or 68000: the 68000; lisaSetCpu */
+    int cpu_compat;                 /* lisaSetCpuCompat */
     uint64_t cpu_cycles;            /* the CPU's own cycles run, at any speed */
     uint64_t speed_base_cpu;
     uint64_t speed_base_cycles;
@@ -85,6 +87,14 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles);
 /* The 68000 at speed16/16 of 5.09376 MHz, the rest of the machine as it was: 16 the Lisa's own, 32 twice it.
  * Faster than 16, instructions no longer wait for the video's memory slots. Not inside lisaRun. */
 void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16);
+/* 14 December 2026: the CPU, 68000 (the Lisa's own and the default), 68010, 68020 or 68030, given as that
+ * number, for a test of what Lisa OS makes of a later CPU (docs/29-lisa-source.md). The 68020 and 68030 stack
+ * their own bus error frame (format $B) and RTE runs the faulting instruction again; the 68030's MMU is not
+ * there (the Lisa's own MMU is). Before lisaReset; 0 for a model not offered. */
+int lisaSetCpu(struct LisaMachine *m, unsigned model);
+/* With a 68010, 68020 or 68030: on, the 68000's exception frames and MOVE from SR in user mode, which Lisa OS
+ * needs (docs/28-lisa.md, section 15); no real chip of those does it. Off: the chip as it is. */
+void lisaSetCpuCompat(struct LisaMachine *m, int on);
 /* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
 /* the 68000's registers for diagnostics */

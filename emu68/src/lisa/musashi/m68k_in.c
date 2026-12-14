@@ -6631,7 +6631,7 @@ M68KMAKE_OP(move, 16, toc, .)
 
 M68KMAKE_OP(move, 16, frs, d)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || m68ki_frames_68000)	/* NS990408; Aurora68 (Lisa): or the test switch */
 	{
 		DY = MASK_OUT_BELOW_16(DY) | m68ki_get_sr();
 		return;
@@ -6642,7 +6642,7 @@ M68KMAKE_OP(move, 16, frs, d)
 
 M68KMAKE_OP(move, 16, frs, .)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || m68ki_frames_68000)	/* NS990408; Aurora68 (Lisa): or the test switch */
 	{
 		uint ea = M68KMAKE_GET_EA_AY_16;
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -9200,7 +9200,7 @@ M68KMAKE_OP(rte, 32, ., .)
 		m68ki_rte_callback();		   /* auto-disable (see m68kcpu.h) */
 		m68ki_trace_t0();			   /* auto-disable (see m68kcpu.h) */
 
-		if(CPU_TYPE_IS_000(CPU_TYPE))
+		if(CPU_TYPE_IS_000(CPU_TYPE) || m68ki_frames_68000)
 		{
 			new_sr = m68ki_pull_16();
 			new_pc = m68ki_pull_32();
@@ -9285,6 +9285,16 @@ rte_loop:
 				new_pc = m68ki_pull_32();
 				m68ki_fake_pull_16();	/* format word */
 				m68ki_fake_pull_32();	/* address */
+				m68ki_jump(new_pc);
+				m68ki_set_sr(new_sr);
+				CPU_INSTR_MODE = INSTRUCTION_YES;
+				CPU_RUN_MODE = RUN_MODE_NORMAL;
+				return;
+			case 10: /* Aurora68 (Lisa): short bus fault, 16 words: the instruction is run again */
+			case 11: /* long bus fault, 46 words */
+				new_sr = m68ki_pull_16();
+				new_pc = m68ki_pull_32();
+				REG_A[7] += format_word == 10 ? 26 : 86;
 				m68ki_jump(new_pc);
 				m68ki_set_sr(new_sr);
 				CPU_INSTR_MODE = INSTRUCTION_YES;

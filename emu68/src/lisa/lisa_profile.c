@@ -281,6 +281,9 @@ static void finishWrite(struct LisaProfile *p)
         memcpy(p->data + n * 512, p->buffer + LISA_PROFILE_TAG, 512);
         p->changed = 1;
         p->writes++;
+        if (p->written != 0) {
+            p->written(p->written_context, n);
+        }
     }
     memset(p->buffer, 0, 4);
     p->len = 4;

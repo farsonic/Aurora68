@@ -1,0 +1,159 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+# 29. Lisa OS from its source: building it, dates, memory, other CPUs and speed
+
+*14 December 2026.* With Lisa OS 3.1 installing and starting on the Lisa mode (docs/28), the owner asked for four
+things: a way for each user to build Lisa OS from Apple's released source on a Mac or a Linux machine with one
+command, since Apple does not allow the source or anything built from it to be passed on; current dates; more memory
+and the 68020/030; and a faster 68000. This note records what reading the source found, what was done that day,
+and what is planned. Nothing here quotes Apple's source: file and routine names and line numbers are given so that
+a reader with their own copy can check, and the changes are described in our words.
+
+## 1. The licence, and what follows from it
+
+The source release is under the Apple Academic License Agreement (its `README`). In short: study, compiling,
+modifying and running on hardware one owns or controls are allowed, for non-commercial academic or personal
+purposes. Passing on the source, a modified source, or binaries built from it is not, in any form. The licence
+does not mention patches. It also forbids publishing benchmark or performance results about the Apple Software.
+
+What follows for this project:
+
+- Every tool for the build is our own code under MPL-2.0. The user downloads the source from the Computer History
+  Museum and supplies their own Lisa Workshop 3.0 disk images; the build runs on their machine and its output stays
+  there.
+- Changes to Apple's files go out, if at all, as our own descriptions or edit rules (a file, a routine, a constant,
+  and a replacement we wrote), never as diffs, which would carry Apple's lines as context. Whether even such rules
+  are allowed should be settled before they are published.
+- No speed figures about Lisa OS built from the source are published here. The figures in docs/28 are about this
+  emulator running the 1984 release disks.
+- Other sources read, for facts only: the community build of the source (no licence), LisaEm (GPL-3), LisaFPGA (no
+  licence). MAME's Lisa driver (BSD-3-Clause) and Musashi (MIT) may be used with attribution.
+
+## 2. How Lisa OS is built
+
+There is no Lisa Pascal compiler for a modern machine, and writing one (Lisa Pascal with Clascal, the Lisa object
+format, intrinsic units, segments) would be a project of its own. Apple built Lisa OS on Lisas, with the Workshop:
+its Pascal compiler and code generator, assembler, linker, segment renamer, intrinsic unit manager, alert compiler
+and tool installer, driven by exec files (scripts of the keystrokes typed into the Workshop's menus). The release
+carries two generations of these, one for the OS (`LISA_OS/OS exec files/`) and one for the Office System
+(`LISA_OS/BUILD/`), and the installer disks' (`LISA_OS/APIN/`).
+
+The order is: the OS interface libraries; the low-level libraries, installed into `INTRINSIC.LIB`; the
+applications (compiled, linked, their alert files compiled, packed, installed as tools); the OS itself
+(`SYSTEM.OS`, the shell, the boot loaders for each device, the configurable drivers); and last the release or
+installer disks. A disk becomes bootable when the OS writes the boot blocks from the device's boot file, tagged
+so that the boot ROM and the loader find them; copying the file is not enough.
+
+Some pieces are not in the release: the segment packer (PACKSEG), parts of the Pascal run-time library, the
+debuggers, a few OS libraries, the fonts, the LisaCalc tables, LisaGuide's scripts and the spelling dictionary.
+They have to come from the user's own original disks, or be written anew. A community project built the release in
+2023-24 this way, with some 80 small fixes and a new PACKSEG; its work has no licence, so only the fact that it can
+be done is used here.
+
+## 3. The one-command build: design
+
+`tools/lisa/build-lisa-os.sh --src DIR --workshop DIR --os DIR --out DIR`, on macOS or Linux, needing a C compiler
+and Python 3:
+
+1. Check the prerequisites: the compiler, Python, `lisarun` built; the source archive, checked against our own list
+   of hashes; the nine Workshop 3.0 disks, recognised by their volume names; the Office System disks for the pieces
+   with no source. Say exactly what is missing.
+2. Prepare the source: the files needed, renamed as the Lisa names them, line ends and text format converted to the
+   Lisa's own (`.TEXT` files: a header, 1 KB pages, compressed indentation).
+3. Apply our edit rules, each checked against a hash of the file it is for and an expected count, failing loudly.
+4. Build a large ProFile image holding the Workshop, installed from the user's disks, and the prepared source. This
+   needs our own Lisa file system writer: the volume's MDDF, its allocation bitmap, the s-file list, the catalog
+   B-tree, file maps and the tags on every block.
+5. Start `lisarun` in a script mode at its best speed, have the Workshop run our exec files, and wait for a marker
+   file.
+6. Read the outputs out of the image and make bootable disks, either by the Lisa itself (the installer exec files
+   writing to emulated floppies) or by our writer.
+7. Boot the result and check that it reaches the desktop with the right date.
+
+Pieces to write, all ours: the file system reader and writer (the largest, 5 to 8 days), the text converter, the
+edit-rule engine, a script mode for `lisarun` (type text, wait for the screen or for the disks to go quiet, swap
+disks, save, exit with a status), exec files of our own, and a DiskCopy 4.2 writer. Estimate: 15 to 25 days if the
+missing pieces are taken from the user's disks, more if they must be written.
+
+## 4. Dates
+
+The COPS keeps the year as four bits counted from 1980, and Lisa OS takes 1981 to 1995 only: its clock code treats
+1980 or earlier as an unset clock (`OS/source-clock`, `GET_TIME`), `SET_TIME` refuses a year past 1995, the
+conversion to time stamps works from 1901 to 2030 (`LIBHW` `TIMERS`), and the Clock desk accessory's editor and a
+desktop check have their own limits.
+
+**Done today, in the emulator, with no change to Lisa OS** (`emu68/src/lisa/lisa_date.c`): the Lisa is given a
+stand-in year in 1981-1995 whose calendar is the same as today's, the same weekday on 1 January and the same leap
+day, so the weekday, month and day it shows are right and only the year is not. 2026 is shown as 1987 and 2027 as
+1993. A leap year with no twin in that range (2028, 2032, 2036 and every 28 years after) is split at 1 March: the
+first two months come from a common year starting on the same weekday, the rest from one whose 1 March falls on the
+same weekday, and 29 February is shown as the 28th. `datetest` checks every day from 1981 to 2199.
+
+The kernel takes the date, in order, from `lisa.date=YYYY-MM-DD` (with `lisa.time=HH:MM`) in `cmdline.txt`; else
+from the later of `lisa-clock.txt`, which it rewrites every five minutes while the Lisa runs, and the newest file in
+the card's root (a PC dates a file it copies there); else nowhere, and Lisa OS says its clock is not set. When the
+Lisa's own clock is set from Preferences, the kernel moves its real time by as much as the Lisa's changed, and saves
+it. `lisarun --date YYYY-MM-DD[THH:MM]` (or `--date now`) does the same on the host.
+
+**Later, in the source**, after the build works: a new base year in the clock conversions (`LIBHW` `TIMERS`
+`DateToClock`/`ClockToDate`), new limits in the OS clock calls and in the desktop's and the Clock accessory's
+checks, so that real years show. 3 to 5 days.
+
+## 5. More memory
+
+Two megabytes is a limit of the hardware and of the OS together. Each MMU segment's origin register holds 12 bits of
+512-byte pages, 2 MB of physical memory. Lisa OS reaches real memory through a fixed window of 16 segments of 128 KB
+(`OS` `MMPRIM`; `STARTUP` sets it up around lines 386-396), and many constants and both Pascal and assembler units
+are derived from that window. Going past it means widening the emulated MMU and rearranging the OS's segment map
+throughout: 15 to 30 days, with a high risk, and the debugger and MacWorks would need changes too. The realistic way
+to give the Lisa more usable memory is a RAM disk outside the 2 MB, through a new disk driver, which the OS then uses
+for swapping; that needs the build to work first.
+
+## 6. The 68020 and 68030
+
+Lisa OS was written for the 68000 and leans on it in a few places, all in the source:
+
+- The bus error handler (`OS` `EXCEPASM`, `BUS_ERR`) reads the 68000's bus error frame, backs the PC up by an amount
+  that depends on the instruction, and returns; it is how Lisa OS grows stacks and loads code segments. A 68020
+  stacks a different frame (formats $A and $B) and continues the instruction itself.
+- About twenty places build or assume the 68000's six-byte exception frame for RTE (process start, the mover, the
+  NMI handler, drivers); a 68010 or later needs a format word there.
+- Five places in user-mode libraries read the status register with `MOVE from SR`, which is privileged from the
+  68010 on (`LIBFP` `X80MC` and `fpSQRT`, `LIBPL` `PASINIT`, `LIBDB` `QASM`, and one in LisaList).
+- A 68020's instruction cache would need flushing on context switches, segment remaps and code loads.
+
+**Done today, for testing**: Musashi's 68010, 68020 and 68030 are switched on, `lisa.cpu=68020` (or `68010`,
+`68030`) and `lisarun --cpu` put one in the 68000's place, and a bus error on a 68020 or 68030 stacks a proper format
+$B frame with the fault address and status word, which RTE takes back by running the instruction again.
+
+The runs (docs/28, section 15) bore the reading out. As the chips are, all three stop early: the first wrong turn is
+an RTE two bytes off, from the format word. With a test switch that gives the later chip the 68000's exception
+frames and lets MOVE from SR run in user mode (`lisaSetCpuCompat`: on by default with the kernel's `lisa.cpu=`,
+`lisarun --cpu-compat` on the host), the 68010, 68020 and 68030 all reach the Office System desktop from the release
+disks and take a click. No real chip behaves like that; the switch shows that the frame format and MOVE from SR are
+the first things in the way, not that they are the only ones. A real 68020 would still need the list above changed
+in the source: 10 to 20 days once the build works. A faster 68000 gives the speed without touching Lisa OS.
+
+## 7. A faster 68000
+
+Almost every delay in Lisa OS is either paced by I/O or by the VIA timers, which keep the Lisa's time in this
+emulator whatever the 68000's speed, so they hold at any speed once an access to I/O costs the Lisa's bus time (as
+it does since 13 December). Three loops are pure CPU time:
+
+- `COPSCMD` (`LIBHW` `DRIVERS`), which sends a command to the COPS, drives the byte onto the port for a short CPU
+  loop after it sees the COPS ready. At a high speed that is well under a microsecond. The COPS model takes a command
+  driven at any moment of its ready window (and 12 µs after), checked at each VIA access, so the short hold still
+  reaches it; see docs/28, section 15 for the runs that confirm it.
+- The SCC start-up wait (`OS` `rs232`) is a spin while the oscillator settles; our SCC has no settle time, so it
+  stays harmless.
+- The six-second pause before a restart (`fsinit`, `GiveUpGhost`) only gets shorter.
+
+## 8. Order of work
+
+1. Dates in the emulator: done (section 4).
+2. A faster 68000: checked from 1× to 64× (docs/28, section 15).
+3. The 68020/030 test switch: done (section 6).
+4. The one-command build: the file system reader is done (`tools/lisa/lisafs.py`: lists a floppy's or a ProFile's
+   catalog and copies files out, learning the ProFile's block interleave from the tags' links); next the writer,
+   the script mode and the rest (section 3).
+5. Real years in the source, once the build works.
+6. A RAM disk, and a 68020 port of the OS, only after that and as research.

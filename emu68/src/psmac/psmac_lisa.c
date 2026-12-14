@@ -12,9 +12,17 @@
  * 68000's speed (1x, 2x, 4x, 8x or as fast as the Pi goes) while the rest of the Lisa keeps its own time;
  * lisa.speed= in cmdline.txt sets it at the start.
  *
- * The ROMs are the user's, in the initramfs container (tools/mkcontainer.py): the boot ROM's two halves
- * 341-0175 (high bytes) and 341-0176 (low bytes), the floppy controller's 341-0290 and, if there, the video
- * state ROM 341-0229, found by their part numbers in the file names. Nothing here carries any.
+ * The ROMs are the user's, in the initramfs container (tools/mkcontainer.py) or in the SD card's root: the boot
+ * ROM's two halves 341-0175 (high bytes) and 341-0176 (low bytes), the floppy controller's 341-0290, the floppy
+ * state machine's PROM 342-0172 and, if there, the video state ROM 341-0229, found by their part numbers in the
+ * file names. Nothing here carries any.
+ *
+ * Later the same day: the Lisa's disks from the card. The floppies (DiskCopy 4.2 or raw 400 KB and 800 KB images,
+ * lisa.floppy= or every one in the root, by name) are read into memory and go into the drive one after another,
+ * the next two seconds after each eject, as an installation asks for them; what Lisa OS writes to them stays in
+ * memory. The ProFile (lisa.profile=, lisa-profile.dc42 by default: a DiskCopy 4.2 image of 532-byte blocks) is
+ * read whole and each block Lisa OS writes goes back to the card from core 3. The 64 bytes of parameter memory,
+ * which a Lisa's battery keeps, are kept in lisa-pm.bin.
  */
 #include <stdint.h>
 
@@ -22,6 +30,7 @@
 #include "psmac.h"
 
 #include "../lisa/lisa_board.h"
+#include "../lisa/lisa_date.h"
 
 #define KERNEL_ALIAS 0xffffff9000000000ull
 
@@ -185,6 +194,7 @@ struct LisaRoms {
     const uint8_t *lo;
     const uint8_t *io;
     const uint8_t *vsrom;
+    const uint8_t *prom;
 };
 
 static uint32_t hex8(const uint8_t *p)
@@ -211,6 +221,48 @@ static int hasPart(const char *name, const char *digits)
         }
     }
     return 0;
+}
+
+static char lowerCase(char c)
+{
+    return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+}
+
+static int hasWord(const char *name, const char *word)
+{
+    for (const char *p = name; *p; p++) {
+        int i = 0;
+        while (word[i] && lowerCase(p[i]) == word[i]) {
+            i++;
+        }
+        if (word[i] == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int endsWith(const char *name, const char *ending)
+{
+    uint32_t n = 0;
+    uint32_t e = 0;
+
+    while (name[n]) {
+        n++;
+    }
+    while (ending[e]) {
+        e++;
+    }
+    if (e > n) {
+        return 0;
+    }
+    return hasWord(name + n - e, ending);
+}
+
+/* The floppy state machine's PROM, 342-0172, as MAME and others name it */
+static int isProm(const char *name)
+{
+    return hasPart(name, "0172") || hasWord(name, "statprom") || hasWord(name, "stateprom");
 }
 
 static int findRoms(const uint8_t *image, uint32_t size, struct LisaRoms *roms)
@@ -248,12 +300,565 @@ static int findRoms(const uint8_t *image, uint32_t size, struct LisaRoms *roms)
         } else if (hasPart(base, "0229") && file_size == 256) {
             roms->vsrom = image + data;
             kprintf("[LISA] container: %s, the video state ROM\n", base);
+        } else if (isProm(base) && file_size == 256) {
+            roms->prom = image + data;
+            kprintf("[LISA] container: %s, the floppy state machine's PROM\n", base);
         } else if (file_size != 0) {
             alice_fw_preload(base, image + data, file_size);
         }
         offset = (data + file_size + 3) & ~3u;
     }
     return roms->hi != 0 && roms->lo != 0;
+}
+
+/* ---------------- the SD card: ROMs, floppies, the ProFile, parameter memory ---------------- */
+
+#define MAX_CARD_FILES 64
+#define MAX_FLOPPIES 8
+#define FLOPPY_BYTES (84 + 819200 + 1600 * 12 + 512)    /* an 800 KB DiskCopy 4.2 image, with room to spare */
+#define PROFILE_MAX_BYTES (21u << 20)                   /* a 10 MB ProFile's image is 10.4 MB */
+#define PROFILE_SECTORS (PROFILE_MAX_BYTES / 512)
+#define PM_SAVE_SECONDS 2
+#define FLOPPY_GAP_MS 2000
+
+int psmac_card_root_files(void (*cb)(const char *name, uint32_t size));
+uint32_t psmac_card_root_newest(void);
+int32_t psmac_card_read_file(const char *name, uint8_t *buf, uint32_t max);
+int psmac_card_ppc_file(const char *name, int writable, uint32_t *size, char *found, uint32_t found_max);
+int psmac_card_img_io(int h, int write, uint32_t lba, uint32_t n, void *buf, int wait);
+int psmac_card_put_file(const char *name, const char *text, uint32_t len);
+int psmac_card_writable(void);
+
+struct CardFile {
+    char name[64];
+    uint32_t size;
+};
+
+static struct CardFile card_files[MAX_CARD_FILES];
+static uint32_t card_file_count;
+
+struct Floppy {
+    char name[64];
+    uint8_t *file;
+    uint8_t *data;
+    uint8_t *tags;
+    int sides;
+};
+
+static struct Floppy floppies[MAX_FLOPPIES];
+static uint32_t floppy_count;
+static uint32_t floppy_next;            /* the disk that goes in after the next eject */
+static volatile int32_t floppy_in = -1; /* the disk in the drive, -1 none */
+static uint64_t floppy_out_at;          /* the counter at the last eject, 0 none waiting */
+
+static char profile_name[64];
+static int profile_handle = -1;
+static uint8_t *profile_file;
+static uint32_t profile_bytes;
+static uint32_t profile_dirty[PROFILE_SECTORS / 32];
+static uint32_t profile_written_back;
+static uint32_t profile_failed;
+
+static uint8_t pm_saved[LISA_PM_SIZE];
+static uint8_t pm_seen[LISA_PM_SIZE];
+static uint64_t pm_next;
+static uint32_t pm_saves;
+
+static void copyName(char *out, const char *name, uint32_t max)
+{
+    uint32_t i = 0;
+
+    while (name[i] && i + 1 < max) {
+        out[i] = name[i];
+        i++;
+    }
+    out[i] = 0;
+}
+
+static void noteCardFile(const char *name, uint32_t size)
+{
+    if (card_file_count < MAX_CARD_FILES) {
+        copyName(card_files[card_file_count].name, name, sizeof(card_files[0].name));
+        card_files[card_file_count].size = size;
+        card_file_count++;
+    }
+}
+
+/* the same name without regard to case (FAT's way) */
+static int sameName(const char *a, const char *b)
+{
+    while (*a && lowerCase(*a) == lowerCase(*b)) {
+        a++;
+        b++;
+    }
+    return *a == 0 && *b == 0;
+}
+
+/* name order without regard to case, for the floppies */
+static int nameBefore(const char *a, const char *b)
+{
+    while (*a && lowerCase(*a) == lowerCase(*b)) {
+        a++;
+        b++;
+    }
+    return lowerCase(*a) < lowerCase(*b);
+}
+
+/* The ROMs the container did not give, from the card's root */
+static void cardRoms(struct LisaRoms *roms)
+{
+    static uint8_t hi[8192];
+    static uint8_t lo[8192];
+    static uint8_t io[4096];
+    static uint8_t vsrom[256];
+    static uint8_t prom[256];
+    int hi_from = -1;
+    int lo_from = -1;
+    int hi_given = roms->hi != 0;
+    int lo_given = roms->lo != 0;
+
+    /* the boot ROM: of several revisions (3410175F, 3410175H, ...) the latest, the one whose name sorts last */
+    for (uint32_t i = 0; i < card_file_count; i++) {
+        const char *name = card_files[i].name;
+
+        if (card_files[i].size == 8192 && hasPart(name, "0175") && !hi_given &&
+            (hi_from < 0 || nameBefore(card_files[hi_from].name, name))) {
+            hi_from = (int)i;
+        } else if (card_files[i].size == 8192 && hasPart(name, "0176") && !lo_given &&
+                   (lo_from < 0 || nameBefore(card_files[lo_from].name, name))) {
+            lo_from = (int)i;
+        }
+    }
+    for (uint32_t i = 0; i < card_file_count; i++) {
+        const char *name = card_files[i].name;
+        uint32_t size = card_files[i].size;
+        const uint8_t **slot = 0;
+        uint8_t *buffer = 0;
+        const char *what = 0;
+
+        if ((int)i == hi_from) {
+            slot = &roms->hi, buffer = hi, what = "the boot ROM's high bytes";
+        } else if ((int)i == lo_from) {
+            slot = &roms->lo, buffer = lo, what = "the boot ROM's low bytes";
+        } else if (hasPart(name, "0175") || hasPart(name, "0176")) {
+            continue;
+        } else if (hasPart(name, "0290") && size == 4096 && roms->io == 0) {
+            slot = &roms->io, buffer = io, what = "the floppy controller's ROM";
+        } else if (hasPart(name, "0229") && size == 256 && roms->vsrom == 0) {
+            slot = &roms->vsrom, buffer = vsrom, what = "the video state ROM";
+        } else if (isProm(name) && size == 256 && roms->prom == 0) {
+            slot = &roms->prom, buffer = prom, what = "the floppy state machine's PROM";
+        }
+        if (slot != 0) {
+            if (psmac_card_read_file(name, buffer, size) == (int32_t)size) {
+                *slot = buffer;
+                kprintf("[LISA] card: %s, %s\n", name, what);
+            } else {
+                kprintf("[LISA] card: %s could not be read\n", name);
+            }
+        }
+    }
+}
+
+static int isFloppyName(const char *name, uint32_t size)
+{
+    if (size < 409600 || size > FLOPPY_BYTES || textEqual(name, profile_name)) {
+        return 0;
+    }
+    return endsWith(name, ".dc42") || endsWith(name, ".image") || endsWith(name, ".img") || endsWith(name, ".dsk") ||
+           endsWith(name, ".dc") || endsWith(name, ".diskcopy");
+}
+
+static void addFloppy(const char *name, uint32_t size)
+{
+    struct Floppy *f = &floppies[floppy_count];
+    uintptr_t base;
+    int32_t got;
+
+    if (floppy_count >= MAX_FLOPPIES) {
+        kprintf("[LISA] card: %s left out (%u floppies at most)\n", name, MAX_FLOPPIES);
+        return;
+    }
+    base = size <= FLOPPY_BYTES ? carve(FLOPPY_BYTES) : 0;
+    if (base == 0) {
+        kprintf("[LISA] card: no memory for %s\n", name);
+        return;
+    }
+    f->file = (uint8_t *)(KERNEL_ALIAS + base);
+    got = psmac_card_read_file(name, f->file, FLOPPY_BYTES);
+    f->sides = got > 0 ? lisaSonyImage(f->file, (uint32_t)got, &f->data, &f->tags) : 0;
+    if (f->sides == 0) {
+        kprintf("[LISA] card: %s is not a 400 KB or 800 KB disk image (%d bytes read)\n", name, (int)got);
+        return;
+    }
+    copyName(f->name, name, sizeof(f->name));
+    kprintf("[LISA] card: floppy %u, %s (%s)\n", floppy_count + 1, name, f->sides == 2 ? "800 KB" : "400 KB");
+    floppy_count++;
+}
+
+/* lisa.floppy=A,B,... in that order, or else every disk image in the root by name */
+static void cardFloppies(void)
+{
+    const char *option = psmac_option("lisa.floppy");
+
+    if (option != 0 && textEqual(option, "none")) {
+        kprintf("[LISA] lisa.floppy=none: the drive stays empty\n");
+        return;
+    }
+    if (option != 0) {
+        char list[128];
+        char *p = list;
+
+        copyName(list, option, sizeof(list));
+        while (*p) {
+            char *start = p;
+            while (*p && *p != ',') {
+                p++;
+            }
+            if (*p == ',') {
+                *p++ = 0;
+            }
+            int found = 0;
+            for (uint32_t i = 0; i < card_file_count && !found; i++) {
+                if (sameName(card_files[i].name, start)) {
+                    addFloppy(card_files[i].name, card_files[i].size);
+                    found = 1;
+                }
+            }
+            if (!found && *start) {
+                kprintf("[LISA] lisa.floppy: %s is not in the card's root\n", start);
+            }
+        }
+        return;
+    }
+    for (;;) {
+        int best = -1;
+
+        for (uint32_t i = 0; i < card_file_count; i++) {
+            if (card_files[i].size != 0 && isFloppyName(card_files[i].name, card_files[i].size) &&
+                (best < 0 || nameBefore(card_files[i].name, card_files[best].name))) {
+                best = (int)i;
+            }
+        }
+        if (best < 0) {
+            break;
+        }
+        addFloppy(card_files[best].name, card_files[best].size);
+        card_files[best].size = 0;      /* taken */
+    }
+}
+
+/* Core 0: the ProFile's block went into the file's copy in memory; its sectors are to go to the card */
+static void profileWritten(void *context, uint32_t block)
+{
+    struct LisaProfile *p = context;
+    uint32_t data = (uint32_t)(p->data - profile_file) + block * 512;
+    uint32_t tags = (uint32_t)(p->tags - profile_file) + block * LISA_PROFILE_TAG;
+    uint32_t ranges[2][2] = {{data, 512}, {tags, LISA_PROFILE_TAG}};
+
+    for (int r = 0; r < 2; r++) {
+        for (uint32_t s = ranges[r][0] / 512; s <= (ranges[r][0] + ranges[r][1] - 1) / 512; s++) {
+            __atomic_fetch_or(&profile_dirty[s / 32], 1u << (s % 32), __ATOMIC_RELEASE);
+        }
+    }
+}
+
+static void cardProfile(struct LisaMachine *m)
+{
+    const char *option = psmac_option("lisa.profile");
+    uint32_t size = 0;
+    uint8_t *data;
+    uint8_t *tags;
+    uint32_t blocks;
+
+    copyName(profile_name, option != 0 ? option : "lisa-profile.dc42", sizeof(profile_name));
+    if (textEqual(profile_name, "none")) {
+        return;
+    }
+    profile_handle = psmac_card_ppc_file(profile_name, 1, &size, 0, 0);
+    if (profile_handle < 0) {
+        kprintf("[LISA] card: no %s: the Lisa has no ProFile (copy the empty one from the package to the card)\n",
+                profile_name);
+        return;
+    }
+    if (size > PROFILE_MAX_BYTES) {
+        kprintf("[LISA] card: %s is too big for a ProFile (%u bytes)\n", profile_name, size);
+        profile_handle = -1;
+        return;
+    }
+    uintptr_t base = carve((size + 511) & ~511u);
+    if (base == 0) {
+        kprintf("[LISA] card: no memory for %s\n", profile_name);
+        profile_handle = -1;
+        return;
+    }
+    profile_file = (uint8_t *)(KERNEL_ALIAS + base);
+    profile_bytes = size;
+    uint32_t sectors = (size + 511) / 512;
+    if (psmac_card_img_io(profile_handle, 0, 0, sectors, profile_file, 1) != (int)sectors) {
+        kprintf("[LISA] card: %s could not be read\n", profile_name);
+        profile_handle = -1;
+        return;
+    }
+    if (!lisaProfileImage(profile_file, size, &data, &tags, &blocks)) {
+        kprintf("[LISA] card: %s is not a ProFile image (DiskCopy 4.2 of 532-byte blocks)\n", profile_name);
+        profile_handle = -1;
+        return;
+    }
+    lisaProfileAttach(&m->profile, data, tags, blocks);
+    m->profile.written = profileWritten;
+    m->profile.written_context = &m->profile;
+    kprintf("[LISA] card: the ProFile is %s, %u blocks (%u MB); what Lisa OS writes goes back to the card%s\n",
+            profile_name, blocks, (blocks * 512 + (1u << 19)) >> 20, psmac_card_writable() ? "" : " (but the card is read only)");
+}
+
+static void cardParameterMemory(struct LisaMachine *m)
+{
+    uint8_t pm[LISA_PM_SIZE];
+
+    if (psmac_card_read_file("lisa-pm.bin", pm, sizeof(pm)) == LISA_PM_SIZE) {
+        memcpy(&m->fdc.ram[LISA_PM_OFFSET], pm, LISA_PM_SIZE);
+        kprintf("[LISA] card: parameter memory from lisa-pm.bin (the boot device %u)\n", pm[4] >> 4);
+    } else {
+        kprintf("[LISA] card: no lisa-pm.bin: parameter memory starts empty, as with a flat battery\n");
+    }
+    memcpy(pm_saved, &m->fdc.ram[LISA_PM_OFFSET], LISA_PM_SIZE);
+    memcpy(pm_seen, pm_saved, LISA_PM_SIZE);
+}
+
+/* Core 0, between slices: a disk goes in at the start and two seconds after each eject, the next in turn */
+static void floppyService(void)
+{
+    struct LisaSony *drive = &machine->fdc.drive;
+
+    if (floppy_count == 0 || !machine->fdc.have_prom) {
+        return;
+    }
+    if (drive->inserted) {
+        return;
+    }
+    if (floppy_in >= 0) {
+        kprintf("[LISA] %s ejected\n", floppies[floppy_in].name);
+        floppy_in = -1;
+        floppy_out_at = psmac_counter();
+        return;
+    }
+    if (floppy_out_at != 0 && psmac_counter() - floppy_out_at < counterFrequency() * FLOPPY_GAP_MS / 1000) {
+        return;
+    }
+    struct Floppy *f = &floppies[floppy_next];
+    lisaSonyInsert(drive, f->data, f->tags, f->sides, 1);
+    floppy_in = (int32_t)floppy_next;
+    floppy_out_at = 0;
+    kprintf("[LISA] %s in the drive (disk %u of %u)\n", f->name, floppy_next + 1, floppy_count);
+    floppy_next = (floppy_next + 1) % floppy_count;
+}
+
+/* Core 3: the ProFile's written sectors to the card, a few at a time; parameter memory when it has settled */
+static void cardService(void)
+{
+    static uint8_t sector[512];
+    static uint32_t word;
+    int budget = 16;
+
+    if (profile_handle >= 0 && psmac_card_writable()) {
+        uint32_t words = ((profile_bytes + 511) / 512 + 31) / 32;
+
+        for (uint32_t n = 0; n < words && budget > 0; n++, word = (word + 1) % words) {
+            while (budget > 0 && __atomic_load_n(&profile_dirty[word], __ATOMIC_ACQUIRE) != 0) {
+                uint32_t bits = __atomic_load_n(&profile_dirty[word], __ATOMIC_ACQUIRE);
+                uint32_t bit = (uint32_t)__builtin_ctz(bits);
+                uint32_t s = word * 32 + bit;
+
+                __atomic_fetch_and(&profile_dirty[word], ~(1u << bit), __ATOMIC_ACQ_REL);
+                memcpy(sector, profile_file + (size_t)s * 512, 512);
+                int done = psmac_card_img_io(profile_handle, 1, s, 1, sector, 0);
+                if (done != 1) {
+                    if (done < 0) {
+                        profile_failed++;
+                    }
+                    __atomic_fetch_or(&profile_dirty[word], 1u << bit, __ATOMIC_RELEASE);
+                    return;         /* the card is busy, or failed: again on the next turn */
+                }
+                profile_written_back++;
+                budget--;
+            }
+            if (budget <= 0) {
+                break;
+            }
+        }
+    }
+    uint64_t now = psmac_counter();
+    if (now >= pm_next) {
+        uint8_t pm[LISA_PM_SIZE];
+
+        pm_next = now + counterFrequency() * PM_SAVE_SECONDS;
+        memcpy(pm, &machine->fdc.ram[LISA_PM_OFFSET], LISA_PM_SIZE);
+        if (memcmp(pm, pm_seen, LISA_PM_SIZE) != 0) {
+            memcpy(pm_seen, pm, LISA_PM_SIZE);      /* changing: saved once it has stayed the same */
+        } else if (memcmp(pm, pm_saved, LISA_PM_SIZE) != 0 && psmac_card_writable() &&
+                   psmac_card_put_file("lisa-pm.bin", (const char *)pm, LISA_PM_SIZE) == 0) {
+            memcpy(pm_saved, pm, LISA_PM_SIZE);
+            pm_saves++;
+            kprintf("[LISA] parameter memory changed: saved in lisa-pm.bin (the boot device %u)\n", pm[4] >> 4);
+        }
+    }
+}
+
+/* ---------------- the clock ----------------
+ * The Pi has no clock of its own, so the real time comes from, in order: lisa.date= (and lisa.time=) in
+ * cmdline.txt; otherwise the later of lisa-clock.txt, which this kernel rewrites every few minutes while the
+ * Lisa runs, and the newest file on the card (a PC sets its date when it copies one there); otherwise
+ * nothing, and the Lisa says its clock is not set. The COPS is given today as lisa_date.h's stand-in year.
+ * The kernel keeps the real time (clock_base at counter clock_counter) and puts the COPS right when it has
+ * drifted; when the Lisa sets its own clock, the real time moves by what the Lisa changed. */
+
+#define CLOCK_CHECK_SECONDS 10
+#define CLOCK_SAVE_SECONDS 300
+
+static volatile int64_t clock_base;         /* the real time, seconds from 1970, at clock_counter */
+static volatile uint64_t clock_counter;
+static volatile int clock_known;
+static uint32_t clock_sets_seen;
+static uint64_t clock_next_check;
+static uint64_t clock_next_save;
+static volatile uint32_t clock_saves;
+static volatile int clock_save_now;         /* core 0 asks core 3 to save at once (the Lisa set its clock) */
+
+static int64_t clockNow(void)
+{
+    return clock_base + (int64_t)((psmac_counter() - clock_counter) / counterFrequency());
+}
+
+static void clockGive(struct LisaCops *cops, int64_t now)
+{
+    unsigned nibble, day, hour, minute, second;
+
+    if (lisaDateToClock(now, &nibble, &day, &hour, &minute, &second)) {
+        lisaCopsSetClock(cops, nibble, day, hour, minute, second);
+    }
+}
+
+static int64_t copsSeconds(const struct LisaCops *cops)
+{
+    return lisaDateFromClock(cops->year, cops->day, cops->hour, cops->minute, cops->second);
+}
+
+static void cardClock(struct LisaMachine *m)
+{
+    const char *date = psmac_option("lisa.date");
+    int64_t t = -1;
+    const char *from = 0;
+    char text[32];
+
+    if (date != 0) {
+        t = lisaDateParse(date, psmac_option("lisa.time"));
+        from = "lisa.date=";
+        if (t < 0) {
+            kprintf("[LISA] clock: lisa.date=%s is not a date (YYYY-MM-DD, with lisa.time=HH:MM)\n", date);
+        }
+    }
+    if (t < 0 && card_file_count != 0) {
+        int32_t n = psmac_card_read_file("lisa-clock.txt", (uint8_t *)text, sizeof(text) - 1);
+        uint32_t stamp = psmac_card_root_newest();
+
+        if (n >= 10) {
+            text[n] = 0;
+            for (int32_t i = 0; i < n; i++) {
+                if (text[i] == '\n' || text[i] == '\r') {
+                    text[i] = 0;
+                }
+            }
+            t = lisaDateParse(text, 0);
+            from = "lisa-clock.txt";
+        }
+        if (stamp != 0) {
+            unsigned fdate = stamp >> 16, ftime = stamp & 0xffff;
+            int64_t f = lisaDateSeconds(1980 + (int32_t)(fdate >> 9), (fdate >> 5) & 15, fdate & 31, ftime >> 11,
+                                        (ftime >> 5) & 63, (ftime & 31) * 2);
+            if (f > t) {
+                t = f;
+                from = "the newest file on the card";
+            }
+        }
+    }
+    unsigned nibble, day, hour, minute, second;
+    if (t <= 0 || !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
+        kprintf("[LISA] clock: no date (lisa.date=YYYY-MM-DD in cmdline.txt, or set it in the Lisa): the Lisa will say its clock is not set\n");
+        return;
+    }
+    clock_counter = psmac_counter();
+    clock_base = t;
+    clock_known = 1;
+    clockGive(&m->cops, t);
+    lisaDateFormat(t, text);
+    text[19] = 0;
+    kprintf("[LISA] clock: %s from %s; the Lisa is told %u, day %u, which has the same calendar\n", text, from,
+            1980 + nibble, day);
+}
+
+/* Core 0, between slices */
+static void clockService(void)
+{
+    struct LisaCops *cops = &machine->cops;
+    uint64_t now = psmac_counter();
+
+    if (cops->setting != 0) {
+        return;
+    }
+    if (cops->clock_sets != clock_sets_seen) {
+        char text[24];
+
+        clock_sets_seen = cops->clock_sets;
+        if (clock_known) {
+            unsigned nibble, day, hour, minute, second;
+            int64_t real = clockNow();
+
+            if (lisaDateToClock(real, &nibble, &day, &hour, &minute, &second)) {
+                clock_base = real + (copsSeconds(cops) - lisaDateFromClock(nibble, day, hour, minute, second));
+                clock_counter = now;
+            }
+        } else {
+            clock_base = copsSeconds(cops);     /* only the stand-in year is known: taken as it is */
+            clock_counter = now;
+            clock_known = 1;
+        }
+        lisaDateFormat(clock_base, text);
+        text[19] = 0;
+        kprintf("[LISA] clock: the Lisa set its clock; the real time is now taken as %s\n", text);
+        clock_save_now = 1;
+        clock_next_check = now + counterFrequency() * CLOCK_CHECK_SECONDS;
+        return;
+    }
+    if (!clock_known || now < clock_next_check) {
+        return;
+    }
+    clock_next_check = now + counterFrequency() * CLOCK_CHECK_SECONDS;
+    unsigned nibble, day, hour, minute, second;
+    if (lisaDateToClock(clockNow(), &nibble, &day, &hour, &minute, &second)) {
+        int64_t drift = copsSeconds(cops) - lisaDateFromClock(nibble, day, hour, minute, second);
+
+        if (drift > 2 || drift < -2) {
+            lisaCopsSetClock(cops, nibble, day, hour, minute, second);   /* behind after a stall, or a new year */
+        }
+    }
+}
+
+/* Core 3: lisa-clock.txt every few minutes, so the next start goes on from about here */
+static void clockSave(void)
+{
+    uint64_t now = psmac_counter();
+    char text[24];
+
+    if (!clock_known || !psmac_card_writable() || (!clock_save_now && now < clock_next_save)) {
+        return;
+    }
+    unsigned n = lisaDateFormat(clockNow(), text);
+    if (psmac_card_put_file("lisa-clock.txt", text, n) == 0) {
+        clock_save_now = 0;
+        clock_saves++;
+        clock_next_save = now + counterFrequency() * CLOCK_SAVE_SECONDS;
+    }
 }
 
 /* ---------------- input ---------------- */
@@ -451,6 +1056,8 @@ static void run(void)
             speed_running = speed;
         }
         lisaRun(machine, SLICE_CYCLES);
+        floppyService();
+        clockService();
 
         /* machine time against real time: ahead, this core sleeps; far behind, the difference is given up */
         uint64_t target = epoch_counter + (machine->cycles - epoch_cycles) * frequency / LISA_CPU_HZ;
@@ -744,6 +1351,13 @@ void psmac_lisa_core2(void)
             "%u ms lost | %u keys, %u mouse moves, %u dropped | %u frames\n",
             (uint32_t)(cycles / LISA_CPU_HZ), (uint32_t)((cycles - last_cycles) * 1000 / LISA_CPU_HZ / HEARTBEAT_SECONDS),
             lisaCpuPc(), speed_running, busy_percent, (uint32_t)lost_ms, keys_given, mouse_given, dropped, frames);
+    if (profile_handle >= 0 || floppy_count != 0) {
+        int32_t in = floppy_in;
+        kprintf("[LISA] disks: %s in the drive | ProFile %u blocks read, %u written, %u sectors to the card%s | "
+                "parameter memory saved %u times\n", in >= 0 ? floppies[in].name : "nothing",
+                machine->profile.reads, machine->profile.writes, profile_written_back,
+                profile_failed ? " (the card refused some)" : "", pm_saves);
+    }
     last_cycles = cycles;
     psmac_usb_report();
     bt_pi_report();
@@ -761,6 +1375,10 @@ void psmac_lisa_core3(void)
     }
     for (;;) {
         psmac_card_poll();
+        if (card_file_count != 0) {
+            cardService();
+            clockSave();
+        }
         bt_pi_uart_pump();
         bt_pi_poll();
         bt_pi_uart_pump();
@@ -793,8 +1411,15 @@ int psmac_lisa_boot(void *image, uint32_t size)
         alice_net_attach(card_window + NET_BOARD_OFFSET);
         alice_status_attach(card_window + STATUS_PAGE_OFFSET);
     }
-    if (!findRoms((const uint8_t *)image, size, &roms)) {
-        park("No Lisa boot ROM (341-0175 and 341-0176) in the container: the Lisa cannot start");
+    findRoms((const uint8_t *)image, size, &roms);
+    if (psmac_card_root_files(noteCardFile) == 0) {
+        kprintf("[LISA] card: %u files in the root\n", card_file_count);
+        cardRoms(&roms);
+    } else {
+        kprintf("[LISA] no SD card to read: ROMs from the container only, no disks\n");
+    }
+    if (roms.hi == 0 || roms.lo == 0) {
+        park("No Lisa boot ROM (341-0175 and 341-0176) in the container or the card: the Lisa cannot start");
     }
     if (!optionIs("mac.display", "off")) {
         psmac_hdmi_early(image, size);
@@ -812,9 +1437,49 @@ int psmac_lisa_boot(void *image, uint32_t size)
         rom[2 * i] = roms.hi[i];
         rom[2 * i + 1] = roms.lo[i];
     }
+    if (roms.vsrom != 0 && !optionIs("lisa.vsrom", "on")) {
+        /* our reading of the video state ROM's serial number is not yet right: with it the boot ROM waits for ever
+         * at $FE2DC6 (docs/28-lisa.md, section 14); without it the board makes the timing up and Lisa OS starts */
+        kprintf("[LISA] the video state ROM is left out (lisa.vsrom=on uses it)\n");
+        roms.vsrom = 0;
+    }
     lisaInit(machine, ram, rom, roms.io, roms.vsrom);
     if (roms.io == 0) {
         kprintf("[LISA] no floppy controller ROM (341-0290): the Lisa starts without its floppy drive\n");
+    }
+    if (roms.prom != 0) {
+        lisaFdcSetProm(&machine->fdc, roms.prom);
+    } else {
+        kprintf("[LISA] no floppy state machine PROM (342-0172): disks read as absent\n");
+    }
+    if (card_file_count != 0) {
+        cardProfile(machine);
+        cardFloppies();
+        cardParameterMemory(machine);
+    }
+    cardClock(machine);
+    const char *cpu_option = psmac_option("lisa.cpu");
+    if (cpu_option != 0) {
+        unsigned model = 0;
+        const char *c = cpu_option;
+
+        for (; *c >= '0' && *c <= '9'; c++) {
+            model = model * 10 + (unsigned)(*c - '0');
+        }
+        if (model < 1000) {
+            model += 68000;     /* lisa.cpu=020 as well as 68020 */
+        }
+        /* lisa.cpu=68020 gives the chip the 68000's exception frames and MOVE from SR in user mode, without which
+         * Lisa OS stops (docs/28-lisa.md, section 15); lisa.cpu=68020-strict is the chip as it is */
+        int strict = (*c == '-' || *c == ',') && c[1] == 's';
+
+        if (model != 68000 && lisaSetCpu(machine, model)) {
+            lisaSetCpuCompat(machine, !strict);
+            kprintf("[LISA] a %u in the 68000's place (lisa.cpu=), %s: a test, Lisa OS was written for the 68000\n",
+                    model, strict ? "as it is" : "with the 68000's exception frames and MOVE from SR");
+        } else if (model != 68000) {
+            kprintf("[LISA] lisa.cpu=%s: 68000, 68010, 68020 or 68030; the 68000 it is\n", cpu_option);
+        }
     }
     speed_option = psmac_option("lisa.speed");
     if (speed_option != 0) {

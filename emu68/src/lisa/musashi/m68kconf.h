@@ -70,20 +70,22 @@ int lisaCpuInterruptAck(int level);
 /* ======================================================================== */
 
 /* Turn ON if you want to use the following M68K variants */
+/* Aurora68 (Lisa), 14 December 2026: the 68010, 68020 and 68030 are on for lisa.cpu= / lisarun --cpu, a test of
+ * what Lisa OS makes of a later CPU (docs/29); the Lisa itself always had a 68000, the default. */
 #ifndef M68K_EMULATE_010
-#define M68K_EMULATE_010            M68K_OPT_OFF
+#define M68K_EMULATE_010            M68K_OPT_ON
 #endif
 
 #ifndef M68K_EMULATE_EC020
-#define M68K_EMULATE_EC020          M68K_OPT_OFF
+#define M68K_EMULATE_EC020          M68K_OPT_ON
 #endif
 
 #ifndef M68K_EMULATE_020
-#define M68K_EMULATE_020            M68K_OPT_OFF
+#define M68K_EMULATE_020            M68K_OPT_ON
 #endif
 
 #ifndef M68K_EMULATE_030
-#define M68K_EMULATE_030            M68K_OPT_OFF
+#define M68K_EMULATE_030            M68K_OPT_ON
 #endif
 
 #ifndef M68K_EMULATE_040

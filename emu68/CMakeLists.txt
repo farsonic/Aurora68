@@ -370,6 +370,7 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/lisa/lisa_mmu.c
                     src/lisa/lisa_via.c
                     src/lisa/lisa_cops.c
+                    src/lisa/lisa_date.c
                     src/lisa/lisa_video.c
                     src/lisa/lisa_fdc.c
                     src/lisa/lisa_sony.c

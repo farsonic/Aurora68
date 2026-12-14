@@ -2483,7 +2483,8 @@ int psmac_card_idle(void)
    does; psmac_bus.c decides), so that a testbed run with no card does not wait for a card that is not
    there. list gets each root file whose name ends in .declrom (its long name when it has one), at
    most 64 KiB; read then fetches the one psmac_bus.c chose. */
-struct dr_ctx { void (*cb)(const char *name, uint32_t size); char lfn[128]; int lfn_ok; uint64_t t0; int late; };
+static uint32_t root_newest;                /* psmac_card_root_files: the newest file's FAT date << 16 | time, 0 if none */
+struct dr_ctx { void (*cb)(const char *name, uint32_t size); char lfn[128]; int lfn_ok; uint64_t t0; int late; int all; };
 static int declrom_sector(uint32_t lba, void *vctx)
 {
     struct dr_ctx *x = vctx;
@@ -2508,7 +2509,12 @@ static int declrom_sector(uint32_t lba, void *vctx)
         const char *shown = x->lfn_ok ? x->lfn : sn;
         uint32_t size = le32(e + 28);
         x->lfn_ok = 0;
-        if (ends_ci(shown, ".declrom") && !(shown[0] == '.' && shown[1] == '_') && size >= 20 && size <= PSMB_DECLROM_SIZE)
+        if (x->all && !(shown[0] == '.' && shown[1] == '_')) {          /* the newest modification time, FAT's date:time */
+            uint32_t stamp = ((uint32_t)le16(e + 24) << 16) | le16(e + 22);
+            if (stamp > root_newest) root_newest = stamp;
+        }
+        if (x->all ? !(shown[0] == '.' && shown[1] == '_') && size > 0 :
+            ends_ci(shown, ".declrom") && !(shown[0] == '.' && shown[1] == '_') && size >= 20 && size <= PSMB_DECLROM_SIZE)
             x->cb(shown, size);
     }
     return 0;
@@ -2551,11 +2557,24 @@ int psmac_card_declroms(void (*cb)(const char *name, uint32_t size))
 {
     if (psmac_card_early()) return -1;
     uint64_t t0 = early_t0;
-    struct dr_ctx x; x.cb = cb; x.lfn_ok = 0; x.t0 = cnt(); x.late = 0;     /* a second for the walk itself */
+    struct dr_ctx x; x.cb = cb; x.lfn_ok = 0; x.t0 = cnt(); x.late = 0; x.all = 0;     /* a second for the walk itself */
     root_walk(declrom_sector, &x);
     if (x.late)
         kprintf("[CARD] the card's root took more than a second to read: the declaration ROMs found so far are offered\n");
     kprintf("[CARD] looked for declaration ROMs in the card's root (%u ms): the card is mounted\n", (uint32_t)((cnt() - t0) * 1000u / frq()));
+    return 0;
+}
+/* every file of the card's root (its long name when it has one, AppleDouble's ._ files left out), for the Lisa
+   (psmac_lisa.c: its ROMs and disk images on the card). Mounts the card on core 0 as the early look does. 0 when listed */
+/* the newest modification stamp among the files psmac_card_root_files saw: FAT's date in the high half
+   (years since 1980, month, day), its time in the low (hours, minutes, two-second units); 0 for none */
+uint32_t psmac_card_root_newest(void) { return root_newest; }
+int psmac_card_root_files(void (*cb)(const char *name, uint32_t size))
+{
+    if (psmac_card_early()) return -1;
+    struct dr_ctx x; x.cb = cb; x.lfn_ok = 0; x.t0 = cnt(); x.late = 0; x.all = 1;
+    root_walk(declrom_sector, &x);
+    if (x.late) kprintf("[CARD] the card's root took more than a second to read: the files found so far are offered\n");
     return 0;
 }
 /* the file's bytes into buf (at most max): its length, or -1 */
