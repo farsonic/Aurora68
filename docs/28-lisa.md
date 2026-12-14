@@ -1310,6 +1310,11 @@ takes.
   second digit that is refused is dropped without an alert, as in Apple's Clock), and 6 then made 36, which was
   set and shown; 2, 0 (dropped), 1 made 21; a first digit of 1 brought the alert; and 26 put the year back. The
   Lisa set its clock three times and the year bits ended as 14, which is 2026.
+- **On the Pi kernel**, built again from this tree, in QEMU's Raspberry Pi 3, with a card holding the ROMs and
+  the two files the command made: for the 68000 with `lisa.years=real lisa.floppy=none lisa.date=2026-12-14
+  lisa.speed=2`, and for the 68020 with `lisa.cpu=68020-loader` added. Both times the log gave the clock as 14
+  December 2026 with the real year, and the Lisa started from the ProFile to the Office System's desktop with its
+  menu bar and its four icons.
 - `lisaput.py --replace`, found on the way: replacing a file a second time, after a first replacement of
   another length, stopped with a count of pages that did not add up. A replaced file's old pages are freed but
   keep their tags, as Lisa OS leaves them, and the rewrite in place took them for the file's own. It now looks
@@ -1322,4 +1327,14 @@ takes.
   configuration program are still Apple's builds.
 - What the Lisa does when its clock runs from 2036 into 2037 was not tried: the four bits wrap to 2021, and the
   time stamps end in February 2037 (section 20).
-- A real Pi: so far only the emulator on a PC, and QEMU's Raspberry Pi 3 for the kernel (section 22.4).
+- A real Pi: so far only the emulator on a PC, and QEMU's Raspberry Pi 3 for the kernel with the finished
+  ProFile (above).
+- macOS: the command is written for it as for Linux (a POSIX shell, Python 3 and a C compiler), and was run only
+  on Linux.
+
+### 23.5 The card's files
+
+`release/lisa/` holds what goes on a Pi 3's card beside the kernel for the Lisa mode: `READ-ME-FIRST.txt`
+(setting up the card, installing from the disks, the build from source, the keys, the options), `cmdline.txt`
+and `config.txt`. The archive made for the owner that day is these, `kernel8.img`, `tools/get-firmware.sh`, an
+empty container, an empty ProFile image and the licences; nothing of Apple's is in it.

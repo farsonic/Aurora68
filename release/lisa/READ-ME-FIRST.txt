@@ -1,0 +1,241 @@
+Aurora68 Lisa - read me first
+=============================
+
+What this is
+------------
+An Apple Lisa 2/5 on a Raspberry Pi 3 alone, for the Lisa Office System (Lisa OS 3.x). It is the
+Aurora68 kernel in its Lisa mode: the Lisa's own 68000 (Musashi, an exact 68000), its memory
+management unit, video, keyboard and mouse (the COPS), the 400 KB / 800 KB floppy drive and a 5 MB
+ProFile hard disk, all on the bare Pi with no operating system under it. You need a Raspberry Pi
+3B, 3B+ or 3A+, an HDMI monitor, a USB keyboard and mouse and a microSD card.
+
+Nothing of Apple's is in this zip. The Lisa's ROMs and the Lisa Office System disks are yours to
+supply.
+
+What has been tested, on QEMU's model of the Raspberry Pi 3 with this kernel and a card laid out as
+below: the whole installation of Lisa Office System 3.1 from the card's five disk images onto the
+card's ProFile, Finished, Start Up, and the Lisa restarting from the ProFile onto the Office System
+desktop with its clock set. On the same Lisa code running on a PC: the desktop and mouse clicks at
+every speed from 1x to 64x. With a Lisa OS built from Apple's source (see "Lisa OS built from its
+source" below), also on QEMU's Raspberry Pi 3 with this kernel: the Office System's desktop from
+the ProFile that build makes, with the clock at 14 December 2026 as the real year, once built for
+the 68000 and once for the 68020. Not yet tried: a real Raspberry Pi, Bluetooth (it is off in
+cmdline.txt), the Pi 4 (whose card reader the kernel does not drive yet).
+
+Setting up the SD card
+----------------------
+  1. Format a microSD card as one FAT32 partition (any size from 64 MB) and copy everything inside
+     this zip's Aurora68-Lisa-Pi3 folder (not the folder itself) into the card's root folder.
+
+  2. From a terminal in the card's root folder (macOS or Linux; on Windows use WSL):
+
+        sh get-firmware.sh
+
+     It fetches the Raspberry Pi's boot files (bootcode.bin, start.elf, fixup.dat and the device
+     trees) from the Raspberry Pi's own repository and checks each one. The shell and curl are all
+     it needs. Leave aurora68.cpio as it is (it is an empty container on purpose).
+
+  3. Copy your Lisa ROM files into the card's root, under names that keep their part numbers
+     (the usual dumps' names do: 3410175H.BIN, 341-0175-H, ...):
+        341-0175  the boot ROM's high bytes (8 KB)       } revision H; with several revisions on
+        341-0176  the boot ROM's low bytes (8 KB)        } the card the latest letter is taken
+        341-0290  the floppy controller's ROM (4 KB)
+        342-0172  the floppy state machine's PROM (256 bytes; a name with "0172" in it, as in
+                  342-0172A_IO_28L22_U48.BIN, or "statprom")
+     Without 342-0172 the Lisa starts but every floppy reads as absent. A video state ROM
+     (341-0229, 256 bytes) may be on the card too; it is not used yet (see Known limits).
+
+  4. Copy the Lisa Office System's disk images into the card's root: DiskCopy 4.2 images (or raw
+     400 KB / 800 KB images) named anything ending in .dc42, .image, .img, .dsk or .dc. They go into
+     the drive in name order, so name them so that they sort as the disks are numbered (for
+     example os31-1.dc42 to os31-5.dc42). Up to eight.
+
+  5. lisa-profile.dc42 in this zip is an empty 5 MB ProFile. It stays on the card: the Lisa's
+     ProFile is this file, and what Lisa OS writes to it is written back into it.
+
+Put the card in the Pi, connect the monitor, keyboard and mouse, and power it.
+
+Installing the Lisa Office System (the first time)
+--------------------------------------------------
+The first disk is in the drive when the Lisa starts. The ProFile is empty, so tell the Lisa to start
+from the floppy:
+  - while the Lisa tests itself (the first 20 seconds or so), press the Apple key and 3 together
+    for Startup From, then the Apple key and 2 for the floppy drive. The Apple key is the Windows
+    or Command key on a PC or Mac keyboard.
+  - The installer starts. Click Install, then OK (the disk on the parallel connector is the
+    ProFile), then Continue (it erases the empty ProFile), then Don't Share (with MacWorks).
+  - The installer asks for each disk in turn. You do nothing: when it ejects a disk, the next one
+    goes in two seconds later (after the last one, the first again). It asks for disks 2 to 5 and
+    then disk 1 again.
+  - "The Lisa Office System software has been installed": click OK, then Finished, and to
+    "Should the Lisa turn off or start up from the disk?" click Start Up. That choice writes the
+    Lisa's boot device (the ProFile) into its parameter memory, which this kernel keeps in the
+    card's lisa-pm.bin from then on, as a Lisa's battery keeps it.
+  - The Lisa restarts from the ProFile and shows the Office System's desktop.
+At 4x (as cmdline.txt starts it) the installation takes several minutes.
+
+Or install it on a PC instead: the Aurora68 source (the lisa branch) has tools/lisa/lisa-install.sh,
+which runs the same Lisa on a Mac or Linux computer, installs your five disk images onto a new
+ProFile unattended in about a minute, and checks that it starts. Copy the lisa-profile.dc42 and
+lisa-pm.bin it makes over the ones on the card, leave the disk images off, and the Pi starts at the
+desktop.
+
+Lisa OS built from its source (today's year, a 68020)
+-----------------------------------------------------
+Apple published the Lisa OS source in 2023, under a licence that lets you read and build it but not
+pass it on. The Aurora68 source (the lisa branch) has one command that builds from it, on a Mac or
+Linux computer:
+
+      tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR
+
+  --roms      a folder with your four ROM files (as in step 3 above)
+  --src       the Lisa OS source as you downloaded it from the Computer History Museum (the folder,
+              or its zip)
+  --workshop  a folder with the six disks of the Lisa Workshop 3.0 (the Pascal compiler, assembler
+              and linker that build it run on the Lisa itself)
+  --office    a folder with the five disks of the Lisa Office System 3.0
+
+Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
+compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).
+It installs the Workshop on an emulated Lisa, compiles and links the Lisa OS kernel and its drivers
+there, installs the Office System, builds the Clock, puts the new kernel, drivers and Clock on the
+Office System's ProFile, starts it once to its desktop, and leaves in the --out folder:
+
+      lisa-profile.dc42 and lisa-pm.bin
+
+Copy both over the ones on the card, leave the disk images off, and add to cmdline.txt the words
+the command prints at its end:
+
+      lisa.floppy=none lisa.years=real
+
+What you get that Apple's build does not have:
+  - today's year. The kernel built this way reads the clock's year as 2021 to 2036, and the Clock
+    (on the Disk, in the Office System) takes the years 21 to 36. With lisa.years=real the Pi's
+    kernel tells the Lisa the real year.
+  - with --cpu 68020 (or 68030): a Lisa OS for a 68020 or 68030 in the 68000's place. Add
+    lisa.cpu=68020-loader to cmdline.txt with it (the command prints it). That kernel does not
+    run on the 68000.
+The files it makes hold Apple's software and files built from Apple's source: they are for you and
+may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,
+the boot loader) is still as Apple built it. docs/28-lisa.md and docs/29-lisa-source.md in the
+source tell the whole story.
+
+Once it is installed, add lisa.floppy=none to cmdline.txt (or take the disk images off the card);
+the drive then stays empty. Without it the next disk image goes into the drive at every start and
+shows on the desktop. A disk image in the drive is never changed on the card:
+what Lisa OS writes to a floppy stays in the Pi's memory until it is switched off.
+
+Every start after that
+----------------------
+The Lisa starts from the ProFile, onto the desktop.
+
+Turning it off: press F10, the Lisa's power switch. Lisa OS puts the documents away and turns
+itself off, as a Lisa does; the screen goes dark. When the kernel's log says "everything is on the
+card" (a few seconds later), switch the Pi off. F10 again starts the Lisa.
+
+If the Pi was switched off while Lisa OS was running, Lisa OS says that the startup disk was in
+use when the Lisa failed: click Don't Check, or Power Off and repair the disk from the Office
+System 1 disk as the Lisa's manual says.
+
+The date and time
+-----------------
+The Pi has no clock, and the Lisa's clock knows only the years 1981 to 1995 (Lisa OS refuses
+others). The kernel sets the Lisa's clock at every start from, in this order:
+  - lisa.date=YYYY-MM-DD (and lisa.time=HH:MM, 24-hour) in cmdline.txt, if given;
+  - otherwise the later of lisa-clock.txt, which the kernel rewrites on the card every five
+    minutes, and the newest file date in the card's root (whatever the computer that last wrote
+    the card stamped).
+A year after 1995 is shown as the year between 1981 and 1995 with the same calendar: the same
+weekday on 1 January, and a leap year for a leap year. The weekday, month and day are right; only
+the year differs (2026 is shown as 1987, 2027 as 1993). In a leap year with no such twin, 29
+February is shown as the 28th. If you set the date in Preferences, the kernel follows it and saves
+it to lisa-clock.txt at once. With none of these (a new card), the Lisa says its clock is not set.
+
+With lisa.years=real in cmdline.txt the kernel tells the Lisa the real year instead. That is only
+for a Lisa OS built from its source (above), which reads the years 2021 to 2036; a date outside
+them leaves the clock unset. Apple's own Lisa OS would read 2026 as 1994, so leave the word out
+with it.
+
+Before you switch the Pi off, use F10 (above), or at least leave it a few seconds after the last
+thing Lisa OS saved: changes to lisa-profile.dc42 reach the card within about ten seconds (the
+kernel's log says "sectors to the card" in its heartbeat).
+
+Keys
+----
+  Apple key   Windows key (PC), Command key (Mac keyboard)
+  Option      Alt (left and right)
+  Alpha Lock  Caps Lock
+  Enter       F11 (the Lisa's Enter beside its Return)
+  ` ~         Escape
+  F10         the Lisa's power switch (turns it off cleanly; again: on)
+  F12         the speed panel (below)
+The mouse is the Lisa's mouse; hold any button for the Lisa's one button.
+
+The 68000's speed
+-----------------
+F12 opens a panel over the Lisa's screen: 1x (the Lisa's own 5 MHz), 2x, 4x, 8x or MAX (as fast as
+the Pi keeps up). Left and right arrows or 1 to 5 choose, F12, Escape or Return closes it. Only the
+68000 runs faster: the Lisa's clocks, video, disks and keyboard keep their own time, so Lisa OS
+keeps working at every speed. lisa.speed= in cmdline.txt sets the speed at power-on (1, 2, 4, 8 or
+max; cmdline.txt as shipped has lisa.speed=4). A speed chosen in the panel is kept on the card
+(lisa-speed.txt) and used at the next power-on, until lisa.speed= in cmdline.txt is changed.
+
+Options (cmdline.txt, one line, words separated by spaces)
+----------------------------------------------------------
+  mac.cpu=lisa              the Lisa mode (leave it)
+  mac.board=solo            the Pi alone (leave it)
+  lisa.speed=4              the 68000's speed at power-on: 1, 2, 4, 8 or max
+  lisa.profile=NAME         the ProFile's file in the card's root (lisa-profile.dc42 when not
+                            given; none: no ProFile). A 10 MB ProFile image should work too
+                            (not tried yet).
+  lisa.floppy=A,B,...       these disk images in this order, instead of every one in name order;
+                            lisa.floppy=none: the drive stays empty
+  lisa.date=2026-12-14      the date to start from (see "The date and time"); lisa.time=09:30
+  lisa.years=real           the real year, for a Lisa OS built from its source (see "The date and
+                            time"); not for Apple's own build
+  lisa.cpu=68020-loader     for a Lisa OS built from its source with --cpu 68020: the chip
+                            stacks the 68000's exception frames only while Apple's boot loader
+                            runs, and is a 68020 as it is once Lisa OS has its own handlers in
+  lisa.cpu=68020            a test: a 68010, 68020 or 68030 in the 68000's place. Lisa OS was
+                            written for the 68000; with this the chip stacks the 68000's
+                            exception frames and lets user programs read the status register,
+                            as the 68000 does, and the Office System then starts.
+                            lisa.cpu=68020-strict is the chip as it is (Lisa OS stops).
+  lisa.vsrom=on             use the video state ROM (341-0229) if it is on the card: see Known
+                            limits
+  bt=off wifi=off           Bluetooth and WiFi are not used by the Lisa mode yet
+
+Files the kernel writes on the card
+-----------------------------------
+  lisa-profile.dc42   the ProFile, block by block as Lisa OS writes (the DiskCopy checksums in its
+                      header are not brought up to date; Lisa emulators that check them may say so)
+  lisa-pm.bin         the Lisa's 64 bytes of parameter memory (boot device, preferences)
+  lisa-clock.txt      the date and time, every five minutes (see "The date and time")
+  lisa-speed.txt      the speed chosen with F12, used at the next start while cmdline.txt's
+                      lisa.speed= stays as it was (change lisa.speed= and cmdline.txt wins)
+  aurora68.log        the kernel's log, when asked for (the serial pins always have it, 115200 8N1)
+
+Known limits
+------------
+  - With Apple's own Lisa OS the year shown is a stand-in between 1981 and 1995 (see "The date
+    and time"). A Lisa OS built from its source shows the real year, from 2021 to 2036.
+  - No more than the Lisa's 2 MB of memory: Lisa OS's memory map has no room for more without
+    larger changes to its source (docs/29-lisa-source.md says where).
+  - The video state ROM: with it, the boot ROM waits for ever before testing memory, because this
+    Lisa does not read it the way the real circuit does yet; without it the Lisa works, so it is
+    left out unless lisa.vsrom=on.
+  - Floppies are never written back to the card.
+  - MacWorks, the Lisa's serial ports, the parallel printer and sound are not there yet; the
+    speaker is silent.
+
+Starting over
+-------------
+Copy the empty lisa-profile.dc42 from this zip over the one on the card and delete lisa-pm.bin; the
+next start is a Lisa with an empty ProFile and a flat battery. Take lisa.floppy=none out of
+cmdline.txt again to install.
+
+Licences
+--------
+The kernel is Aurora68, a fork of Emu68 (MPL-2.0); the Lisa's 68000 is Musashi (MIT); it also
+holds libdeflate (MIT) and Berkeley SoftFloat 3e (BSD-3-Clause). See LICENSES/. The source is the
+lisa branch of the Aurora68 repository.

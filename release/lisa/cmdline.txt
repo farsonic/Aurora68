@@ -1,0 +1,1 @@
+enable_cache debug mac.board=solo mac.cpu=lisa lisa.speed=4 bt=off wifi=off

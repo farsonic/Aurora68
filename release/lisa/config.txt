@@ -1,0 +1,23 @@
+# Aurora68 Lisa - config.txt for the Raspberry Pi firmware (a Raspberry Pi 3B, 3B+ or 3A+ alone).
+# Lines beginning with # are comments. The firmware reads this file at power-on.
+
+[all]
+kernel=kernel8.img            # Aurora68 (the Emu68 fork, build variant psmac), in its Lisa mode
+arm_64bit=1
+initramfs aurora68.cpio 0x10000000   # an empty container: the Lisa's ROMs and disks are read from the card
+boot_delay=0                  # start the kernel at once
+avoid_warnings=1
+enable_uart=1                 # the kernel's log on the serial pins (115200 8N1); leave on
+
+# The Lisa's 720 x 364 screen is shown as 728 x 546 (its pixels are taller than wide), which the Pi
+# scales to the HDMI mode below. 1024 x 768 keeps the Lisa's shape on a 4:3 monitor; 82 = 1080p is
+# fine on a wide one (black bars at the sides).
+hdmi_force_hotplug=1
+hdmi_group=2                  # DMT (monitor) modes
+hdmi_mode=16                  # 1024 x 768, 60 Hz. 9 = 800 x 600, 82 = 1920 x 1080
+disable_overscan=1
+hdmi_drive=2                  # HDMI, not DVI
+
+[pi3]
+gpu_mem=64
+[all]
