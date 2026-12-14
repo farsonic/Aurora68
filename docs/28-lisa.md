@@ -2665,16 +2665,20 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
   cell chosen brought LisaCalc's own "Before you type, make a selection", and the power switch then put
   everything on the card. So the copies made in `lisarun` are taken as this Lisa's own by the Pi's kernel:
   the number is the same in both, as 35.5 says it must be.
+- The 68030 disk the same way, with the kernel built from this section's last commit of code (the one
+  handed to the owner that night): a sheet of LisaWrite's paper opened with LisaWrite's menus, a line typed
+  into it appeared, and the power switch put everything on the card.
 
 ### 35.8 Not done
 
 - Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
-  which the Pi's kernel shares without a video state ROM (seen in QEMU with one tool, LisaCalc, on the
-  68020 disk; the other six and the other two disks were not opened there).
+  which the Pi's kernel shares without a video state ROM (seen in QEMU with LisaCalc on the 68020 disk and
+  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
 - Why Lisa Calendar brings the kernel built from source down.
-- Each tool was opened; none was used further (no document typed, saved or printed, no LisaTerminal session).
+- Each tool was opened; none was used further than a line typed into LisaWrite (nothing saved or printed,
+  no LisaTerminal session).
 - The applications were run on kernels built for 15 MB (68000) and for 128 MB (all three processors); not
   with 2 MB, which is Apple's own size and the tightest, and not on Apple's own kernel by the step.
 - An Aurora68 tool cannot be added to a disk after the applications: `lisadesk.py` writes a desktop list of
