@@ -1716,18 +1716,31 @@ static const uint8_t MACKEY_TO_HID[128] = {
 
 /* The remote control's pointer. A Lisa's mouse says how far it moved, never where it is, so a point is reached
  * the way tools/lisa/lisascript.c reaches one on the PC: first into the top left corner (more counts than the
- * screen is wide and high), then to the point in steps of two counts, a step every hundredth of a Lisa second,
- * slowly enough that Lisa OS moves its pointer a pixel for each count across and two pixels for three counts
- * down. Whatever a real mouse does in between makes the place unknown again. */
+ * screen is wide and high), then to the point in lots of counts, at most one every hundredth of a Lisa second.
+ *
+ * Lisa OS turns each lot the keyboard controller reports into pixels by itself: across, a count is a pixel;
+ * down, a lot of n counts is (5n + 5) / 8 pixels, rounded down, as long as the lot's counts across and down
+ * together are no more than eight; above eight the movement is taken for a sweep of the arm and stretched.
+ * Until 14 December 2026 this sent two counts every hundredth of a second whether or not the controller had
+ * passed the last ones on, and reckoned three counts for two pixels down. That was right on a Lisa with
+ * nothing to do. On one reading its ProFile at the drive's own pace (lisa.diskspeed=1x, new that day) the
+ * counts piled up into bigger lots and a click landed nine pixels low, on the Disk window's scroll bar
+ * instead of an icon: seen in QEMU that evening. Now, as in lisascript.c, a lot is sent only when the
+ * controller has passed the one before on, and is made of counts whose pixels are certain: up to four
+ * across, and one (a pixel) or three (two pixels) down. A lot not taken after 400 looks is added to, so a
+ * Lisa that takes no counts does not hold the remote for ever. Whatever a real mouse does in between makes
+ * the place unknown again. */
 #define POINTER_STEP_CYCLES (LISA_CPU_HZ / 100)
 #define POINTER_HOME_X 800
 #define POINTER_HOME_Y 600
+#define POINTER_HELD_LOOKS 400
 
 static int pointer_known;
-static int pointer_x;               /* in counts */
+static int pointer_x;               /* in pixels of the Lisa's screen */
 static int pointer_y;
-static int pointer_home_x;
+static int pointer_home_x;          /* in counts */
 static int pointer_home_y;
+static int pointer_held;
 static uint64_t pointer_due;        /* machine cycles */
 static volatile uint32_t pointer_walking;
 
@@ -1735,13 +1748,18 @@ static volatile uint32_t pointer_walking;
 static int pointerStep(int x, int y)
 {
     int target_x = x < 0 ? 0 : x >= LISA_W ? LISA_W - 1 : x;
-    int target_y = (y < 0 ? 0 : y >= LISA_H ? LISA_H - 1 : y) * 3 / 2;
+    int target_y = y < 0 ? 0 : y >= LISA_H ? LISA_H - 1 : y;
     int dx;
     int dy;
 
     if (machine->cycles < pointer_due) {
         return 0;
     }
+    if (machine->cops.mouse_enabled && (machine->cops.mouse_dx || machine->cops.mouse_dy) &&
+        ++pointer_held < POINTER_HELD_LOOKS) {
+        return 0;
+    }
+    pointer_held = 0;
     pointer_due = machine->cycles + POINTER_STEP_CYCLES;
     if (!pointer_known) {
         if (pointer_home_x == 0 && pointer_home_y == 0) {
@@ -1762,12 +1780,12 @@ static int pointerStep(int x, int y)
     }
     dx = target_x - pointer_x;
     dy = target_y - pointer_y;
-    dx = dx > 2 ? 2 : dx < -2 ? -2 : dx;
+    dx = dx > 4 ? 4 : dx < -4 ? -4 : dx;
     dy = dy > 2 ? 2 : dy < -2 ? -2 : dy;
     if (dx == 0 && dy == 0) {
         return 1;
     }
-    lisaCopsMouseMove(&machine->cops, dx, dy);
+    lisaCopsMouseMove(&machine->cops, dx, dy == 2 ? 3 : dy == -2 ? -3 : dy);
     pointer_x += dx;
     pointer_y += dy;
     return 0;
