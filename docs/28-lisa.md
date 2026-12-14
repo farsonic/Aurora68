@@ -2077,3 +2077,53 @@ taken on Linux:
   byte that is not UTF-8. The check that every object the list names was built therefore looked at nothing
   and passed; the link itself did not depend on it and was right. The three commands now run with
   `LC_ALL=C`, and an empty list stops the build.
+
+## 30. Other screen sizes: what is fixed where, 14 December 2026
+
+The owner asked whether the Lisa could be given other resolutions. This is a reading, not an implementation:
+the source release, the board's code and the kernel's HDMI path were read for every place the screen's size is
+held. Nothing was run. The short answer has two halves. How the 720 by 364 picture is put on a monitor is
+ours to choose and cheap. A Lisa desktop of another size is possible, but the size is a constant in the first
+system library and in the programs, not only in the kernel, so it needs more of Lisa OS built from source
+than is built today.
+
+### 30.1 Where 720 by 364 is held
+
+| Layer | Where | Built here? |
+|---|---|---|
+| Boot ROM | the screen at the top of memory less 32 KB; its own screens | No: Apple's ROM |
+| Boot loader | `OS` `LOADER`: a screen of 32,768 bytes and a 512-byte area below it, in one MMU segment (125) | In the release, not rebuilt |
+| Kernel | `STARTUP` (maps that segment; error 10709 if it is longer than one 128 KB segment), `STARASM1` (clears it on a system error), `CONSOLEASM` (the text console: 88 columns, 32 rows, as constants) | Yes |
+| Low-level drivers (`SYSTEM.LLD`, `LIBHW`) | `MACHINE` (the call that returns the size returns two constants), `DRIVERS`, `MOUSE` and `CURSOR` (the pointer's limits and the row's bytes) | Yes |
+| LisaGraf (`LIBQD`, in `SYS1LIB`) | start-up takes the screen's address from the drivers but writes the bounds as constants; row bytes follow from the width | No |
+| Window Manager, menus, alerts (`LIBWM`, `LIBAM`, in `SYS1LIB`) | the largest window, the dialog's width, the menu bar's clip, the screen dump to a printer | No |
+| Other libraries (`LIBTK`, `LIBTE`, `LIBFC`, `LIBQP`) | 720, 364 and the 90 by 60 dots an inch in places | No |
+| Programs | the Desktop Manager (`APDM`), LisaWrite, LisaCalc, LisaList, each with 720 and 364 of its own | No (the Clock is, section 23) |
+
+Nothing in Lisa OS 3 knows the Macintosh XL screen kit's 608 by 431, or any size but one: the release was
+searched for it. The kit, with its own ROM, was for MacWorks.
+
+### 30.2 What can be offered
+
+- **The picture on the monitor** (kernel only, no Lisa software changed). Today there is one path: a 720 by 546
+  buffer, each Lisa row shown once and twice in turn, which the Pi's video chip scales to the monitor. Options
+  worth having: whole-number scaling against scaling to fit, the Lisa's tall pixels against square ones, sharp
+  against smooth, and the border's shade. An exact two-by-three picture is 1,440 by 1,092, which fits 1920 by
+  1200 and 2560 by 1440 and is twelve rows too tall for 1080p. About a day; it can be tested in QEMU.
+- **A larger desktop** (a build option). The emulated hardware would get a register of Aurora68's own for the
+  screen's place and size, off at reset as the wide mode's latch is, so the boot ROM keeps its 720 by 364 and
+  the picture changes when the kernel switches. The kernel's and the drivers' constants become rules. LisaGraf's
+  two numbers and the Window Manager's are in `SYS1LIB`, which would have to be built from source and keep its
+  interfaces and layout exactly, since Apple's programs are linked against it; the release has its sources and
+  its build list. The screen and its 512-byte area must fit one 128 KB segment as the kernel stands: 1024 by
+  768, 1152 by 870, 1280 by 800 and 1440 by 720 fit; the exact double, 1440 by 728, is 480 bytes too big.
+  Then the Desktop Manager, or the desktop stays in the top left 720 by 364 of a larger screen. Programs that
+  ask LisaGraf for the screen would follow; LisaWrite, LisaCalc and LisaList have numbers of their own and
+  would need building, each a job like the Clock's. Several days for the first working desktop, with the risk
+  in the library.
+- **A smaller screen**, as for the Macintosh SE's own 512 by 342 (the owner's earlier question), is the same
+  mechanism the other way and the harder case: dialogs and panels laid out 720 wide would be cut off.
+- **Not realistic:** another size with Apple's libraries unchanged; another size for the boot ROM's own
+  screens; grey or colour.
+
+Nothing of this is started. The first item is the one to do first, and the second waits for the owner's word.

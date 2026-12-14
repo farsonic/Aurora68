@@ -386,7 +386,7 @@ if [ "$owntool" != off ]; then
     line="a68tools $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
-        "$top/sdk/native/mkblob.py")"
+        "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
         echo "build-lisa-os: 5 of 6: Aurora68's tools are already in $out/a68tools"
     else
@@ -457,13 +457,23 @@ if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "
     exit 1
 fi
 grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
-echo "build-lisa-os: done. The Office System started from $out/lisa-profile.dc42 on the kernel built from"
-echo "  source, for the $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
+echo "build-lisa-os: done. The Office System started from the new disk on the kernel built from source, for the"
+echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
-echo "  For the Pi: copy lisa-profile.dc42 and lisa-pm.bin from $out to the card's root, beside the ROMs,"
-echo "  and add to cmdline.txt:  $tokens"
-echo "  On this computer:  build/lisa/lisarun --hi ... --lo ... --io ... --prom ... --profile lisa-profile.dc42"
-echo "    --pm lisa-pm.bin --date now $runopts"
+echo
+echo "  THE DISK IMAGE:  $out/lisa-profile.dc42"
+echo "    (the Lisa's ProFile hard disk, $(wc -c < "$out/lisa-profile.dc42" | tr -d ' ') bytes), and beside it its settings,"
+echo "                   $out/lisa-pm.bin"
+echo "    (the Lisa's parameter memory). Both go together."
+echo
+echo "  For the Pi: copy those two files to the card's root, beside the ROMs, and add to cmdline.txt:"
+echo "    $tokens"
+echo "  On this computer lisarun has no window: it runs the Lisa for a time and saves its screen as a picture"
+echo "  ($out/screen.pbm here, after two minutes of the Lisa's time):"
+echo "    \"$top/build/lisa/lisarun\" --hi \"$(rom '341-?0175')\" --lo \"$(rom '341-?0176')\" \\"
+echo "      --io \"$(rom '341-?0290')\" --prom \"$(rom '342-?0172')\" \\"
+echo "      --profile \"$out/lisa-profile.dc42\" --pm \"$out/lisa-pm.bin\" --date now $runopts \\"
+echo "      --seconds 120 --screen \"$out/screen.pbm\""
 echo "  These files hold Apple's software and software built from Apple's source: they are for this computer"
 echo "  and the owner's own Lisa or Pi, and may not be passed on."

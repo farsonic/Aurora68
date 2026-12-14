@@ -48,9 +48,10 @@
 # libraries, so like everything built with the Workshop they stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock
+roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock armcheck=
 while [ $# -gt 0 ]; do
     case "$1" in
+    --arm-check) armcheck=1; shift ;;
     --roms) roms=$2; shift 2 ;;
     --build) build=$2; shift 2 ;;
     --pm) pm=$2; shift 2 ;;
@@ -64,6 +65,31 @@ while [ $# -gt 0 ]; do
     *) echo "lisa-a68tools: unknown argument $1" >&2; exit 2 ;;
     esac
 done
+# The ARM cross compiler: ARMCC and ARMLD from the environment, or the first one found: Debian's and Ubuntu's
+# name, then the names Homebrew's packages have on a Mac (aarch64-elf-gcc, aarch64-unknown-linux-gnu). Any GCC
+# for the 64-bit ARM will do: the image is freestanding, and big-endian is an option of every one of them.
+# --arm-check prints its name, or "none", and ends: the one-command build keeps the answer with this step's
+# results, so that the step is done again when a compiler has come (14 December 2026: the owner's Mac had none).
+armcc=${ARMCC:-} armld=${ARMLD:-}
+if [ -z "$armcc" ]; then
+    armcc=aarch64-linux-gnu-gcc
+    for prefix in aarch64-linux-gnu aarch64-elf aarch64-none-elf aarch64-unknown-linux-gnu; do
+        if command -v "$prefix-gcc" > /dev/null 2>&1 && command -v "$prefix-ld" > /dev/null 2>&1; then
+            armcc=$prefix-gcc
+            [ -n "$armld" ] || armld=$prefix-ld
+            break
+        fi
+    done
+fi
+[ -n "$armld" ] || armld=${armcc%gcc}ld
+havearm=
+if command -v "$armcc" > /dev/null 2>&1 && command -v "$armld" > /dev/null 2>&1; then
+    havearm=1
+fi
+if [ -n "$armcheck" ]; then
+    if [ -n "$havearm" ]; then echo "$armcc"; else echo none; fi
+    exit 0
+fi
 if [ -z "$roms" ] || [ -z "$build" ] || [ -z "$pm" ] || [ -z "$out" ]; then
     sed -n '/^#   tools\/lisa\/lisa-a68tools.sh/,/^#  *\[--tools/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -136,10 +162,8 @@ done
 
 # 1. the Mandelbrot's ARM half, as data for the Workshop's assembler
 if [ -n "$want_mand" ]; then
-    armcc=${ARMCC:-aarch64-linux-gnu-gcc}
-    armld=${ARMLD:-aarch64-linux-gnu-ld}
     rm -f "$out/arm/mand.armc"
-    if command -v "$armcc" > /dev/null 2>&1 && command -v "$armld" > /dev/null 2>&1; then
+    if [ -n "$havearm" ]; then
         flags="-mbig-endian -march=armv8-a -O2 -std=gnu99 -ffreestanding -fno-pic -fno-pie -mcmodel=small"
         flags="$flags -mno-outline-atomics -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables"
         flags="$flags -fno-math-errno -Wall -Werror"
@@ -159,7 +183,8 @@ if [ -n "$want_mand" ]; then
         echo "lisa-a68tools: the Mandelbrot's ARM half: $(wc -c < "$out/arm/mand.armc" | tr -d ' ') bytes"
     else
         printf '\0\0\0\0' > "$out/arm/mand.armc"
-        echo "lisa-a68tools: no $armcc here: the Mandelbrot is built without its ARM half (the 68000 draws)"
+        echo "lisa-a68tools: no ARM cross compiler here ($armcc): the Mandelbrot is built without its ARM half and the"
+        echo "  68000 draws. With one (on a Mac: brew install aarch64-elf-gcc), the build run again makes the ARM half."
     fi
     $py "$t/lisaarm.py" "$out/arm/mand.armc" "$out/arm/marm.asm"
 fi
