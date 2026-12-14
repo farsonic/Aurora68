@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# install-office-system.lsc - Lisa Office System 3.x from its five disks onto the ProFile, unattended
+# (tools/lisa/lisa-install.sh runs it; the commands are in tools/lisa/lisascript.c).
+#
+# Backstory (14 December 2026): the clicks the installation was first done with by hand, on the host, at fixed
+# times; here each waits until the Lisa is idle. Positions are the Lisa's pixels. The disks are the user's:
+# LISA_DISK1 to LISA_DISK5, and OUT a folder for the pictures.
+
+insert ${LISA_DISK1}
+# the boot ROM's self-test: Apple-3 and Apple-2 start from the floppy whatever parameter memory says
+wait 20
+key 7f+72
+wait 3.6
+key 7f+71
+idle 4 300
+shot ${OUT}/install-1-menu.pbm
+log Install
+click 600 216
+idle 4 300
+shot ${OUT}/install-2-which-disk.pbm
+log OK: the disk on the parallel connector
+click 606 120
+idle 4 300
+shot ${OUT}/install-3-erase.pbm
+log Continue: erase and initialise it
+click 600 172
+idle 4 600
+shot ${OUT}/install-4-macworks.pbm
+log Don't Share (no part for MacWorks)
+click 588 70
+ejected 1200
+insert ${LISA_DISK2}
+ejected 1200
+insert ${LISA_DISK3}
+ejected 1200
+insert ${LISA_DISK4}
+ejected 1200
+insert ${LISA_DISK5}
+ejected 1200
+# the first disk again, to finish
+insert ${LISA_DISK1}
+idle 4 1200
+shot ${OUT}/install-5-installed.pbm
+log OK: installed
+click 606 117
+idle 4 600
+shot ${OUT}/install-6-menu.pbm
+log Finished
+click 601 70
+idle 4 600
+shot ${OUT}/install-7-off-or-start.pbm
+log Start Up from the ProFile
+click 601 117
+ejected 120
+idle 5 900
+shot ${OUT}/installed-desktop.pbm
+log the desktop
+# turned off as the owner would, with the power switch, so the next start finds the disk put away
+power
+off 300
+end

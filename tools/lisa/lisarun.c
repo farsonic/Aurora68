@@ -24,7 +24,11 @@
  * 14 December 2026: --date YYYY-MM-DD[THH:MM] (or --date now, the host's local time) sets the COPS clock to
  * that date's stand-in in 1981-1995 (lisa_date.h); without it the clock starts at 1980, as with a flat battery.
  * --cpu 68010|68020|68030 puts that CPU in the 68000's place, a test (lisa_board.h, lisaSetCpu); --cpu-compat
- * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N reports where the first N halts came from.
+ * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N
+ * reports where the first N halts came from.
+ * Later the same day: --script FILE drives the Lisa from a script (lisascript.c: wait for the disks or the
+ * screen, click, type, change disks); the run ends with the script, with status 0, or 1 if a command failed or
+ * --seconds (an hour by default with a script) ran out first.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +37,7 @@
 
 #include "lisa_board.h"
 #include "lisa_date.h"
+#include "lisascript.h"
 #include "musashi/m68k.h"
 
 static int load(const char *path, uint8_t *buf, size_t size)
@@ -333,6 +338,8 @@ int main(int argc, char **argv)
     uint8_t *ram;
     int i;
     uint64_t total;
+    struct LisaScript *script = 0;
+    int seconds_given = 0, status = 0;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--hi") && i + 1 < argc) {
@@ -345,6 +352,7 @@ int main(int argc, char **argv)
             vs_path = argv[++i];
         } else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) {
             seconds = atof(argv[++i]);
+            seconds_given = 1;
         } else if (!strcmp(argv[i], "--screen") && i + 1 < argc) {
             screen = argv[++i];
         } else if (!strcmp(argv[i], "--trace") && i + 1 < argc) {
@@ -383,6 +391,11 @@ int main(int argc, char **argv)
             halt_watch = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--floppy-ro")) {
             floppy_ro = 1;
+        } else if (!strcmp(argv[i], "--script") && i + 1 < argc) {
+            script = lisaScriptLoad(argv[++i]);
+            if (!script) {
+                return 2;
+            }
         } else if (!strcmp(argv[i], "--save") && i + 1 < argc) {
             save_path = argv[++i];
         } else if (!strcmp(argv[i], "--insert-at") && i + 1 < argc) {
@@ -532,6 +545,9 @@ int main(int argc, char **argv)
     }
     lisaReset(&m);
     lisaSetSpeed(&m, (uint32_t)(speed * 16));
+    if (script && !seconds_given) {
+        seconds = 3600;
+    }
     total = (uint64_t)(seconds * LISA_CPU_HZ);
     next_shot = (uint64_t)(every * LISA_CPU_HZ);
     while (m.cycles < total) {
@@ -570,6 +586,14 @@ int main(int argc, char **argv)
                 eject_seen = 0;
             }
         }
+        if (script) {
+            int r = lisaScriptStep(script, &m);
+
+            if (r != 0) {
+                status = r < 0;
+                break;
+            }
+        }
         if (every > 0 && m.cycles >= next_shot) {
             char name[512];
 
@@ -578,7 +602,14 @@ int main(int argc, char **argv)
             next_shot += (uint64_t)(every * LISA_CPU_HZ);
         }
     }
+    if (script && m.cycles >= total) {
+        fprintf(stderr, "lisarun: the script had not ended after %.0f s\n", seconds);
+        status = 1;
+    }
     writeScreen(&m, screen);
+    if (script) {
+        lisaScriptFinish(script, &m);
+    }
     lisaSonyFlush(&m.fdc.drive);
     if (save_path && m.fdc.drive.changed) {
         FILE *f = fopen(save_path, "wb");
@@ -649,5 +680,5 @@ int main(int argc, char **argv)
     }
     printf("\n");
     free(ram);
-    return 0;
+    return status;
 }

@@ -646,3 +646,62 @@ the same fault and has the same fix. Cards formatted with larger clusters were l
 Tested in QEMU from a copy of the installed card. With `lisa.speed=4`, choosing 2× in the panel wrote
 `lisa-speed.txt`; the root directory grew by a cluster, and `fsck.fat` found no errors. The next start ran at 2×,
 "from lisa-speed.txt". A start with `lisa.speed=8` in its place ran at 8×, with "cmdline.txt wins" in the log.
+
+## 17. The power switch, a script mode, and installing on a PC, 14 December 2026
+
+### 17.1 The power switch
+
+A Lisa is turned off with the soft power switch on its front. The COPS reports the press to the 68000 as its
+reset code $80 followed by $FB. Lisa OS then puts the documents away, closes the disks, darkens the screen and
+sends the COPS the command to cut the power. The COPS model already noted that command; nothing pressed the switch.
+`lisaCopsPowerButton` now does. In the kernel, F10 is the switch (F11 was taken by the Lisa's Enter key). Once Lisa
+OS has turned the power off, core 0 stops running the Lisa. Core 3 writes the last of the ProFile and parameter
+memory and then logs that the Pi can be switched off. F10 again starts the Lisa from its reset.
+
+Until now the only way to stop was to pull the power, and the next start then said the startup disk had been in use
+when the Lisa failed (section 15.4). After F10 it does not.
+
+### 17.2 lisarun's script mode
+
+`lisarun --script FILE` (`tools/lisa/lisascript.c`) drives the Lisa from a text file. Each line is one command, and
+each command waits for a condition rather than a fixed time:
+
+- `quiet`: until the disks have not moved for a while;
+- `still`: until the screen has not changed;
+- `idle`: both;
+- `until`: until part of the screen matches a picture;
+- `ejected`: until the disk is out;
+- `off`: until Lisa OS has turned the power off.
+
+Between waits it can click, double-click, pull down a menu, press keys, type text, insert a disk (and write it back
+if Lisa OS changed it), press the power switch and save the screen. The run ends with status 0 at the script's end,
+or 1 with the line that failed. `${NAME}` is taken from the environment, so a script never names Apple's files.
+
+### 17.3 Installing on a PC
+
+`tools/lisa/lisa-install.sh --roms DIR --out DIR DISK1 ... DISK5` makes an installed ProFile from the owner's own
+ROMs and Office System disks on a Mac or a Linux computer. It needs only a C compiler. It finds the ROMs by part
+number, as the kernel does on the card, and builds `lisarun` if needed. It then runs
+`tools/lisa/scripts/install-office-system.lsc`: the same clicks as the first installation (section 13.3),
+each made when the Lisa is idle. The script ends by turning the Lisa off with the power switch. The second script,
+`boot-desktop.lsc`, starts from the new ProFile, waits for the desktop's menu bar to match the one the installation
+ended on, clicks Preferences and turns the Lisa off. The output, `lisa-profile.dc42` and `lisa-pm.bin`, goes
+straight onto the Pi's card.
+
+On this machine, at 4×, from an empty ProFile:
+
+- the installation took 543 s of Lisa time (Office System 3.1, five disks);
+- the whole command, install and check, took 37 s.
+
+Section 13's installation used the same clicks at fixed times, which had to be found again for each speed.
+
+### 17.4 On the Pi kernel in QEMU
+
+A card held only the ROMs, plus the ProFile and parameter memory from section 17.3; it had no disk images.
+
+1. The kernel started on the Office System desktop with no dialog.
+2. F10: Lisa OS turned itself off. The last twelve cache slots went to the card, and the kernel said the Pi could be
+   switched off.
+3. F10 again: the Lisa started and came back to the desktop, with no note about the disk having been in use.
+
+`fsck.fat` found the card clean.

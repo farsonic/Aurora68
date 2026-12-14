@@ -48,6 +48,12 @@ void lisaCopsSetClock(struct LisaCops *cops, unsigned year_nibble, unsigned day,
     cops->tenth = 0;
 }
 
+void lisaCopsPowerButton(struct LisaCops *cops)
+{
+    push(cops, 0x80);
+    push(cops, 0xfb);
+}
+
 void lisaCopsPowerOn(struct LisaCops *cops, uint64_t now)
 {
     cops->now = now;

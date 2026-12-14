@@ -1,0 +1,703 @@
+/* SPDX-License-Identifier: MPL-2.0
+ *
+ * lisascript.c — lisarun's script mode (lisascript.h): a Lisa driven from a text file.
+ *
+ * Backstory (14 December 2026): written so that installing Lisa OS, and later building it with the Workshop,
+ * can run unattended from one command (docs/29-lisa-source.md, section 3). One command a line; # starts a
+ * comment. Times are the Lisa's own seconds (at --speed 4 they pass four times faster for the 68000, the
+ * disks and the clock keep theirs). Screen positions are the Lisa's pixels, 720 by 364, from the top left.
+ *
+ *   wait S                     let S seconds pass
+ *   quiet S MAX                until neither disk has moved for S seconds (the ProFile read or written, the
+ *                              floppy's motor on); fails after MAX seconds
+ *   still S MAX                until the screen has not changed for S seconds
+ *   idle S MAX                 both: Lisa OS waiting for someone
+ *   until X Y W H FILE MAX     until the screen's W by H pixels at X,Y are as in FILE (a 720 by 364 PBM,
+ *                              e.g. one written by shot)
+ *   expect X Y W H FILE        the same, now, or the script fails
+ *   move X Y                   the pointer to X,Y (the first move goes to the top left corner first, so the
+ *                              pointer's place is known; then a few counts at a time, so Lisa OS's mouse
+ *                              scaling never comes into it)
+ *   down / up                  the mouse button
+ *   click X Y                  move, press, let go;  dclick X Y: a double click
+ *   menu X Y X2 Y2             press at X,Y (a menu's title), drag to X2,Y2 (its item), let go
+ *   key CODE[+CODE...]         press the keys together and let go; codes in hex as the Lisa Hardware Reference
+ *                              Manual numbers them (7f is the Apple key, 7e Shift: key 7f+71 is Apple-2)
+ *   type TEXT                  the rest of the line, typed as on a US Lisa keyboard (\n is Return)
+ *   insert FILE [save OUT]     a floppy image (DiskCopy 4.2 or a bare 400 or 800 KB image) into the empty
+ *                              drive, writable in memory; with save, written to OUT once Lisa OS has changed it,
+ *                              when it comes out or at the end
+ *   ejected MAX                until the drive is empty
+ *   power                      press the soft power switch: Lisa OS puts everything away and turns itself off
+ *   off MAX                    until the Lisa has turned its power off (after power, or a Shut Down)
+ *   shot FILE                  the screen to FILE (PBM)
+ *   log TEXT                   TEXT to standard output, with the time
+ *   end                        the script, and the run, end here
+ * ${NAME} anywhere in a line is the environment variable NAME (a script names no disk of Apple's itself:
+ * DISK1=... lisarun --script ...); a name not set stops the script before it starts.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lisascript.h"
+
+#define MAX_ARGS 8
+#define MAX_DISKS 16
+#define STEP (1.0 / 100)
+
+enum Verb {
+    WAIT, QUIET, STILL, IDLE, UNTIL, EXPECT, MOVE, DOWN, UP, CLICK, DCLICK, MENU, KEY, TYPE, INSERT, EJECTED,
+    SHOT, LOG, END, POWER, OFF
+};
+
+static const struct {
+    const char *name;
+    int min_args, max_args;
+} VERBS[] = {
+    [WAIT] = {"wait", 1, 1}, [QUIET] = {"quiet", 2, 2}, [STILL] = {"still", 2, 2}, [IDLE] = {"idle", 2, 2},
+    [UNTIL] = {"until", 6, 6}, [EXPECT] = {"expect", 5, 5}, [MOVE] = {"move", 2, 2}, [DOWN] = {"down", 0, 0},
+    [UP] = {"up", 0, 0}, [CLICK] = {"click", 2, 2}, [DCLICK] = {"dclick", 2, 2}, [MENU] = {"menu", 4, 4},
+    [KEY] = {"key", 1, 1}, [TYPE] = {"type", 0, 99}, [INSERT] = {"insert", 1, 3}, [EJECTED] = {"ejected", 1, 1},
+    [SHOT] = {"shot", 1, 1}, [LOG] = {"log", 0, 99}, [END] = {"end", 0, 0}, [POWER] = {"power", 0, 0},
+    [OFF] = {"off", 1, 1},
+};
+
+struct Line {
+    int number;
+    enum Verb verb;
+    int argc;
+    char *argv[MAX_ARGS];
+    char *rest;                 /* type and log: the text after the verb */
+    double num[6];
+    uint8_t *picture;           /* until and expect: FILE's pixels, 90 bytes a row */
+};
+
+struct Disk {
+    char *path, *save;
+    uint8_t *file;
+    uint32_t size;
+    uint8_t *data, *tags;
+    int sides;
+    int dirty;
+};
+
+struct LisaScript {
+    struct Line *lines;
+    int count;
+    int at;                     /* the line running */
+    int phase;
+    double started, until;
+    /* what the disks and the screen last did */
+    uint32_t io_seen;
+    double io_moved;
+    uint32_t screen_hash;
+    double screen_moved;
+    /* the pointer, in mouse counts from the top left corner (Lisa OS: 1 count a pixel across, 3 counts for
+       2 pixels down) */
+    int known;
+    int cx, cy;
+    int tx, ty;
+    int home_x, home_y;
+    /* type: the next character, and whether Shift is down */
+    int pos;
+    int shifted;
+    struct Disk disks[MAX_DISKS];
+    int ndisks;
+    int in_drive;               /* the disk in the drive, -1 none */
+};
+
+static double now(const struct LisaMachine *m)
+{
+    return (double)m->cycles / LISA_CPU_HZ;
+}
+
+static uint8_t *loadPicture(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    char magic[3] = {0};
+    int w = 0, h = 0;
+    uint8_t *p;
+
+    if (!f) {
+        return 0;
+    }
+    if (fscanf(f, "%2s %d %d", magic, &w, &h) != 3 || strcmp(magic, "P4") || w != 720 || h != 364) {
+        fclose(f);
+        return 0;
+    }
+    fgetc(f);
+    p = malloc(90 * 364);
+    if (p && fread(p, 1, 90 * 364, f) != 90 * 364) {
+        free(p);
+        p = 0;
+    }
+    fclose(f);
+    return p;
+}
+
+static int expand(const char *in, char *out, size_t size, const char *path, int number);
+
+struct LisaScript *lisaScriptLoad(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    struct LisaScript *s;
+    char raw[1024], buffer[2048];
+    int number = 0;
+
+    if (!f) {
+        perror(path);
+        return 0;
+    }
+    s = calloc(1, sizeof(*s));
+    s->in_drive = -1;
+    while (fgets(raw, sizeof(raw), f)) {
+        char *text = buffer, *word;
+        struct Line line = {0};
+        size_t v;
+
+        number++;
+        raw[strcspn(raw, "\r\n")] = 0;
+        if (raw[strspn(raw, " \t")] == '#') {
+            continue;
+        }
+        if (!expand(raw, buffer, sizeof(buffer), path, number)) {
+            fclose(f);
+            return 0;
+        }
+        while (*text == ' ' || *text == '\t') {
+            text++;
+        }
+        if (*text == 0 || *text == '#') {
+            continue;
+        }
+        line.number = number;
+        word = text;
+        text += strcspn(text, " \t");
+        if (*text) {
+            *text++ = 0;
+        }
+        for (v = 0; v < sizeof(VERBS) / sizeof(VERBS[0]) && strcmp(VERBS[v].name, word); v++) {
+        }
+        if (v == sizeof(VERBS) / sizeof(VERBS[0])) {
+            fprintf(stderr, "lisarun: %s line %d: no command \"%s\"\n", path, number, word);
+            fclose(f);
+            return 0;
+        }
+        line.verb = (enum Verb)v;
+        line.rest = strdup(text);
+        if (line.verb != TYPE && line.verb != LOG) {
+            char *save = 0, *token;
+
+            for (token = strtok_r(text, " \t", &save); token; token = strtok_r(0, " \t", &save)) {
+                if (line.argc == MAX_ARGS) {
+                    break;
+                }
+                line.argv[line.argc++] = strdup(token);
+            }
+            if (line.argc < VERBS[v].min_args || line.argc > VERBS[v].max_args ||
+                (line.verb == INSERT && line.argc != 1 && (line.argc != 3 || strcmp(line.argv[1], "save")))) {
+                fprintf(stderr, "lisarun: %s line %d: %s takes other arguments (lisascript.c)\n", path, number, word);
+                fclose(f);
+                return 0;
+            }
+            for (int i = 0; i < line.argc && i < 6; i++) {
+                line.num[i] = atof(line.argv[i]);
+            }
+            if (line.verb == UNTIL || line.verb == EXPECT) {
+                line.picture = loadPicture(line.argv[4]);
+                if (!line.picture) {
+                    fprintf(stderr, "lisarun: %s line %d: %s is not a 720 by 364 PBM\n", path, number, line.argv[4]);
+                    fclose(f);
+                    return 0;
+                }
+            }
+        }
+        s->lines = realloc(s->lines, sizeof(struct Line) * (size_t)(s->count + 1));
+        s->lines[s->count++] = line;
+    }
+    fclose(f);
+    return s;
+}
+
+/* ${NAME} from the environment, into out; 0 if a name is not set or the line gets too long */
+static int expand(const char *in, char *out, size_t size, const char *path, int number)
+{
+    size_t n = 0;
+
+    while (*in) {
+        if (in[0] == '$' && in[1] == '{') {
+            const char *close = strchr(in, '}');
+            char name[64];
+            const char *value;
+
+            if (!close || (size_t)(close - in - 2) >= sizeof(name)) {
+                fprintf(stderr, "lisarun: %s line %d: an unfinished ${\n", path, number);
+                return 0;
+            }
+            memcpy(name, in + 2, (size_t)(close - in - 2));
+            name[close - in - 2] = 0;
+            value = getenv(name);
+            if (!value) {
+                fprintf(stderr, "lisarun: %s line %d: ${%s} is not set\n", path, number, name);
+                return 0;
+            }
+            while (*value && n + 1 < size) {
+                out[n++] = *value++;
+            }
+            in = close + 1;
+        } else if (n + 1 < size) {
+            out[n++] = *in++;
+        } else {
+            break;
+        }
+    }
+    out[n] = 0;
+    return n + 1 < size;
+}
+
+static uint32_t screenHash(const struct LisaMachine *m)
+{
+    int w, h;
+    const uint8_t *p = lisaScreen(m, &w, &h);
+    uint32_t hash = 2166136261u;
+
+    for (int i = 0; i < w / 8 * h; i++) {
+        hash = (hash ^ p[i]) * 16777619u;
+    }
+    return hash;
+}
+
+static int screenMatches(const struct LisaMachine *m, const struct Line *line)
+{
+    int w, h;
+    const uint8_t *p = lisaScreen(m, &w, &h);
+    int x0 = (int)line->num[0], y0 = (int)line->num[1], x1 = x0 + (int)line->num[2], y1 = y0 + (int)line->num[3];
+
+    if (w != 720 || h != 364) {
+        return 0;
+    }
+    for (int y = y0 < 0 ? 0 : y0; y < y1 && y < h; y++) {
+        for (int x = x0 < 0 ? 0 : x0; x < x1 && x < w; x++) {
+            int at = y * 90 + x / 8, bit = 0x80 >> (x & 7);
+            if ((p[at] & bit) != (line->picture[at] & bit)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* the pointer a step nearer its target: 1 when it is there */
+static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
+{
+    int dx, dy;
+
+    if (!s->known) {
+        if (s->home_x == 0 && s->home_y == 0) {
+            s->home_x = 800;
+            s->home_y = 600;
+        }
+        dx = s->home_x > 4 ? 4 : s->home_x;
+        dy = s->home_y > 4 ? 4 : s->home_y;
+        lisaCopsMouseMove(&m->cops, -dx, -dy);
+        s->home_x -= dx;
+        s->home_y -= dy;
+        if (s->home_x == 0 && s->home_y == 0) {
+            s->known = 1;
+            s->cx = 0;
+            s->cy = 0;
+        }
+        return 0;
+    }
+    dx = s->tx - s->cx;
+    dy = s->ty - s->cy;
+    dx = dx > 2 ? 2 : dx < -2 ? -2 : dx;
+    dy = dy > 2 ? 2 : dy < -2 ? -2 : dy;
+    if (dx == 0 && dy == 0) {
+        return 1;
+    }
+    lisaCopsMouseMove(&m->cops, dx, dy);
+    s->cx += dx;
+    s->cy += dy;
+    return 0;
+}
+
+static void aim(struct LisaScript *s, double x, double y)
+{
+    s->tx = (int)x;
+    s->ty = (int)y * 3 / 2;
+}
+
+/* ASCII to the Lisa's key codes (the Hardware Reference Manual's), with Shift where a US keyboard needs it */
+static int asciiKey(int c, int *shift)
+{
+    static const char plain[] = "abcdefghijklmnopqrstuvwxyz1234567890 \n\t-=[]\\;',./`\b";
+    static const uint8_t codes[] = {
+        0x70, 0x6e, 0x6d, 0x7b, 0x60, 0x69, 0x6a, 0x6b, 0x53, 0x54, 0x55, 0x59, 0x58, 0x6f, 0x5f, 0x44, 0x75, 0x65,
+        0x76, 0x66, 0x52, 0x6c, 0x77, 0x7a, 0x67, 0x79, 0x74, 0x71, 0x72, 0x73, 0x64, 0x61, 0x62, 0x63, 0x50, 0x51,
+        0x5c, 0x48, 0x78, 0x40, 0x41, 0x56, 0x57, 0x42, 0x5a, 0x5b, 0x5d, 0x5e, 0x4c, 0x68, 0x45,
+    };
+    static const char shifted[] = "!@#$%^&*()_+{}|:\"<>?~";
+    static const char base[] = "1234567890-=[]\\;',./`";
+    const char *at;
+
+    *shift = 0;
+    if (c >= 'A' && c <= 'Z') {
+        *shift = 1;
+        c += 32;
+    } else if (c != 0 && (at = strchr(shifted, c)) != 0) {
+        *shift = 1;
+        c = base[at - shifted];
+    }
+    at = c != 0 ? strchr(plain, c) : 0;
+    return at ? codes[at - plain] : -1;
+}
+
+static struct Disk *diskFor(struct LisaScript *s, const char *path, const char *save)
+{
+    for (int i = 0; i < s->ndisks; i++) {
+        if (!strcmp(s->disks[i].path, path)) {
+            return &s->disks[i];
+        }
+    }
+    if (s->ndisks == MAX_DISKS) {
+        return 0;
+    }
+    struct Disk *d = &s->disks[s->ndisks];
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        return 0;
+    }
+    d->file = malloc(900000);
+    d->size = (uint32_t)fread(d->file, 1, 900000, f);
+    fclose(f);
+    d->sides = lisaSonyImage(d->file, d->size, &d->data, &d->tags);
+    if (!d->sides) {
+        free(d->file);
+        return 0;
+    }
+    d->path = strdup(path);
+    d->save = save ? strdup(save) : 0;
+    s->ndisks++;
+    return d;
+}
+
+static void diskSave(struct Disk *d)
+{
+    FILE *f;
+
+    if (!d->save || !d->dirty) {
+        return;
+    }
+    if (d->file[0] < 64 && d->file[82] == 1) {
+        lisaSonyDc42Checksums(d->file);
+    }
+    f = fopen(d->save, "wb");
+    if (!f || fwrite(d->file, 1, d->size, f) != d->size) {
+        fprintf(stderr, "lisarun: cannot write %s\n", d->save);
+    }
+    if (f) {
+        fclose(f);
+    }
+    d->dirty = 0;
+}
+
+/* what goes on whatever the line: the disks' and the screen's last change, a disk coming out */
+static void watch(struct LisaScript *s, struct LisaMachine *m)
+{
+    double t = now(m);
+    uint32_t io = m->profile.reads + m->profile.writes;
+    uint32_t hash = screenHash(m);
+
+    if (io != s->io_seen || m->fdc.drive.motor) {
+        s->io_seen = io;
+        s->io_moved = t;
+    }
+    if (hash != s->screen_hash) {
+        s->screen_hash = hash;
+        s->screen_moved = t;
+    }
+    if (s->in_drive >= 0) {
+        struct Disk *d = &s->disks[s->in_drive];
+
+        if (m->fdc.drive.changed) {
+            d->dirty = 1;
+        }
+        if (!m->fdc.drive.inserted) {
+            printf("lisarun: %.1f s: %s came out\n", t, d->path);
+            diskSave(d);
+            s->in_drive = -1;
+        }
+    }
+}
+
+static int fail(const struct Line *line, const char *why, double t)
+{
+    fprintf(stderr, "lisarun: script line %d (%s): %s at %.1f s\n", line->number, VERBS[line->verb].name, why, t);
+    return -1;
+}
+
+/* one step of the line running: 0 not done, 1 done, -1 failed */
+static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *line)
+{
+    double t = now(m), since = t - s->started;
+    int shift, code;
+
+    switch (line->verb) {
+    case WAIT:
+        return since >= line->num[0];
+    case QUIET:
+    case STILL:
+    case IDLE: {
+        int io_ok = line->verb == STILL || t - s->io_moved >= line->num[0];
+        int screen_ok = line->verb == QUIET || t - s->screen_moved >= line->num[0];
+
+        if (io_ok && screen_ok && since >= line->num[0]) {
+            return 1;
+        }
+        return since > line->num[1] ? fail(line, "still busy", t) : 0;
+    }
+    case UNTIL:
+        if (screenMatches(m, line)) {
+            return 1;
+        }
+        return since > line->num[5] ? fail(line, "the screen never matched", t) : 0;
+    case EXPECT:
+        return screenMatches(m, line) ? 1 : fail(line, "the screen does not match", t);
+    case MOVE:
+        if (s->phase == 0) {
+            aim(s, line->num[0], line->num[1]);
+            s->phase = 1;
+        }
+        return pointerStep(s, m);
+    case DOWN:
+    case UP:
+        lisaCopsMouseButton(&m->cops, line->verb == DOWN);
+        return 1;
+    case CLICK:
+    case DCLICK:
+        switch (s->phase) {
+        case 0:
+            aim(s, line->num[0], line->num[1]);
+            s->phase = 1;
+            return 0;
+        case 1:
+            if (pointerStep(s, m)) {
+                s->phase = 2;
+                s->until = t + 0.3;
+            }
+            return 0;
+        case 2:
+        case 4:
+            if (t >= s->until) {
+                lisaCopsMouseButton(&m->cops, 1);
+                s->phase++;
+                s->until = t + 0.1;
+            }
+            return 0;
+        case 3:
+        case 5:
+            if (t >= s->until) {
+                lisaCopsMouseButton(&m->cops, 0);
+                s->until = t + (s->phase == 3 ? 0.1 : 0.3);
+                s->phase = s->phase == 3 && line->verb == DCLICK ? 4 : 6;
+            }
+            return 0;
+        default:
+            return t >= s->until;
+        }
+    case MENU:
+        switch (s->phase) {
+        case 0:
+            aim(s, line->num[0], line->num[1]);
+            s->phase = 1;
+            return 0;
+        case 1:
+            if (pointerStep(s, m)) {
+                lisaCopsMouseButton(&m->cops, 1);
+                s->phase = 2;
+                s->until = t + 0.4;
+            }
+            return 0;
+        case 2:
+            if (t >= s->until) {
+                aim(s, line->num[2], line->num[3]);
+                s->phase = 3;
+            }
+            return 0;
+        case 3:
+            if (pointerStep(s, m)) {
+                s->phase = 4;
+                s->until = t + 0.3;
+            }
+            return 0;
+        case 4:
+            if (t >= s->until) {
+                lisaCopsMouseButton(&m->cops, 0);
+                s->phase = 5;
+                s->until = t + 0.3;
+            }
+            return 0;
+        default:
+            return t >= s->until;
+        }
+    case KEY: {
+        char *p = line->argv[0];
+        uint8_t codes[8];
+        int n = 0;
+
+        while (*p && n < 8) {
+            codes[n++] = (uint8_t)strtoul(p, &p, 16);
+            if (*p == '+') {
+                p++;
+            }
+        }
+        if (s->phase == 0) {
+            for (int i = 0; i < n; i++) {
+                lisaCopsKey(&m->cops, codes[i], 1);
+            }
+            s->phase = 1;
+            s->until = t + 0.2;
+        } else if (s->phase == 1 && t >= s->until) {
+            for (int i = n - 1; i >= 0; i--) {
+                lisaCopsKey(&m->cops, codes[i], 0);
+            }
+            s->phase = 2;
+            s->until = t + 0.2;
+        } else if (s->phase == 2) {
+            return t >= s->until;
+        }
+        return 0;
+    }
+    case TYPE: {
+        const char *text = line->rest;
+
+        if (t < s->until) {
+            return 0;
+        }
+        if (s->phase == 1) {                    /* a key is down: let it go */
+            int c = text[s->pos] == '\\' && text[s->pos + 1] == 'n' ? '\n' : text[s->pos];
+
+            code = asciiKey(c, &shift);
+            lisaCopsKey(&m->cops, (uint8_t)code, 0);
+            if (s->shifted) {
+                lisaCopsKey(&m->cops, 0x7e, 0);
+                s->shifted = 0;
+            }
+            s->pos += c == '\n' && text[s->pos] == '\\' ? 2 : 1;
+            s->phase = 0;
+            s->until = t + 0.08;
+            return 0;
+        }
+        if (text[s->pos] == 0) {
+            return 1;
+        }
+        code = asciiKey(text[s->pos] == '\\' && text[s->pos + 1] == 'n' ? '\n' : text[s->pos], &shift);
+        if (code < 0) {
+            return fail(line, "a character with no key", t);
+        }
+        if (shift) {
+            lisaCopsKey(&m->cops, 0x7e, 1);
+            s->shifted = 1;
+        }
+        lisaCopsKey(&m->cops, (uint8_t)code, 1);
+        s->phase = 1;
+        s->until = t + 0.08;
+        return 0;
+    }
+    case INSERT: {
+        struct Disk *d;
+
+        if (m->fdc.drive.inserted) {
+            return fail(line, "a disk is in the drive (wait for it with ejected)", t);
+        }
+        d = diskFor(s, line->argv[0], line->argc == 3 ? line->argv[2] : 0);
+        if (!d) {
+            return fail(line, "not a 400 or 800 KB disk image", t);
+        }
+        lisaSonyInsert(&m->fdc.drive, d->data, d->tags, d->sides, 1);
+        m->fdc.drive.changed = 0;
+        s->in_drive = (int)(d - s->disks);
+        printf("lisarun: %.1f s: %s in the drive\n", t, d->path);
+        return 1;
+    }
+    case EJECTED:
+        if (!m->fdc.drive.inserted) {
+            return 1;
+        }
+        return since > line->num[0] ? fail(line, "the disk stayed in", t) : 0;
+    case SHOT: {
+        int w, h;
+        const uint8_t *p = lisaScreen(m, &w, &h);
+        FILE *f = fopen(line->argv[0], "wb");
+
+        if (!f) {
+            return fail(line, "cannot write the picture", t);
+        }
+        fprintf(f, "P4\n%d %d\n", w, h);
+        fwrite(p, 1, (size_t)(w / 8 * h), f);
+        fclose(f);
+        return 1;
+    }
+    case LOG:
+        printf("lisarun: %.1f s: %s\n", t, line->rest);
+        return 1;
+    case POWER:
+        lisaCopsPowerButton(&m->cops);
+        return 1;
+    case OFF:
+        if (!m->cops.power) {
+            printf("lisarun: %.1f s: the Lisa has turned itself off\n", t);
+            return 1;
+        }
+        return since > line->num[0] ? fail(line, "the Lisa stayed on", t) : 0;
+    case END:
+        return 1;
+    }
+    return 1;
+}
+
+int lisaScriptStep(struct LisaScript *s, struct LisaMachine *m)
+{
+    watch(s, m);
+    while (s->at < s->count) {
+        struct Line *line = &s->lines[s->at];
+        int r;
+
+        if (line->verb == END) {
+            printf("lisarun: %.1f s: the script ends at line %d\n", now(m), line->number);
+            s->at = s->count;
+            return 1;
+        }
+        r = lineStep(s, m, line);
+        if (r < 0) {
+            return -1;
+        }
+        if (r == 0) {
+            return 0;
+        }
+        s->at++;
+        s->phase = 0;
+        s->pos = 0;
+        s->started = now(m);
+        s->until = 0;
+        /* commands that take no time run in the same step; the rest start on the next */
+        if (line->verb != DOWN && line->verb != UP && line->verb != LOG && line->verb != SHOT && line->verb != INSERT) {
+            return 0;
+        }
+    }
+    printf("lisarun: %.1f s: the script has ended\n", now(m));
+    return 1;
+}
+
+void lisaScriptFinish(struct LisaScript *s, struct LisaMachine *m)
+{
+    lisaSonyFlush(&m->fdc.drive);
+    if (s->in_drive >= 0 && m->fdc.drive.changed) {
+        s->disks[s->in_drive].dirty = 1;
+    }
+    for (int i = 0; i < s->ndisks; i++) {
+        diskSave(&s->disks[i]);
+    }
+}

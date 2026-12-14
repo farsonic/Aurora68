@@ -66,6 +66,9 @@ uint64_t lisaCopsNextEvent(const struct LisaCops *cops, uint64_t now);
 void lisaCopsKey(struct LisaCops *cops, uint8_t code, int down);    /* code: the manual's 7-bit key code */
 void lisaCopsMouseMove(struct LisaCops *cops, int dx, int dy);
 void lisaCopsMouseButton(struct LisaCops *cops, int down);
+/* the soft power switch on the front was pressed: the COPS sends its reset code $80 $FB, and Lisa OS puts its
+   documents away and turns the power off (lisaCops.power goes to 0). Added 14 December 2026. */
+void lisaCopsPowerButton(struct LisaCops *cops);
 void lisaCopsSetClock(struct LisaCops *cops, unsigned year_nibble, unsigned day, unsigned hour,
                       unsigned minute, unsigned second);
 

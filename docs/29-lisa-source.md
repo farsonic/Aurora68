@@ -152,8 +152,14 @@ it does since 13 December). Three loops are pure CPU time:
 1. Dates in the emulator: done (section 4).
 2. A faster 68000: checked from 1× to 64× (docs/28, section 15).
 3. The 68020/030 test switch: done (section 6).
-4. The one-command build: the file system reader is done (`tools/lisa/lisafs.py`: lists a floppy's or a ProFile's
-   catalog and copies files out, learning the ProFile's block interleave from the tags' links); next the writer,
-   the script mode and the rest (section 3).
+4. The one-command build. Done:
+   - the file system reader (`tools/lisa/lisafs.py`): lists a floppy's or a ProFile's catalog and copies files
+     out, learning the ProFile's block interleave from the tags' links;
+   - `lisarun`'s script mode (`tools/lisa/lisascript.c`);
+   - its first use, `tools/lisa/lisa-install.sh`, which installs the Office System from the owner's disks onto a
+     new ProFile unattended and checks it (docs/28, section 17). The Workshop's installation will be a script of
+     the same kind.
+
+   Next: the writer and the rest (section 3).
 5. Real years in the source, once the build works.
 6. A RAM disk, and a 68020 port of the OS, only after that and as research.

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# boot-desktop.lsc - a start from the ProFile to the Office System desktop (tools/lisa/lisa-install.sh's check).
+#
+# Backstory (14 December 2026): the desktop's menu bar is compared with the one the installation ended on
+# (OUT/installed-desktop.pbm, drawn by the Lisa in that run); then the Preferences icon is clicked.
+
+until 0 0 720 14 ${OUT}/installed-desktop.pbm 600
+idle 3 120
+shot ${OUT}/boot-desktop.pbm
+log the desktop again, from the ProFile
+click 300 333
+still 2 30
+shot ${OUT}/boot-preferences.pbm
+power
+off 300
+end

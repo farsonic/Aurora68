@@ -120,6 +120,7 @@ static uint32_t dropped;
 static volatile uint32_t speed_wanted = 16;
 static volatile uint32_t speed_running = 16;
 static volatile uint32_t panel_open;
+static volatile int power_pressed;          /* F10, the Lisa's soft power switch: core 0 acts on it */
 static volatile uint32_t panel_sequence;    /* changes whenever the panel's look changes */
 static volatile uint32_t busy_percent;      /* the share of real time core 0 spends running the Lisa */
 static volatile uint64_t lost_ms;
@@ -938,6 +939,33 @@ static const char *cardSpeed(void)
 
 static int speedIndex(uint32_t speed16);
 
+/* Core 3: once the Lisa has turned itself off, a line when everything it wrote is on the card */
+static void offService(void)
+{
+    static int told;
+    int psmac_card_idle(void);
+
+    if (machine->cops.power) {
+        told = 0;
+        return;
+    }
+    if (told) {
+        return;
+    }
+    for (uint32_t w = 0; w < PROFILE_SECTORS / 32; w++) {
+        if (__atomic_load_n(&profile_dirty[w], __ATOMIC_ACQUIRE) != 0) {
+            return;
+        }
+    }
+    if (memcmp(&machine->fdc.ram[LISA_PM_OFFSET], pm_saved, LISA_PM_SIZE) != 0) {
+        return;                                 /* parameter memory still to be saved */
+    }
+    if (psmac_card_idle()) {
+        told = 1;
+        kprintf("[LISA] the Lisa is off and everything is on the card: the Pi can be switched off\n");
+    }
+}
+
 /* Core 3: lisa-speed.txt when the panel has changed the speed */
 static void speedSave(void)
 {
@@ -993,6 +1021,7 @@ static const uint8_t HID_TO_LISA[0x64] = {
 #define LISA_ALPHA_LOCK 0x7d
 #define LISA_ENTER 0x46
 #define HID_CAPS_LOCK 0x39
+#define HID_F10 0x43
 #define HID_F11 0x44
 #define HID_F12 0x45
 
@@ -1097,6 +1126,10 @@ static void inputDrain(void)
                     lisaCopsKey(&machine->cops, LISA_ALPHA_LOCK, alpha_lock);
                     keys_given++;
                 }
+            } else if (usage == HID_F10) {
+                if (down) {
+                    power_pressed = 1;              /* the power switch on the Lisa's front */
+                }
             } else if (usage == HID_F11) {
                 lisaCopsKey(&machine->cops, LISA_ENTER, down);  /* the Lisa's Enter beside its Return */
                 keys_given++;
@@ -1148,6 +1181,7 @@ static void run(void)
     uint64_t lost_us_check = 0;
     uint64_t lost_us = 0;
     uint32_t adaptive = 16;
+    int off_told = 0;
 
     startEventStream();
     for (;;) {
@@ -1155,6 +1189,30 @@ static void run(void)
         uint32_t speed = wanted != 0 ? wanted : adaptive;
 
         inputDrain();
+        /* the power switch: on, the COPS tells Lisa OS, which puts everything away and turns the power off;
+           off, the Lisa starts again. While it is off nothing runs, and the ProFile goes on to the card. */
+        if (power_pressed) {
+            power_pressed = 0;
+            if (machine->cops.power) {
+                lisaCopsPowerButton(&machine->cops);
+                kprintf("[LISA] the power switch (F10): Lisa OS puts everything away and turns itself off\n");
+            } else {
+                lisaReset(machine);
+                off_told = 0;
+                epoch_counter = psmac_counter();
+                epoch_cycles = machine->cycles;
+                kprintf("[LISA] the power switch (F10): the Lisa starts\n");
+            }
+        }
+        if (!machine->cops.power) {
+            if (!off_told) {
+                off_told = 1;
+                kprintf("[LISA] the Lisa has turned itself off: the Pi can be switched off once the card is written "
+                        "(a few seconds), or F10 starts the Lisa again\n");
+            }
+            __asm__ volatile("wfe");
+            continue;
+        }
         if (speed != machine->speed16) {
             lisaSetSpeed(machine, speed);
             speed_running = speed;
@@ -1483,6 +1541,7 @@ void psmac_lisa_core3(void)
             cardService();
             clockSave();
             speedSave();
+            offService();
         }
         bt_pi_uart_pump();
         bt_pi_poll();
@@ -1587,7 +1646,8 @@ int psmac_lisa_boot(void *image, uint32_t size)
         }
     }
     speed_from = cardSpeed();
-    kprintf("[LISA] RAM 2 MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel\n", (void *)base,
+    kprintf("[LISA] RAM 2 MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel, F10 is the power switch\n",
+            (void *)base,
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
     lisaReset(machine);
