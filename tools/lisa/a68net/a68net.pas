@@ -98,6 +98,7 @@ TYPE
              END;
 
 VAR
+  asideName: Str255;      { the title File/Print's Set Aside names }
   myHeap    : ARRAY [0..heapSize] OF CHAR;
   scr       : PACKED ARRAY [0..scrBytes] OF CHAR;
   dirty     : ARRAY [0..lastRow] OF BOOLEAN;
@@ -482,6 +483,16 @@ BEGIN
       menuUsed := menuUsed + 3;
     END;
 END;
+
+{ an item with an Apple-key equivalent: the key, a capital as MenuKey looks for it, in the first of the item's three
+  bytes, and the menu shows it beside the item }
+PROCEDURE PutKeyed (VAR menu: MenuInfo; s: Str255; key: CHAR);
+VAR p: RunPtr;
+BEGIN
+  PutBytes (menu, s, TRUE);
+  p := POINTER (ORD (menu.menuData^));
+  p^[menuUsed - 3] := key;
+END;
 {$R+}
 
 PROCEDURE StartMenu (VAR menu: MenuInfo; id: INTEGER; title: Str255);
@@ -505,11 +516,18 @@ END;
 
 PROCEDURE BuildMenus;
 BEGIN
+  { File/Print as Apple's own desk tools have it: everything aside, this window aside (NameAside adds its
+    title), a line, and Save & Put Away }
   StartMenu (fileMenu, fileId, 'File/Print');
+  PutBytes (fileMenu, 'Set Aside Everything', TRUE);
   PutBytes (fileMenu, 'Set Aside', TRUE);
+  PutBytes (fileMenu, '-', TRUE);
+  PutBytes (fileMenu, 'Save & Put Away', TRUE);
   EndMenu (fileMenu);
+  DisableItem (fileMenu, 3);
+  asideName := '';
   StartMenu (netMenu, netId, 'Network');
-  PutBytes (netMenu, 'Stop the Command (Apple-period)', TRUE);
+  PutKeyed (netMenu, 'Stop the Command', '.');
   PutBytes (netMenu, 'Clear the Window', TRUE);
   PutBytes (netMenu, 'Start the Card Again', TRUE);
   EndMenu (netMenu);
@@ -525,11 +543,38 @@ BEGIN
   InitCursor;
 END;
 
+{ File/Print's second item names the window it sets aside, by the title its icon has now }
+PROCEDURE NameAside;
+VAR title, text: Str255;
+BEGIN
+  GetFldrTitle (myWindow, title);
+  IF LENGTH (title) > 40 THEN title := COPY (title, 1, 40);
+  IF (LENGTH (title) > 0) AND (title <> asideName) THEN
+    BEGIN
+      asideName := title;
+      text := CONCAT ('Set Aside "', title, '"');
+      SetItem (fileMenu, 2, @text);
+    END;
+END;
+
+{ Save & Put Away: the window closes and the tool's icon goes back to where it was taken from }
+PROCEDURE PutAway;
+VAR err: INTEGER;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      TellFiler (err, docClosd, docPutBack, myWindow);
+      myWindow := NIL;
+    END;
+END;
+
 PROCEDURE DoMenu (menu, item: INTEGER);
 BEGIN
   IF menu = fileId THEN
     BEGIN
-      IF item = 1 THEN DoFilingCmd (cmdClose);
+      IF item = 1 THEN DoFilingCmd (cmdClosAll)
+      ELSE IF item = 2 THEN DoFilingCmd (cmdClose)
+      ELSE IF item = 4 THEN PutAway;
     END
   ELSE IF menu = netId THEN
     CASE item OF
@@ -579,6 +624,7 @@ BEGIN
       BEGIN
         TakeWindow (theEvent.who);
         myWindow := theEvent.who;
+        NameAside;
         Measure;
         FolderSize (myWindow, winWide, winHigh, FALSE);
         DrawAll;
@@ -612,7 +658,15 @@ BEGIN
           DoMenu (menu, item);
         END;
     keyDown:
-      IF myWindow <> NIL THEN DoKey (theEvent.ascii, theEvent.appleKey);
+      IF myWindow <> NIL THEN
+        BEGIN
+          { Apple-period is the Network menu's Stop the Command; the other Apple keys are the far end's
+            control characters and go to DoKey }
+          menu := 0;
+          IF theEvent.appleKey THEN MenuKey (theEvent.ascii, menu, item);
+          IF menu <> 0 THEN DoMenu (menu, item)
+          ELSE DoKey (theEvent.ascii, theEvent.appleKey);
+        END;
     filerEvent:
       DoFiler;
     folderActivate:
@@ -628,6 +682,9 @@ BEGIN
         IF theEvent.who = myWindow THEN DrawAll;
         EndUpdate (theEvent.who);
       END;
+    abortEvent:
+      { Apple-period: Lisa OS hands it over as an event of its own, never as a key }
+      breakNow := TRUE;
     OTHERWISE
       ;
   END;

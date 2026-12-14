@@ -85,6 +85,7 @@ TYPE
              END;
 
 VAR
+  asideName: Str255;      { the title File/Print's Set Aside names }
   myHeap    : ARRAY [0..heapSize] OF CHAR;
   dots      : PACKED ARRAY [1..picBytes] OF CHAR;
   myWindow  : WindowPtr;
@@ -609,6 +610,16 @@ BEGIN
       menuUsed := menuUsed + 3;
     END;
 END;
+
+{ an item with an Apple-key equivalent: the key, a capital as MenuKey looks for it, in the first of the item's three
+  bytes, and the menu shows it beside the item }
+PROCEDURE PutKeyed (VAR menu: MenuInfo; s: Str255; key: CHAR);
+VAR p: RunPtr;
+BEGIN
+  PutBytes (menu, s, TRUE);
+  p := POINTER (ORD (menu.menuData^));
+  p^[menuUsed - 3] := key;
+END;
 {$R+}
 
 PROCEDURE StartMenu (VAR menu: MenuInfo; id: INTEGER; title: Str255);
@@ -633,30 +644,37 @@ END;
 PROCEDURE BuildMenus;
 VAR chip: LineStr;
 BEGIN
+  { File/Print as Apple's own desk tools have it: everything aside, this window aside (NameAside adds its
+    title), a line, and Save & Put Away }
   StartMenu (fileMenu, fileId, 'File/Print');
+  PutBytes (fileMenu, 'Set Aside Everything', TRUE);
   PutBytes (fileMenu, 'Set Aside', TRUE);
+  PutBytes (fileMenu, '-', TRUE);
+  PutBytes (fileMenu, 'Save & Put Away', TRUE);
   EndMenu (fileMenu);
+  DisableItem (fileMenu, 3);
+  asideName := '';
   StartMenu (drwMenu, drawId, 'Draw');
   chip := 'With the ';
   AddChip (chip);
-  PutBytes (drwMenu, chip, TRUE);
-  PutBytes (drwMenu, 'With the ARM', TRUE);
+  PutKeyed (drwMenu, chip, '6');
+  PutKeyed (drwMenu, 'With the ARM', 'A');
   chip := 'With Both, the ';
   AddChip (chip);
   AddText (chip, ' First');
-  PutBytes (drwMenu, chip, TRUE);
-  PutBytes (drwMenu, 'Stop', TRUE);
+  PutKeyed (drwMenu, chip, 'B');
+  PutKeyed (drwMenu, 'Stop', '.');
   EndMenu (drwMenu);
   StartMenu (viewMenu, viewId, 'View');
-  PutBytes (viewMenu, 'Step Back', TRUE);
-  PutBytes (viewMenu, 'The Whole Set', TRUE);
+  PutKeyed (viewMenu, 'Step Back', 'O');
+  PutKeyed (viewMenu, 'The Whole Set', 'W');
   EndMenu (viewMenu);
   StartMenu (speedMenu, speedId, 'Speed');
-  PutBytes (speedMenu, 'A Lisa''s own speed, 5 MHz', TRUE);
-  PutBytes (speedMenu, '2 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, '4 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, '8 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, 'As fast as it goes', TRUE);
+  PutKeyed (speedMenu, 'A Lisa''s own speed, 5 MHz', '1');
+  PutKeyed (speedMenu, '2 times a Lisa''s', '2');
+  PutKeyed (speedMenu, '4 times a Lisa''s', '4');
+  PutKeyed (speedMenu, '8 times a Lisa''s', '8');
+  PutKeyed (speedMenu, 'As fast as it goes', 'F');
   EndMenu (speedMenu);
 END;
 
@@ -682,11 +700,38 @@ BEGIN
     END;
 END;
 
+{ File/Print's second item names the window it sets aside, by the title its icon has now }
+PROCEDURE NameAside;
+VAR title, text: Str255;
+BEGIN
+  GetFldrTitle (myWindow, title);
+  IF LENGTH (title) > 40 THEN title := COPY (title, 1, 40);
+  IF (LENGTH (title) > 0) AND (title <> asideName) THEN
+    BEGIN
+      asideName := title;
+      text := CONCAT ('Set Aside "', title, '"');
+      SetItem (fileMenu, 2, @text);
+    END;
+END;
+
+{ Save & Put Away: the window closes and the tool's icon goes back to where it was taken from }
+PROCEDURE PutAway;
+VAR err: INTEGER;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      TellFiler (err, docClosd, docPutBack, myWindow);
+      myWindow := NIL;
+    END;
+END;
+
 PROCEDURE DoMenu (menu, item: INTEGER);
 BEGIN
   IF menu = fileId THEN
     BEGIN
-      IF item = 1 THEN DoFilingCmd (cmdClose);
+      IF item = 1 THEN DoFilingCmd (cmdClosAll)
+      ELSE IF item = 2 THEN DoFilingCmd (cmdClose)
+      ELSE IF item = 4 THEN PutAway;
     END
   ELSE IF menu = drawId THEN
     CASE item OF
@@ -740,6 +785,7 @@ BEGIN
       BEGIN
         TakeWindow (theEvent.who);
         myWindow := theEvent.who;
+        NameAside;
         Measure;
         FolderSize (myWindow, winWidth, winHigh, FALSE);
         DrawAll;
@@ -752,7 +798,7 @@ BEGIN
       END;
     fcClose, fcSuspend:
       BEGIN
-        StopPic;
+        { a picture half drawn stays half drawn: the rows go on when the window is opened again }
         TellFiler (err, docClosd, allOk, myWindow);
         myWindow := NIL;
       END;
@@ -775,7 +821,16 @@ BEGIN
         END
       ELSE IF (theEvent.who = myWindow) AND (myWindow <> NIL) THEN DoClick (theEvent.where);
     keyDown:
-      IF myWindow <> NIL THEN DoKey (theEvent.ascii);
+      IF myWindow <> NIL THEN
+        BEGIN
+          { with the Apple key, the menu item that shows this key; a key alone is the tool's own }
+          IF theEvent.appleKey THEN
+            BEGIN
+              MenuKey (theEvent.ascii, menu, item);
+              IF menu <> 0 THEN DoMenu (menu, item);
+            END
+          ELSE DoKey (theEvent.ascii);
+        END;
     filerEvent:
       DoFiler;
     folderActivate:
@@ -791,6 +846,9 @@ BEGIN
         IF theEvent.who = myWindow THEN DrawAll;
         EndUpdate (theEvent.who);
       END;
+    abortEvent:
+      { Apple-period: Lisa OS hands it over as an event of its own, never as a key }
+      StopPic;
     OTHERWISE
       ;
   END;

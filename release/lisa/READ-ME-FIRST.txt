@@ -192,23 +192,33 @@ What you get that Apple's build does not have:
     its speed, the Lisa's memory and how much of it is free, the Pi's model, the kernel's version
     and how busy the Pi is, the ProFile's traffic and the time since power-on, and it sets the
     68000's speed: click 1 x, 2 x, 4 x, 8 x or Fastest, use its Speed menu, or press 1, 2, 4, 8
-    or F. That is the same setting as the F12 panel's, and is kept on the card the same way.
+    or F (alone or with the Apple key, as the menu shows them). That is the same setting as the
+    F12 panel's, and is kept on the card the same way.
     Two more rows set the memory's and the ProFile's speed, and "An original Lisa" sets all
     three to a real Lisa's pace (see "The memory's and the ProFile's speed" below).
-    File/Print, Set Aside puts it away. On a Lisa that is not Aurora68's, a real one among
-    them, it shows what Lisa OS itself can tell and has no speeds to set.
+    On a Lisa that is not Aurora68's, a real one among them, it shows what Lisa OS itself can
+    tell and has no speeds to set.
   - a tool named Mandelbrot beside it: the Mandelbrot set, drawn by the 68000 at the speed it
     is set to or by the Pi's own ARM processor, with the time each took and how many times as
     fast the ARM was. Keys: B both (the 68000 first), 6 the 68000, A the ARM, S stop; a click in
     the picture goes twice as close there, O a step back, W the whole set; 1, 2, 4, 8, F set
-    the 68000's speed, as the Speed menu does. The 68000's 16-bit sums stop at 32 times; the
-    ARM goes on. It works only on Aurora68. The ARM half needs aarch64-linux-gnu-gcc on the PC
-    that builds it; without one the tool is built to draw with the 68000 alone.
+    the 68000's speed, as the Speed menu does. The menus show the same keys with the Apple
+    key, and Apple-period stops a picture, as it stops things all over the Lisa. Set aside
+    while it draws, it goes on where it was when opened again. The 68000's 16-bit sums stop
+    at 32 times; the ARM goes on. It works only on Aurora68. The ARM half needs
+    aarch64-linux-gnu-gcc on the PC that builds it; without one the tool is built to draw
+    with the 68000 alone.
   - a tool named Aurora68 Clock: a clock face with a second hand, the day and the date with
     the real year, the time in figures, the day of the year and the week, a calendar and the
     moon. It goes on behind other windows. Click either end of the calendar's heading (or
     press , and .) for the month before and after, [ and ] for a year, T for today; S takes
-    the second hand away, H changes between 24 hours and 12, W starts weeks on Sunday.
+    the second hand away, H changes between 24 hours and 12, W starts weeks on Sunday (S, H, T
+    and W also with the Apple key, as the menus show them).
+  The File/Print menu of each tool follows Apple's Clock and Calculator: Set Aside Everything,
+  Set Aside with the tool's name, and Save & Put Away, which closes the window and puts the
+  icon back where it came from. A tool that was open when the Lisa was switched off
+  starts afresh at the next start (its speeds are the kernel's and stay; the Clock's choices
+  and the Mandelbrot's place do not).
   --tool off leaves the three out; --tool info,clock (a list of info, mand, clock) builds some.
 The files it makes hold Apple's software and files built from Apple's source: they are for you and
 may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,

@@ -2313,7 +2313,8 @@ be in `cmdline.txt`. Frames are received only while a terminal has the card's pr
 
 Open **Aurora68 Network** in the disk's window. The card greets, asks for an address by DHCP and shows a
 prompt; `help` lists the commands. The Lisa has no Control key: **Apple with a letter** sends that control
-character (Apple-] leaves a telnet session), and **Apple-period** stops a running command. The Network
+character (Apple-] leaves a telnet session), and **Apple-period** stops a running command (it did nothing
+until the change of section 43.3; the menu's command did). The Network
 menu has Stop the Command, Clear the Window and Start the Card Again.
 
 Building the card's program, in Riptide's tree:
@@ -3514,3 +3515,101 @@ The collection's own zip was not in hand (the eleven diskettes were fetched from
 - A diskette is chosen by the build's own list or by its name. Nothing reads which release a diskette
   is from, so where the tried diskette of a tool is missing, an older release's may be the one taken.
 - Zips inside zips, and archives of other kinds.
+
+## 43. The four tools against Apple's Lisa User Interface Guidelines, 14 December 2026
+
+### 43.1 What was asked
+
+The same night the owner sent "some information on Lisa style guide for apps created": the address of a
+copy of Apple's Lisa User Interface Guidelines on the GUIdebook gallery's site, and then a scan of the
+same text, 24 pages dated 1983, from David T. Craig's papers. It was taken as: hold Aurora68's four Lisa
+tools (Aurora68, Mandelbrot, Aurora68 Clock, Aurora68 Network; sections 26, 28 and 33) against it, and
+change what departs.
+
+### 43.2 What the guidelines hold, and the second yardstick
+
+The copy is a fragment. It has the preface, chapter 1 (the principles: easy to learn, the same from one
+application to the next, forgiving; no modes except where one is natural, as an alert or a long operation
+is; select first, then choose the command; what is on the screen is what there is) and chapter 5, the
+Desktop Manager's side of an application: what happens when a window is made active (5.2.1) and inactive
+(5.2.2), Set Aside (5.2.3), Save & Continue (5.2.4), Save & Put Away (5.2.5), what the power switch does
+to an open document and what switching on again gives back (5.2.6 to 5.2.8), and Revert (5.2.9). The
+chapters on menus, the keyboard, dialogs and the Clipboard are not in it.
+
+So a second yardstick was needed for everything those chapters would have said, and Apple's own two desk
+tools are it: the Calculator and the Clock, as they behave on the emulated Lisa. The Calculator's menus
+were looked at there. Its File/Print menu has Set Aside Everything, Set Aside with the window's title in
+quotation marks, a line, Save & Put Away, a line, and three printing commands; its Edit menu has Undo,
+Cut, Copy, Paste and two commands for its tape, most of them dimmed. How a tool asks for each of the
+filing commands, how a menu item gets an Apple-key equivalent and how Lisa OS reports Apple-period were
+read as facts from the interfaces of Apple's libraries (which the Workshop's disks carry) and their
+source; no line of either is in the tools.
+
+### 43.3 What was found, and what was changed
+
+| The rule | The tools before | Now |
+|---|---|---|
+| File/Print is the same in every application | one command, Set Aside | Set Aside Everything, Set Aside "the window's title", a line, Save & Put Away, as in Apple's desk tools. The title is the one the icon has when the window opens |
+| Set Aside leaves the document as it was (5.2.3) | the Mandelbrot gave up a picture it was drawing; the others kept theirs | the picture goes on from the row it had reached when the window is opened again |
+| Apple-period stops what is running | the Network tool's menu said "Stop the Command (Apple-period)" and its code waited for that key. Lisa OS never hands that key to a program: it arrives as an event of its own kind. The menu command worked; the key had never done anything | the Network tool and the Mandelbrot take that event; Stop in both menus shows the key |
+| A command is found in a menu; a key for it is shown there | every tool's keys were bare letters and figures, told only in the read-me | each command that had a key shows it in its menu as an Apple-key equivalent, and Apple with the key gives the command (below). The bare keys still work |
+| A double click on the title bar's icon sets the window aside (5.2.3) | worked: the Desktop Manager does it and the tool gets the same request | unchanged, now tried |
+| Made inactive, a window stays as it is and asks nothing (5.2.2) | held | unchanged |
+| No modes | none found: the Mandelbrot takes clicks, keys and menus between the rows the 68000 draws, and a command in the Network window can be stopped | unchanged |
+
+The Apple keys, which the menus now show: in Aurora68, 1, 2, 4, 8 and F for the processor's speed, O for
+all three as an original Lisa, A for all three as fast as they go; in the Mandelbrot, 6 for the 68000, A
+for the ARM, B for both, period for Stop, O for Step Back, W for The Whole Set, and the same five speeds;
+in the Clock, S for the second hand, H for 24 hours, T for This Month, W for Weeks Begin on Sunday. The
+Network tool's menu has only the period: there Apple with a letter is that control character for the far
+end, as it was.
+
+In the code (the same in each of the four, `tools/lisa/a68*/`): `PutKeyed` writes an item with its key,
+`NameAside` reads the window's title when the window arrives and writes it into the second item,
+`PutAway` answers Save & Put Away, and a key that comes with the Apple key down is looked up in the
+menus instead of being read as the tool's own.
+
+### 43.4 Where the tools still depart
+
+- **Nothing is kept over the power switch (5.2.6 to 5.2.8).** A Lisa switched off with a document open
+  shows it again, as it was, when switched on. Switched off with one of these tools open, the Office
+  System shows the tool's window at the next start with its own line asking for a click in it, and the
+  tool then starts afresh: the Clock's three choices back as they were built, the Mandelbrot at the whole
+  set, a Network session gone. Apple's Calculator keeps what it needs in a file of its own. The tools
+  would each need one, and the filing calls for it; about a day for the three that have something to
+  keep. Not done.
+- **No Edit menu.** None of the four has anything to cut or paste, and Apple's Clock has no Edit menu
+  either (its Calculator has one, dimmed where it does not apply). For three of them that is the right
+  answer. The Network window's text is the exception: a terminal's lines are something a person would
+  want to copy to the Clipboard, and cannot.
+- **File/Print has no printing commands,** which Apple's two tools have; the tools print nothing. And no
+  Save & Continue or Revert: there is no document to save.
+- **The bare keys stay** beside the Apple keys, because the read-me and the earlier disks taught them.
+- **Not the active window, not working** for two of them: the Mandelbrot draws and the network card runs
+  only while their window is the active one (section 33.6 for the card). The Clock goes on behind other
+  windows.
+
+### 43.5 What was run
+
+In the emulator on a PC, at 1440 by 720 with tall pixels, on the 100 MB disk of section 41 with the four
+rebuilt tools put on it in the old ones' places (`lisaput.py --replace`):
+
+- All four built on the Workshop at the first try, and again after the Apple-period change.
+- **Clock.** The three menus as described; Apple-S took the second hand away and Apple-H changed the
+  figures to 12 hours; Set Aside "Aurora68 Clock" set it aside.
+- **Mandelbrot.** The four menus; Apple-1 and Apple-6 started the 68000 at a Lisa's own speed; set aside
+  at row 40 and opened again from its icon on the desktop, the picture was there and went on (row 48,
+  then 72); a double click on the title bar's icon set it aside again; Save & Put Away closed the window
+  and the icon was back in the disk's window. Apple-period: before the change the rows went on (40, then
+  56 eight seconds later); after it the picture stood still.
+- **Aurora68.** The menus; Apple-2 set the processor to 2 times a Lisa's.
+- **Network.** The menu with the key beside Stop the Command; Save & Put Away. The emulator had no
+  network card in these runs, so nothing was running that the key could stop.
+- **Set Aside Everything** from the Clock's menu put the Clock and the disk's window on the desktop as
+  icons.
+- **The power switch with the Mandelbrot open,** and the Lisa started again: the window with the Office
+  System's line asking for a click, as 43.4 says.
+
+Not run: any of it on a Pi or in QEMU's Pi 3; the tools built for the 68020; a tool whose icon has been
+given another name (the title is read, but the only titles read were the four the build gives); the
+Network tool's Apple-period against a card with a command running.

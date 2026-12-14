@@ -34,6 +34,12 @@
 {                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
+{                                                                                                      }
+{ 14 December 2026, later the same day: the owner sent Apple's Lisa User Interface Guidelines of 1983. }
+{ Since then File/Print is as in Apple's Clock and Calculator (Set Aside Everything, Set Aside with    }
+{ the window's title, Save & Put Away), the keys are shown in the menus as Apple-key equivalents, and  }
+{ Apple-period, which Lisa OS hands over as an event of its own and never as a key, stops what can be  }
+{ stopped. The same in the other three tools; docs/28-lisa.md, section 43.                             }
 
 PROGRAM A68Info;
 
@@ -80,6 +86,7 @@ TYPE
   RunPtr   = ^ByteRun;
 
 VAR
+  asideName: Str255;      { the title File/Print's Set Aside names }
   myHeap    : ARRAY [0..heapSize] OF CHAR;
   myWindow  : WindowPtr;
   theEvent  : EventRecord;
@@ -544,6 +551,16 @@ BEGIN
       menuUsed := menuUsed + 3;
     END;
 END;
+
+{ an item with an Apple-key equivalent: the key, a capital as MenuKey looks for it, in the first of the item's three
+  bytes, and the menu shows it beside the item }
+PROCEDURE PutKeyed (VAR menu: MenuInfo; s: Str255; key: CHAR);
+VAR p: RunPtr;
+BEGIN
+  PutBytes (menu, s, TRUE);
+  p := POINTER (ORD (menu.menuData^));
+  p^[menuUsed - 3] := key;
+END;
 {$R+}
 
 PROCEDURE StartMenu (VAR menu: MenuInfo; id: INTEGER; title: Str255);
@@ -567,19 +584,26 @@ END;
 
 PROCEDURE BuildMenus;
 BEGIN
+  { File/Print as Apple's own desk tools have it: everything aside, this window aside (NameAside adds its
+    title), a line, and Save & Put Away }
   StartMenu (fileMenu, fileId, 'File/Print');
+  PutBytes (fileMenu, 'Set Aside Everything', TRUE);
   PutBytes (fileMenu, 'Set Aside', TRUE);
+  PutBytes (fileMenu, '-', TRUE);
+  PutBytes (fileMenu, 'Save & Put Away', TRUE);
   EndMenu (fileMenu);
+  DisableItem (fileMenu, 3);
+  asideName := '';
   StartMenu (speedMenu, speedId, 'Speed');
-  PutBytes (speedMenu, 'A Lisa''s own speed, 5 MHz', TRUE);
-  PutBytes (speedMenu, '2 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, '4 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, '8 times a Lisa''s', TRUE);
-  PutBytes (speedMenu, 'As fast as it goes', TRUE);
+  PutKeyed (speedMenu, 'A Lisa''s own speed, 5 MHz', '1');
+  PutKeyed (speedMenu, '2 times a Lisa''s', '2');
+  PutKeyed (speedMenu, '4 times a Lisa''s', '4');
+  PutKeyed (speedMenu, '8 times a Lisa''s', '8');
+  PutKeyed (speedMenu, 'As fast as it goes', 'F');
   IF rowsOn > 1 THEN
     BEGIN
-      PutBytes (speedMenu, 'All three as an original Lisa', TRUE);
-      PutBytes (speedMenu, 'All three as fast as they go', TRUE);
+      PutKeyed (speedMenu, 'All three as an original Lisa', 'O');
+      PutKeyed (speedMenu, 'All three as fast as they go', 'A');
     END;
   EndMenu (speedMenu);
   StartMenu (ramMenu, ramId, 'Memory');
@@ -613,11 +637,38 @@ BEGIN
   InitCursor;
 END;
 
+{ File/Print's second item names the window it sets aside, by the title its icon has now }
+PROCEDURE NameAside;
+VAR title, text: Str255;
+BEGIN
+  GetFldrTitle (myWindow, title);
+  IF LENGTH (title) > 40 THEN title := COPY (title, 1, 40);
+  IF (LENGTH (title) > 0) AND (title <> asideName) THEN
+    BEGIN
+      asideName := title;
+      text := CONCAT ('Set Aside "', title, '"');
+      SetItem (fileMenu, 2, @text);
+    END;
+END;
+
+{ Save & Put Away: the window closes and the tool's icon goes back to where it was taken from }
+PROCEDURE PutAway;
+VAR err: INTEGER;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      TellFiler (err, docClosd, docPutBack, myWindow);
+      myWindow := NIL;
+    END;
+END;
+
 PROCEDURE DoMenu (menu, item: INTEGER);
 BEGIN
   IF menu = fileId THEN
     BEGIN
-      IF item = 1 THEN DoFilingCmd (cmdClose);
+      IF item = 1 THEN DoFilingCmd (cmdClosAll)
+      ELSE IF item = 2 THEN DoFilingCmd (cmdClose)
+      ELSE IF item = 4 THEN PutAway;
     END
   ELSE IF menu = speedId THEN
     BEGIN
@@ -680,6 +731,7 @@ BEGIN
       BEGIN
         TakeWindow (theEvent.who);
         myWindow := theEvent.who;
+        NameAside;
         Measure;
         FolderSize (myWindow, winWidth, winHigh, FALSE);
         DrawAll (TRUE);
@@ -709,7 +761,16 @@ BEGIN
         END
       ELSE IF (theEvent.who = myWindow) AND (myWindow <> NIL) THEN DoClick (theEvent.where);
     keyDown:
-      IF myWindow <> NIL THEN DoKey (theEvent.ascii);
+      IF myWindow <> NIL THEN
+        BEGIN
+          { with the Apple key, the menu item that shows this key; a key alone is the tool's own }
+          IF theEvent.appleKey THEN
+            BEGIN
+              MenuKey (theEvent.ascii, menu, item);
+              IF menu <> 0 THEN DoMenu (menu, item);
+            END
+          ELSE DoKey (theEvent.ascii);
+        END;
     filerEvent:
       DoFiler;
     folderActivate:
