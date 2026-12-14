@@ -27,6 +27,26 @@
  *    the SEG bits.
  *  - SETUP (set at reset): an address with bit 14 clear is special I/O, decoded from the logical address (bits 16-15:
  *    00 the ROM, 01 the MMU registers, bit 3 picking the origin (1) or the limit (0)); bit 14 set is translated as usual.
+ *
+ * The wide mode (14 December 2026) is not the Lisa's: no Lisa had more than 2 MiB, and this is what Aurora68 adds so
+ * that a Lisa OS built from source with the memory rules (docs/29-lisa-source.md, section 5) can have more. A latch
+ * beside the others ($E0E0 off, $E0E2 on; off at reset) changes three things while it is on, and nothing while off:
+ *  - an origin written keeps all 16 bits, and that segment's physical address is (SOR << 9) + offset in 25 bits
+ *    (32 MiB). An origin written with the latch off stays a 12-bit one wrapping at 2 MiB while the latch is on:
+ *    the boot ROM's and the boot loader's segments go on working after the kernel switches the latch on.
+ *    Lisa OS's own routine writes the whole 16-bit word and does its sums in 16 bits, so it needs no change.
+ *  - an address whose top byte is exactly $01 is decoded: $01000000-$01FFFFFF are segments 128 to 255, with their
+ *    own registers in every context ($01xx8000 and $01xx8008 in setup mode). Any other top byte is ignored as the
+ *    68000's 24 address lines ignore it (Lisa programs run at $A0xxxxxx).
+ *  - the split, a page number written at $E0E4 (two bytes, high first; 4096 when the latch goes on) says where a
+ *    wide origin's page numbers let the added memory in. Lisa OS wants its free memory in one piece between what
+ *    the boot loader put at the bottom of memory and what it put at the top (the kernel's resident code, the
+ *    stack, the screen), so the kernel names the first page of that top part as the split. A wide origin's pages
+ *    below the split are the first 2 MiB's own; the next ones, as many as there is added memory, are the added
+ *    memory; and those after are the first 2 MiB's pages from the split on. A 12-bit origin and the video
+ *    address latch know nothing of it.
+ * Switching the latch off (the write, a reset, or the boot ROM coming back over low memory) makes every origin a
+ * 12-bit one again and forgets the split.
  */
 #ifndef LISA_MMU_H
 #define LISA_MMU_H
@@ -56,34 +76,59 @@ enum LisaSegmentKind {
 
 /* one segment as the translation uses it, recomputed whenever its SOR or SLR is written */
 struct LisaSegment {
-    uint32_t base;          /* physical address of the segment's page 0: (SOR & $FFF) << 9 */
+    uint32_t base;          /* physical address of the segment's page 0: (SOR & $FFF) << 9, or SOR << 9 (wide) */
+    uint32_t wrap;          /* the physical address is kept to these bits: $1FFFFF, or $1FFFFFF (wide) */
     uint8_t first_page;     /* the pages first_page..last_page may be used (always some: a limit never empties a */
     uint8_t last_page;      /* segment, the smallest has one page) */
     uint8_t kind;           /* enum LisaSegmentKind */
     uint8_t writable;
 };
 
+#define LISA_SEGMENTS 256   /* 128 the Lisa's, and 128 more behind the wide mode's top byte $01 */
+#define LISA_SPLIT_NONE 4096    /* the split at 2 MiB: the added memory follows the Lisa's own */
+
 struct LisaMmu {
-    uint16_t sor[4][128];
-    uint16_t slr[4][128];
-    struct LisaSegment segment[4][128];
+    uint16_t sor[4][LISA_SEGMENTS];
+    uint16_t slr[4][LISA_SEGMENTS];
+    struct LisaSegment segment[4][LISA_SEGMENTS];
+    uint8_t sor_wide[4][LISA_SEGMENTS];     /* 1: this origin was written in the wide mode, and is 16 bits */
     uint8_t seg_bits;       /* SEG1 in bit 0, SEG2 in bit 1: the user context */
     uint8_t setup;          /* the SETUP latch: 1 from reset until the boot ROM clears it */
+    uint8_t wide;           /* the wide mode's latch: 0 from reset until a kernel built for it sets it */
+    uint16_t split;         /* the wide mode's split, in pages */
+    uint32_t extra;         /* the memory past 2 MiB, in bytes: what the split lets in */
 };
 
 void lisaMmuInit(struct LisaMmu *mmu);      /* power on: registers clear (not present), context 0, SETUP set */
-void lisaMmuReset(struct LisaMmu *mmu);     /* the 68000's RESET line: SETUP set and SEG1, SEG2 clear; registers kept */
+void lisaMmuReset(struct LisaMmu *mmu);     /* the 68000's RESET line: SETUP set and SEG1, SEG2 clear; registers kept
+                                               (the wide mode off) */
 
-/* the system control latches in I/O space ($E008-$E013: SEG1, SEG2, SETUP), set or cleared by any access at their
-   address; 1 if the address was one of them */
+/* the system control latches in I/O space ($E008-$E013: SEG1, SEG2, SETUP; $E0E0-$E0E3: the wide mode), set or
+   cleared by any access at their address; 1 if the address was one of them */
 int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address);
 
-/* translates one access; *out gets the address for the target (see enum LisaTarget) */
+/* the wide mode's latch, for the board: the boot ROM's overlay switches it off (lisa_board.c) */
+void lisaMmuSetWide(struct LisaMmu *mmu, int on);
+/* the memory past 2 MiB, in bytes (0 at lisaMmuInit) */
+void lisaMmuSetExtra(struct LisaMmu *mmu, uint32_t bytes);
+/* the split's two bytes at $E0E4 and $E0E5; a write counts only while the latch is on */
+uint8_t lisaMmuSplitRead(const struct LisaMmu *mmu, int low_byte);
+void lisaMmuSplitWrite(struct LisaMmu *mmu, int low_byte, uint8_t value);
+
+/* the address as the MMU decodes it: 24 bits, or 25 with bit 24 set for the wide mode's $01xxxxxx */
+static inline uint32_t lisaMmuAddress(const struct LisaMmu *mmu, uint32_t logical)
+{
+    return (mmu->wide && (logical >> 24) == 1) ? (logical & 0x1ffffff) : (logical & 0xffffff);
+}
+
+/* translates one access (any 32-bit address: lisaMmuAddress is applied); *out gets the address for the target (see
+   enum LisaTarget), which for LISA_TO_MMU_REGISTER and LISA_TO_NOTHING is the address as decoded */
 enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, int write, int supervisor,
                                  uint32_t *out);
 
 /* the MMU registers, at a logical address lisaMmuTranslate sent to LISA_TO_MMU_REGISTER. A read gives the 12 bits with
-   the video state ROM's serial number bit in bit 15; a write takes the bytes mask selects ($FF00, $00FF or $FFFF) */
+   the video state ROM's serial number bit in bit 15 (a 16-bit origin reads back whole); a write takes the bytes
+   mask selects ($FF00, $00FF or $FFFF) */
 uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int serial_bit);
 void lisaMmuRegisterWrite(struct LisaMmu *mmu, uint32_t logical, uint16_t value, uint16_t mask);
 

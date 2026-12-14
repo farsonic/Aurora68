@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# mem.edits - a Lisa OS kernel for more than 2 MB of memory (docs/29-lisa-source.md, section 5), as rules for
+# tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines are ours.
+#
+# Backstory (14 December 2026): no Lisa had more than 2 MB. Its MMU's origin registers hold 12 bits of 512-byte
+# pages, the boot ROM tests and counts no more, and Lisa OS reaches physical memory through a window of sixteen
+# 128 KB segments at $AA0000 with the supervisor stack's segment right after it. So more memory needs hardware that
+# never was, and this is for the machine Aurora68 emulates when asked for more (lisarun --ram N, lisa.ram=N on the
+# Pi): the wide mode of emu68/src/lisa/lisa_mmu.h. The boot ROM and Apple's boot loader, which are not rebuilt,
+# start in the first 2 MB as on any Lisa; the kernel then does five things:
+#   - at start-up it reads the wide mode's latch, which switches the mode on and gives the memory's size, and
+#     stops with a system error on a machine without it (a real Lisa, or the emulated one with 2 MB);
+#   - it tells the hardware the page where what the boot loader put at the top of memory begins (the split), so
+#     that the added memory's page numbers come in there, as the top of the free memory. Lisa OS's memory manager
+#     wants its free memory in one piece between the two ends the loader filled, and its compactor slides
+#     whatever lies between two free regions; with the added memory let in at that page none of that code changes;
+#   - what the loader mapped above the split (the kernel's resident code, the supervisor stack, the screen) has
+#     then page numbers higher by the added memory: the kernel's table of segments is corrected and the registers
+#     are written again, because the manager finds a moved segment's registers by its page number in that table;
+#   - the window on physical memory moves to $01000000, where the wide mode gives 128 more segments, and covers
+#     all of memory. The kernel's own routine for the MMU registers is in the boot loader and stays as it is: for
+#     a segment number of 128 and more in context 0 it reads the table entry of context 1, which is lent for the
+#     call and put back;
+#   - a buffer address inside the window is taken as an offset into physical memory directly, where the kernel
+#     looked the segment number up in a table of 124.
+# A kernel built with these rules is for the emulated machine with 3 to 8 MB only.
+
+file SOURCE/MMPRIM.TEXT
+
+# the window on physical memory, for Pascal
+at 77 1 ae7e585f093e1580
+|   logrealmem = $1000000;  {the wide machine's window on all of physical memory}
+
+file SOURCE/PASCALDEFS.TEXT
+
+# the same for the assembler
+at 54 1 9a1cb3ba013df71b
+|REALMMU         .EQU    $1000000        ; the wide machine's window on all of physical memory
+
+file SOURCE/MM4.TEXT
+
+# the end stop of the chain of memory regions stood at 2 MB's page count
+at 252 1 19af16eae536e95f
+|          memaddr:=maxint; (* past any page of a wide machine *)
+
+file SOURCE/STARTUP.TEXT
+
+# AVAIL_INIT's variables
+after 333 1 dcd579e55ca5071c
+|    widebyte : ^int1;            {the wide machine: its latch, }
+|    wideword : ^integer;         {  its split, }
+|    widesegs, wideadd, widesplit : integer; {  128 KB segments, added pages, first page of the top part}
+|    widekeep : smtEnt;           {  and a table entry lent for a call}
+
+# before the free memory is made: the wide mode, the split, the table and the window; then the free region is
+# longer by the added memory, and the screen's data, which is in the top part, has moved up with the rest
+before 416 1 4471b69ee531a9d7
+|   widebyte := pointer($FCE0E2);          {reading the latch switches the wide mode on}
+|   widesegs := widebyte^;                 {  and gives the memory in 128 KB segments}
+|   if (widesegs <= 16) or (widesegs > 64) then
+|      SYSTEM_ERROR(stup_nospace);         {not a machine this kernel is for}
+|   wideadd := (widesegs-16)*maxpgmmu;
+|   widesplit := (freebase+freelen) div mempgsize;
+|   wideword := pointer($FCE0E4);
+|   wideword^ := widesplit;                {the added pages come in where the free memory ends}
+|   for i := 0 to 4*numbmmus-1 do          {what is mapped above them has moved up}
+|      with sys_smt^[i] do
+|         if (access >= 4) and (access <= mmureadwrite) and
+|            (origin >= widesplit) and (origin < 4096) then
+|         begin
+|            origin := origin + wideadd;
+|            PROG_MMU(i mod numbmmus, i div numbmmus, 1, oscontext);
+|         end;
+|   for i := 0 to widesegs-1 do            {the window: segments 128 up, on context 1's table entries}
+|   begin
+|      widekeep := sys_smt^[numbmmus+i];
+|      SETMMU(numbmmus+i, oscontext, ord4(i)*maxmmusize, maxmmusize, mmureadwrite);
+|      sys_smt^[numbmmus+i] := widekeep;
+|   end;
+|   memleng := ord4(widesegs)*maxmmusize;
+|   freelen := freelen + ord4(wideadd)*mempgsize;
+|   b_scrdata := b_scrdata + ord4(wideadd)*mempgsize;
+
+file SOURCE/MMPRIM2.TEXT
+
+# CVT_BUFF_ADDR: a buffer in the window is in the region of all physical memory, at its offset
+before 602 1 3cb3d6e31c177290
+|  if buffaddr >= logrealmem then
+|    begin (* the wide machine's window: no table has its segments *)
+|      ordsdb:=sdb_realmem;
+|      offset:=buffaddr - logrealmem;
+|      if (offset+byte_cnt) <= memleng then errnum:=0;
+|      EXIT(CVT_BUFF_ADDR);
+|    end;
+
+file SOURCE/LOAD1.TEXT
+
+# the first byte of a code segment in memory, through the window
+at 160 2 25aa1b3042930e0d
+|    checkByte := pointer(mempgsize*ord4(csSdb_ptr^.memaddr) + logrealmem);

@@ -115,6 +115,10 @@ What you get that Apple's build does not have:
   - with --cpu 68020 (or 68030): a Lisa OS for a 68020 or 68030 in the 68000's place. Add
     lisa.cpu=68020-loader to cmdline.txt with it (the command prints it). That kernel does not
     run on the 68000.
+  - with --ram N (3 to 8): a Lisa OS for a Lisa with N MB of memory. No Lisa had more than 2 MB:
+    the memory board for it is Aurora68's own invention. Add lisa.ram=N to cmdline.txt with it
+    (the command prints it). That kernel stops with error 10701 without lisa.ram=, and so on
+    any real Lisa. It can be combined with --cpu.
 The files it makes hold Apple's software and files built from Apple's source: they are for you and
 may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,
 the boot loader) is still as Apple built it. docs/28-lisa.md and docs/29-lisa-source.md in the
@@ -196,6 +200,9 @@ Options (cmdline.txt, one line, words separated by spaces)
   lisa.cpu=68020-loader     for a Lisa OS built from its source with --cpu 68020: the chip
                             stacks the 68000's exception frames only while Apple's boot loader
                             runs, and is a 68020 as it is once Lisa OS has its own handlers in
+  lisa.ram=4                megabytes of memory, 2 to 8, for a Lisa OS built from its source with
+                            --ram: more than a Lisa ever had. Apple's own Lisa OS starts with
+                            it too, and sees 2 MB
   lisa.cpu=68020            a test: a 68010, 68020 or 68030 in the 68000's place. Lisa OS was
                             written for the 68000; with this the chip stacks the 68000's
                             exception frames and lets user programs read the status register,
@@ -219,8 +226,9 @@ Known limits
 ------------
   - With Apple's own Lisa OS the year shown is a stand-in between 1981 and 1995 (see "The date
     and time"). A Lisa OS built from its source shows the real year, from 2021 to 2036.
-  - No more than the Lisa's 2 MB of memory: Lisa OS's memory map has no room for more without
-    larger changes to its source (docs/29-lisa-source.md says where).
+  - Apple's own Lisa OS has the Lisa's 2 MB of memory and no more. A Lisa OS built from its
+    source with --ram can have up to 8 MB (lisa.ram=); one program's data is still bounded by
+    its address space, so the gain is that more stays in memory at once.
   - The video state ROM: with it, the boot ROM waits for ever before testing memory, because this
     Lisa does not read it the way the real circuit does yet; without it the Lisa works, so it is
     left out unless lisa.vsrom=on.

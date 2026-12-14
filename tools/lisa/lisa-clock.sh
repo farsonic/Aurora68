@@ -10,7 +10,7 @@
 # Clock's source is in the release (APPS/APCL); what it needs of the libraries is their interfaces, and the
 # Workshop's own copies of the libraries carry those, so nothing but the Clock itself has to be compiled.
 #
-#   tools/lisa/lisa-clock.sh --roms DIR --src DIR --build FILE --pm FILE --office FILE --out DIR [--years stand-in] [--cpu 68020|68030] [--speed N]
+#   tools/lisa/lisa-clock.sh --roms DIR --src DIR --build FILE --pm FILE --office FILE --out DIR [--years stand-in] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --src is the top of the release (the folder holding APPS and LISA_OS). --build is the ProFile a kernel build
 # left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop, the release's exec files and the
@@ -18,7 +18,8 @@
 # (os-pm.bin); both are copied, never written. --office is an Office System ProFile (lisa-profile.dc42 from
 # tools/lisa/lisa-install.sh), read for the Clock's alert texts and never written. --cpu is the chip the kernel
 # on the build's ProFile was built for, when that is not the 68000: the Workshop is then run on that chip (the
-# Clock itself is the same program on all of them).
+# Clock itself is the same program on all of them). --ram N is the memory that kernel was built for, when that is
+# not the Lisa's 2 MB (lisa-osbuild.sh --ram): the Workshop is then run on the machine with N MB.
 #
 # The results, in DIR: clock.obj, the Clock, and clock.phrase, its alert texts with the years in the one
 # message that names them changed. They go over the two files of the Clock on an Office System ProFile:
@@ -31,7 +32,7 @@
 # takes no year after 1995. Like everything built from Apple's source, the results stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= build= pm= office= out= years=real speed=16 cpu=68000
+roms= src= build= pm= office= out= years=real speed=16 cpu=68000 ram=2
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -43,6 +44,7 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
+    --ram) ram=$2; shift 2 ;;
     *) echo "lisa-clock: unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -60,6 +62,11 @@ case "$cpu" in
 68000) runcpu= ;;
 68020|68030) runcpu="--cpu $cpu --cpu-compat=loader" ;;
 *) echo "lisa-clock: --cpu is 68000, 68020 or 68030" >&2; exit 2 ;;
+esac
+case "$ram" in
+2) ;;
+3|4|5|6|7|8) runcpu="$runcpu --ram $ram" ;;
+*) echo "lisa-clock: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
 esac
 if [ ! -f "$src/APPS/APCL/APCL-CLOCK.TEXT.unix.txt" ]; then
     echo "lisa-clock: the Clock's source is missing: --src is the folder that holds APPS (APPS/APCL)" >&2
@@ -109,7 +116,7 @@ cp "$pm" "$out/clock-pm.bin"
 # 2. compile and link: the Clock, the Pascal library and the two libraries whose units it uses, as the
 #    release's link map for the Clock lists them
 echo "lisa-clock: compiling and linking the Clock (the log in $out/clock.log)"
-# shellcheck disable=SC2086 # $runcpu holds options
+# shellcheck disable=SC2086 # $runcpu holds lisarun options (the chip, the memory)
 if ! OUT="$out/shots" "$lisarun" $runcpu --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
         --profile "$out/clock-profile.dc42" --pm "$out/clock-pm.bin" --date now --years "$years" --speed "$speed" \
         --script "$top/tools/lisa/scripts/clock-build.lsc" --screen "$out/clock.pbm" > "$out/clock.log" 2>&1; then

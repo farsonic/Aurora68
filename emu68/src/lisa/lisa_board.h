@@ -32,10 +32,11 @@
 #include "lisa_video.h"
 
 #define LISA_CPU_HZ 5093760u
-#define LISA_RAM_MAX (2u * 1024 * 1024)
+#define LISA_RAM_MAX (2u * 1024 * 1024)      /* the Lisa's most, and what lisaInit sets */
+#define LISA_RAM_LIMIT (8u * 1024 * 1024)    /* the most lisaSetRamSize takes */
 
 struct LisaMachine {
-    uint8_t *ram;                   /* LISA_RAM_MAX bytes, big-endian words */
+    uint8_t *ram;                   /* ram_size bytes, big-endian words */
     uint32_t ram_size;
     uint8_t rom[16384];             /* the boot ROM, hi and lo interleaved */
     uint8_t vsrom[256];
@@ -88,6 +89,14 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles);
 /* The 68000 at speed16/16 of 5.09376 MHz, the rest of the machine as it was: 16 the Lisa's own, 32 twice it.
  * Faster than 16, instructions no longer wait for the video's memory slots. Not inside lisaRun. */
 void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16);
+/* 14 December 2026: more memory than a Lisa had, for a Lisa OS built from source with the memory rules
+ * (docs/29-lisa-source.md, section 5). megabytes is 2 (the Lisa, and the default) to 8; the caller's ram must be
+ * that long. Past 2, the MMU's wide mode is there for the kernel to switch on (lisa_mmu.h): its latch at $E0E0
+ * (off) and $E0E2 (on), where a read gives the memory's size in 128 KiB segments, and its split at $E0E4; and
+ * the top byte of an address reaches the MMU, which no 68000's pins could carry. The boot ROM, the boot loader
+ * and Apple's own Lisa OS see the first 2 MiB only. After lisaInit and before lisaReset; 0 for a size not
+ * offered. */
+int lisaSetRamSize(struct LisaMachine *m, unsigned megabytes);
 /* 14 December 2026: the CPU, 68000 (the Lisa's own and the default), 68010, 68020 or 68030, given as that
  * number, for a test of what Lisa OS makes of a later CPU (docs/29-lisa-source.md). The 68020 and 68030 stack
  * their own bus error frame (format $B) and RTE runs the faulting instruction again; the 68030's MMU is not

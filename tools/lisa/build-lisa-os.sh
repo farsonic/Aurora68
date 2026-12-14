@@ -12,7 +12,7 @@
 # designed: it checks, runs the three in order, puts the new kernel on the Office System's ProFile and starts it.
 # Later that night the Office System's Clock was built from source as well (lisa-clock.sh), and became a step.
 #
-#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--years stand-in] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -22,6 +22,8 @@
 #   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
 #   --out DIR       where everything is made
 #   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
+#   --ram           a kernel for the emulated machine with N MB, 3 to 8, and for that machine only (the default
+#                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own)
 #   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
 #                   clock as 2021 to 2036 and builds the Clock to take those years
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
@@ -36,7 +38,7 @@
 # Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= out= cpu=68000 years=real names=on switches=release edits= speed= check=0 fresh=0
+roms= src= workshop= office= out= cpu=68000 ram=2 years=real names=on switches=release edits= speed= check=0 fresh=0
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -49,6 +51,7 @@ while [ $# -gt 0 ]; do
     --office) office=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
+    --ram) ram=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
     --switches) switches=$2; shift 2 ;;
@@ -71,6 +74,7 @@ miss() {
     missing=1
 }
 case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
+case "$ram" in 2|3|4|5|6|7|8) ;; *) miss "--ram is 2 to 8 (MB)" ;; esac
 case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
 case "$switches" in release|source) ;; *) miss "--switches is release or source" ;; esac
@@ -240,8 +244,8 @@ fi
 # ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
 source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
-line="kernel $cpu $years $names $switches$edits $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
-    "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits \
+line="kernel $cpu $ram $years $names $switches$edits $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
+    "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
     "$t"/edits/release.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
     echo "build-lisa-os: 2 of 5: the kernel built from source is already in $out/kernel"
@@ -251,6 +255,7 @@ else
     rm -f "$out/kernel/made.txt"
     cpuopt=
     [ "$cpu" = 68000 ] || cpuopt="--cpu $cpu"
+    [ "$ram" = 2 ] || cpuopt="$cpuopt --ram $ram"
     # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
     sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
         --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
@@ -289,7 +294,7 @@ if [ "$years" = real ]; then
         rm -f "$out/clock/made.txt"
         sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
             --pm "$out/kernel/os-pm.bin" --office "$out/office/lisa-profile.dc42" --out "$out/clock" \
-            --cpu "$cpu" ${speed:+--speed "$speed"}
+            --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
         rm -f "$out/clock/clock-profile.dc42"
         echo "$line" > "$out/clock/made.txt"
     fi
@@ -325,6 +330,10 @@ if [ "$cpu" != 68000 ]; then
     runopts="$runopts --cpu $cpu --cpu-compat=loader"
     tokens="$tokens lisa.cpu=$cpu-loader"
 fi
+if [ "$ram" != 2 ]; then
+    runopts="$runopts --ram $ram"
+    tokens="$tokens lisa.ram=$ram"
+fi
 # shellcheck disable=SC2086 # $runopts holds options
 if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "$(rom '341-?0176')" \
         --io "$(rom '341-?0290')" --prom "$(rom '342-?0172')" --profile "$out/lisa-profile.dc42" \
@@ -337,7 +346,7 @@ if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "
 fi
 grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
 echo "build-lisa-os: done. The Office System started from $out/lisa-profile.dc42 on the kernel built from"
-echo "  source, for the $cpu, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
+echo "  source, for the $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
 echo "  For the Pi: copy lisa-profile.dc42 and lisa-pm.bin from $out to the card's root, beside the ROMs,"
 echo "  and add to cmdline.txt:  $tokens"

@@ -31,6 +31,9 @@
  * reports where the first N halts came from. (14 December 2026: --cpu-compat=frames,sr,loader picks them one by
  * one; loader is the 68000's frames only until the kernel takes the bus error vector, for a Lisa OS built for
  * the 68020, tools/lisa/edits/cpu020.edits.)
+ * --ram N gives the Lisa N megabytes, 2 (a Lisa's most, and the default) to 8, for a Lisa OS built with the
+ * memory rules (tools/lisa/edits/mem.edits; lisa_board.h, lisaSetRamSize); the run then ends by saying whether
+ * the kernel switched the wide mode on and how much of the memory past 2 MB holds anything.
  * Later the same day: --script FILE drives the Lisa from a script (lisascript.c: wait for the disks or the
  * screen, click, type, change disks); the run ends with the script, with status 0, or 1 if a command failed or
  * --seconds (an hour by default with a script) ran out first.
@@ -320,6 +323,7 @@ int main(int argc, char **argv)
     const char *pm_path = 0;
     const char *date = 0;
     unsigned cpu = 68000;
+    unsigned ram_mb = LISA_RAM_MAX >> 20;
     int cpu_compat = 0;
     uint8_t *profile_file = 0;
     size_t profile_size = 0;
@@ -385,6 +389,13 @@ int main(int argc, char **argv)
             profile_blocks = atoi(argv[++i]) == 10 ? LISA_PROFILE_BLOCKS_10MB : LISA_PROFILE_BLOCKS_5MB;
         } else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) {
             cpu = (unsigned)atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--ram") && i + 1 < argc) {
+            ram_mb = (unsigned)atoi(argv[++i]);
+            if (ram_mb < LISA_RAM_MAX >> 20 || ram_mb > LISA_RAM_LIMIT >> 20) {
+                fprintf(stderr, "lisarun: --ram %s: megabytes, %u to %u\n", argv[i], LISA_RAM_MAX >> 20,
+                        LISA_RAM_LIMIT >> 20);
+                return 2;
+            }
         } else if (!strcmp(argv[i], "--date") && i + 1 < argc) {
             date = argv[++i];
         } else if (!strcmp(argv[i], "--years") && i + 1 < argc) {
@@ -458,11 +469,15 @@ int main(int argc, char **argv)
     if (vs_path && load(vs_path, vs, sizeof(vs))) {
         return 2;
     }
-    ram = calloc(1, LISA_RAM_MAX);
+    ram = calloc(1, (size_t)ram_mb << 20);
     if (!ram) {
         return 1;
     }
     lisaInit(&m, ram, rom, io_path ? io : 0, vs_path ? vs : 0);
+    if (ram_mb != LISA_RAM_MAX >> 20) {
+        lisaSetRamSize(&m, ram_mb);
+        fprintf(stderr, "lisarun: %u MB of memory; the boot ROM and Apple's Lisa OS see 2 MB of it\n", ram_mb);
+    }
     m.log = logLine;
     m.on_instruction = onInstruction;
     if (prom_path) {
@@ -681,6 +696,19 @@ int main(int argc, char **argv)
         if (f) {
             fclose(f);
         }
+    }
+    if (m.ram_size > LISA_RAM_MAX) {
+        uint32_t page, used = 0;
+
+        for (page = LISA_RAM_MAX >> 9; page < m.ram_size >> 9; page++) {
+            uint32_t k;
+
+            for (k = 0; k < 512 && ram[(page << 9) + k] == 0; k++) {
+            }
+            used += k < 512;
+        }
+        printf("lisarun: memory: %u MB, the wide mode %s (split at page %u), %u of %u pages past 2 MB hold something\n",
+               m.ram_size >> 20, m.mmu.wide ? "on" : "off", m.mmu.split, used, (m.ram_size - LISA_RAM_MAX) >> 9);
     }
     if (profile_path) {
         printf("lisarun: ProFile: %u blocks read, %u written\n", m.profile.reads, m.profile.writes);

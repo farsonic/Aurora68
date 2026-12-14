@@ -9,6 +9,8 @@
  *  - the sequences a boot ROM and an operating system go through: SETUP at reset, the ROM and the registers in
  *    special I/O, loading context 0, clearing SETUP, user contexts, the supervisor's context 0, stacks, read-only
  *    segments, I/O, the 21-bit wrap, byte writes to the registers, the serial number bit.
+ * And since 14 December 2026 the wide mode, which is Aurora68's and no Lisa's: the latch, the split, the 128
+ * segments behind the top byte $01, and all of it gone again at the latch's off and at a reset.
  * Run by tools/lisa_mmu_test.sh (and `make -C mac check`).
  */
 #include "lisa_mmu.h"
@@ -238,10 +240,80 @@ static void sequences(void)
     check(lisaMmuRegisterRead(&mmu, reg_addr(3, 1), 0) == 0x300, "RESET keeps the registers", 0, 0);
 }
 
+/* ---------------- the wide mode ---------------- */
+
+/* 14 December 2026: what Aurora68 adds for more than 2 MiB (lisa_mmu.h), as a kernel built with the memory rules
+ * uses it on a 4 MiB machine: the boot ROM's segments first, then the latch, the split and the window */
+static void wide(void)
+{
+    struct LisaMmu mmu;
+    const uint32_t split = 3800, extra = 2u << 20, window = 0x01000000;
+    int s;
+
+    lisaMmuInit(&mmu);
+    lisaMmuSetExtra(&mmu, extra);
+    for (s = 0; s < 16; s++) {
+        set_segment(&mmu, s, (uint16_t)(s * 256), 0x700);
+    }
+    set_segment(&mmu, 126, 0x000, 0x900);
+    set_segment(&mmu, 127, 0x000, 0xf00);
+    lisaMmuControlAccess(&mmu, 0xe012);
+
+    /* the latch off: a Lisa */
+    expect(&mmu, window + 0x1000, 0, 1, LISA_TO_RAM, 0x001000, "latch off: the top byte is not decoded");
+    lisaMmuSplitWrite(&mmu, 0, 0x0e);
+    check(mmu.split == LISA_SPLIT_NONE, "latch off: the split is not written", mmu.split, 0);
+    set_segment(&mmu, 20, 0x1064, 0x700);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(20, 1), 0) == 0x064, "latch off: an origin keeps 12 bits", 0, 0);
+
+    /* the latch on: the segments loaded before go on as they were */
+    check(lisaMmuControlAccess(&mmu, 0xe0e2) == 1 && mmu.wide == 1, "the latch on at $E0E2", 0, 0);
+    expect(&mmu, window + 0x1000, 0, 1, LISA_BUS_ERROR, 0, "latch on: segment 128 not present");
+    expect(&mmu, 0xa0001000, 0, 1, LISA_TO_RAM, 0x001000, "latch on: another top byte is still ignored");
+    expect(&mmu, 0x1ffffe, 1, 1, LISA_TO_RAM, 0x1ffffe, "latch on: a 12-bit origin as before");
+    lisaMmuSplitWrite(&mmu, 0, (uint8_t)(split >> 8));
+    lisaMmuSplitWrite(&mmu, 1, (uint8_t)split);
+    check(mmu.split == split && lisaMmuSplitRead(&mmu, 0) == split >> 8 && lisaMmuSplitRead(&mmu, 1) == (split & 0xff),
+          "the split written and read back", mmu.split, 0);
+    expect(&mmu, 0x1ffffe, 1, 1, LISA_TO_RAM, 0x1ffffe, "a 12-bit origin knows nothing of the split");
+
+    /* the window: segments 128 to 159 on all 4 MiB */
+    for (s = 0; s < 32; s++) {
+        set_segment(&mmu, 128 + s, (uint16_t)(s * 256), 0x700);
+    }
+    expect(&mmu, window + 0x1000, 0, 1, LISA_TO_RAM, 0x001000, "window: below the split, the page itself");
+    expect(&mmu, window + (split << 9) - 2, 1, 1, LISA_TO_RAM, (split << 9) - 2, "window: the last word below");
+    expect(&mmu, window + (split << 9), 1, 1, LISA_TO_RAM, 0x200000, "window: the added memory starts at the split");
+    expect(&mmu, window + (split << 9) + extra - 2, 1, 1, LISA_TO_RAM, 0x3ffffe, "window: the added memory's end");
+    expect(&mmu, window + (split << 9) + extra, 0, 1, LISA_TO_RAM, split << 9, "window: then the top part");
+    expect(&mmu, window + 0x3ffffe, 0, 1, LISA_TO_RAM, 0x1ffffe, "window: its last word is the 2 MiB's last");
+    expect(&mmu, window + 0x400000, 0, 1, LISA_BUS_ERROR, 0, "window: segment 160 not present");
+
+    /* a wide origin in one of the Lisa's segments, and a stack whose pages straddle the split */
+    set_segment(&mmu, 20, 4196, 0x700);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(20, 1), 1) == 4196, "a wide origin reads back whole", 0, 0);
+    expect(&mmu, (20u << 17) + 0x10, 0, 1, LISA_TO_RAM, 0x200000 + ((4196 - split) << 9) + 0x10, "a wide origin");
+    set_segment(&mmu, 21, (uint16_t)(split - 2 + 4 - 256), 0x6fc);     /* four pages from split - 2, as a stack */
+    expect(&mmu, (21u << 17) + (252u << 9), 1, 1, LISA_TO_RAM, (split - 2) << 9, "stack: its first page, below");
+    expect(&mmu, (21u << 17) + (255u << 9), 1, 1, LISA_TO_RAM, 0x200000 + (1u << 9), "stack: its last, added memory");
+
+    /* the latch off again, by the write or by a reset: 12 bits everywhere, the split forgotten */
+    lisaMmuControlAccess(&mmu, 0xe0e0);
+    check(mmu.wide == 0 && mmu.split == LISA_SPLIT_NONE, "the latch off at $E0E0", mmu.split, 0);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(20, 1), 0) == (4196 & 0xfff), "latch off: 12 bits again", 0, 0);
+    expect(&mmu, (20u << 17) + 0x10, 0, 1, LISA_TO_RAM, (100u << 9) + 0x10, "latch off: within 2 MiB");
+    lisaMmuControlAccess(&mmu, 0xe0e2);
+    set_segment(&mmu, 20, 4196, 0x700);
+    lisaMmuReset(&mmu);
+    check(mmu.wide == 0 && lisaMmuRegisterRead(&mmu, reg_addr(20, 1), 0) == (4196 & 0xfff), "RESET: the latch off",
+          0, 0);
+}
+
 int main(void)
 {
     exhaustive();
     sequences();
+    wide();
     printf("lisa_mmu_test: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

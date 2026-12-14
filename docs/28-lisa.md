@@ -977,7 +977,7 @@ The changes live in `tools/lisa/edits/years.edits`, as rules for `tools/lisa/lis
 lines and a hash of them, then the new lines. The rules keep none of Apple's text, so they can be published while
 the source cannot. `lisasrc.py prepare --edits` applies them as it copies the owner's source in. A rule whose lines
 are not found once and once only stops the build, so a different copy of the source cannot be changed in the wrong
-place.
+place. (That the rules keep none of Apple's text was not yet true of all of them that day: section 24.5.)
 
 There are four rules, one in `LIBHW/TIMERS` and three in `SOURCE/CLOCK`.
 
@@ -1016,7 +1016,9 @@ Each run used the kernel and drivers built by `lisa-osbuild.sh --years real` and
 Section 15 put a 68020 or 68030 in the 68000's place with a test switch that no real chip has: the 68000's
 exception frames, and MOVE from SR allowed in user state. This section is the other way round: the chip as it is,
 and Lisa OS changed to suit it. `lisa-osbuild.sh --cpu 68020` (or `68030`) builds the kernel with the rules in
-`tools/lisa/edits/cpu020.edits` and boots it on that chip. The kernel it makes is for those chips only.
+`tools/lisa/edits/cpu020.edits` and boots it on that chip. The kernel it makes is for those chips only. (The
+rules as first committed repeated thirteen of Apple's lines beside ours; they were written again that night,
+section 24.5, and the kernel built and run again.)
 
 ### 21.1 What had to change
 
@@ -1247,6 +1249,7 @@ The results are `lisa-profile.dc42` and `lisa-pm.bin` in the output folder, the 
 and the command ends by printing the words to add to `cmdline.txt` (`lisa.floppy=none lisa.years=real`, and
 `lisa.cpu=68020-loader` for a 68020 kernel). `--cpu 68020|68030`, `--years stand-in`, `--names off`,
 `--switches source` and `--edits` are passed to the kernel's build. Real years are the default here.
+(`--ram N` came later that night: section 24.)
 
 A step is not repeated when its results are in the output folder and were made from the same files with the same
 options: each step leaves a line in `made.txt` that names its inputs (sizes and dates of the disks, the ROMs,
@@ -1338,3 +1341,168 @@ takes.
 (setting up the card, installing from the disks, the build from source, the keys, the options), `cmdline.txt`
 and `config.txt`. The archive made for the owner that day is these, `kernel8.img`, `tools/get-firmware.sh`, an
 empty container, an empty ProFile image and the licences; nothing of Apple's is in it.
+
+## 24. More than 2 MB: a wide mode, and a kernel for it, 14 December 2026
+
+The owner's list had "more memory" on it beside the 68020. docs/29, section 5, had read the source twice and
+called it the riskiest item with the least to show. With a kernel build down to one command it was tried that
+night, and it works: a Lisa OS built from source with one more rules file runs the Workshop and the Office System
+on an emulated Lisa with 3 to 8 MB, and a program on it is given the added memory. **None of this is a Lisa.** No
+Lisa had more than 2 MB; the hardware described here is Aurora68's own, it is there only when asked for, and a
+kernel built for it runs nowhere else.
+
+### 24.1 Why a Lisa stops at 2 MB
+
+Three things stop it, one in each layer:
+
+- **The MMU.** A segment's origin register holds 12 bits of 512-byte pages, and the board's adder drops its carry
+  (section 5). A segment cannot start, or reach, past 2 MB.
+- **The boot ROM** tests and counts memory itself and knows no more than the two memory boards' 2 MB. It is not
+  ours to change.
+- **Lisa OS.** The kernel reaches physical memory through a window of sixteen 128 KB segments at one fixed
+  place in its own context, and every one of that context's 128 segments has a use (`OS` `MMPRIM`, the constants
+  at its head). Its page numbers are small integers, and a few places hold 2 MB's page count as a number.
+
+### 24.2 What Aurora68 adds: the wide mode
+
+`lisarun --ram N` and `lisa.ram=N` on the Pi (N from 2 to 8, megabytes) give the emulated Lisa more memory than
+its two boards could hold. With more than 2 MB the board has one more latch in I/O space, beside the MMU's others,
+and while that latch is off (as it is from reset) nothing differs from a Lisa: the boot ROM finds and tests
+2 MB, Apple's boot loader loads into them, and an unchanged Lisa OS runs in them and never learns of the rest.
+
+The latch is at $E0E0 (off) and $E0E2 (on) in I/O space, any access, as the Lisa's own latches work; a read gives
+the memory's size in 128 KB segments. While it is on (`emu68/src/lisa/lisa_mmu.c`, `lisa_board.c`):
+
+- **Wide origins.** An origin written keeps 16 bits, and that segment's physical address is the origin times 512
+  plus the offset, in 25 bits. An origin written before the latch went on stays a 12-bit one that wraps at 2 MB,
+  so what the boot ROM and the boot loader mapped goes on working. Lisa OS's own routine for the registers
+  already writes a whole word.
+- **128 more segments.** An address whose top byte is $01 is decoded: $01000000 to $01FFFFFF are segments 128 to
+  255, with registers of their own in each context. Any other top byte is ignored, as the 68000's 24 address
+  lines ignore it; Lisa programs put flags there. (The CPU core's address mask is 32 bits on such a machine, and
+  the board does the ignoring.)
+- **The split**, a page number written at $E0E4. The reason for it is in 24.3. A wide origin's page numbers
+  below the split are the first 2 MB's own pages; the next ones, as many as there is added memory, are the added
+  memory; and the page numbers after those are the first 2 MB's pages from the split on. A 12-bit origin and the
+  video address latch know nothing of it.
+
+Switching the latch off (a write to $E0E0, a reset, or the boot ROM coming back over low memory, as it does to
+draw a system error) makes every origin a 12-bit one again and forgets the split. The host test
+(`tools/lisa_mmu_test.c`) covers the latch, the split's two bytes, the upper segments, a wide origin, a stack
+segment that lies across the split, and the way back.
+
+### 24.3 Two designs dropped, and why the split
+
+The first plan, written into docs/29 that afternoon, was a second free area: leave the first 2 MB as the loader
+laid them out and give the memory manager the added memory as another piece. Reading the manager again before
+writing any of it showed three places where that fails, all in code that would otherwise stay untouched:
+
+- Its compactor (`OS` `MM2`, `CLEAR_SPACE` and `MOVE_SEG`) slides whatever region lies between two free ones to
+  join them. Between the two free areas would lie what the loader put at the top of the first 2 MB: the
+  kernel's resident code, the supervisor's stack and the screen. Nothing marks them as not to be moved.
+- Freeing a region joins it to a free neighbour in the manager's chain (`MERGE_FREE`) without asking whether
+  the two are neighbours in memory; in one piece of memory they always are.
+- After a move the manager finds the segment's registers by looking for the region's old page number in the
+  kernel's table of segments (`REMAP_SEGMENT`). Page numbers that mean two things would be found twice.
+
+A free area only above 2 MB, with the old one given up, fails on the second and third in the same way. So the
+memory manager's own assumption was kept instead: **one piece of free memory between what the loader put low and
+what it put high.** The hardware lets the added memory in at the page where the loader's top part begins, so
+that the page numbers run: the bottom part, the free memory with the added memory as its upper end, the top
+part. That is the split. Nothing in the manager changes, and what was mapped above the split has page numbers
+higher by the added memory, which the kernel puts right once at start-up.
+
+### 24.4 The kernel's rules
+
+`tools/lisa/edits/mem.edits`, used by `lisa-osbuild.sh --ram N` and `build-lisa-os.sh --ram N` for N from 3 to 8.
+At start-up, where the kernel makes its free memory (`OS` `STARTUP`, `AVAIL_INIT`), it now first:
+
+1. reads the latch, which switches the wide mode on and gives the size, and stops with the system error for no
+   memory on a machine that has no such latch or no added memory (a real Lisa, or the emulated one with 2 MB);
+2. writes the split: the page where its free memory ends;
+3. goes through its table of segments and adds the added memory's page count to every memory segment whose
+   origin lies at or above the split, writing each one's registers again, which also makes them wide;
+4. maps a window on all of physical memory at $01000000, in the wide mode's upper segments. The routine that
+   writes the MMU's registers is in the boot loader, which is not rebuilt, and it reads the table entry of the
+   segment it is given; for a segment number of 128 and more in the OS's context that is an entry of the next
+   context's, which is lent for the call and put back;
+5. makes the free memory longer by the added pages, and moves the screen's data up with the rest of the top
+   part.
+
+Outside start-up four places change: the window's address as Pascal and as the assembler know it (`MMPRIM`,
+`PASCALDEFS`), the end stop of the memory manager's chain, which stood at 2 MB's page count (`MM4`), the check a
+code segment's first byte gets (`LOAD1`), and the routine that turns a buffer's address into a region and an
+offset (`MMPRIM2`, `CVT_BUFF_ADDR`), which looked the segment up in a table of 124 and now takes an address in
+the window as an offset into physical memory directly.
+
+### 24.5 The edit rules, corrected
+
+Writing these rules showed a fault in the rules tool, and in rules already on the branch. A rule could only
+replace lines, so adding a line above or below one of Apple's meant writing Apple's line again among ours; the
+68020's rules (section 21) held thirteen such lines, and the first draft of these held four. The rules are meant
+to hold none of Apple's text. `lisaedit.py` now has `before` and `after`, which name lines by their hash, leave
+them alone and put ours beside them; the 68020's rules and these were written again with them; and a rule whose
+new line is, spaces and case aside, a line of the file it changes now stops the build. One instruction is still
+restated, in `EXCEPASM`, where a label stood on the instruction that our line has to come before. The earlier
+form of the 68020's rules is in the branch's history (commit d5f6c66); whether that history should be rewritten
+is the owner's decision.
+
+### 24.6 What was checked
+
+The builds and the checks of the kernels they made were run with the rules as first written and again after
+24.5's rewriting, with the same results, on a PC (`lisarun`) unless it says QEMU.
+
+- **The hardware model.** `tools/lisa_mmu_test.sh`: 2,097,396 checks, none failed, the wide mode's among them.
+- **The kernel builds.** With `--ram 4` for the 68000, 9 of the 199 source files are changed by rules and the
+  kernel is 193,536 bytes, 512 more than without; with `--cpu 68020 --ram 8`, 16 files and 194,048 bytes. Both
+  have the jump table laid out as Apple's 3.0 kernels, and each booted the Workshop on its machine and turned the
+  Lisa off.
+- **The one command**, `build-lisa-os.sh --ram 4` and `--cpu 68020 --ram 8`: both went through, and the Office
+  System reached its desktop on each (a 68000 with 4 MB, a 68020 with 8 MB), the picture the same byte for byte
+  as the one taken after installing Apple's. With the first form of the rules the desktop was also reached with
+  3 MB and with 8 MB on the 68000.
+- **On 2 MB** the kernel stops at the boot ROM's error screen with 10701, as it is meant to.
+- **The Clock**, built by the Workshop running on the 4 MB kernel, is the same two files byte for byte as from
+  the 2 MB build, and on the Office System with 4 MB its window shows 12/14/26.
+- **That the memory is used.** `tools/lisa/lisa-memtest.sh` has the Workshop compile and run a small program
+  that asks the OS for its figures, then makes data segments of 256 KB with no disk space behind them, which
+  the OS must keep in memory, as many as a program's sixteen data segment numbers allow, and writes and reads
+  back a word in every page:
+
+  | Kernel and machine | Free at the start | Segments kept in memory | Pages read back wrong | Free with them |
+  |---|---|---|---|---|
+  | from source without these rules, 2 MB | 1,657,344 | 6 (the seventh is refused) | 0 | 84,480 |
+  | memory rules, 4 MB | 3,754,496 | 8 | 0 | 1,657,344 |
+  | memory rules, 8 MB | 7,948,800 | 8 | 0 | 5,851,648 |
+  | memory rules and 68020, 8 MB | 7,948,800 | 8 | 0 | 5,851,648 |
+
+  The 4 MB kernel has exactly 2,097,152 bytes more free than the 2 MB one, and at the end of the 4 MB run 2,475
+  of the 4,096 added pages held something.
+- **The Pi's kernel, in QEMU's Raspberry Pi 3**, twice. With `lisa.ram=4` and a card holding the ROMs and the
+  ProFile from the 4 MB build (the rules' first form): the log says `RAM 4 MiB`, the Lisa read 1,279 blocks from
+  the ProFile and wrote 109, and the Office System's desktop was on the screen. With `lisa.cpu=68020-loader
+  lisa.ram=8` and the ProFile from the final 68020 build with 8 MB: `RAM 8 MiB`, 1,280 blocks read and 109
+  written, and the desktop again.
+- **Apple's own Lisa OS on a machine with 4 MB** reaches the same desktop as on 2 MB, byte for byte, and the
+  latch stays off: none of the added pages was touched.
+
+### 24.7 Not done
+
+- **A system error while the wide mode is on.** The boot ROM draws those, and comes back over low memory to do
+  it, which switches the mode off; what it then finds was not looked at, because no error was provoked.
+- **Lisa OS's debugger** was not tried on such a kernel.
+- **One program's reach.** A program's address space is as it was: its data segments have sixteen numbers of
+  128 KB. The added memory lets more programs, and more of each, stay in memory; it does not let one program hold
+  more than before.
+- **More than 8 MB.** The rules stop at 64 segments; the kernel's page numbers are 16-bit integers and nothing
+  larger was tried.
+- **A real Pi**, and macOS for the build, as in section 23.4.
+- MacWorks and anything else that is not this kernel knows nothing of the added memory.
+
+### 24.8 Using it
+
+    tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR --ram 4
+
+makes the ProFile; it ends by printing `lisa.ram=4` among the words for `cmdline.txt`. `--ram` goes with `--cpu`.
+On a PC, `lisarun --ram 4` with the same ProFile. `tools/lisa/lisa-memtest.sh --roms DIR --profile
+OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin --out DIR2 --ram 4` runs the test above.

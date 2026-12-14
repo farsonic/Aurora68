@@ -288,6 +288,15 @@ static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
         updateIrq(m);
         return 0;
     }
+    if (a >= 0xe0e0 && a < 0xe0e6 && m->ram_size > LISA_RAM_MAX) {
+        /* the wide mode's latch and split (lisa_mmu.h), there with more than 2 MiB only; a read of the latch gives
+           the segments of RAM */
+        if (a >= 0xe0e4) {
+            return lisaMmuSplitRead(&m->mmu, a & 1);
+        }
+        lisaMmuControlAccess(&m->mmu, a);
+        return (uint8_t)(m->ram_size >> 17);
+    }
     if ((a & 0xf800) == 0xe800) {
         return m->video.base;
     }
@@ -333,6 +342,10 @@ static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
         lisaCopsAdvance(&m->cops, now(m));
     } else if (a >= 0xe000 && a < 0xe020) {
         cpuLatch(m, a);
+    } else if (a >= 0xe0e0 && a < 0xe0e4 && m->ram_size > LISA_RAM_MAX) {
+        lisaMmuControlAccess(&m->mmu, a);
+    } else if (a >= 0xe0e4 && a < 0xe0e6 && m->ram_size > LISA_RAM_MAX) {
+        lisaMmuSplitWrite(&m->mmu, a & 1, v);
     } else if ((a & 0xf800) == 0xe800) {
         m->video.base = v;
     }
@@ -377,7 +390,7 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
     int supervisor = (m->fc & 4) != 0;
     enum LisaTarget t;
 
-    logical &= 0xffffff;
+    logical = lisaMmuAddress(&m->mmu, logical);
     t = lisaMmuTranslate(&m->mmu, logical, write, supervisor, &out);
     switch (t) {
     case LISA_TO_RAM:
@@ -405,6 +418,10 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
         }
         return (uint32_t)(m->ram[out & ~1u] << 8 | m->ram[(out & ~1u) + 1]);
     case LISA_TO_ROM:
+        if (m->mmu.wide && m->mmu.setup && !(logical & 0x4000)) {
+            /* the ROM over low memory is the boot ROM starting again: it writes 12-bit origins */
+            lisaMmuSetWide(&m->mmu, 0);
+        }
         if (write) {
             return 0;
         }
@@ -479,10 +496,10 @@ unsigned int m68k_read_disassembler_8(unsigned int address)
 {
     uint32_t out;
 
-    if (lisaMmuTranslate(&cur->mmu, address & 0xffffff, 0, 1, &out) == LISA_TO_RAM && out < cur->ram_size) {
+    if (lisaMmuTranslate(&cur->mmu, address, 0, 1, &out) == LISA_TO_RAM && out < cur->ram_size) {
         return cur->ram[out];
     }
-    if (lisaMmuTranslate(&cur->mmu, address & 0xffffff, 0, 1, &out) == LISA_TO_ROM) {
+    if (lisaMmuTranslate(&cur->mmu, address, 0, 1, &out) == LISA_TO_ROM) {
         return cur->rom[out & 0x3fff];
     }
     return 0;
@@ -596,6 +613,27 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     return 0;
 }
 
+/* with more than 2 MiB the MMU decodes the top byte of an address (lisa_mmu.h), so the CPU core must pass it on;
+ * after every m68k_set_cpu_type, which sets 24 bits for the 68000 and 68010 */
+static void addressBits(const struct LisaMachine *m)
+{
+    if (m->ram_size > LISA_RAM_MAX) {
+        m68k_set_address_mask(0xffffffffu);
+    }
+}
+
+int lisaSetRamSize(struct LisaMachine *m, unsigned megabytes)
+{
+    if (megabytes < LISA_RAM_MAX >> 20 || megabytes > LISA_RAM_LIMIT >> 20) {
+        return 0;
+    }
+    cur = m;
+    m->ram_size = megabytes << 20;
+    lisaMmuSetExtra(&m->mmu, m->ram_size - LISA_RAM_MAX);
+    addressBits(m);
+    return 1;
+}
+
 /* 14 December 2026: a later CPU in the 68000's place, as a test (lisa_board.h) */
 int lisaSetCpu(struct LisaMachine *m, unsigned model)
 {
@@ -612,6 +650,7 @@ int lisaSetCpu(struct LisaMachine *m, unsigned model)
             cur = m;
             m->cpu_model = model;
             m68k_set_cpu_type(types[i].type);
+            addressBits(m);
             m68k_set_68000_frames(0);
             m->cpu_compat = 0;
             m->cpu_frames_now = 0;

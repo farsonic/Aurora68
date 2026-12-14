@@ -21,11 +21,16 @@ static const uint8_t kind_of_control[16] = {
 static void computeSegment(struct LisaMmu *mmu, int context, int number)
 {
     struct LisaSegment *s = &mmu->segment[context][number];
-    uint16_t sor = mmu->sor[context][number] & 0xfff;
     uint16_t slr = mmu->slr[context][number] & 0xfff;
     uint8_t slim = slr & 0xff;
 
-    s->base = (uint32_t)sor << 9;
+    if (mmu->sor_wide[context][number]) {
+        s->base = (uint32_t)mmu->sor[context][number] << 9;
+        s->wrap = 0x1ffffff;
+    } else {
+        s->base = (uint32_t)(mmu->sor[context][number] & 0xfff) << 9;
+        s->wrap = 0x1fffff;
+    }
     s->kind = kind_of_control[slr >> 8];
     s->writable = (s->kind == LISA_SEG_RAM_RW || s->kind == LISA_SEG_RAM_RW_STACK || s->kind == LISA_SEG_IO
                    || s->kind == LISA_SEG_SPECIAL);
@@ -45,8 +50,9 @@ void lisaMmuInit(struct LisaMmu *mmu)
     int c, n;
 
     memset(mmu, 0, sizeof(*mmu));
+    mmu->split = LISA_SPLIT_NONE;
     for (c = 0; c < 4; c++) {
-        for (n = 0; n < 128; n++) {
+        for (n = 0; n < LISA_SEGMENTS; n++) {
             computeSegment(mmu, c, n);
         }
     }
@@ -57,6 +63,51 @@ void lisaMmuReset(struct LisaMmu *mmu)
 {
     mmu->setup = 1;
     mmu->seg_bits = 0;
+    /* what follows a reset is the boot ROM, which knows 12-bit origins only */
+    lisaMmuSetWide(mmu, 0);
+}
+
+void lisaMmuSetWide(struct LisaMmu *mmu, int on)
+{
+    int c, n;
+
+    if (on) {
+        mmu->wide = 1;
+        return;
+    }
+    if (!mmu->wide) {
+        return;
+    }
+    mmu->wide = 0;
+    mmu->split = LISA_SPLIT_NONE;
+    for (c = 0; c < 4; c++) {
+        for (n = 0; n < LISA_SEGMENTS; n++) {
+            if (mmu->sor_wide[c][n]) {
+                mmu->sor_wide[c][n] = 0;
+                mmu->sor[c][n] &= 0xfff;
+                computeSegment(mmu, c, n);
+            }
+        }
+    }
+}
+
+void lisaMmuSetExtra(struct LisaMmu *mmu, uint32_t bytes)
+{
+    mmu->extra = bytes;
+}
+
+uint8_t lisaMmuSplitRead(const struct LisaMmu *mmu, int low_byte)
+{
+    return (uint8_t)(low_byte ? mmu->split : mmu->split >> 8);
+}
+
+void lisaMmuSplitWrite(struct LisaMmu *mmu, int low_byte, uint8_t value)
+{
+    uint16_t v = low_byte ? (uint16_t)((mmu->split & 0xff00) | value) : (uint16_t)((mmu->split & 0x00ff) | value << 8);
+
+    if (mmu->wide) {
+        mmu->split = v > LISA_SPLIT_NONE ? LISA_SPLIT_NONE : v;
+    }
 }
 
 int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address)
@@ -79,6 +130,12 @@ int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address)
             return 1;
         case 0xe012:
             mmu->setup = 0;
+            return 1;
+        case 0xe0e0:
+            lisaMmuSetWide(mmu, 0);
+            return 1;
+        case 0xe0e2:
+            lisaMmuSetWide(mmu, 1);
             return 1;
         default:
             return 0;
@@ -107,7 +164,7 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
     const struct LisaSegment *s;
     uint8_t page;
 
-    logical &= 0xffffff;
+    logical = lisaMmuAddress(mmu, logical);
     if (mmu->setup && !(logical & 0x4000)) {
         return special(logical, out);
     }
@@ -125,23 +182,43 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
     if (page < s->first_page || page > s->last_page || (write && !s->writable)) {
         return LISA_BUS_ERROR;
     }
-    *out = (s->base + (logical & 0x1ffff)) & 0x1fffff;
-    return s->kind == LISA_SEG_IO ? LISA_TO_IO : LISA_TO_RAM;
+    *out = (s->base + (logical & 0x1ffff)) & s->wrap;
+    if (s->kind == LISA_SEG_IO) {
+        return LISA_TO_IO;
+    }
+    if (s->wrap != 0x1fffff) {
+        /* a wide origin counts pages with the added memory let in at the split (lisa_mmu.h) */
+        uint32_t split = (uint32_t)mmu->split << 9;
+
+        if (*out >= split) {
+            *out = *out - split < mmu->extra ? 0x200000 + (*out - split) : *out - mmu->extra;
+        }
+    }
+    return LISA_TO_RAM;
 }
 
 uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int serial_bit)
 {
-    int number = (logical >> 17) & 0x7f;
+    int number = (int)(lisaMmuAddress(mmu, logical) >> 17);
     uint16_t v = (logical & 8) ? mmu->sor[mmu->seg_bits][number] : mmu->slr[mmu->seg_bits][number];
 
+    if ((logical & 8) && mmu->sor_wide[mmu->seg_bits][number]) {
+        return v;
+    }
     return (uint16_t)((v & 0xfff) | (serial_bit ? 0x8000 : 0));
 }
 
 void lisaMmuRegisterWrite(struct LisaMmu *mmu, uint32_t logical, uint16_t value, uint16_t mask)
 {
-    int number = (logical >> 17) & 0x7f;
+    int number = (int)(lisaMmuAddress(mmu, logical) >> 17);
     uint16_t *r = (logical & 8) ? &mmu->sor[mmu->seg_bits][number] : &mmu->slr[mmu->seg_bits][number];
 
-    *r = (uint16_t)(((*r & ~mask) | (value & mask)) & 0xfff);
+    *r = (uint16_t)((*r & ~mask) | (value & mask));
+    if (logical & 8) {
+        mmu->sor_wide[mmu->seg_bits][number] = mmu->wide;
+    }
+    if (!(logical & 8) || !mmu->wide) {
+        *r &= 0xfff;
+    }
     computeSegment(mmu, mmu->seg_bits, number);
 }

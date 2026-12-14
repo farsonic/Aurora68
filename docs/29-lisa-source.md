@@ -158,6 +158,25 @@ what it put high, has to make a second one. None of it was tried. With a kernel 
 days of work, not weeks, but still the riskiest item here and the one with the least to show: Lisa OS pages to
 disk, and the emulated disk answers from memory.
 
+**Built, that night.** It was tried after all, and it took hours, not days, because one part of the plan above
+was wrong and dropping it removed most of the work. A second free area cannot be given to the memory manager as
+it stands: its compactor slides whatever lies between two free areas, it joins freed neighbours without asking
+whether they touch in memory, and it finds a moved segment's registers by page number (`OS` `MM2`, `MM0`,
+`MMPRIM`; docs/28, section 24.3, has the three in full). The manager wants one free area between the loader's
+two ends, so the emulated hardware was made to give it that: a mode the changed kernel switches on, in which
+origins are 16 bits wide, 128 more segments are decoded above the 24-bit space for a window on all of memory, and
+the added memory's page numbers come in at the page where the loader's top part begins. The kernel then needs
+about thirty lines at start-up and five small changes elsewhere (`tools/lisa/edits/mem.edits`), and the memory
+manager none. `lisa-osbuild.sh --ram N` and `build-lisa-os.sh --ram N` build it, for an emulated Lisa with N MB,
+3 to 8 (`lisarun --ram N`, `lisa.ram=N` on the Pi). The Workshop, the Office System and the Clock's build run on
+it, and a test program is given the added memory (docs/28, section 24.6). What it is not: a Lisa. A kernel built
+this way stops with a system error on a machine without the mode, and Apple's own kernel on a machine with it
+sees 2 MB.
+
+What the added memory buys is what was said above: less paging, on a machine whose disk already answers from
+memory. One program's data is still bounded by its address space, sixteen data segment numbers of 128 KB, so the
+gain is in how many programs and how much of each stay in memory at once.
+
 ## 6. The 68020 and 68030
 
 Lisa OS was written for the 68000 and leans on it in a few places, all in the source:
@@ -240,8 +259,10 @@ it does since 13 December). Three loops are pure CPU time:
    Next: the boot loaders, the libraries and the rest of the Office System's programs, and a writer for floppies.
 5. Real years in the source: done for the kernel, the drivers and the Office System's Clock, the first of its
    programs built from source (section 4; docs/28, section 23).
-6. A RAM disk: research only, and of little use in the emulator, whose ProFile already answers from memory
-   (section 5).
+6. More memory: done for the emulated machine, 3 to 8 MB, with a kernel built for it (section 5; docs/28,
+   section 24). A RAM disk stays research, and of little use in the emulator, whose ProFile already answers from
+   memory. Still open: a run on a real Pi (QEMU's Pi 3 booted it), and a system error taken while the wide mode
+   is on, which was not provoked.
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). The caches stay
    off from reset, as nothing writes CACR, so nothing needs clearing. Still open: a run on a real Pi (QEMU's Pi 3
    booted it).

@@ -1599,14 +1599,32 @@ int psmac_lisa_boot(void *image, uint32_t size)
         psmac_hdmi_early(image, size);
         psmac_hdmi_init(fb_width, fb_height);
     }
+    /* lisa.ram=N (14 December 2026): 3 to 8 MiB in place of the Lisa's 2, for a Lisa OS built with the memory
+     * rules (tools/lisa/edits/mem.edits, docs/29-lisa-source.md section 5), which will not start with 2; Apple's
+     * own Lisa OS and the boot ROM see the first 2 MiB whatever is given here */
+    uint32_t ram_megabytes = LISA_RAM_MAX >> 20;
+    const char *ram_option = psmac_option("lisa.ram");
+    if (ram_option != 0) {
+        unsigned n = 0;
+
+        for (const char *c = ram_option; *c >= '0' && *c <= '9' && n < 100; c++) {
+            n = n * 10 + (unsigned)(*c - '0');
+        }
+        if (n >= LISA_RAM_MAX >> 20 && n <= LISA_RAM_LIMIT >> 20) {
+            ram_megabytes = n;
+        } else {
+            kprintf("[LISA] lisa.ram=%s: 2 to %u (MiB); 2 it is\n", ram_option, LISA_RAM_LIMIT >> 20);
+        }
+    }
+    uint32_t ram_bytes = ram_megabytes << 20;
     uintptr_t state_size = (sizeof(struct LisaMachine) + 0xfff) & ~(uintptr_t)0xfff;
-    uintptr_t base = carve(LISA_RAM_MAX + state_size);
+    uintptr_t base = carve(ram_bytes + state_size);
     if (base == 0) {
         park("Not enough memory on this Pi for a Lisa");
     }
     uint8_t *ram = (uint8_t *)(KERNEL_ALIAS + base);
-    machine = (struct LisaMachine *)(ram + LISA_RAM_MAX);
-    memset(ram, 0, LISA_RAM_MAX);
+    machine = (struct LisaMachine *)(ram + ram_bytes);
+    memset(ram, 0, ram_bytes);
     for (int i = 0; i < 8192; i++) {
         rom[2 * i] = roms.hi[i];
         rom[2 * i + 1] = roms.lo[i];
@@ -1618,6 +1636,9 @@ int psmac_lisa_boot(void *image, uint32_t size)
         roms.vsrom = 0;
     }
     lisaInit(machine, ram, rom, roms.io, roms.vsrom);
+    if (ram_bytes > LISA_RAM_MAX) {
+        lisaSetRamSize(machine, ram_megabytes);
+    }
     if (roms.io == 0) {
         kprintf("[LISA] no floppy controller ROM (341-0290): the Lisa starts without its floppy drive\n");
     }
@@ -1661,8 +1682,12 @@ int psmac_lisa_boot(void *image, uint32_t size)
         }
     }
     speed_from = cardSpeed();
-    kprintf("[LISA] RAM 2 MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel, F10 is the power switch\n",
-            (void *)base,
+    if (ram_bytes > LISA_RAM_MAX) {
+        kprintf("[LISA] lisa.ram=%u: for a Lisa OS built with the memory rules; Apple's sees 2 MiB of it\n",
+                ram_megabytes);
+    }
+    kprintf("[LISA] RAM %u MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel, F10 is the power switch\n",
+            ram_megabytes, (void *)base,
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
     lisaReset(machine);

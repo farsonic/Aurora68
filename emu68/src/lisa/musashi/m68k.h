@@ -318,6 +318,9 @@ void m68k_set_cpu_type(unsigned int cpu_type);
 #define M68K_COMPAT_FRAMES 1
 #define M68K_COMPAT_SR 2
 void m68k_set_68000_frames(int flags);
+/* Aurora68 (Lisa): the address bits the bus callbacks are given, after m68k_set_cpu_type (which sets 24 for the
+ * 68000 and 68010): the Lisa's wide mode decodes the top byte itself (lisa_mmu.h) */
+void m68k_set_address_mask(unsigned int mask);
 
 /* Do whatever initialisations the core requires.  Should be called
  * at least once at init time.

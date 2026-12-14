@@ -14,14 +14,16 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--cpu 68020|68030] [--switches source] [--names off] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
 # and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi). Each
 # --edits adds a file of rules of one's own. --cpu 68020 or 68030 builds with tools/lisa/edits/cpu020.edits, a
 # kernel for those chips only: the Workshop still compiles on the 68000, and the kernel is then booted on the chip
 # asked for, with Apple's boot loader given the 68000's frames (lisarun --cpu-compat=loader, lisa.cpu=68020-loader
-# on the Pi).
+# on the Pi). --ram N (3 to 8, in MB) builds with tools/lisa/edits/mem.edits, a kernel for the emulated machine
+# with more than a Lisa's 2 MB and for that machine only (lisarun --ram N, lisa.ram=N on the Pi); the Workshop
+# still compiles on the plain machine, and the new kernel is then booted with N MB.
 #
 # The kernel is laid out as the ones Apple shipped with 3.0 (docs/28-lisa.md, section 22), which the Office
 # System needs: the kernel's jump table must hold the same entries in the same order. Two things give that. The
@@ -40,7 +42,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release
+roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -52,6 +54,7 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
+    --ram) ram=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
     --switches) switches=$2; shift 2 ;;
     *) echo "lisa-osbuild: unknown argument $1" >&2; exit 2 ;;
@@ -70,6 +73,11 @@ case "$cpu" in
 68000) bootcpu= ;;
 68020|68030) edits=" --edits $top/tools/lisa/edits/cpu020.edits$edits" bootcpu="--cpu $cpu --cpu-compat=loader" ;;
 *) echo "lisa-osbuild: --cpu is 68000, 68020 or 68030" >&2; exit 2 ;;
+esac
+case "$ram" in
+2) bootram= ;;
+3|4|5|6|7|8) edits=" --edits $top/tools/lisa/edits/mem.edits$edits" bootram="--ram $ram" ;;
+*) echo "lisa-osbuild: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
 esac
 case "$switches" in
 release) edits=" --edits $top/tools/lisa/edits/release.edits$edits" ;;
@@ -202,8 +210,8 @@ fi
 rm -f "$out/installed.os" "$out/installed.lld"
 
 # 5. boot it
-echo "lisa-osbuild: booting the kernel built from source on a $cpu (the log in $out/osboot.log)"
-# shellcheck disable=SC2086 # $bootcpu holds lisarun options (words without spaces)
-run osboot "$top/tools/lisa/scripts/os-boot.lsc" $bootcpu
+echo "lisa-osbuild: booting the kernel built from source on a $cpu with $ram MB (the log in $out/osboot.log)"
+# shellcheck disable=SC2086 # $bootcpu and $bootram hold lisarun options (words without spaces)
+run osboot "$top/tools/lisa/scripts/os-boot.lsc" $bootcpu $bootram
 echo "lisa-osbuild: the kernel and drivers built from source booted the Workshop and turned the Lisa off;"
 echo "  the ProFile is $out/os-profile.dc42 (the screen at boot: $out/shots/boot-1-workshop.pbm)"

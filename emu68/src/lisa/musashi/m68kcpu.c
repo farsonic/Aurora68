@@ -108,6 +108,11 @@ void m68k_set_68000_frames(int flags)
 	m68ki_frames_68000 = flags;
 }
 
+void m68k_set_address_mask(unsigned int mask)
+{
+	CPU_ADDRESS_MASK = mask;
+}
+
 /* Used by shift & rotate instructions */
 const uint8 m68ki_shift_8_table[65] =
 {
