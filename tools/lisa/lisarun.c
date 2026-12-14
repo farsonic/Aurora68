@@ -733,8 +733,12 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--profile-size") && i + 1 < argc) {
             unsigned megabytes = (unsigned)atoi(argv[++i]);
 
-            profile_blocks = megabytes == 15 ? LISA_PROFILE_BLOCKS_MAX :
-                             megabytes == 10 ? LISA_PROFILE_BLOCKS_10MB : LISA_PROFILE_BLOCKS_5MB;
+            profile_blocks = LISA_PROFILE_BLOCKS_FOR(megabytes);
+            if (profile_blocks == 0) {
+                fprintf(stderr, "lisarun: --profile-size is 5, 10, 15, or 16 to %d (MB; above 15 for a Lisa OS "
+                        "with the bigdisk driver)\n", LISA_PROFILE_MB_BIG);
+                return 2;
+            }
         } else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) {
             cpu = (unsigned)atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--ram") && i + 1 < argc) {

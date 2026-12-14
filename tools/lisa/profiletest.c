@@ -87,6 +87,36 @@ int main(void)
     lisaProfileSetSpeed(&p, 0xffff);
     lisaProfileMechanism(&p, 9000, 77, 1);
     lisaProfileMechanism(&p, 3, 78, 0);
+    /* the sizes a new drive may have (14 December 2026): 5, 10 and 15 MB as Apple's and the largest the
+       unchanged driver takes; 16 to 127 MB in whole megabytes, a multiple of 16 blocks and no more than
+       the file system's 262,136; nothing else */
+    {
+        unsigned mb;
+
+        if (LISA_PROFILE_BLOCKS_FOR(5) != 9728 || LISA_PROFILE_BLOCKS_FOR(10) != 19456
+            || LISA_PROFILE_BLOCKS_FOR(15) != 30000 || LISA_PROFILE_BLOCKS_FOR(100) != 204800) {
+            printf("the sizes of 5, 10, 15 and 100 MB are not what they were\n");
+            failures++;
+        }
+        for (mb = 0; mb < 300; mb++) {
+            uint32_t b = LISA_PROFILE_BLOCKS_FOR(mb);
+
+            if (mb >= 16 && mb <= 127 ? (b != mb * 2048u || (b & 15) || b > LISA_PROFILE_BLOCKS_BIG)
+                                      : (mb != 5 && mb != 10 && mb != 15 && b != 0)) {
+                printf("%u MB gives %u blocks\n", mb, (unsigned)b);
+                failures++;
+            }
+        }
+    }
+    /* a drive of 100 MB: the mechanism's arithmetic holds at its last block */
+    p.blocks = LISA_PROFILE_BLOCKS_FOR(100);
+    lisaProfileSetSpeed(&p, 16);
+    lisaProfileMechanism(&p, 0, 0, 0);
+    t = lisaProfileMechanism(&p, p.blocks - 1, 0, 0);
+    if (t == 0 || t > (uint64_t)HZ * 60) {
+        printf("the last block of 100 MB: %.2f ms\n", (double)t * 1000.0 / HZ);
+        failures++;
+    }
     printf("profiletest: %s\n", failures ? "FAILED" : "ALL OK");
     return failures != 0;
 }

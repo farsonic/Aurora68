@@ -46,6 +46,16 @@
 /* the most Apple's ProFile driver of Lisa OS 3.0 takes at the drive's word: a drive that says more is used as a
    5 MB ProFile (seen 14 December 2026: 30,000 blocks gave a volume of 29,992, 40,000 one of 9,720) */
 #define LISA_PROFILE_BLOCKS_MAX  30000
+/* and the most a Lisa OS volume holds: its allocation map's length in bytes is a 16-bit signed integer. A
+   driver built with tools/lisa/edits/bigdisk.edits takes a drive up to this at its word (the same evening, for
+   the owner's "100MB?"). Bigger drives than 15 MB are made in whole megabytes of 2,048 blocks, 16 to 127:
+   a multiple of 16 blocks, as Lisa OS undoes the ProFile's interleave within runs of 16 */
+#define LISA_PROFILE_BLOCKS_BIG  262136
+#define LISA_PROFILE_MB_BIG      127
+/* the blocks of a new drive of that many megabytes (5, 10, 15, or 16 to 127); 0 for any other number */
+#define LISA_PROFILE_BLOCKS_FOR(mb) \
+    ((mb) == 5 ? LISA_PROFILE_BLOCKS_5MB : (mb) == 10 ? LISA_PROFILE_BLOCKS_10MB : \
+     (mb) == 15 ? LISA_PROFILE_BLOCKS_MAX : ((mb) >= 16 && (mb) <= LISA_PROFILE_MB_BIG) ? (mb) * 2048u : 0u)
 #define LISA_PROFILE_TAG         20
 
 struct LisaProfile {

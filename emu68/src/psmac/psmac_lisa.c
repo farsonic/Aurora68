@@ -349,7 +349,10 @@ static int findRoms(const uint8_t *image, uint32_t size, struct LisaRoms *roms)
 #define MAX_FLOPPIES 8
 #define FLOPPY_BYTES (84 + 819200 + 1600 * 12 + 512)    /* an 800 KB DiskCopy 4.2 image, with room to spare */
 #define FLOPPY_SECTORS ((FLOPPY_BYTES + 511) / 512)
-#define PROFILE_MAX_BYTES (21u << 20)                   /* a 10 MB ProFile's image is 10.4 MB */
+/* a 10 MB ProFile's image is 10.4 MB. The evening of 14 December 2026 the bound went from 21 MB to 140: a
+   Lisa OS whose ProFile driver is built with tools/lisa/edits/bigdisk.edits takes a drive of up to 262,136
+   blocks, and the build makes disks of up to 127 MB, an image of 138.4 MB. The image is held in memory whole. */
+#define PROFILE_MAX_BYTES (140u << 20)
 #define PROFILE_SECTORS (PROFILE_MAX_BYTES / 512)
 #define PM_SAVE_SECONDS 2
 #define FLOPPY_GAP_MS 2000
@@ -3139,6 +3142,11 @@ int psmac_lisa_boot(void *image, uint32_t size)
         if (staging != 0) {
             floppy_staging = (uint8_t *)(KERNEL_ALIAS + staging);
             profile_staging = profile_bytes != 0 ? floppy_staging + FLOPPY_BYTES : 0;
+        } else if ((staging = carve(FLOPPY_BYTES)) != 0) {
+            /* no room for a second copy of a big ProFile: floppies can still come in, a ProFile image cannot */
+            floppy_staging = (uint8_t *)(KERNEL_ALIAS + staging);
+            kprintf("[LISA] remote: no memory to take in a ProFile image of %u MB; floppy images only\n",
+                    profile_bytes >> 20);
         }
     }
     cardClock(machine);
