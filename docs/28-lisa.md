@@ -1818,12 +1818,13 @@ On a PC (`lisarun`) unless it says QEMU.
 - **The Pi's kernel, in QEMU's Raspberry Pi 3**, built from the committed tree (`e5fb83a`), with
   `lisa.ram=15` and the ProFile from the 68000 build: the log says `RAM 15 MiB`, the Office System's desktop
   came up, and Aurora68's tool (section 26), opened from its icon, says 15 megabytes, all of it in use by Lisa
-  OS, and 15,017 K for programs and their data.
+  OS, and 15,017 K for programs and their data. The same kernel with `lisa.cpu=68020-loader lisa.ram=15` and
+  the ProFile from the 68020 build: the log names the 68020 and `RAM 15 MiB`, the desktop came up, and the
+  tool says Motorola 68020, 15 megabytes and 15,017 K, at four times a Lisa's speed.
 
 ### 27.3 Not done
 
 - **A real Pi**, and the 68030 (the 68020's rules are the 68030's; not run with 15 MB).
-- **The 68020 with 15 MB on the Pi's kernel in QEMU**: run on the PC only.
 - **The Office System with a great many tools open**, which is how a person would fill the memory. The test
   above fills it from one program.
 - **More than 15 MB**, for the reason in 27.1.
