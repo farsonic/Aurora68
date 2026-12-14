@@ -1078,10 +1078,10 @@ object in the earlier build (`OBJECT/CDCHAR.OBJ`), now read correctly.
 
 ### 21.3 Not done
 
-- A real 68020's instruction cache. The emulator has none, and Lisa OS never flushes one. Code loaded into a
-  segment that was run before, at the same address, could run stale on real hardware, as could the A-line front
-  written at boot. A kernel for real hardware would clear the cache (MOVEC to CACR) after a code segment is loaded
-  and after the front is written.
+- The caches. A 68020's instruction cache and a 68030's two caches are off after a reset (CACR 0), and neither
+  the source release nor these rules write CACR, so on real hardware too no code can run stale; the emulator has
+  no caches. Turning them on for speed would mean clearing them (MOVEC to CACR) after each code segment is loaded
+  and after the A-line front is written.
 - The libraries and the Office System are still Apple's builds. They run because the kernel emulates MOVE from SR
   for them. The 68030's MMU is not used; the Lisa's own MMU does the mapping.
 - A real Pi: so far only QEMU's.

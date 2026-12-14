@@ -26,7 +26,8 @@
 #
 #   lisaput.py IMAGE OUT NAME=FILE ...        IMAGE with the files added, as OUT (IMAGE is not changed)
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
-#   lisaput.py IMAGE OUT --replace NAME=FILE  new contents, of the same length, for a file already there
+#   lisaput.py IMAGE OUT --replace NAME=FILE  new contents for a file already there (in place when the length is
+#                                             the same; otherwise in new pages, the old ones freed)
 # A name may hold up to 32 characters; the Workshop's names such as "OS/SOURCE-FS.TEXT" are single names.
 import os
 import struct
@@ -357,8 +358,7 @@ class Volume(lisafs.LisaVolume):
             raise PutError('no file "%s" on the volume' % name)
         sfile, length = found[0][1], found[0][4]
         if length != len(data):
-            raise PutError('"%s" is %d bytes, the new contents %d: only a file of the same length is replaced'
-                           % (name, length, len(data)))
+            return self.resize(name, sfile, data)
         done = 0
         for b in range(self.blocks):
             if self.file_id(b) == sfile and b in self.block_page:
@@ -369,6 +369,63 @@ class Volume(lisafs.LisaVolume):
         if done != (length + 511) // 512:
             raise PutError('"%s" has %d pages on the volume, not %d' % (name, done, (length + 511) // 512))
         return sfile
+
+    def resize(self, name, sfile, data):
+        """New contents of another length: the file's data pages are freed, the new contents go into one new run,
+        and the hint page's map, the s-list entry and the catalog record are changed to match. The file keeps its
+        number, its name and its dates. The old pages keep their tags, as Lisa OS leaves them."""
+        hint, first, length, version = self.slist_entry(sfile)
+        if hint <= 0:
+            raise PutError('"%s" has no hint page' % name)
+        bm = self.bitmap()
+        freed = 0
+        for b in range(self.blocks):
+            p = self.block_page.get(b)
+            if p is not None and self.file_id(b) == sfile and bm[p >> 3] >> (p & 7) & 1:
+                bm[p >> 3] &= ~(1 << (p & 7)) & 0xff
+                freed += 1
+        self.set_bitmap(bm)
+        self.mddf_set(186, '>i', struct.unpack('>i', self.page_bytes(0)[186:190])[0] + freed)
+        pages = (len(data) + 511) // 512
+        data_at = self.allocate(pages) if pages else 0
+        for i in range(pages):
+            chunk = data[i * 512:(i + 1) * 512]
+            tag = self.make_tag(version, 0, sfile, len(chunk), i,
+                                data_at + i + 1 if i + 1 < pages else NONE, data_at + i - 1 if i else NONE)
+            self.write_page(data_at + i, chunk + bytes(512 - len(chunk)), tag)
+        hint_page = bytearray(self.page_bytes(hint))
+        at = self.small_map_at
+        hint_page[at:at + 8 + 6 * 10] = bytes(8 + 6 * 10)
+        struct.pack_into('>ihh', hint_page, at, pages, 9, 1 if pages else 0)
+        if pages:
+            struct.pack_into('>ih', hint_page, at + 8, data_at, pages)
+        self.write_page(hint, bytes(hint_page))
+        self.set_slist_entry(sfile, (hint, data_at, len(data), version))
+        self.set_record_length(sfile, len(data), pages * 512)
+        if hasattr(self, 'used'):
+            del self.used
+        self.read_mddf()
+        return sfile
+
+    def set_record_length(self, sfile, length, physical):
+        """The catalog leaf record of file sfile gets the new length and length in whole pages."""
+        for b in range(self.blocks):
+            p = self.block_page.get(b)
+            if p is None or self.file_id(b) != self.root_sfile or self.page(b) % 4 or not self.page_in_use(p):
+                continue
+            node = self.read_node(p)
+            count, prior, nxt, kind, check = self.node_desc(node)
+            if kind != 0 or not 0 <= count <= 200:
+                continue
+            records = self.node_records(node)
+            for i, r in enumerate(records):
+                if len(r) >= KEY + 28 and r[KEY] == 3 and struct.unpack('>h', r[KEY + 2:KEY + 4])[0] == sfile:
+                    r = bytearray(r)
+                    struct.pack_into('>II', r, KEY + 12, length, physical)
+                    records[i] = bytes(r)
+                    self.write_node(p, self.build_node(records, prior, nxt, kind, check))
+                    return
+        raise PutError('file %d has no catalog record' % sfile)
 
     def save(self, path):
         # DiskCopy 4.2's two checksums: each a sum of big-endian words, rotated right a bit after each
