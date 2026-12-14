@@ -25,7 +25,10 @@
 #   - a buffer address inside the window is taken as an offset into physical memory directly, where the kernel
 #     looked the segment number up in a table of 124.
 #   - on a system error it switches the wide mode off before it jumps to the boot ROM, which draws the error.
-# A kernel built with these rules is for the emulated machine with 3 to 8 MB only.
+# A kernel built with these rules is for the emulated machine with 3 to 15 MB only. (8 MB was the most until
+# later the same day: the page numbers Lisa OS keeps are 16-bit signed integers and the window is 16 MB long,
+# so 15 MB, 30,720 pages, is the most whole megabytes that fit. The size is read as a signed byte of 128 KB
+# segments, 120 for 15 MB.)
 
 file SOURCE/MMPRIM.TEXT
 
@@ -59,7 +62,7 @@ after 333 1 dcd579e55ca5071c
 before 416 1 4471b69ee531a9d7
 |   widebyte := pointer($FCE0E2);          {reading the latch switches the wide mode on}
 |   widesegs := widebyte^;                 {  and gives the memory in 128 KB segments}
-|   if (widesegs <= 16) or (widesegs > 64) then
+|   if (widesegs <= 16) or (widesegs > 120) then
 |      SYSTEM_ERROR(stup_nospace);         {not a machine this kernel is for}
 |   wideadd := (widesegs-16)*maxpgmmu;
 |   widesplit := (freebase+freelen) div mempgsize;

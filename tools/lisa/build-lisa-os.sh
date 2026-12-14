@@ -24,7 +24,7 @@
 #   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
 #   --out DIR       where everything is made
 #   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
-#   --ram           a kernel for the emulated machine with N MB, 3 to 8, and for that machine only (the default
+#   --ram           a kernel for the emulated machine with N MB, 3 to 15, and for that machine only (the default
 #                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own)
 #   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
 #                   clock as 2021 to 2036 and builds the Clock to take those years
@@ -79,7 +79,7 @@ miss() {
     missing=1
 }
 case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
-case "$ram" in 2|3|4|5|6|7|8) ;; *) miss "--ram is 2 to 8 (MB)" ;; esac
+case "$ram" in 2|3|4|5|6|7|8|9|10|11|12|13|14|15) ;; *) miss "--ram is 2 to 15 (MB)" ;; esac
 case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
 case "$owntool" in on|off) ;; *) miss "--tool is on or off" ;; esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac

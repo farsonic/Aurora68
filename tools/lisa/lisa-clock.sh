@@ -65,8 +65,8 @@ case "$cpu" in
 esac
 case "$ram" in
 2) ;;
-3|4|5|6|7|8) runcpu="$runcpu --ram $ram" ;;
-*) echo "lisa-clock: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
+3|4|5|6|7|8|9|10|11|12|13|14|15) runcpu="$runcpu --ram $ram" ;;
+*) echo "lisa-clock: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
 esac
 if [ ! -f "$src/APPS/APCL/APCL-CLOCK.TEXT.unix.txt" ]; then
     echo "lisa-clock: the Clock's source is missing: --src is the folder that holds APPS (APPS/APCL)" >&2

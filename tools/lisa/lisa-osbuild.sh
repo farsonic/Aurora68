@@ -21,7 +21,7 @@
 # --edits adds a file of rules of one's own. --cpu 68020 or 68030 builds with tools/lisa/edits/cpu020.edits, a
 # kernel for those chips only: the Workshop still compiles on the 68000, and the kernel is then booted on the chip
 # asked for, with Apple's boot loader given the 68000's frames (lisarun --cpu-compat=loader, lisa.cpu=68020-loader
-# on the Pi). --ram N (3 to 8, in MB) builds with tools/lisa/edits/mem.edits, a kernel for the emulated machine
+# on the Pi). --ram N (3 to 15, in MB) builds with tools/lisa/edits/mem.edits, a kernel for the emulated machine
 # with more than a Lisa's 2 MB and for that machine only (lisarun --ram N, lisa.ram=N on the Pi); the Workshop
 # still compiles on the plain machine, and the new kernel is then booted with N MB.
 #
@@ -76,8 +76,8 @@ case "$cpu" in
 esac
 case "$ram" in
 2) bootram= ;;
-3|4|5|6|7|8) edits=" --edits $top/tools/lisa/edits/mem.edits$edits" bootram="--ram $ram" ;;
-*) echo "lisa-osbuild: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
+3|4|5|6|7|8|9|10|11|12|13|14|15) edits=" --edits $top/tools/lisa/edits/mem.edits$edits" bootram="--ram $ram" ;;
+*) echo "lisa-osbuild: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
 esac
 case "$switches" in
 release) edits=" --edits $top/tools/lisa/edits/release.edits$edits" ;;

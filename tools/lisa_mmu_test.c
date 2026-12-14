@@ -317,11 +317,46 @@ static void wide(void)
           0, 0);
 }
 
+/* 14 December 2026, later: the same on a machine with 15 MiB, the most the kernel's rules take (Lisa OS keeps
+ * page numbers in 16 signed bits). The window's 120 segments, origins past 16,384 pages, and the top part
+ * 26,624 pages up */
+static void wideFifteen(void)
+{
+    struct LisaMmu mmu;
+    const uint32_t split = 3800, extra = 13u << 20, window = 0x01000000, all = 15u << 20;
+    int s;
+
+    lisaMmuInit(&mmu);
+    lisaMmuSetExtra(&mmu, extra);
+    lisaMmuControlAccess(&mmu, 0xe012);
+    lisaMmuControlAccess(&mmu, 0xe0e2);
+    lisaMmuSplitWrite(&mmu, 0, (uint8_t)(split >> 8));
+    lisaMmuSplitWrite(&mmu, 1, (uint8_t)split);
+    for (s = 0; s < 120; s++) {
+        set_segment(&mmu, 128 + s, (uint16_t)(s * 256), 0x700);
+    }
+    check(lisaMmuRegisterRead(&mmu, reg_addr(128 + 119, 1), 1) == 119 * 256, "15 MiB: the last origin reads back whole",
+          0, 0);
+    expect(&mmu, window + (split << 9) - 2, 1, 1, LISA_TO_RAM, (split << 9) - 2, "15 MiB: the last word below the split");
+    expect(&mmu, window + (split << 9), 1, 1, LISA_TO_RAM, 0x200000, "15 MiB: the added memory starts at the split");
+    expect(&mmu, window + (8u << 20), 1, 1, LISA_TO_RAM, 0x200000 + (8u << 20) - (split << 9), "15 MiB: past 8 MiB");
+    expect(&mmu, window + (split << 9) + extra - 2, 1, 1, LISA_TO_RAM, all - 2, "15 MiB: the added memory's end");
+    expect(&mmu, window + (split << 9) + extra, 0, 1, LISA_TO_RAM, split << 9, "15 MiB: then the top part");
+    expect(&mmu, window + all - 2, 0, 1, LISA_TO_RAM, 0x1ffffe, "15 MiB: the window's last word is the 2 MiB's last");
+    expect(&mmu, window + all, 0, 1, LISA_BUS_ERROR, 0, "15 MiB: segment 248 not present");
+    set_segment(&mmu, 22, (uint16_t)(split + (extra >> 9) + 50), 0x700);
+    expect(&mmu, (22u << 17) + 0x10, 0, 1, LISA_TO_RAM, ((split + 50) << 9) + 0x10, "15 MiB: a segment of the top part");
+    lisaMmuControlAccess(&mmu, 0xe0e0);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0) == split + 50, "15 MiB: latch off, the top part folded back",
+          lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0), 0);
+}
+
 int main(void)
 {
     exhaustive();
     sequences();
     wide();
+    wideFifteen();
     printf("lisa_mmu_test: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

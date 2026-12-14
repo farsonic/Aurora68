@@ -67,8 +67,8 @@ case "$cpu" in
 esac
 case "$ram" in
 2) ;;
-3|4|5|6|7|8) runcpu="$runcpu --ram $ram" ;;
-*) echo "lisa-a68info: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
+3|4|5|6|7|8|9|10|11|12|13|14|15) runcpu="$runcpu --ram $ram" ;;
+*) echo "lisa-a68info: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
 esac
 for f in "$build" "$pm" ${office:+"$office"}; do
     if [ ! -f "$f" ]; then

@@ -31,7 +31,7 @@
  * reports where the first N halts came from. (14 December 2026: --cpu-compat=frames,sr,loader picks them one by
  * one; loader is the 68000's frames only until the kernel takes the bus error vector, for a Lisa OS built for
  * the 68020, tools/lisa/edits/cpu020.edits.)
- * --ram N gives the Lisa N megabytes, 2 (a Lisa's most, and the default) to 8, for a Lisa OS built with the
+ * --ram N gives the Lisa N megabytes, 2 (a Lisa's most, and the default) to 15, for a Lisa OS built with the
  * memory rules (tools/lisa/edits/mem.edits; lisa_board.h, lisaSetRamSize); the run then ends by saying whether
  * the kernel switched the wide mode on and how much of the memory past 2 MB holds anything.
  * Later the same day: --script FILE drives the Lisa from a script (lisascript.c: wait for the disks or the
@@ -712,17 +712,25 @@ int main(int argc, char **argv)
         }
     }
     if (m.ram_size > LISA_RAM_MAX) {
-        uint32_t page, used = 0;
+        uint32_t page, used = 0, highest = 0;
 
         for (page = LISA_RAM_MAX >> 9; page < m.ram_size >> 9; page++) {
             uint32_t k;
 
             for (k = 0; k < 512 && ram[(page << 9) + k] == 0; k++) {
             }
-            used += k < 512;
+            if (k < 512) {
+                used++;
+                highest = page;
+            }
         }
-        printf("lisarun: memory: %u MB, the wide mode %s (split at page %u), %u of %u pages past 2 MB hold something\n",
+        printf("lisarun: memory: %u MB, the wide mode %s (split at page %u), %u of %u pages past 2 MB hold something",
                m.ram_size >> 20, m.mmu.wide ? "on" : "off", m.mmu.split, used, (m.ram_size - LISA_RAM_MAX) >> 9);
+        if (used != 0) {
+            /* where the highest of them is, in megabytes of the memory itself: that the top of it is reached */
+            printf(", the highest %.2f MB up", (double)((highest + 1) << 9) / (1024 * 1024));
+        }
+        printf("\n");
     }
     if (profile_path) {
         printf("lisarun: ProFile: %u blocks read, %u written\n", m.profile.reads, m.profile.writes);

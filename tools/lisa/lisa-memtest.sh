@@ -12,7 +12,10 @@
 # program on the Lisa had to ask for more than 2 MB could hold. This one asks the OS for its figures (the system
 # call that reports free memory), then makes data segments of 256 KB with no disk space behind them, which the
 # OS cannot swap out and so must keep in memory, as many as its sixteen data segment numbers allow, and writes
-# and reads back a word in every page of each.
+# and reads back a word in every page of each. Later the same day, when the most memory went from 8 MB to 15,
+# a second part was added so that all of it is used and not 2 MB of it: the program lets go of each segment's
+# address but keeps the segment, makes more the same way until under 700 KB is free, and then takes each back
+# and reads every page again.
 #
 #   tools/lisa/lisa-memtest.sh --roms DIR --profile FILE --pm FILE --out DIR [--ram N] [--cpu 68020|68030] [--speed N]
 #
@@ -48,8 +51,8 @@ case "$cpu" in
 esac
 case "$ram" in
 2) ;;
-3|4|5|6|7|8) machine="$machine --ram $ram" ;;
-*) echo "lisa-memtest: --ram is 2 to 8 (MB)" >&2; exit 2 ;;
+3|4|5|6|7|8|9|10|11|12|13|14|15) machine="$machine --ram $ram" ;;
+*) echo "lisa-memtest: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
 esac
 rom() {
     found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
@@ -76,10 +79,11 @@ USES {$U SYSCALL.OBJ} SysCall;
 CONST segbytes = 262144;   { two data segment numbers' worth }
 TYPE  wordptr = ^INTEGER;
 VAR f: TEXT;
-    e, ldsn, made, ref, i: INTEGER;
+    e, ldsn, made, ref, i, held: INTEGER;
     swap, data, cur, max, base, a, wrong: LONGINT;
     name: PathName;
-    segs: ARRAY [1..8] OF LONGINT;
+    segs: ARRAY [1..80] OF LONGINT;
+    refs: ARRAY [1..80] OF INTEGER;
     p: wordptr;
 BEGIN
   REWRITE(f, 'MEMTEST.OUT.TEXT');
@@ -97,6 +101,7 @@ BEGIN
         BEGIN
           made := made + 1;
           segs[made] := base;
+          refs[made] := ref;
         END
       ELSE
         WRITELN(f, 'no segment at number ', ldsn, ': error ', e);
@@ -126,6 +131,66 @@ BEGIN
   WRITELN(f, 'segments of 256 KB kept in memory: ', made, ', pages read back wrong: ', wrong);
   Mem_Info(e, swap, data, cur, max);
   WRITELN(f, 'with them: swap space ', swap, ', data space ', data, ' (error ', e, ')');
+  { the whole memory: the eight are let go of their addresses but kept, and more are made at the first
+    segment number, written and let go in turn, until little memory is left; then each is taken back and read }
+  FOR i := 1 TO made DO Unbind_DataSeg(e, refs[i]);
+  held := made;
+  e := 0;
+  WHILE (held < 80) AND (swap > 700000) AND (e <= 0) DO
+    BEGIN
+      name := 'MEMFILLSEG00';
+      name[11] := CHR(ORD('0') + held DIV 10);
+      name[12] := CHR(ORD('0') + held MOD 10);
+      Make_DataSeg(e, name, segbytes, 0, ref, base, 1, ds_private);
+      IF e <= 0 THEN
+        BEGIN
+          held := held + 1;
+          segs[held] := base;
+          refs[held] := ref;
+          a := 0;
+          WHILE a < segbytes DO
+            BEGIN
+              p := POINTER(base + a);
+              p^ := (ORD4(held) * 521 + a DIV 512) MOD 32000;
+              a := a + 512;
+            END;
+          Unbind_DataSeg(e, ref);
+          IF e > 0 THEN WRITELN(f, 'segment ', held, ' not let go: error ', e);
+          e := 0;
+          Mem_Info(e, swap, data, cur, max);
+        END
+      ELSE
+        WRITELN(f, 'no segment after ', held, ': error ', e);
+    END;
+  Mem_Info(e, swap, data, cur, max);
+  WRITELN(f, 'with all of them: swap space ', swap, ', data space ', data, ' (error ', e, ')');
+  wrong := 0;
+  FOR i := 1 TO held DO
+    BEGIN
+      Bind_DataSeg(e, refs[i]);
+      IF e > 0 THEN
+        BEGIN
+          WRITELN(f, 'segment ', i, ' not taken back: error ', e);
+          wrong := wrong + 512;
+        END
+      ELSE
+        BEGIN
+          a := 0;
+          WHILE a < segbytes DO
+            BEGIN
+              p := POINTER(segs[i] + a);
+              IF i <= made THEN
+                BEGIN
+                  IF p^ <> i * 1000 + a DIV 512 THEN wrong := wrong + 1;
+                END
+              ELSE
+                IF p^ <> (ORD4(i) * 521 + a DIV 512) MOD 32000 THEN wrong := wrong + 1;
+              a := a + 512;
+            END;
+          Unbind_DataSeg(e, refs[i]);
+        END;
+    END;
+  WRITELN(f, 'segments of 256 KB held at once: ', held, ', pages read back wrong: ', wrong);
   CLOSE(f, LOCK);
   WRITELN('MemTest wrote MEMTEST.OUT.TEXT');
 END.
@@ -151,7 +216,8 @@ rm -f "$out/mem-profile.dc42"
 echo "  the Lisa wrote:"
 sed 's/^/    /' "$out/out.txt"
 grep "^lisarun: memory" "$out/mem.log" | sed 's/^lisarun: /  the machine: /' || true
-if grep -q "kept in memory: *[1-9].*wrong: *0\$" "$out/out.txt"; then
+if grep -q "kept in memory: *[1-9].*wrong: *0\$" "$out/out.txt" &&
+        grep -q "held at once: *[1-9].*wrong: *0\$" "$out/out.txt"; then
     echo "lisa-memtest: passed"
 else
     echo "lisa-memtest: no segment was made, or a page did not read back" >&2

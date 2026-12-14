@@ -1765,7 +1765,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
         psmac_hdmi_early(image, size);
         psmac_hdmi_init(fb_width, fb_height);
     }
-    /* lisa.ram=N (14 December 2026): 3 to 8 MiB in place of the Lisa's 2, for a Lisa OS built with the memory
+    /* lisa.ram=N (14 December 2026): 3 to 15 MiB in place of the Lisa's 2, for a Lisa OS built with the memory
      * rules (tools/lisa/edits/mem.edits, docs/29-lisa-source.md section 5), which will not start with 2; Apple's
      * own Lisa OS and the boot ROM see the first 2 MiB whatever is given here */
     uint32_t ram_megabytes = LISA_RAM_MAX >> 20;
