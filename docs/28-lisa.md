@@ -1509,6 +1509,14 @@ unless it says QEMU.
   cross and 10799 as it does on a real one, the mode is off and no added page was touched. Restart on that
   screen (Apple-1), tried with 3 MB, starts the Lisa from the ProFile again and ends at the same screen.
 
+- **The 68000 with 8 MB**, later the same day, when the owner asked for a card to try on a Pi 3. The kernel reads
+  the memory's size from the latch, so the one built with `--ram 4` is the one for 8 MB too. On the PC the memory
+  test passed with 7,948,288 bytes free at the start, 8 segments kept and none read back wrong, and the Office
+  System's desktop is byte for byte the installed picture, 721 of the 12,288 added pages holding something. On
+  QEMU's Raspberry Pi 3 with the kernel at `eb5f335` and `lisa.ram=8`: RAM 8 MiB, 1,279 blocks read and 109
+  written, the desktop on the screen. `release/lisa/READ-8MB-FIRST.txt` is the sheet that went with that card's
+  files; the card holds no ProFile, which the owner builds.
+
 ### 24.7 Not done
 
 - **A system error late in a session.** The one provoked came at start-up; the way to the ROM is the same
