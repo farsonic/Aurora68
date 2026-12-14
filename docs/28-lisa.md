@@ -1509,6 +1509,14 @@ unless it says QEMU.
   cross and 10799 as it does on a real one, the mode is off and no added page was touched. Restart on that
   screen (Apple-1), tried with 3 MB, starts the Lisa from the ProFile again and ends at the same screen.
 
+- **A system error late in a session**, later the same day, with scratch rules that were not kept. The first
+  errors provoked came at start-up. For a late one the kernel was built to raise 10799 when the file system
+  mounts a device other than the two it mounts while starting (their numbers were read off the error screen of
+  two probing builds). With 4 MB the Office System reached its desktop, Preferences was opened, and a disk image
+  was put in the drive: the mount raised the error, and the boot ROM's error screen showed the Lisa with a cross
+  and 10799, the same picture as before, with the mode off. 721 of the 4,096 added pages held something by then.
+  One step earlier, with the error at the second mount (the Office System's shell starting, 131 added pages in
+  use), the screen was right as well.
 - **The 68000 with 8 MB**, later the same day, when the owner asked for a card to try on a Pi 3. The kernel reads
   the memory's size from the latch, so the one built with `--ram 4` is the one for 8 MB too. On the PC the memory
   test passed with 7,948,288 bytes free at the start, 8 segments kept and none read back wrong, and the Office
@@ -1519,8 +1527,6 @@ unless it says QEMU.
 
 ### 24.7 Not done
 
-- **A system error late in a session.** The one provoked came at start-up; the way to the ROM is the same
-  routine whenever it is taken, but one with programs running and data in the added memory was not provoked.
 - **Lisa OS's debugger** was seen to come up and take keys on such a kernel; none of its commands was tried.
 - **One program's reach.** A program's address space is as it was: its data segments have sixteen numbers of
   128 KB. The added memory lets more programs, and more of each, stay in memory; it does not let one program hold
