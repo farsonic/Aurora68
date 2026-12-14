@@ -63,6 +63,12 @@
 #                   unpack the zips among them; a folder that is not there is made. The list's software
 #                   lines are fetched into --software's folder, when there is one. No address is in this
 #                   repository
+#   --vsrom FILE    the owner's Lisa's own video state ROM (a dump of the chip on its CPU board, 256 bytes),
+#                   which holds that Lisa's serial number: every run of the build is then that Lisa, and what
+#                   Apple's Office System ties to a serial number (the applications it copies) is tied to the
+#                   real machine's. For an image that is to go to a real Lisa (docs/30-lisa-patches.md,
+#                   section 7); with it --cpu and --ram should be left alone, a real Lisa being a 68000
+#                   with at most 2 MB. Without it the Lisa has the number lisarun and the Pi give it
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
@@ -76,7 +82,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -94,6 +100,7 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --osversion) osversion=$2; shift 2 ;;
     --disk) disk=$2; shift 2 ;;
+    --vsrom) vsrom=$2; shift 2 ;;
     --tool) owntool=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
     --switches) switches=$2; shift 2 ;;
@@ -103,7 +110,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
-    -h|--help) sed -n '3,66p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,74p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
@@ -387,8 +394,23 @@ done_already() {   # done_already STEP LINE
     [ "$fresh" = 0 ] && [ -f "$out/$1/made.txt" ] && [ "$(cat "$out/$1/made.txt")" = "$2" ]
 }
 t=$top/tools/lisa
+# ---- --vsrom (14 December 2026, for images that go to a real Lisa): lisarun takes the file from the
+# environment in every step, and the two steps the others follow are done again when it changes
+vsline=
+if [ -n "$vsrom" ]; then
+    [ -f "$vsrom" ] || { echo "build-lisa-os: --vsrom $vsrom: no such file" >&2; exit 2; }
+    LISA_VSROM=$(cd "$(dirname "$vsrom")" && pwd)/$(basename "$vsrom")
+    export LISA_VSROM
+    vsline=" vsrom:$(cksum < "$LISA_VSROM" | awk '{print $1}')"
+    echo "build-lisa-os: every step runs as the Lisa whose video state ROM is $vsrom"
+    if [ "$cpu" != 68000 ] || [ "$ram" != 2 ]; then
+        echo "build-lisa-os: note: a system built for --cpu $cpu --ram $ram does not start on a real Lisa"
+    fi
+else
+    unset LISA_VSROM
+fi
 # ---- 1. the Workshop on a 10 MB ProFile
-line="workshop $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
+line="workshop$vsline $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
 if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
     echo "build-lisa-os: 1 of 7: the Workshop's ProFile is already in $out/workshop"
 else
@@ -430,7 +452,7 @@ if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -
 fi
 
 # ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
-line="office $disk $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
+line="office $disk$vsline $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
 if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
     echo "build-lisa-os: 3 of 7: the Office System's ProFile is already in $out/office"
 else

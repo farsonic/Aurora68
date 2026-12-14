@@ -50,6 +50,11 @@
  * X times a ProFile's own seeks and turning (lisa_profile.h, lisaProfileSetSpeed); "max", the default of both,
  * is as it was: memory as fast as the CPU and a disk with no mechanism to wait for. A Lisa program can ask for
  * either through the information call and gets it at once, as with the CPU's speed.
+ * The same day, for the owner's "people could use our build on a real Lisa": --stock takes away what a Lisa
+ * never had, the information call and the probe for it (lisa_board.h), so that a program finds here what it
+ * would find on a real one. It goes with a 68000 and 2 MB only. And without --vsrom, the file named by the
+ * environment's LISA_VSROM is the video state ROM: tools/lisa/build-lisa-os.sh --vsrom sets it for every run
+ * of a build, so that what Apple's Office System ties to a serial number is tied to the owner's Lisa's.
  */
 #include <fcntl.h>
 #include <poll.h>
@@ -685,7 +690,7 @@ int main(int argc, char **argv)
     long ram_speed = 0, disk_speed = 0;
     struct LisaScript *script = 0;
     const char *net_base = 0;
-    int seconds_given = 0, status = 0, native_on = 0;
+    int seconds_given = 0, status = 0, native_on = 0, stock = 0;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--hi") && i + 1 < argc) {
@@ -791,6 +796,8 @@ int main(int argc, char **argv)
             every = atof(argv[++i]);
         } else if (!strcmp(argv[i], "--log")) {
             log_on = 1;
+        } else if (!strcmp(argv[i], "--stock")) {
+            stock = 1;
         } else if (!strcmp(argv[i], "--native")) {
             native_on = 1;
         } else if (!strcmp(argv[i], "--card") && i + 1 < argc) {
@@ -820,7 +827,19 @@ int main(int argc, char **argv)
     if (io_path && load(io_path, io, sizeof(io))) {
         return 2;
     }
+    if (!vs_path) {
+        const char *given = getenv("LISA_VSROM");
+
+        if (given && given[0]) {    /* build-lisa-os.sh --vsrom: every run of a build is the same Lisa */
+            vs_path = given;
+            fprintf(stderr, "lisarun: the video state ROM, and with it the serial number, from LISA_VSROM\n");
+        }
+    }
     if (vs_path && load(vs_path, vs, sizeof(vs))) {
+        return 2;
+    }
+    if (stock && (ram_mb != LISA_RAM_MAX >> 20 || cpu != 68000 || native_on)) {
+        fprintf(stderr, "lisarun: --stock is a Lisa as Apple made it: not with --ram, --cpu, --native, --card or --net\n");
         return 2;
     }
     ram = calloc(1, (size_t)ram_mb << 20);
@@ -828,6 +847,7 @@ int main(int argc, char **argv)
         return 1;
     }
     lisaInit(&m, ram, rom, io_path ? io : 0, vs_path ? vs : 0);
+    m.stock = (uint8_t)stock;
     if (ram_mb != LISA_RAM_MAX >> 20) {
         lisaSetRamSize(&m, ram_mb);
         fprintf(stderr, "lisarun: %u MB of memory; the boot ROM and Apple's Lisa OS see 2 MB of it\n", ram_mb);

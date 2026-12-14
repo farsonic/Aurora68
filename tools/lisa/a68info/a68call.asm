@@ -8,7 +8,8 @@
 ; and sets the CPU's speed. Aurora68's emulated CPU has one instruction of its own for that, the word $71A6
 ; (emu68/src/lisa/lisa_board.h): D0.W is the number of a register and D0.W comes back as its value; with bit
 ; 15 of D0.W set, D1.W is written to the register first. Pascal cannot write that word, so this does. On a
-; real Lisa the word is an illegal instruction and Lisa OS ends the program.
+; real Lisa the word is an illegal instruction and Lisa OS ends the program, so a program asks A68There
+; (below) first.
 ;
         .FUNC   A68CALL,2
         MOVE.L  (SP)+,A0        ; where to return to
@@ -33,4 +34,22 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A1)
+;
+; The same day, for real Lisas ("Would be good if people could use our build on a real Lisa"):
+;
+;       FUNCTION A68There: INTEGER; EXTERNAL;
+;
+; 1 on Aurora68's emulated Lisa, 0 on any other, a real one among them, where the two functions above would
+; end the program. It asks with an instruction every 68000 has and that changes nothing, EXG D0,D0 (the word
+; $C140): with 'A68?' in D0, Aurora68's CPU leaves 'A68!' there (lisa_board.h, the probe). A program calls
+; this first and the two above only after a 1.
+;
+        .FUNC   A68THERE,0
+        MOVE.L  #$4136383F,D0   ; 'A68?'
+        .WORD   $C140           ; EXG D0,D0
+        SUB.L   #$41363821,D0   ; 'A68!' came back: 0
+        SEQ     D0
+        AND.W   #1,D0
+        MOVE.W  D0,4(SP)        ; the function's result, above the return address
+        RTS
         .END

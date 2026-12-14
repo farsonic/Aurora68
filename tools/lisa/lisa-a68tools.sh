@@ -45,10 +45,15 @@
 #   python3 -I tools/lisa/lisaput.py lisa-profile.dc42 step.dc42 '{T69}obj=DIR/a68mand.obj'
 #   python3 -I tools/lisa/lisadesk.py step.dc42 new-profile.dc42 --tool 69 Mandelbrot
 #
-# The tools ask the emulated machine through an instruction only Aurora68's 68000 has ($71A6), so the first
-# two run on Aurora68's Lisa (the Pi's and lisarun's) and nowhere else: on a real Lisa the instruction is an
-# illegal one, and Lisa OS ends the program. The clock asks only Lisa OS. The objects are linked with Apple's
-# libraries, so like everything built with the Workshop they stay on the owner's computer.
+# The tools ask the emulated machine through an instruction only Aurora68's 68000 has ($71A6), which on a
+# real Lisa is an illegal one, for which Lisa OS ends the program. Since the owner's "Would be good if people
+# could use our build on a real Lisa" (14 December 2026) each of the three that use it asks first, with an
+# instruction that is safe on any Lisa (a68info/a68call.asm, A68There), and on a Lisa that is not Aurora68's
+# does what it can without: the information tool shows what Lisa OS itself tells, the Mandelbrot draws with
+# the 68000 and times itself by Lisa OS's clock, the network terminal says that there is no card. The clock
+# asks only Lisa OS. That was tried in lisarun --stock, which is a Lisa without the instruction; not on a
+# real Lisa. The objects are linked with Apple's libraries, so like everything built with the Workshop they
+# stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
 roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net armcheck=

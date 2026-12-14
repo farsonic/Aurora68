@@ -897,7 +897,7 @@ static int illegalInstruction(int opcode)
     struct LisaMachine *m = cur;
     unsigned r;
 
-    if (((unsigned)opcode & 0xffffu) != LISA_CALL_OPCODE || m == 0) {
+    if (((unsigned)opcode & 0xffffu) != LISA_CALL_OPCODE || m == 0 || m->stock) {
         return 0;
     }
     r = m68k_get_reg(NULL, M68K_REG_D0) & 0xffffu;
@@ -924,6 +924,21 @@ static int illegalInstruction(int opcode)
     }
     m68k_set_reg(M68K_REG_D0, callRegister(m, r));
     return 1;
+}
+
+/* The probe (lisa_board.h): EXG D0,D0 does what it always did, and then answers the one value. Musashi keeps a
+ * handler for every opcode word in a table; lisaInit puts this one in that word's place and keeps the core's. */
+extern void (*m68ki_instruction_jump_table[0x10000])(void);
+static void (*exchange_d0_d0)(void);
+
+static void probeInstruction(void)
+{
+    const struct LisaMachine *m = cur;
+
+    exchange_d0_d0();
+    if (m != 0 && !m->stock && m68k_get_reg(NULL, M68K_REG_D0) == LISA_PROBE_ASK) {
+        m68k_set_reg(M68K_REG_D0, LISA_PROBE_ANSWER);
+    }
 }
 
 /* ---------------- the machine ---------------- */
@@ -959,6 +974,10 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     cur = m;
     m68k_init();
     m68k_set_illg_instr_callback(illegalInstruction);
+    if (m68ki_instruction_jump_table[LISA_PROBE_OPCODE] != probeInstruction) {
+        exchange_d0_d0 = m68ki_instruction_jump_table[LISA_PROBE_OPCODE];
+        m68ki_instruction_jump_table[LISA_PROBE_OPCODE] = probeInstruction;
+    }
     m68k_set_cpu_type(M68K_CPU_TYPE_68000);
     return 0;
 }

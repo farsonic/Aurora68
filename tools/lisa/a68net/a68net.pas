@@ -110,6 +110,7 @@ VAR
   menuUsed  : INTEGER;
   nat       : NatBlock;
   cb        : CardBlk;
+  there     : BOOLEAN;    { Aurora68's Lisa: A68Call and A68Nativ may be made (a68call.asm, A68There) }
   cardOn    : BOOLEAN;    { the card's program runs and waits for its next turn }
   cardHand  : LONGINT;    { its handle, 0 not loaded }
   curRow    : INTEGER;
@@ -127,6 +128,7 @@ VAR
   winHigh   : INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
+FUNCTION A68There: INTEGER; EXTERNAL;
 FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
@@ -318,9 +320,12 @@ END;
 
 { ---------------- the card ---------------- }
 
+{ 14 December 2026, for real Lisas: A68Call is an instruction only Aurora68's Lisa has, and Lisa OS ends a }
+{ program that runs it anywhere else. A68There says which Lisa this is; on another one every register     }
+{ reads 0, the card is never started, and the window says why.                                             }
 FUNCTION Reg (r: INTEGER): INTEGER;
 BEGIN
-  Reg := A68Call (r, 0);
+  IF there THEN Reg := A68Call (r, 0) ELSE Reg := 0;
 END;
 
 { what the terminal writes in the block before a turn }
@@ -394,7 +399,12 @@ VAR err: INTEGER;
     s: LineStr;
 BEGIN
   CardShut;
-  IF Reg (regNative) <> 1 THEN
+  IF NOT there THEN
+    BEGIN
+      Say ('No network card: this Lisa is not Aurora68''s.');
+      Say ('The card is a program on a Raspberry Pi; a Lisa of its own has none.');
+    END
+  ELSE IF Reg (regNative) <> 1 THEN
     Say ('No network card: this computer does not run programs on a Pi''s ARM.')
   ELSE IF NOT ODD (Reg (regCard)) THEN
     BEGIN
@@ -648,6 +658,7 @@ BEGIN
   myWindow := NIL;
   cardOn := FALSE;
   cardHand := 0;
+  there := A68There = 1;
   keyCount := 0;
   breakNow := FALSE;
   cellWide := 6;

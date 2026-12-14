@@ -41,6 +41,7 @@ struct LisaMachine {
     uint8_t rom[16384];             /* the boot ROM, hi and lo interleaved */
     uint8_t vsrom[256];
     uint8_t have_vsrom;
+    uint8_t stock;                  /* 1: a Lisa as Apple made it, with no information call and no probe (below) */
     struct LisaMmu mmu;
     struct LisaVia via_kbd;         /* $DD80: COPS, FDIR, CRDY, speaker */
     struct LisaVia via_par;         /* $D900: parallel port (ProFile) */
@@ -143,8 +144,21 @@ struct LisaMachine {
  * LISA_CALL_DISK_SPEED read what is running (lisaSetRamSpeed, lisaProfileSetSpeed: 16ths of the Lisa's own
  * memory and of a ProFile's own pace, 0 for no limit) and are written to ask, as the processor's speed is:
  * the board notes what was asked (ram_asked, disk_asked, pace_waiting, pace_asks) and the host sets it between calls of
- * lisaRun. */
+ * lisaRun.
+ *
+ * 14 December 2026, the probe. The owner: "Would be good if people could use our build on a real Lisa. So we
+ * need to consider that all apps or OS patches could be using real hardware". The call above ends a program on
+ * a real Lisa, so a program had no way to ask whether it may make it. The probe is the way: an instruction
+ * every 68000 has and that changes nothing, EXG D0,D0 (LISA_PROBE_OPCODE). Run with LISA_PROBE_ASK in D0.L,
+ * this machine leaves LISA_PROBE_ANSWER there; a real Lisa leaves D0 as it was. A program asks once, and
+ * makes the call only after the answer. (A program that happens to exchange D0 with itself while D0 holds
+ * the four letters 'A68?' would see them become 'A68!'; no compiler writes that instruction.) With `stock`
+ * set by the host (lisarun --stock) the machine has neither the probe nor the call, and is, to a program, a
+ * Lisa as Apple made it: what the tools are tried on. */
 #define LISA_CALL_OPCODE 0x71a6u
+#define LISA_PROBE_OPCODE 0xc140u
+#define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
+#define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
 #define LISA_CALL_LEVEL 4u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u

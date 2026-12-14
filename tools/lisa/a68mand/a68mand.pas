@@ -99,6 +99,7 @@ VAR
   speedVal  : ARRAY [1..nSpeeds] OF INTEGER;
   nat       : NatBlock;
   haveArm   : BOOLEAN;
+  there     : BOOLEAN;    { Aurora68's Lisa: A68Call and A68Nativ may be made (a68call.asm, A68There) }
   armHandle : LONGINT;
   midX      : LONGINT;    { the picture's middle }
   midY      : LONGINT;
@@ -119,6 +120,7 @@ VAR
   everDrew  : BOOLEAN;    { the first picture is drawn when the window first opens }
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
+FUNCTION A68There: INTEGER; EXTERNAL;
 FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
 FUNCTION ArmImage: LONGINT; EXTERNAL;
 FUNCTION ArmBytes: LONGINT; EXTERNAL;
@@ -128,24 +130,43 @@ PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
 { ---------------- the machine's registers ---------------- }
 
+{ 14 December 2026, for real Lisas: A68Call is an instruction only Aurora68's Lisa has, and Lisa OS ends a  }
+{ program that runs it anywhere else. So the tool asks A68There first; on another Lisa every register reads 0 }
+{ (no ARM, no speeds to set) and the picture is drawn by the 68000 and timed by Lisa OS's own clock.          }
 FUNCTION Reg (r: INTEGER): LONGINT;
 VAR v: LONGINT;
 BEGIN
-  v := A68Call (r, 0);
+  v := 0;
+  IF there THEN v := A68Call (r, 0);
   IF v < 0 THEN v := v + 65536;
   Reg := v;
 END;
 
-{ the machine's milliseconds: two words, read until the high one holds still }
+{ the machine's milliseconds: two words, read until the high one holds still. Without Aurora68, Lisa OS's }
+{ clock: the day (of twenty), the hour, the minute, the second and the milliseconds it gives             }
 FUNCTION Millis: LONGINT;
 VAR hi, lo, again: LONGINT;
+    err: INTEGER;
+    now: Time_Rec;
 BEGIN
-  REPEAT
-    hi := Reg (regMillis + 1);
-    lo := Reg (regMillis);
-    again := Reg (regMillis + 1);
-  UNTIL hi = again;
-  Millis := (hi MOD 32768) * 65536 + lo;
+  IF there THEN
+    BEGIN
+      REPEAT
+        hi := Reg (regMillis + 1);
+        lo := Reg (regMillis);
+        again := Reg (regMillis + 1);
+      UNTIL hi = again;
+      Millis := (hi MOD 32768) * 65536 + lo;
+    END
+  ELSE
+    BEGIN
+      Get_Time (err, now);
+      hi := now.day MOD 20;
+      hi := hi * 24 + now.hour;
+      hi := hi * 60 + now.minute;
+      hi := hi * 60 + now.second;
+      Millis := hi * 1000 + now.msec;
+    END;
 END;
 
 { ---------------- texts ---------------- }
@@ -418,6 +439,7 @@ BEGIN
     BEGIN
       ms68 := -1;
       speed68 := Reg (regSpeed);
+      IF NOT there THEN speed68 := 16;
     END;
   IF how = doArm THEN usArm := -1;
   PutLines;
@@ -553,7 +575,7 @@ PROCEDURE SetSpeed (which: INTEGER);
 VAR tries: LONGINT;
     old: INTEGER;
 BEGIN
-  IF (which >= 1) AND (which <= nSpeeds) THEN
+  IF there AND (which >= 1) AND (which <= nSpeeds) THEN
     BEGIN
       old := A68Call (regWanted - 32767 - 1, speedVal[which]);
       tries := 0;
@@ -643,7 +665,7 @@ BEGIN
   InsertMenu (fileMenu, 0);
   InsertMenu (drwMenu, 0);
   InsertMenu (viewMenu, 0);
-  InsertMenu (speedMenu, 0);
+  IF there THEN InsertMenu (speedMenu, 0);
   ShowSpeed;
   DrawMenuBar;
   SetPort (myWindow);
@@ -811,6 +833,7 @@ BEGIN
   zoom := 1;
   armHandle := 0;
   haveArm := FALSE;
+  there := A68There = 1;
   speedVal[1] := 16;
   speedVal[2] := 32;
   speedVal[3] := 64;

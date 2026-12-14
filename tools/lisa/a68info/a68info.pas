@@ -26,6 +26,12 @@
 { That evening the owner asked whether Lisa OS's version number could be made one's own; the kernel   }
 { build took an option for it, and the window a ninth line that shows what the kernel says it is.      }
 {                                                                                                      }
+{ Later still the owner wrote "Would be good if people could use our build on a real Lisa". A68Call   }
+{ is an instruction no real Lisa has, and Lisa OS ends a program that runs it. So the tool asks first, }
+{ with A68There (a68call.asm), which is safe on any Lisa; without Aurora68 it shows what Lisa OS       }
+{ itself can tell (the free memory, the kernel's version), says that Aurora68 is not there, and has    }
+{ no speeds to set. Tried in lisarun --stock, which is a Lisa without the call; not on a real Lisa.    }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
 
@@ -90,7 +96,8 @@ VAR
   speedNam  : ARRAY [1..nSpeeds] OF STRING[12];
   boxLit    : ARRAY [1..nRows] OF INTEGER;      { the box shown as chosen, 0 for none }
   rowReg    : ARRAY [1..nRows] OF INTEGER;      { the register a row reads and writes }
-  rowsOn    : INTEGER;        { 1 on a host that knows only the processor's speed, else nRows }
+  rowsOn    : INTEGER;        { 1 on a host that knows only the processor's speed, else nRows; 0 without Aurora68 }
+  there     : BOOLEAN;        { Aurora68's Lisa: A68Call may be made }
   presetBx  : ARRAY [1..2] OF Rect;             { all three: an original Lisa, the fastest }
   presetNm  : ARRAY [1..2] OF STRING[20];
   boxesAt   : INTEGER;        { the boxes' left edge }
@@ -100,15 +107,18 @@ VAR
   winHigh   : INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
+FUNCTION A68There: INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
 { ---------------- the machine's registers ---------------- }
 
+{ on a Lisa that is not Aurora68's every register reads 0, and the call is never made }
 FUNCTION Reg (r: INTEGER): LONGINT;
 VAR v: LONGINT;
 BEGIN
-  v := A68Call (r, 0);
+  v := 0;
+  IF there THEN v := A68Call (r, 0);
   IF v < 0 THEN v := v + 65536;
   Reg := v;
 END;
@@ -193,6 +203,17 @@ VAR err: INTEGER;
     parts: Vers_Info;
 BEGIN
   s := '';
+  IF (NOT there) AND (n IN [3, 5, 6, 7, 8]) THEN
+    BEGIN
+      CASE n OF
+        3: s := 'a Lisa''s own: Lisa OS does not tell how much';
+        5: s := 'a Lisa, or an emulator that is not Aurora68''s';
+        6: s := 'not here: no speeds to set';
+        7: s := 'not counted here';
+        8: s := 'not known here';
+      END;
+    END
+  ELSE
   CASE n OF
     1: BEGIN
          AddText (s, 'Motorola ');
@@ -200,6 +221,7 @@ BEGIN
        END;
     2: BEGIN
          a := Reg (regSpeed);
+         IF NOT there THEN a := 16;
          IF a = 16 THEN AddText (s, 'a Lisa''s own, 5 MHz')
          ELSE
            BEGIN
@@ -211,7 +233,7 @@ BEGIN
              AddNum (s, b MOD 10, 1);
              AddText (s, ' MHz');
            END;
-         IF Reg (regWanted) = 0 THEN AddText (s, ': as fast as it goes');
+         IF there AND (Reg (regWanted) = 0) THEN AddText (s, ': as fast as it goes');
        END;
     3: BEGIN
          a := Reg (regRam);
@@ -579,7 +601,7 @@ END;
 PROCEDURE ShowMenus;
 BEGIN
   InsertMenu (fileMenu, 0);
-  InsertMenu (speedMenu, 0);
+  IF rowsOn > 0 THEN InsertMenu (speedMenu, 0);
   IF rowsOn > 1 THEN
     BEGIN
       InsertMenu (ramMenu, 0);
@@ -737,7 +759,9 @@ BEGIN
   rowReg[1] := regWanted;
   rowReg[2] := regRamSp;
   rowReg[3] := regDiskSp;
-  IF Reg (regLevel) >= 4 THEN rowsOn := nRows ELSE rowsOn := 1;
+  there := A68There = 1;
+  IF NOT there THEN rowsOn := 0
+  ELSE IF Reg (regLevel) >= 4 THEN rowsOn := nRows ELSE rowsOn := 1;
   presetNm[1] := 'An original Lisa';
   presetNm[2] := 'Fastest';
   boxesAt := valueAt;
