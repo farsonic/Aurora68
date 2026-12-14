@@ -1,0 +1,11 @@
+1803,1804c
+newTime.year := StrToInt (yearOffset, 2) + 2000;
+IF newTime.year < @FIRST@ THEN newTime.year := @FIRST@;
+.
+702,703c
+      IF (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') < @F2@)
+      OR (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') > @L2@) THEN GOTO 99;
+.
+696c
+    OR ((newChar >= '@T1@') AND (newChar <= '@T2@'))
+.

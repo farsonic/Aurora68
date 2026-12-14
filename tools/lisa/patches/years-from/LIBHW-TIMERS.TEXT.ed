@@ -1,0 +1,14 @@
+713c
+               ADD.W   #@ADD@,D0               ; the bits for @FIRST@ come out as 0
+               AND.W   D7,D0               ; years since @FIRST@
+               ADD.W   #@FIRST@,D0            ; year @FIRST@..@LAST@
+.
+557c
+               ADD.W   #1929,D0            ; the year, counted from 1929
+.
+554,555c
+               MOVE.L  #$016D0003,D1       ; day 365 (from 0) of the cycle's fourth year
+.
+376c
+               SUB.W   #1929,D0            ; years since 1929, whose calendar is 1901's
+.

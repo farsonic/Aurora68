@@ -1,0 +1,7 @@
+31,33c
+       move    (SP),d0         ;68020: the SR is the frame's first word
+       btst    #4,6(SP)        ;the long bus fault frame ($B)?
+       beq.s   @1
+       add     #60,SP          ;its other 60 bytes
+@1      add     #32,SP          ;the short frame's 32 bytes
+.

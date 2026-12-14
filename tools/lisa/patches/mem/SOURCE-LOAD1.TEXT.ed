@@ -1,0 +1,3 @@
+160,161c
+   checkByte := pointer(mempgsize*ord4(csSdb_ptr^.memaddr) + logrealmem);
+.

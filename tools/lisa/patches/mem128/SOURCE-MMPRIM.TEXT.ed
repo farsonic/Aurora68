@@ -1,0 +1,79 @@
+749c
+         bighi:=pointer(bighigh + 2*ord4(i));
+         if (c_smt^[i].origin = bigorg.lo) and (bighi^ = bigorg.hi) then
+.
+744a
+ bigorg.all:=old_memaddr;
+.
+737a
+ bigorg: bigpage;
+ bighi: bighi_ptr;
+.
+692c
+                 bigorg.all:=memaddr + position_in_seg;
+                 origin:=bigorg.lo;
+                 bighi:=pointer(bighigh + 2*ord4(index+i));
+                 bighi^:=bigorg.hi;
+.
+684a
+             bighi:=pointer(bighigh + 2*ord4(index+i));
+             bighi^:=0;
+.
+653a
+ bigorg: bigpage;
+ bighi: bighi_ptr;
+.
+551c
+                             bigorg.all:=memaddr + position_in_seg;
+                             origin:=bigorg.lo;
+                             bighi:=pointer(bighigh + 2*ord4(domainbase+i+j));
+                             bighi^:=bigorg.hi;
+.
+526a
+         bighi:=pointer(bighigh + 2*ord4(domainbase+i));
+         bighi^:=0;
+.
+512a
+ bigorg: bigpage;
+ bighi: bighi_ptr;
+.
+481c
+     bigorg.all:=c_sysl_sdb^.memaddr;
+     origin:=bigorg.lo;
+     bighi:=pointer(bighigh + 2*syslocmmu);
+     bighi^:=bigorg.hi;
+.
+464a
+ bigorg: bigpage;
+ bighi: bighi_ptr;
+.
+357c
+procedure REMAP_SEGMENT(c_sdb: sdb_ptr; old_memaddr, old_memsize: int4);
+.
+315c
+         avail_space: int4;      (* free pages, 32 bits *)
+.
+274a
+
+bigpage = record        (* a 32-bit page number and its halves: the table of segments holds the low one *)
+           case boolean of
+             true:  (all: int4);
+             false: (hi, lo: int2);
+         end;
+bighi_ptr = ^int2;      (* one of the machine's entries for the high half *)
+.
+210,211c
+ (*#*)        memaddr: int4;                 (* first page of this region, 32 bits *)
+ (*#*)        memsize: int4;                 (* pages in this region, 32 bits *)
+.
+196,197c
+ (*#*)        memaddr: int4;                 (* first page of this region, 32 bits *)
+ (*#*)        memsize: int4;                 (* pages in this region, 32 bits *)
+.
+106c
+ oset_freechain= 18;          (* the free chain follows two 32-bit page numbers *)
+.
+77c
+ logrealmem = $1000000;  {the wide machine's window on all of physical memory}
+ bighigh = $FCE400;      {  and where it takes the bits above 16 of each segment's first page}
+.

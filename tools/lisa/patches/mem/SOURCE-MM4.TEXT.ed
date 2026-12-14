@@ -1,0 +1,3 @@
+252c
+         memaddr:=maxint; (* past any page of a wide machine *)
+.

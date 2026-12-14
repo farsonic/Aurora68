@@ -1,0 +1,18 @@
+412a
+         ADDQ     #2,SP                    ; 68020: and the frame's format word
+.
+98a
+         BTST     #5,(SP)                  ; 68020: a format 2 frame (six words)?
+         BEQ.S    @2
+         ADDQ     #4,SP                    ;   pop its instruction address
+@2        ADDQ     #2,SP                    ; pop the format word
+.
+92a
+         BTST     #5,(SP)                  ; 68020: a format 2 frame (six words)?
+         BEQ.S    @1
+         ADDQ     #4,SP                    ;   pop its instruction address
+@1        ADDQ     #2,SP                    ; pop the format word
+.
+47a
+         CLR.W    -(SP)                    ; 68020: format word (format 0) for RTE
+.

@@ -1,0 +1,7 @@
+4,24c
+USES UnitStd, UnitHz, Storage,
+    {$U SysCall.Obj} SysCall,
+    {$U OBJECT/PSYSCALL.OBJ} PSysCall,
+    QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
+    PrStdInfo, PrPublic, FilerComm, International;
+.

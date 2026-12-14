@@ -1,0 +1,7 @@
+252c
+         memaddr:=1048576; (* past any page of 128 MB, and of four times that *)
+.
+108,109c
+     allocaddr: int4;
+     old_memaddr, old_memsize: int4;
+.

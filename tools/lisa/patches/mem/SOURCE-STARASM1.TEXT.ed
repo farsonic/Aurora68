@@ -1,0 +1,3 @@
+432a
+       tst.b   $FCE0E0                 ;the wide machine: its mode off, the prom finds a Lisa's 2 MB
+.

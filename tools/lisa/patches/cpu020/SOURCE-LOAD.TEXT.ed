@@ -1,0 +1,33 @@
+981a
+       ; iujsrHandler^ := iu20_ord       { 68020: the front, not the handler itself }
+.
+979a
+       if not GetSpace (Sizeof (IU020), MMU_Base (shrsegmmu), iu20_ord) then
+         Recover;
+       iu20_ptr := pointer(iu20_ord);
+       with iu20_ptr^ do
+         begin
+           iu20_code[0] := $3F6F;        { MOVE.W 4(SP),6(SP)  the PC's low word }
+           iu20_code[1] := 4;
+           iu20_code[2] := 6;
+           iu20_code[3] := $3F6F;        { MOVE.W 2(SP),4(SP)  its high word }
+           iu20_code[4] := 2;
+           iu20_code[5] := 4;
+           iu20_code[6] := $3F57;        { MOVE.W (SP),2(SP)   the SR }
+           iu20_code[7] := 2;
+           iu20_code[8] := $548F;        { ADDQ.L #2,SP        over the format word }
+           iu20_code[9] := $4EF9;        { JMP the handler }
+           iu20_handler := ord_ptr
+         end;
+.
+882a
+   iu20_ord : absptr;                    { 68020: the front of the IUJSR handler }
+   iu20_ptr : ^IU020;
+.
+862a
+
+   IU020 = record                        { 68020: front of the IUJSR handler }
+             iu20_code : array [0..9] of int2;
+             iu20_handler : absptr
+           end;
+.

@@ -1,0 +1,3 @@
+# script, the file of Apple's release it changes, that file's lines and its SHA-256
+LIBHW-TIMERS.TEXT.ed	LISA_OS/LIBS/LIBHW/libhw-TIMERS.TEXT.unix.txt	786	680cedc9ed2821f24479923d55c2ef8285f47364e22efff69b5323e524eb2266
+SOURCE-CLOCK.TEXT.ed	LISA_OS/OS/source-clock.text.unix.txt	499	5ffc63f6ae2ef06c954263ad15bdfc92b7648c40f14729ad835fe26546598e79

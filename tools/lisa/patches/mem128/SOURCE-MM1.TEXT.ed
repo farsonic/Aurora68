@@ -1,0 +1,9 @@
+834c
+   badpage: int4;
+.
+453c
+ oldmemaddr, oldmemsize: int4;
+.
+336c
+ old_memaddr, old_memsize: int4;
+.

@@ -1,0 +1,8 @@
+713c
+               ADDQ.W  #7,D0               ; the bits for 2021 are 9
+               AND.W   D7,D0               ; years since 2021
+               ADD.W   #2021,D0            ; year 2021..2036
+.
+554,555c
+               MOVE.L  #$016D0003,D1       ; day 365 (from 0) of the cycle's fourth year
+.

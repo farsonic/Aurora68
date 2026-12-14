@@ -1,0 +1,10 @@
+267c
+         if year < 1980 then date.year := year + 100 else date.year := year;
+.
+262c
+       if ((year > 2036) or (year < 2021)) and ((year > 1936) or (year < 1921)) and
+       ((year > 1995) or (year <= 1980)) then
+.
+106c
+   if (time1.year < 1900) or (time1.year > 2036) then
+.

@@ -33,6 +33,15 @@
 # reshaped, and a rule whose new line is, spaces and case aside, a line of the file it changes now stops the
 # build like any other bad rule (lines of ten characters or fewer, an "end;" or a "rts", are let be).
 #
+# Later that day the owner asked that the changes be "xdelta or diff patches that anyone can use for builds",
+# and that the build go on using them. A diff as diff -u writes it holds the lines it replaces and the lines
+# around them, which are Apple's and may not be passed on. The one diff format that holds only what is new is the
+# oldest, the ed script (diff -e): "39c", the new lines, a line with a full stop. A rule is that with a hash in
+# front, so the rules are now turned into an ed script and the script is what changes the file (ed_script,
+# run_ed), here as in ed, in patch -e and in ex. tools/lisa/lisapatch.py writes the scripts out
+# (tools/lisa/patches), applies them for anyone who has the release, and makes an ordinary diff -u on the
+# owner's own computer for whoever wants to read one.
+#
 #   lisaedit.py hash FILE LINE COUNT      the hash to write in a rule (FILE: a release file, .unix.txt)
 #   lisaedit.py show RULES                the rules, file by file
 import hashlib
@@ -101,9 +110,80 @@ def locate(lines, line, count, want):
     return found[0]
 
 
-def apply(name, lines, edits):
-    """lines with edits made; EditError if any edit's lines are not found exactly once."""
+def ed_script(placed):
+    """The ed script (as diff -e writes one) for rules whose lines are known: [(line, count, new lines, how)].
+    Its commands run from the bottom of the file up, so every line number is the unchanged file's."""
+    out = []
+    for at, count, new, how in sorted(placed, key=lambda rule: rule[0], reverse=True):
+        for text in new:
+            if text == '.' or '\n' in text or '\r' in text:
+                raise EditError('a new line that is a full stop alone, or holds a line end, cannot go into an ed '
+                                'script (line %d)' % at)
+        if how == 'before':
+            address, command = '%d' % (at - 1), 'a'
+        elif how == 'after':
+            address, command = '%d' % (at + count - 1), 'a'
+        else:
+            address = '%d' % at if count == 1 else '%d,%d' % (at, at + count - 1)
+            command = 'c' if new else 'd'
+        if command == 'a' and not new:
+            continue
+        out.append(address + command)
+        if command != 'd':
+            out.extend(new)
+            out.append('.')
+    return ''.join(line + '\n' for line in out)
+
+
+def parse_ed(text, where='ed script'):
+    """[(first, last, 'a'|'c'|'d'|'i', lines)] from an ed script of the kind diff -e writes (and ed_script):
+    addresses are numbers, the commands a, c, d and i; a closing w or q is let be."""
+    commands, lines, i = [], text.split('\n'), 0
+    if lines and lines[-1] == '':
+        lines.pop()
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if line in ('w', 'q', 'wq'):
+            continue
+        head, command = line[:-1], line[-1:]
+        first, _, last = head.partition(',')
+        if command not in ('a', 'c', 'd', 'i') or not first.isdigit() or (last and not last.isdigit()):
+            raise EditError('%s: not a command of a diff -e script: %s' % (where, line))
+        first, last = int(first), int(last or first)
+        body = []
+        if command != 'd':
+            while True:
+                if i >= len(lines):
+                    raise EditError('%s: the text after "%s" has no closing full stop' % (where, line))
+                if lines[i] == '.':
+                    i += 1
+                    break
+                body.append(lines[i])
+                i += 1
+        commands.append((first, last, command, body))
+    return commands
+
+
+def run_ed(lines, commands, where='ed script'):
+    """lines after the commands, each taken as ed takes it: against the lines as they then are."""
     lines = list(lines)
+    for first, last, command, body in commands:
+        low = 0 if command == 'a' else 1
+        if not low <= first <= last <= len(lines):
+            raise EditError('%s: no line %d,%d in a file of %d lines' % (where, first, last, len(lines)))
+        if command == 'a':
+            lines[last:last] = body
+        elif command == 'i':
+            lines[first - 1:first - 1] = body
+        else:
+            lines[first - 1:last] = body
+    return lines
+
+
+def place(name, lines, edits):
+    """[(line, count, new lines, how)] for edits, each found in lines by its hash; EditError if any edit's lines
+    are not found exactly once, two edits name the same line, or a new line is one of the file's own."""
     theirs = set(squeezed(line) for line in lines)
     placed = []
     for line, count, want, new, how in edits:
@@ -120,14 +200,13 @@ def apply(name, lines, edits):
     for (at, count, _, _), (below, _, _, _) in zip(placed[1:], placed):
         if at + count > below:
             raise EditError('%s: two rules name line %d' % (name, below))
-    for at, count, new, how in placed:
-        if how == 'before':
-            lines[at - 1:at - 1] = new
-        elif how == 'after':
-            lines[at - 1 + count:at - 1 + count] = new
-        else:
-            lines[at - 1:at - 1 + count] = new
-    return lines
+    return placed
+
+
+def apply(name, lines, edits):
+    """lines with edits made: the edits are found (place), written as an ed script and the script is run."""
+    lines = list(lines)
+    return run_ed(lines, parse_ed(ed_script(place(name, lines, edits)), name), name)
 
 
 def release_lines(path):

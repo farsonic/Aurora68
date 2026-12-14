@@ -1,0 +1,4 @@
+39c
+  osversion = @NUMBER@;                  { the kernel's version as programs are told it }
+  welcome = '@TEXT@';                 { and as text: the two say the same }
+.

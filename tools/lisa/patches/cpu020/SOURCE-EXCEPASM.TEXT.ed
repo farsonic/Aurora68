@@ -1,0 +1,102 @@
+573a
+       bsr     FRAME20                 ; 68020: the 68000's frame first
+.
+435c
+BUS_ERR        BSR      FRAME20        ; 68020: the 68000's frame first
+              MOVEM.L  D0-D3/A0-A2/A5,-(SP) ; then as it was
+.
+414a
+FRAME20        MOVEM.L  D0-D3/A0,-(SP) ; 68020: return address at 20(SP), frame at 24(SP)
+              LEA      24(SP),A0      ; the 68020's frame
+              MOVE.W   10(A0),D3      ; special status word
+              MOVEQ    #7,D0
+              AND.W    D3,D0          ; function code
+              BTST     #6,D3          ; a read?
+              BEQ.S    @21
+              BSET     #4,D0          ; the 68000's read bit
+@21            MOVE.L   2(A0),D2       ; the instruction's PC
+              SWAP     D0
+              BTST     #8,D3          ; data fault?
+              BEQ.S    @22
+              MOVE.L   16(A0),D1      ; data cycle fault address
+              MOVE.W   #$4A00,D0      ; as for TST, the stack probe
+              BRA.S    @24
+@22            MOVE.L   D2,D1          ; instruction fetch: stage C is PC + 2
+              ADDQ.L   #2,D1
+              BTST     #15,D3         ; fault on stage C?
+              BNE.S    @23
+              ADDQ.L   #2,D1          ; stage B is PC + 4
+              BTST     #4,6(A0)       ;   or, in a long frame, its own address
+              BEQ.S    @23
+              MOVE.L   36(A0),D1
+@23            MOVE.W   #$4ED0,D0      ; as for JMP (An) to it
+@24            ADDQ.L   #2,D2          ; PC + 2, where a 68000 leaves it
+              MOVE.W   (A0),D3        ; SR
+              BTST     #4,6(A0)       ; long frame ($B)?
+              BEQ.S    @25
+              LEA      60(A0),A0      ; 92 bytes
+@25            LEA      32(A0),A0      ; 32 bytes: the frame's end
+              CLR.W    -(A0)          ; format 0, for RTE
+              MOVE.L   D2,-(A0)       ; PC
+              MOVE.W   D3,-(A0)       ; SR
+              MOVE.W   D0,-(A0)       ; instruction
+              MOVE.L   D1,-(A0)       ; access address
+              SWAP     D0
+              MOVE.W   D0,-(A0)       ; read bit and function code
+              MOVE.L   20(SP),-(A0)   ; return address
+              MOVE.L   16(SP),-(A0)   ; saved A0
+              MOVEM.L  (SP)+,D0-D3
+              MOVEA.L  A0,SP
+              MOVEA.L  (SP)+,A0
+              RTS
+.
+350c
+priviolation_trap                       ; 68020: first, is it MOVE from SR?
+       movem.l d0-d7/a0-a1,-(sp)       ; 68020: MOVE from SR, privileged on it, is done here
+       move.l  42(sp),a0               ; the instruction (SR at 40(sp), PC at 42(sp))
+       moveq   #2,d0                   ; user program space
+       .word   $4E7B,$0000             ; MOVEC D0,SFC
+       .word   $0E50,$1000             ; MOVES.W (A0),D1: the instruction, as the program sees it
+       move.w  d1,d0
+       andi.w  #$FFC0,d0
+       cmpi.w  #$40C0,d0               ; MOVE from SR?
+       bne.s   @19                     ; no: a privilege violation
+       moveq   #7,d2
+       and.w   d1,d2                   ; register
+       lsr.w   #3,d1
+       andi.w  #7,d1                   ; mode
+       bne.s   @11
+       lsl.w   #2,d2                   ; Dn: the low word of its saved long
+       move.w  40(sp),2(sp,d2.w)
+       moveq   #2,d0                   ; the instruction's length
+       bra.s   @18
+@11     cmpi.w  #7,d2                   ; else only A7, the user's stack
+       bne.s   @19
+       move    usp,a0
+       cmpi.w  #4,d1                   ; -(A7)?
+       bne.s   @12
+       subq.l  #2,a0
+       move    a0,usp
+       moveq   #2,d0
+       bra.s   @17
+@12     cmpi.w  #5,d1                   ; d16(A7)?
+       bne.s   @19
+       move.l  42(sp),a1
+       .word   $0E69,$1000,$0002       ; MOVES.W 2(A1),D1: the displacement
+       adda.w  d1,a0
+       moveq   #4,d0
+@17     moveq   #1,d1                   ; user data space
+       .word   $4E7B,$1001             ; MOVEC D1,DFC
+       move.w  40(sp),d1
+       .word   $0E50,$1800             ; MOVES.W D1,(A0): SR on the user's stack
+@18     add.l   d0,42(sp)               ; on past the instruction
+       movem.l (sp)+,d0-d7/a0-a1
+       rte
+@19     movem.l (sp)+,d0-d7/a0-a1       ; not one: on as before
+.
+258a
+       clr.w   -(sp)                   ; 68020: format word of the fake trap
+.
+171a
+       clr.w   -(sp)           ; 68020: format word of the fake trap
+.

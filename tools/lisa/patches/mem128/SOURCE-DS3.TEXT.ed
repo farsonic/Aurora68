@@ -1,0 +1,9 @@
+666c
+   oldmemaddr, oldmemsize: longint;
+.
+550c
+       oldaddr, oldsize, newsize: int4;
+.
+489c
+function REALADDR(addr: longint): longint;
+.

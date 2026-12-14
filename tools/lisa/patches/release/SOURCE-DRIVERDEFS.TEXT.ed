@@ -1,0 +1,6 @@
+18c
+(*$SETC TWIGGYBUILD:=FALSE*)
+.
+14c
+(*$SETC DEBUG1:=FALSE*)
+.

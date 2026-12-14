@@ -1,0 +1,33 @@
+415a
+  widebyte := pointer($FCE0E2);          {reading the latch switches the wide mode on}
+  widesegs := widebyte^;                 {  and gives the memory in 128 KB segments}
+  if (widesegs <= 16) or (widesegs > 120) then
+     SYSTEM_ERROR(stup_nospace);         {not a machine this kernel is for}
+  wideadd := (widesegs-16)*maxpgmmu;
+  widesplit := (freebase+freelen) div mempgsize;
+  wideword := pointer($FCE0E4);
+  wideword^ := widesplit;                {the added pages come in where the free memory ends}
+  for i := 0 to 4*numbmmus-1 do          {what is mapped above them has moved up}
+     with sys_smt^[i] do
+        if (access >= 4) and (access <= mmureadwrite) and
+           (origin >= widesplit) and (origin < 4096) then
+        begin
+           origin := origin + wideadd;
+           PROG_MMU(i mod numbmmus, i div numbmmus, 1, oscontext);
+        end;
+  for i := 0 to widesegs-1 do            {the window: segments 128 up, on context 1's table entries}
+  begin
+     widekeep := sys_smt^[numbmmus+i];
+     SETMMU(numbmmus+i, oscontext, ord4(i)*maxmmusize, maxmmusize, mmureadwrite);
+     sys_smt^[numbmmus+i] := widekeep;
+  end;
+  memleng := ord4(widesegs)*maxmmusize;
+  freelen := freelen + ord4(wideadd)*mempgsize;
+  b_scrdata := b_scrdata + ord4(wideadd)*mempgsize;
+.
+333a
+   widebyte : ^int1;            {the wide machine: its latch, }
+   wideword : ^integer;         {  its split, }
+   widesegs, wideadd, widesplit : integer; {  128 KB segments, added pages, first page of the top part}
+   widekeep : smtEnt;           {  and a table entry lent for a call}
+.

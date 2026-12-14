@@ -1,0 +1,12 @@
+762c
+    swapable, locked: int4;
+.
+601a
+ if buffaddr >= logrealmem then
+   begin (* the wide machine's window: no table has its segments *)
+     ordsdb:=sdb_realmem;
+     offset:=buffaddr - logrealmem;
+     if (offset+byte_cnt) <= memleng then errnum:=0;
+     EXIT(CVT_BUFF_ADDR);
+   end;
+.

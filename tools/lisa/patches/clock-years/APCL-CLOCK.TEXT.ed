@@ -1,0 +1,11 @@
+1803,1804c
+newTime.year := StrToInt (yearOffset, 2) + 2000;
+IF newTime.year < 2021 THEN newTime.year := 2021;
+.
+702,703c
+      IF (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') < 21)
+      OR (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') > 36) THEN GOTO 99;
+.
+696c
+    OR (newChar IN ['2', '3'])
+.

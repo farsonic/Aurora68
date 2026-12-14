@@ -366,6 +366,18 @@ if [ -n "$unzip_src" ]; then
     fi
 fi
 
+# the patches as they are published (tools/lisa/patches, ed scripts) are the rules the steps below change the
+# source with: a tree where the two differ is not built from. On this copy of the release each script is then run
+# and compared with what the rules give; a copy that is not the release's own files is said and the rules' own
+# hashes decide, change by change, as before
+$py "$top/tools/lisa/lisapatch.py" check > /dev/null || {
+    echo "build-lisa-os: tools/lisa/patches is not in step with tools/lisa/edits (python3 tools/lisa/lisapatch.py export)" >&2
+    exit 2
+}
+$py "$top/tools/lisa/lisapatch.py" check --src "$top_src" | sed -n '2s/^lisapatch: /build-lisa-os: the published patches: /p' || true
+$py "$top/tools/lisa/lisapatch.py" check --src "$top_src" > /dev/null 2>&1 ||
+    echo "build-lisa-os: note: this copy of the source is not file for file the one the published patches were made from; the rules' own checks decide"
+
 # a step is not repeated when its results are there and were made from the same files with the same options:
 # OUT/STEP/made.txt holds the line that says so
 stamp() {   # stamp FILE... : sizes and dates of the step's inputs

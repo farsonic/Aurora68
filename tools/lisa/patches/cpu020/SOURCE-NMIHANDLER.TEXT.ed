@@ -1,0 +1,8 @@
+307a
+       subq.l  #2,sp           ; 68020: room for a format word
+       move.l  2(sp),(sp)      ; the return address down a word
+       clr.w   4(sp)           ; format 0
+.
+290a
+       clr.w   -(sp)           ; 68020: format word for the trap frame
+.

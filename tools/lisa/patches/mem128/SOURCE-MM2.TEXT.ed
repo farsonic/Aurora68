@@ -1,0 +1,21 @@
+395c
+     srcsize, srcaddr, destsize, destaddr: int4;
+.
+308c
+   free_start, free_end: int4;
+.
+306c
+   space_gained: int4;
+.
+296c
+procedure CLEAR_SPACE(hole_memaddr, space_needed: int4;
+.
+183c
+               if (c_sdb^.sdbtype <> free) and c_sdb^.sdbstate.releaseF then
+.
+143c
+   start_addr: int4;
+.
+82c
+   old_memaddr, old_memsize: int4;
+.

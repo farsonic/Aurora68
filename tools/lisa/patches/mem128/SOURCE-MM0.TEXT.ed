@@ -1,0 +1,6 @@
+112c
+procedure MAKE_FREE(maddr, msize: int4);
+.
+104c
+function GetFree(size: int4; var allocaddr: int4) : boolean;
+.

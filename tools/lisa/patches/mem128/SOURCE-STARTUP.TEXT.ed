@@ -1,0 +1,48 @@
+1168c
+  page_got: longint;
+.
+415a
+  widebyte := pointer($FCE0E2);          {reading the latch switches the wide mode on}
+  widesegs := widebyte^;
+  wideword := pointer($FCE0E6);          {the memory in 128 KB segments, as a word}
+  widesegs := wideword^;
+  if (widesegs <= 16) or (widesegs > 1024) then
+     SYSTEM_ERROR(stup_nospace);         {not a machine this kernel is for}
+  wideword^ := widesegs;                 {written back: all of it is taken, and the window opens}
+  wideadd := ord4(widesegs-16)*maxpgmmu;
+  widesplit := (freebase+freelen) div mempgsize;
+  wideword := pointer($FCE0E4);
+  wideword^ := widesplit;                {the added pages come in where the free memory ends}
+  for i := 0 to 4*numbmmus-1 do          {what is mapped above them has moved up}
+     with sys_smt^[i] do
+        if (access >= 4) and (access <= mmureadwrite) and
+           (origin >= widesplit) and (origin < 4096) then
+        begin
+           bigorg.all := origin + wideadd;
+           origin := bigorg.lo;
+           bighi := pointer(bighigh + 2*ord4(i));
+           bighi^ := bigorg.hi;
+           PROG_MMU(i mod numbmmus, i div numbmmus, 1, oscontext);
+        end;
+  memleng := ord4(widesegs)*maxmmusize;
+  freelen := freelen + wideadd*mempgsize;
+  b_scrdata := b_scrdata + wideadd*mempgsize;
+.
+333a
+   widebyte : ^int1;            {the wide machine: its latch, }
+   wideword : ^integer;         {  its size and its split, }
+   widesegs, widesplit : integer; {  128 KB segments, first page of the top part, }
+   wideadd : int4;              {  added pages}
+   bigorg : bigpage;
+   bighi : bighi_ptr;
+.
+144c
+     bigorg.all := base div mempgsize;
+     origin := bigorg.lo;
+     bighi := pointer(bighigh + 2*ord4(128*domain+index));
+     bighi^ := bigorg.hi;
+.
+130a
+   bigorg : bigpage;
+   bighi : bighi_ptr;
+.

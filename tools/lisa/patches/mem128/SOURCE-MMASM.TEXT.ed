@@ -1,0 +1,28 @@
+393,396c
+              MOVE.L   MEMADDR(A0),D1          ;the region's first page, 32 bits
+              LSL.L    #8,D1
+              LSL.L    #1,D1                   ;times 512
+.
+329c
+              CMPI.B   #1,SDBTYPE(A4)   ; a code segment? (the offset by its name)
+.
+245c
+              MOVE.L   MEMADDR(A1),D0   ; the region's first page, 32 bits
+.
+35,49c
+MEMSIZE        .EQU     12       ; the page numbers are 32 bits, and what follows lies 4 bytes further on
+LOCKCOUNT      .EQU     16
+SDBTYPE        .EQU     17
+SDBSTATE       .EQU     18
+PAD1           .EQU     19
+LENGTH         .EQU     20
+PACKEDLEN      .EQU     24
+DISCADDR       .EQU     28
+NUMBOPEN       .EQU     34
+PAD2           .EQU     35
+NEWLENGTH      .EQU     36
+DISCLENGTH     .EQU     38
+IO_COUNT       .EQU     42
+FREEZE_COUNT   .EQU     43
+SRBRP          .EQU     44
+.
