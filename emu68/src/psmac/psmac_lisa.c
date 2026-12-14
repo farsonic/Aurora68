@@ -11,6 +11,8 @@
  * Bluetooth and draws the Lisa's screen on HDMI. F12 opens a panel over the Lisa's screen that sets the
  * 68000's speed (1x, 2x, 4x, 8x or as fast as the Pi goes) while the rest of the Lisa keeps its own time;
  * lisa.speed= in cmdline.txt sets it at the start, and the panel's last choice (lisa-speed.txt) while that is unchanged.
+ * (14 December 2026: and the memory's and the ProFile's pace, lisa.ramspeed= and lisa.diskspeed=, so that a Lisa
+ * as slow as a Lisa can be had: see ram_wanted below.)
  *
  * The ROMs are the user's, in the initramfs container (tools/mkcontainer.py) or in the SD card's root: the boot
  * ROM's two halves 341-0175 (high bytes) and 341-0176 (low bytes), the floppy controller's 341-0290, the floppy
@@ -145,6 +147,15 @@ static const uint32_t speed_choices[5] = {16, 32, 64, 128, 0};
 static const char *const speed_words[5] = {"1x", "2x", "4x", "8x", "max"};
 static volatile int speed_save_now;         /* the panel changed the speed: core 3 writes lisa-speed.txt */
 static char speed_option_text[16];          /* lisa.speed= as cmdline.txt gives it ("" when not given) */
+/* 14 December 2026, the owner's "simulation of original Lisa speeds": the memory's and the ProFile's pace beside
+ * the 68000's (lisa_board.h, lisaSetRamSpeed; lisa_profile.h, lisaProfileSetSpeed). 16 is the Lisa's own, 0 no
+ * limit, which is the default and what there was before; the choices are the 68000's five. lisa.ramspeed= and
+ * lisa.diskspeed= in cmdline.txt, the panel's M and D keys (O: all three the Lisa's own), a Lisa program through
+ * the information call, and the remote control's /lisa/speed set them; core 0 puts them into the machine. */
+static volatile uint32_t ram_wanted;
+static volatile uint32_t disk_wanted;
+static char ram_option_text[16];
+static char disk_option_text[16];
 
 /* the display, core 3's */
 static uint8_t *frame;
@@ -1013,27 +1024,54 @@ static uint32_t speedFromWord(const char *word, int *known)
     return 16;
 }
 
-/* Core 0, at the start: cmdline.txt's lisa.speed=, or the card's lisa-speed.txt while that still agrees */
-static const char *cardSpeed(void)
+/* cmdline.txt's word for one of the paces into text (kept for lisa-speed.txt) and, if it is one, into *wanted */
+static int paceOption(const char *name, char *text, volatile uint32_t *wanted)
 {
-    const char *option = psmac_option("lisa.speed");
-    const char *from = "the Lisa's own, with no lisa.speed=";
-    char text[64];
-    int known;
+    const char *option = psmac_option(name);
     unsigned n = 0;
+    int known = 0;
 
     if (option != 0) {
         while (n < sizeof(speed_option_text) - 1 && option[n] > ' ') {
-            speed_option_text[n] = option[n];
+            text[n] = option[n];
             n++;
         }
-        speed_option_text[n] = 0;
-        uint32_t speed = speedFromWord(speed_option_text, &known);
+        text[n] = 0;
+        uint32_t speed = speedFromWord(text, &known);
         if (known) {
-            speed_wanted = speed;
-            from = "lisa.speed=";
+            *wanted = speed;
         }
     }
+    return known;
+}
+
+/* lisa-speed.txt, its words parted by NULs: the word that begins with key, past the key; 0 if there is none */
+static const char *fileWord(const char *text, int32_t length, const char *key)
+{
+    int32_t n = (int32_t)strlen(key);
+
+    for (int32_t i = 0; i + n <= length; i++) {
+        if ((i == 0 || text[i - 1] == 0) && memcmp(&text[i], key, (size_t)n) == 0) {
+            return &text[i + n];
+        }
+    }
+    return 0;
+}
+
+/* Core 0, at the start: cmdline.txt's lisa.speed=, or the card's lisa-speed.txt while that still agrees; and
+ * the same for the memory's and the ProFile's pace, each by itself (the file's ram= and disk= words, written
+ * with the lisa.ramspeed= and lisa.diskspeed= of their day) */
+static const char *cardSpeed(void)
+{
+    const char *from = "the Lisa's own, with no lisa.speed=";
+    char text[160];
+    int known;
+
+    if (paceOption("lisa.speed", speed_option_text, &speed_wanted)) {
+        from = "lisa.speed=";
+    }
+    paceOption("lisa.ramspeed", ram_option_text, &ram_wanted);
+    paceOption("lisa.diskspeed", disk_option_text, &disk_wanted);
     if (card_file_count == 0) {
         return from;
     }
@@ -1042,18 +1080,28 @@ static const char *cardSpeed(void)
         return from;
     }
     text[got] = 0;
-    char *said = 0;
     for (int32_t i = 0; i < got; i++) {
         if (text[i] == '\n' || text[i] == '\r' || text[i] == ' ') {
             text[i] = 0;
         }
     }
-    for (int32_t i = 0; i + 11 <= got; i++) {
-        if (memcmp(&text[i], "lisa.speed=", 11) == 0) {
-            said = &text[i + 11];
-            break;
+    const char *said = fileWord(text, got, "lisa.ramspeed=");
+    const char *word = fileWord(text, got, "ram=");
+    if (said != 0 && word != 0 && strcmp(said, ram_option_text) == 0) {
+        uint32_t speed = speedFromWord(word, &known);
+        if (known) {
+            ram_wanted = speed;
         }
     }
+    said = fileWord(text, got, "lisa.diskspeed=");
+    word = fileWord(text, got, "disk=");
+    if (said != 0 && word != 0 && strcmp(said, disk_option_text) == 0) {
+        uint32_t speed = speedFromWord(word, &known);
+        if (known) {
+            disk_wanted = speed;
+        }
+    }
+    said = fileWord(text, got, "lisa.speed=");
     if (said == 0 || strcmp(said, speed_option_text) != 0) {
         kprintf("[LISA] lisa-speed.txt is for another lisa.speed= than cmdline.txt's: cmdline.txt wins\n");
         return from;
@@ -1098,23 +1146,22 @@ static void offService(void)
 /* Core 3: lisa-speed.txt when the panel has changed the speed */
 static void speedSave(void)
 {
-    char text[48];
+    char text[160];
     unsigned n = 0;
 
     if (!speed_save_now || !psmac_card_writable()) {
         return;
     }
-    const char *word = speed_words[speedIndex(speed_wanted)];
-    while (*word != 0) {
-        text[n++] = *word++;
+    const char *const parts[] = {
+        speed_words[speedIndex(speed_wanted)], "\nlisa.speed=", speed_option_text,
+        "\nram=", speed_words[speedIndex(ram_wanted)], "\nlisa.ramspeed=", ram_option_text,
+        "\ndisk=", speed_words[speedIndex(disk_wanted)], "\nlisa.diskspeed=", disk_option_text, "\n",
+    };
+    for (unsigned i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        for (const char *o = parts[i]; *o != 0 && n < sizeof(text); o++) {
+            text[n++] = *o;
+        }
     }
-    text[n++] = '\n';
-    memcpy(&text[n], "lisa.speed=", 11);
-    n += 11;
-    for (const char *o = speed_option_text; *o != 0; o++) {
-        text[n++] = *o;
-    }
-    text[n++] = '\n';
     speed_save_now = 0;
     if (psmac_card_put_file("lisa-speed.txt", text, n) == 0) {
         kprintf("[LISA] the speed saved in lisa-speed.txt\n");
@@ -1223,6 +1270,25 @@ static void programSpeed(uint32_t asked)
     }
     kprintf("[LISA] a Lisa program asked for the 68000 at %u/16 of the Lisa's own: not one of the panel's, left\n",
             asked);
+}
+
+static const char *speedWord(uint32_t speed16);
+
+/* Core 0: the same for the memory's pace or the ProFile's (information call, level 4) */
+static void programPace(const char *what, volatile uint32_t *wanted, uint32_t asked)
+{
+    for (int i = 0; i < 5; i++) {
+        if (speed_choices[i] == asked) {
+            if (asked != *wanted) {
+                *wanted = asked;
+                kprintf("[LISA] a Lisa program: %s at %s\n", what, speedWord(asked));
+                speed_save_now = 1;
+                panel_sequence++;
+            }
+            return;
+        }
+    }
+    kprintf("[LISA] a Lisa program asked for %s at %u/16 of its own: not one of the five, left\n", what, asked);
 }
 
 /* What the information call says of the computer the Lisa runs on: the Pi's model by its board type, and this
@@ -1565,11 +1631,27 @@ static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t 
     }
 }
 
-/* The panel's keys: left and right (or 1 to 5) choose, F12, Escape and Return close */
+/* The panel's keys: left and right (or 1 to 5) choose, F12, Escape and Return close; M and D step the memory's
+ * and the ProFile's pace through the same five, and O makes all three the Lisa's own */
 static void panelKey(uint32_t usage)
 {
     int i = speedIndex(speed_wanted);
 
+    if (usage == 0x10 || usage == 0x07 || usage == 0x12) {
+        if (usage == 0x10) {
+            ram_wanted = speed_choices[(speedIndex(ram_wanted) + 1) % 5];
+        } else if (usage == 0x07) {
+            disk_wanted = speed_choices[(speedIndex(disk_wanted) + 1) % 5];
+        } else {
+            speed_wanted = ram_wanted = disk_wanted = 16;
+        }
+        kprintf("[LISA] the panel: the 68000 at %s, the memory at %s, the ProFile at %s\n",
+                speed_words[speedIndex(speed_wanted)], speed_words[speedIndex(ram_wanted)],
+                speed_words[speedIndex(disk_wanted)]);
+        speed_save_now = 1;
+        panel_sequence++;
+        return;
+    }
     if (usage == 0x50 && i > 0) {
         i--;
     } else if (usage == 0x4f && i < 4) {
@@ -1781,6 +1863,17 @@ static void run(void)
             asks_seen = machine->speed_asks;
             programSpeed(machine->speed_asked);
         }
+        if (machine->pace_waiting != 0) {
+            uint32_t waiting = machine->pace_waiting;
+
+            machine->pace_waiting = 0;
+            if (waiting & LISA_PACE_RAM) {
+                programPace("the memory", &ram_wanted, machine->ram_asked);
+            }
+            if (waiting & LISA_PACE_DISK) {
+                programPace("the ProFile", &disk_wanted, machine->disk_asked);
+            }
+        }
         uint32_t wanted = speed_wanted;
         uint32_t speed = wanted != 0 ? wanted : adaptive;
 
@@ -1817,6 +1910,12 @@ static void run(void)
         if (speed != machine->speed16) {
             lisaSetSpeed(machine, speed);
             speed_running = speed;
+        }
+        if (ram_wanted != machine->ram16) {
+            lisaSetRamSpeed(machine, ram_wanted);
+        }
+        if (disk_wanted != machine->profile.speed16) {
+            lisaProfileSetSpeed(&machine->profile, disk_wanted);
         }
         lisaRun(machine, SLICE_CYCLES);
         floppyService();
@@ -1977,7 +2076,7 @@ static void drawPanel(void)
             panel_pixels[y * PANEL_W + x] = 1;
         }
     }
-    panelText(panel_pixels, (PANEL_W - 23 * 8) / 2, 7, " AURORA68  68000 SPEED ", 0);
+    panelText(panel_pixels, (PANEL_W - 23 * 8) / 2, 7, " AURORA68  LISA SPEEDS ", 0);
     for (int y = 6; y < 17; y++) {
         for (int x = (PANEL_W - 23 * 8) / 2; x < (PANEL_W + 23 * 8) / 2; x++) {
             if (y < 7 || y > 14) {
@@ -2001,9 +2100,16 @@ static void drawPanel(void)
     appendText(line, &n, " MHz, the Pi busy ");
     appendNumber(line, &n, busy_percent, 0);
     appendText(line, &n, " %");
-    panelText(panel_pixels, 24, 66, line, 0);
-    panelText(panel_pixels, 24, 84, "<- -> or 1-5 choose, F12 closes", 0);
-    panelText(panel_pixels, 24, 96, "The Lisa's clocks keep their time.", 0);
+    panelText(panel_pixels, 24, 60, line, 0);
+    n = 0;
+    appendText(line, &n, "Memory ");
+    appendText(line, &n, labels[speedIndex(ram_wanted)]);
+    appendText(line, &n, " (M)  ProFile ");
+    appendText(line, &n, labels[speedIndex(disk_wanted)]);
+    appendText(line, &n, " (D)  O: a Lisa's own");
+    panelText(panel_pixels, 24, 72, line, 0);
+    panelText(panel_pixels, 24, 86, "<- -> or 1-5 choose, F12 closes", 0);
+    panelText(panel_pixels, 24, 98, "The Lisa's clocks keep their time.", 0);
 }
 
 /* One of the Lisa's rows into the buffer's one or two rows, the panel over it where it is open */
@@ -2080,6 +2186,8 @@ static void displayService(void)
  *   PUT  /lisa/floppy?name=NAME[&insert=1]   a floppy image into the list (memory; to the card where its file is there)
  *   POST /lisa/insert?n=N | name=NAME     that disk into the drive once the drive is empty
  *   POST /lisa/power[?to=on|off]          the power switch (F10)
+ *   GET  /lisa/speed                      the 68000's speed, the memory's and the ProFile's pace
+ *   POST /lisa/speed?cpu=W&ram=W&disk=W   set any of them: 1x, 2x, 4x, 8x or max (kept in lisa-speed.txt)
  *   GET, PUT /lisa/pm                     the 64 bytes of parameter memory (PUT while the Lisa is off)
  *
  * A Lisa ejects its disks itself, so there is no eject here; and from the first request about a floppy the
@@ -2198,11 +2306,13 @@ uint32_t psmac_lisa_state_json(char *text, uint32_t capacity)
     }
     kprintf_pc(textPut, &out,
                "{\"machine\": \"Apple Lisa 2/5\", \"state\": \"%s\", \"cpu\": %u, \"ram_mb\": %u, \"speed\": \"%s\", "
-               "\"speed_running_16\": %u, \"busy_percent\": %u, \"lisa_seconds\": %u, \"pc\": \"0x%06x\", "
+               "\"ram_speed\": \"%s\", \"disk_speed\": \"%s\", \"speed_running_16\": %u, \"busy_percent\": %u, "
+               "\"lisa_seconds\": %u, \"pc\": \"0x%06x\", "
                "\"speed_panel\": %s,\n    \"input\": {\"keys\": %u, \"mouse\": %u, \"dropped\": %u, \"waiting\": %u, "
                "\"pointer\": %s},\n    \"profile\": ",
                machine->cops.power ? "running" : "off", machine->cpu_model != 0 ? machine->cpu_model : 68000u,
-               machine->ram_size >> 20, speedWord(speed_wanted), speed_running, busy_percent,
+               machine->ram_size >> 20, speedWord(speed_wanted), speedWord(ram_wanted), speedWord(disk_wanted),
+               speed_running, busy_percent,
                (uint32_t)(machine->cycles / LISA_CPU_HZ), lisaCpuPc(), panel_open ? "true" : "false", keys_given,
                mouse_given, dropped, ring_head - ring_tail, pointer_known ? "\"placed\"" : "\"not placed\"");
     if (profile_handle >= 0) {
@@ -2636,6 +2746,42 @@ int psmac_lisa_request(int connection, const char *method, const char *path, con
                    "pressed: the Lisa starts");
         return 2;
     }
+    if ((get || post) && textEqual(path, "/lisa/speed")) {
+        static const char *const names[3] = {"cpu", "ram", "disk"};
+        volatile uint32_t *const wanted[3] = {&speed_wanted, &ram_wanted, &disk_wanted};
+        uint32_t set[3];
+        int given[3] = {0, 0, 0};
+        int changed = 0;
+
+        for (int i = 0; post && i < 3; i++) {
+            if (queryValue(query, names[i], value, sizeof(value))) {
+                int known;
+
+                set[i] = speedFromWord(value, &known);
+                if (!known) {
+                    kprintf_pc(textPut, &reason, "%s=%s: 1x, 2x, 4x, 8x or max", names[i], value);
+                    return 0;
+                }
+                given[i] = 1;
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            if (given[i] && *wanted[i] != set[i]) {
+                *wanted[i] = set[i];
+                changed = 1;
+            }
+        }
+        if (changed) {
+            kprintf("[LISA] the remote control: the 68000 at %s, the memory at %s, the ProFile at %s\n",
+                    speedWord(speed_wanted), speedWord(ram_wanted), speedWord(disk_wanted));
+            speed_save_now = 1;
+            panel_sequence++;
+        }
+        kprintf_pc(textPut, &out, "{\"cpu\": \"%s\", \"ram\": \"%s\", \"disk\": \"%s\", \"cpu_running_16\": %u, "
+                   "\"changed\": %s}\n", speedWord(speed_wanted), speedWord(ram_wanted), speedWord(disk_wanted),
+                   speed_running, changed ? "true" : "false");
+        return 2;
+    }
     if (post && textEqual(path, "/lisa/insert")) {
         int32_t slot = floppyNamed(query);
 
@@ -2747,8 +2893,8 @@ int psmac_lisa_request(int connection, const char *method, const char *path, con
         return 1;
     }
     *code = 404;
-    kprintf_pc(textPut, &reason, "GET /lisa/disks, /lisa/profile, /lisa/floppy, /lisa/pm; PUT /lisa/profile, /lisa/floppy, "
-               "/lisa/pm; POST /lisa/insert, /lisa/power");
+    kprintf_pc(textPut, &reason, "GET /lisa/disks, /lisa/profile, /lisa/floppy, /lisa/pm, /lisa/speed; PUT "
+               "/lisa/profile, /lisa/floppy, /lisa/pm; POST /lisa/insert, /lisa/power, /lisa/speed");
     return 0;
 }
 
@@ -2999,6 +3145,10 @@ int psmac_lisa_boot(void *image, uint32_t size)
             ram_megabytes, (void *)base,
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
+    if (ram_wanted != 0 || disk_wanted != 0) {
+        kprintf("[LISA] the memory's pace %s, the ProFile's %s (1x: a Lisa's own, max: no limit; lisa.ramspeed=, "
+                "lisa.diskspeed= or lisa-speed.txt)\n", speedWord(ram_wanted), speedWord(disk_wanted));
+    }
     describeHost(machine);
     nativeStart(machine, base, ram_bytes);
     machine->speed_wanted = speed_wanted;

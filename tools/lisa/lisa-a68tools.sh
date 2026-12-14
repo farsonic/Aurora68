@@ -5,7 +5,8 @@
 # lisarun, and puts them on an Office System ProFile (docs/28-lisa.md, sections 26 and 28):
 #
 #   info    Aurora68        the processor, its speed, the memory, the computer underneath and the ProFile's
-#                           traffic, and the processor's speed set (tools/lisa/a68info)
+#                           traffic, and the processor's, the memory's and the ProFile's speed set
+#                           (tools/lisa/a68info; docs/28-lisa.md, section 36)
 #   mand    Mandelbrot      the Mandelbrot set drawn by the 68000 at the speed it is set to, or by the Pi's ARM,
 #                           with the time each took (tools/lisa/a68mand)
 #   clock   Aurora68 Clock  a clock face, the date with its real year, a calendar, the moon (tools/lisa/a68clock)

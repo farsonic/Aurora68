@@ -339,6 +339,8 @@ card would. Above 1× instructions no longer wait for the video's memory slots.
 - **MAX.** Once a second the speed rises by an eighth while core 0 has more than 15 % to spare. It falls while Lisa time
   is being lost, between 1× and 64×.
 - **At the start.** `lisa.speed=1|2|4|8|max` in `cmdline.txt` sets the speed.
+- **The memory and the ProFile** have speeds of their own since 14 December 2026, for a Lisa as slow as a Lisa
+  or a fast processor on a Lisa's own memory: section 36.
 
 On the host (`lisarun --speed`), boot ROM H passed its self-test and showed Startup From at 1×, 2×, 4× and 8×.
 
@@ -1646,6 +1648,9 @@ taken. It works the same in user and supervisor mode (`lisa_board.c`, `illegalIn
 | 11 to 14 | blocks read from the ProFile and written to it, low and high word each |
 | 32 on, 64 on | the host's name and its version, two characters a register, to a zero |
 
+(Level 4, later the same day, adds registers 20 and 21, the memory's and the ProFile's speed, written like
+register 3: section 36.)
+
 Only register 3 is written. The board does not change the speed itself: it notes what was asked and counts the
 asking, ends the time slice, and the host acts between two calls of `lisaRun`. `lisarun` sets the speed at once.
 The Pi's kernel (`psmac_lisa.c`, `programSpeed`) takes one of the five choices of its own speed panel (the
@@ -2192,6 +2197,7 @@ The Macintosh's file requests are refused in words. In their place:
 | `PUT /lisa/floppy?name=NAME` | a floppy image into the list; `insert=1` also puts it in the drive |
 | `POST /lisa/insert?n=N` | that floppy into the drive once the drive is empty |
 | `POST /lisa/power` | the power switch; `to=on` or `to=off` presses it only if the Lisa is not so already |
+| `GET`, `POST /lisa/speed` | the 68000's speed, the memory's and the ProFile's pace; `cpu=`, `ram=`, `disk=` set them (section 36) |
 | `GET`, `PUT /lisa/pm` | the 64 bytes of parameter memory |
 
 An image coming in is kept apart until it is whole and has been judged; a bad or broken upload changes
@@ -2691,3 +2697,142 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
   reason). None of the eleven is like that.
 - Office System 3.1 with its tools, the Workshop languages and the ToolKit: later options (35.2).
 - The Office System on a 10 MB ProFile (35.6).
+
+## 36. The memory's and the disk's speed: a Lisa as slow as a Lisa, 14 December 2026
+
+### 36.1 What was asked
+
+The 68000's speed had been the owner's to set since the first Pi kernel (section 11.2: the F12 panel,
+`lisa.speed=`), and from the Lisa's own desktop since the Aurora68 tool (section 26). On the night of the
+software archive he asked for the rest: "Update the aurora utility to also set the RAM speed and disk speed
+to allow simulation of original Lisa speeds".
+
+Two things stood between Aurora68's Lisa and an original one even with the 68000 at 1×. The ProFile answered
+every block in half a millisecond, which no hard disk of 1983 did. And the memory was only as slow as a
+Lisa's when the 68000 was: at 2× and above the board dropped the Lisa's memory timing altogether, so there
+was no way to have a fast processor on a Lisa's own memory, which is what an accelerator card in a real
+Lisa would have had to live with.
+
+### 36.2 Three speeds
+
+There are now three settings, each one of the same five choices: 1× (the original part's own pace), 2×, 4×,
+8×, and no limit.
+
+| | 1× is | no limit is | default |
+|---|---|---|---|
+| the processor | 5.09376 MHz | as fast as the Pi keeps up | `lisa.speed=` |
+| the memory | a slot of four 5 MHz cycles for every access | as fast as the processor | no limit |
+| the ProFile | an ST-506's seeks and turning | half a millisecond a block | no limit |
+
+The defaults of the two new ones are what the machine did before, so nothing changes for a card that does
+not ask. All three at 1× is the original Lisa; the tool and the command call that "an original Lisa" and
+set it in one step.
+
+### 36.3 The memory
+
+The Lisa Hardware Reference Manual says the processor cannot use the memory while the video does, and that
+the wait states this causes make every instruction a whole number of four-cycle slots long. The board has
+done that at 1× since section 11 (`lisaCpuInstructionHook`), and still does.
+
+The new setting (`lisaSetRamSpeed`, `ram16` in sixteenths of the Lisa's own) is for the processor that is
+faster than the memory. The memory then gives one access in each slot of four of the Lisa's cycles, divided
+by the memory's speed; the processor, at its own speed, has already counted the bus cycle the access is
+part of (four of its cycles on a 68000, three on a 68020 or 68030); the board charges the difference to
+every access of the RAM the processor makes (`ramPace`, `access`). At 8× on a Lisa's own memory that is 28
+cycles more for each word read or written, instruction words included. ROM and I/O are not touched: I/O
+already had its own rule (section 11.2). A processor no faster than the memory pays nothing, so 1× and 1× is
+exactly the machine of section 11.
+
+This is a model of a faster processor waiting for a Lisa's memory, not a copy of any accelerator: none was
+measured, and none is known to have been sold for the Lisa.
+
+### 36.4 The ProFile
+
+A 5 MB ProFile is a Seagate ST-506 with Apple's controller. The figures are from the performance table of
+Seagate's ST506/ST412 OEM manual (section 1.2.3): 3,600 turns a minute, 153 cylinders, 4 heads, 3 ms from
+one track to the next, 15 ms for the arm to settle, and, settling included, 85 ms for an average seek and
+205 ms for the longest. The ProFile's 16 blocks a track follow from its size: 153 cylinders of 4 tracks of
+16 blocks are its 9,728 blocks and some spares.
+
+`lisaProfileSetSpeed` gives the drive that mechanism to wait for (`lisaProfileMechanism` in
+`lisa_profile.c`): the arm goes to the block's cylinder, the disk turns until the block comes under the
+head, and the block passes. One turn is 16.67 ms and a block 1.04 ms of it; where the disk stands follows
+from the machine's time alone. A write that is read back to verify takes one turn more. At 2×, 4× and 8×
+every one of those times is divided.
+
+What is a model and not a measurement:
+
+- A seek of n cylinders takes 18 ms and 1.24 ms for each cylinder after the first: a straight line from the
+  manual's one track (3 ms and the settling) to its longest seek. A third of the disk then takes 80 ms where
+  the manual's average is 85.
+- Blocks are taken to lie in order round a track and from one head to the next, with no interleave and no
+  spared blocks moved elsewhere.
+- The ProFile's own controller steps the arm itself; it is taken to be as quick as Seagate's table.
+- The identity block the boot ROM asks for comes from the controller's ROM, without the mechanism.
+
+No ProFile was timed for this. The drive's read-ahead of a track, if a ProFile has one, is not modelled.
+
+### 36.5 Where they are set
+
+- **The tool on the Lisa's desktop** (`tools/lisa/a68info`, section 26). Three rows of five boxes, Processor
+  speed, Memory speed and ProFile speed, and a fourth row, All three, with "An original Lisa" and
+  "Fastest". Beside the Speed menu there are a Memory and a ProFile menu, and the Speed menu has the two
+  presets. Keys: 1, 2, 4, 8 and F for the processor as before, M and D step the memory and the ProFile
+  through their five choices, O is an original Lisa and A is all three the fastest. On a host whose
+  information call is older than level 4 the tool shows the processor's row alone, as it was.
+- **The information call** (section 26.1). Level 4 adds register 20, the memory's speed, and register 21,
+  the ProFile's, in sixteenths with 0 for no limit. They read what runs and are written to ask, as register
+  3 is; the board notes what was asked and the host acts.
+- **The F12 panel.** A line shows the memory's and the ProFile's choice. M and D step them, O sets all
+  three to a Lisa's own.
+- **`cmdline.txt`.** `lisa.ramspeed=1|2|4|8|max` and `lisa.diskspeed=1|2|4|8|max`. An original Lisa at
+  power-on is `lisa.speed=1 lisa.ramspeed=1 lisa.diskspeed=1`.
+- **`lisa-speed.txt`.** The file of section 16 has four more lines: `ram=` and `disk=` with the choice,
+  each followed by the `lisa.ramspeed=` or `lisa.diskspeed=` that `cmdline.txt` had when it was made. Each
+  of the three is judged by itself at the next start: the file's choice holds while its line of
+  `cmdline.txt` is unchanged. A file of the old two lines still sets the processor alone.
+- **The remote control.** `GET /lisa/speed` answers the three; `POST /lisa/speed?cpu=W&ram=W&disk=W` sets
+  any of them (`1x`, `2x`, `4x`, `8x`, `max`). `aurora68.py lisa speed` shows them, `lisa speed original`
+  and `lisa speed fastest` set all three, and `--cpu`, `--ram`, `--disk` set one. `/state` gives
+  `ram_speed` and `disk_speed` beside `speed`.
+- **`lisarun`.** `--ram-speed X` and `--disk-speed X` (a number of times, or `max`).
+
+A choice made in the tool, the panel or by the remote control is taken at once and kept on the card.
+
+### 36.6 What was checked
+
+- `profiletest` (built by `tools/lisa/build.sh`): no mechanism costs nothing; the next block of a track
+  follows at once; a block just missed takes a turn; one cylinder, 51 and 151 cylinders take the model's
+  times; twice the pace halves them; a verified write takes a turn more; the identity block does not wait.
+- In `lisarun`, the Office System of the 128 MB builds was started to the desktop, the Disk's window
+  opened and the Lisa switched off with its power switch, all by script and all to a clean end: the 68000
+  disk with all three at 1×; with the processor at 8× and at 16× on a 1× memory, a 1× disk, or both; with
+  4×, 2× and 8×; the 68020 disk at 8×, 1×, 1× and the 68030 disk at 1×, 1×, 1×. A fast processor on a slow
+  disk was the combination to watch, since section 15.1 found the boot ROM giving the ProFile a number of
+  passes of a loop, not a time; none ran out.
+- With neither new setting given, a run is the same to the cycle as before the change (the same emulated
+  time at the script's end and the same last screen).
+- The tool, rebuilt on the Workshop and put on the 68000 disk: in `lisarun` its window showed the three
+  rows and the presets; O, a click on Memory 8×, a click on ProFile 2×, M, D, the Memory menu's first item
+  and both preset boxes each did what they say, seen in the boxes and in `lisarun`'s log.
+- The Pi kernel in QEMU's Pi 3 with `lisa.speed=8x lisa.ramspeed=1x lisa.diskspeed=1x`: the log named the
+  three, the Office System started, the F12 panel's M, D and O changed and saved them, the tool showed the
+  kernel's choices and its keys A, M, D and 4 changed them (the log: "a Lisa program: the memory at max"
+  and so on), and F10 switched the Lisa off cleanly. `lisa-speed.txt` on the card then held six lines.
+- A second start from that card with a file made by hand to tell the cases apart (`ram=2x` written for
+  `lisa.ramspeed=1x`, `disk=2x` for `lisa.diskspeed=1x`) and `lisa.ramspeed=max lisa.diskspeed=1x` in the
+  command line: the processor came from the file, the memory from `cmdline.txt`, the disk from the file.
+- `aurora68.py lisa speed` through the testbed's file channel: shown, `--json`, `--ram 2x --disk 4`
+  (changed; the same again: as it was), `original`, `fastest --cpu 8`, and a wrong word refused.
+
+### 36.7 Not done
+
+- Nothing was tried on a Pi.
+- The floppy keeps its own timing (the 6504 and the drive of section 12), which was a Lisa's already; there
+  is no setting for it.
+- The widget of a Lisa 2/10 and a 10 MB ProFile have other mechanisms; the model is the 5 MB ProFile's
+  whatever the image's size.
+- The video's share of the memory is the manual's rule of four-cycle slots, not a cycle-exact model of
+  when in a line the processor is shut out.
+- How long anything of Apple's takes at each setting was not written down here: the Lisa OS source's
+  licence does not allow benchmarks of it to be published.

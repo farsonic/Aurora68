@@ -10,6 +10,12 @@
 { nowhere to ask such things, so the machine answers them itself through A68Call (a68call.asm,         }
 { emu68/src/lisa/lisa_board.h). The speeds are the ones the Pi's own speed panel (F12) offers.         }
 {                                                                                                      }
+{ Later the same day the owner asked that the tool "also set the RAM speed and disk speed to allow     }
+{ simulation of original Lisa speeds": a second and a third row of boxes set the memory's pace and the }
+{ ProFile's (a Lisa's own, 2, 4 or 8 times that, or no limit), a fourth sets all three at once to an   }
+{ original Lisa's or to the fastest, and the Memory and ProFile menus and the keys M, D, O and A do    }
+{ the same. On a host whose A68Call is older than level 4 only the processor's row is shown.           }
+{                                                                                                      }
 { The tool is written for this project. What a tool owes the desktop is in the notes of the Office     }
 { System's FilerComm unit: open the window manager, take the window the desktop made when it says so,  }
 { answer when it asks for the window to be closed, and say goodbye in the handler for the end of the   }
@@ -29,15 +35,18 @@ USES UnitStd, UnitHz, Storage,
      PrStdInfo, PrPublic, FilerComm, International;
 
 CONST
-  heapSize  = 3000;       { the menus' two texts live here }
-  menuRoom  = 240;
+  heapSize  = 6000;       { the menus' texts live here }
+  menuRoom  = 300;
   nLines    = 8;
   nSpeeds   = 5;
+  nRows     = 3;          { the processor, the memory, the ProFile }
   leftEdge  = 12;
   valueAt   = 112;
   winWidth  = 490;
   fileId    = 1;
   speedId   = 2;
+  ramId     = 3;
+  diskId    = 4;
 
   { A68Call's registers (lisa_board.h) }
   regLevel  = 0;
@@ -51,6 +60,8 @@ CONST
   regSecs   = 9;
   regReads  = 11;
   regPuts   = 13;
+  regRamSp  = 20;
+  regDiskSp = 21;
   regName   = 32;
   regVers   = 64;
 
@@ -67,12 +78,19 @@ VAR
   started   : BOOLEAN;
   fileMenu  : MenuInfo;
   speedMenu : MenuInfo;
+  ramMenu   : MenuInfo;
+  diskMenu  : MenuInfo;
   menuUsed  : INTEGER;
   shown     : ARRAY [1..nLines] OF LineStr;
-  speedBox  : ARRAY [1..nSpeeds] OF Rect;
+  speedBox  : ARRAY [1..nRows, 1..nSpeeds] OF Rect;
   speedVal  : ARRAY [1..nSpeeds] OF INTEGER;
   speedNam  : ARRAY [1..nSpeeds] OF STRING[12];
-  boxLit    : INTEGER;        { the box shown as chosen, 0 for none }
+  boxLit    : ARRAY [1..nRows] OF INTEGER;      { the box shown as chosen, 0 for none }
+  rowReg    : ARRAY [1..nRows] OF INTEGER;      { the register a row reads and writes }
+  rowsOn    : INTEGER;        { 1 on a host that knows only the processor's speed, else nRows }
+  presetBx  : ARRAY [1..2] OF Rect;             { all three: an original Lisa, the fastest }
+  presetNm  : ARRAY [1..2] OF STRING[20];
+  boxesAt   : INTEGER;        { the boxes' left edge }
   lastSecs  : LONGINT;
   lineHigh  : INTEGER;
   lineBase  : INTEGER;
@@ -263,47 +281,87 @@ END;
 
 { ---------------- the window ---------------- }
 
-FUNCTION BoxChosen: INTEGER;
+FUNCTION BoxChosen (row: INTEGER): INTEGER;
 VAR i, found: INTEGER;
     wanted: LONGINT;
 BEGIN
-  wanted := Reg (regWanted);
+  wanted := Reg (rowReg[row]);
   found := 0;
   FOR i := 1 TO nSpeeds DO
     IF speedVal[i] = wanted THEN found := i;
   BoxChosen := found;
 END;
 
-PROCEDURE DrawBoxes (all: BOOLEAN);
-VAR i, now: INTEGER;
-    r: Rect;
+PROCEDURE RowLabel (row: INTEGER; VAR s: LineStr);
 BEGIN
-  now := BoxChosen;
-  IF all THEN
+  IF rowsOn = 1 THEN s := 'Set the speed'
+  ELSE
+    CASE row OF
+      1: s := 'Processor speed';
+      2: s := 'Memory speed';
+      3: s := 'ProFile speed';
+      4: s := 'All three';
+    END;
+END;
+
+PROCEDURE TickMenu (row, item: INTEGER; on: BOOLEAN);
+BEGIN
+  CASE row OF
+    1: CheckItem (speedMenu, item, on);
+    2: CheckItem (ramMenu, item, on);
+    3: CheckItem (diskMenu, item, on);
+  END;
+END;
+
+PROCEDURE DrawBoxes (all: BOOLEAN);
+VAR i, row, now: INTEGER;
+    r: Rect;
+    s: LineStr;
+BEGIN
+  FOR row := 1 TO rowsOn DO
     BEGIN
-      MoveTo (leftEdge, speedBox[1].bottom - 5);
-      DrawString ('Set the speed');
-      FOR i := 1 TO nSpeeds DO
+      now := BoxChosen (row);
+      IF all THEN
         BEGIN
-          r := speedBox[i];
+          RowLabel (row, s);
+          MoveTo (leftEdge, speedBox[row, 1].bottom - 5);
+          DrawString (s);
+          FOR i := 1 TO nSpeeds DO
+            BEGIN
+              r := speedBox[row, i];
+              EraseRect (r);
+              FrameRect (r);
+              MoveTo ((r.left + r.right - StringWidth (speedNam[i])) DIV 2, r.bottom - 5);
+              DrawString (speedNam[i]);
+            END;
+          boxLit[row] := 0;
+        END;
+      IF now <> boxLit[row] THEN
+        BEGIN
+          FOR i := 1 TO nSpeeds DO
+            IF (i = now) OR (i = boxLit[row]) THEN
+              BEGIN
+                r := speedBox[row, i];
+                InsetRect (r, 1, 1);
+                InvertRect (r);
+              END;
+          FOR i := 1 TO nSpeeds DO TickMenu (row, i, i = now);
+          boxLit[row] := now;
+        END;
+    END;
+  IF all AND (rowsOn > 1) THEN
+    BEGIN
+      RowLabel (4, s);
+      MoveTo (leftEdge, presetBx[1].bottom - 5);
+      DrawString (s);
+      FOR i := 1 TO 2 DO
+        BEGIN
+          r := presetBx[i];
           EraseRect (r);
           FrameRect (r);
-          MoveTo ((r.left + r.right - StringWidth (speedNam[i])) DIV 2, r.bottom - 5);
-          DrawString (speedNam[i]);
+          MoveTo ((r.left + r.right - StringWidth (presetNm[i])) DIV 2, r.bottom - 5);
+          DrawString (presetNm[i]);
         END;
-      boxLit := 0;
-    END;
-  IF now <> boxLit THEN
-    BEGIN
-      FOR i := 1 TO nSpeeds DO
-        IF (i = now) OR (i = boxLit) THEN
-          BEGIN
-            r := speedBox[i];
-            InsetRect (r, 1, 1);
-            InvertRect (r);
-          END;
-      FOR i := 1 TO nSpeeds DO CheckItem (speedMenu, i, i = now);
-      boxLit := now;
     END;
 END;
 
@@ -344,39 +402,87 @@ END;
 { the sizes that follow from the window's font, and the window's own size }
 PROCEDURE Measure;
 VAR info: FontInfo;
-    i, x, y, wide: INTEGER;
+    i, row, x, y, wide: INTEGER;
+    s: LineStr;
 BEGIN
   SetPort (myWindow);
   GetFontInfo (info);
   lineBase := info.ascent + 1;
   lineHigh := info.ascent + info.descent + info.leading + 3;
-  y := 6 + nLines * lineHigh + 8;
-  x := valueAt;
-  FOR i := 1 TO nSpeeds DO
+  boxesAt := valueAt;
+  FOR row := 1 TO 4 DO
     BEGIN
-      wide := StringWidth (speedNam[i]) + 20;
-      SetRect (speedBox[i], x, y, x + wide, y + lineHigh + 6);
-      x := x + wide + 8;
+      RowLabel (row, s);
+      wide := leftEdge + StringWidth (s) + 10;
+      IF wide > boxesAt THEN boxesAt := wide;
     END;
-  winHigh := y + lineHigh + 6 + 10;
+  y := 6 + nLines * lineHigh + 8;
+  FOR row := 1 TO rowsOn DO
+    BEGIN
+      x := boxesAt;
+      FOR i := 1 TO nSpeeds DO
+        BEGIN
+          wide := StringWidth (speedNam[i]) + 20;
+          SetRect (speedBox[row, i], x, y, x + wide, y + lineHigh + 6);
+          x := x + wide + 8;
+        END;
+      y := y + lineHigh + 6 + 6;
+    END;
+  IF rowsOn > 1 THEN
+    BEGIN
+      x := boxesAt;
+      FOR i := 1 TO 2 DO
+        BEGIN
+          wide := StringWidth (presetNm[i]) + 20;
+          SetRect (presetBx[i], x, y + 4, x + wide, y + 4 + lineHigh + 6);
+          x := x + wide + 8;
+        END;
+      y := y + 4 + lineHigh + 6 + 6;
+    END;
+  winHigh := y + 4;
 END;
 
-{ ---------------- the speed ---------------- }
+{ ---------------- the speeds ---------------- }
 
-PROCEDURE SetSpeed (which: INTEGER);
+{ one row's choice to the machine, which takes it between two of its own steps: a moment }
+PROCEDURE AskPace (row, which: INTEGER);
 VAR tries: LONGINT;
     old: INTEGER;
 BEGIN
-  IF (which >= 1) AND (which <= nSpeeds) THEN
+  IF (row >= 1) AND (row <= rowsOn) AND (which >= 1) AND (which <= nSpeeds) THEN
     BEGIN
       { bit 15 with the register's number: write it }
-      old := A68Call (regWanted - 32767 - 1, speedVal[which]);
-      { the machine takes it between two of its own steps: a moment }
+      old := A68Call (rowReg[row] - 32767 - 1, speedVal[which]);
       tries := 0;
       REPEAT
         tries := tries + 1;
-      UNTIL (Reg (regWanted) = speedVal[which]) OR (tries > 30000);
-      DrawAll (FALSE);
+      UNTIL (Reg (rowReg[row]) = speedVal[which]) OR (tries > 30000);
+    END;
+END;
+
+PROCEDURE SetPace (row, which: INTEGER);
+BEGIN
+  AskPace (row, which);
+  DrawAll (FALSE);
+END;
+
+{ all three: 1 an original Lisa's, nSpeeds the fastest }
+PROCEDURE SetAll (which: INTEGER);
+VAR row: INTEGER;
+BEGIN
+  FOR row := 1 TO rowsOn DO AskPace (row, which);
+  DrawAll (FALSE);
+END;
+
+{ a row's next choice, round and round }
+PROCEDURE NextPace (row: INTEGER);
+VAR now: INTEGER;
+BEGIN
+  IF row <= rowsOn THEN
+    BEGIN
+      now := BoxChosen (row) + 1;
+      IF now > nSpeeds THEN now := 1;
+      SetPace (row, now);
     END;
 END;
 
@@ -433,13 +539,37 @@ BEGIN
   PutBytes (speedMenu, '4 times a Lisa''s', TRUE);
   PutBytes (speedMenu, '8 times a Lisa''s', TRUE);
   PutBytes (speedMenu, 'As fast as it goes', TRUE);
+  IF rowsOn > 1 THEN
+    BEGIN
+      PutBytes (speedMenu, 'All three as an original Lisa', TRUE);
+      PutBytes (speedMenu, 'All three as fast as they go', TRUE);
+    END;
   EndMenu (speedMenu);
+  StartMenu (ramMenu, ramId, 'Memory');
+  PutBytes (ramMenu, 'A Lisa''s own memory', TRUE);
+  PutBytes (ramMenu, '2 times as fast', TRUE);
+  PutBytes (ramMenu, '4 times as fast', TRUE);
+  PutBytes (ramMenu, '8 times as fast', TRUE);
+  PutBytes (ramMenu, 'As fast as the processor', TRUE);
+  EndMenu (ramMenu);
+  StartMenu (diskMenu, diskId, 'ProFile');
+  PutBytes (diskMenu, 'A ProFile''s own pace', TRUE);
+  PutBytes (diskMenu, '2 times as fast', TRUE);
+  PutBytes (diskMenu, '4 times as fast', TRUE);
+  PutBytes (diskMenu, '8 times as fast', TRUE);
+  PutBytes (diskMenu, 'No waiting for the drive', TRUE);
+  EndMenu (diskMenu);
 END;
 
 PROCEDURE ShowMenus;
 BEGIN
   InsertMenu (fileMenu, 0);
   InsertMenu (speedMenu, 0);
+  IF rowsOn > 1 THEN
+    BEGIN
+      InsertMenu (ramMenu, 0);
+      InsertMenu (diskMenu, 0);
+    END;
   DrawMenuBar;
   SetPort (myWindow);
   ClipRect (myWindow^.portRect);
@@ -452,28 +582,55 @@ BEGIN
     BEGIN
       IF item = 1 THEN DoFilingCmd (cmdClose);
     END
-  ELSE IF menu = speedId THEN SetSpeed (item);
+  ELSE IF menu = speedId THEN
+    BEGIN
+      IF item <= nSpeeds THEN SetPace (1, item)
+      ELSE IF item = nSpeeds + 1 THEN SetAll (1)
+      ELSE SetAll (nSpeeds);
+    END
+  ELSE IF menu = ramId THEN SetPace (2, item)
+  ELSE IF menu = diskId THEN SetPace (3, item);
   HiliteMenu (0);
 END;
 
 { ---------------- events ---------------- }
 
 PROCEDURE DoClick (pt: Point);
-VAR i, hit: INTEGER;
+VAR i, row, hit, hitRow: INTEGER;
 BEGIN
   hit := 0;
-  FOR i := 1 TO nSpeeds DO
-    IF PtInRect (pt, speedBox[i]) THEN hit := i;
-  IF hit <> 0 THEN SetSpeed (hit);
+  hitRow := 0;
+  FOR row := 1 TO rowsOn DO
+    FOR i := 1 TO nSpeeds DO
+      IF PtInRect (pt, speedBox[row, i]) THEN
+        BEGIN
+          hit := i;
+          hitRow := row;
+        END;
+  IF hit <> 0 THEN SetPace (hitRow, hit)
+  ELSE IF rowsOn > 1 THEN
+    BEGIN
+      IF PtInRect (pt, presetBx[1]) THEN SetAll (1)
+      ELSE IF PtInRect (pt, presetBx[2]) THEN SetAll (nSpeeds);
+    END;
 END;
 
+{ 1 2 4 8 F: the processor; M and D: the memory's and the ProFile's next choice; O: all three as an }
+{ original Lisa; A: all three the fastest }
 PROCEDURE DoKey (c: CHAR);
 BEGIN
-  IF c = '1' THEN SetSpeed (1)
-  ELSE IF c = '2' THEN SetSpeed (2)
-  ELSE IF c = '4' THEN SetSpeed (3)
-  ELSE IF c = '8' THEN SetSpeed (4)
-  ELSE IF (c = 'f') OR (c = 'F') THEN SetSpeed (5);
+  IF c = '1' THEN SetPace (1, 1)
+  ELSE IF c = '2' THEN SetPace (1, 2)
+  ELSE IF c = '4' THEN SetPace (1, 3)
+  ELSE IF c = '8' THEN SetPace (1, 4)
+  ELSE IF (c = 'f') OR (c = 'F') THEN SetPace (1, 5)
+  ELSE IF rowsOn > 1 THEN
+    BEGIN
+      IF (c = 'm') OR (c = 'M') THEN NextPace (2)
+      ELSE IF (c = 'd') OR (c = 'D') THEN NextPace (3)
+      ELSE IF (c = 'o') OR (c = 'O') THEN SetAll (1)
+      ELSE IF (c = 'a') OR (c = 'A') THEN SetAll (nSpeeds);
+    END;
 END;
 
 PROCEDURE DoFiler;
@@ -561,7 +718,14 @@ BEGIN
   started := FALSE;
   toldToDie := FALSE;
   myWindow := NIL;
-  boxLit := 0;
+  FOR i := 1 TO nRows DO boxLit[i] := 0;
+  rowReg[1] := regWanted;
+  rowReg[2] := regRamSp;
+  rowReg[3] := regDiskSp;
+  IF Reg (regLevel) >= 4 THEN rowsOn := nRows ELSE rowsOn := 1;
+  presetNm[1] := 'An original Lisa';
+  presetNm[2] := 'Fastest';
+  boxesAt := valueAt;
   lastSecs := -1;
   FOR i := 1 TO nLines DO shown[i] := '';
   speedVal[1] := 16;   speedNam[1] := '1 x';

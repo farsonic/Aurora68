@@ -5,7 +5,8 @@
  * Backstory (13 December 2026): written for Lisa OS to install onto, from the boot ROM's ProFile code and the
  * handshake in Lisa OS's driver (lisa_profile.h says what each side does). The drive answers in a few
  * microseconds and takes about a millisecond a block, faster than a real ProFile, which Lisa OS's driver
- * waits for by interrupt either way.
+ * waits for by interrupt either way. Since 14 December 2026 it can also keep a ProFile's own pace
+ * (lisaProfileSetSpeed; lisa_profile.h says where the figures are from).
  */
 #include "lisa_profile.h"
 
@@ -33,6 +34,13 @@ enum {
 #define T_WRITE  5000u      /* about 1 ms */
 
 #define BLOCK_BYTES (LISA_PROFILE_TAG + 512)
+
+/* the mechanism (lisa_profile.h): machine cycles at 5.09376 MHz */
+#define TURN_CYCLES   84896u    /* one turn at 3,600 a minute: 16.67 ms */
+#define TRACK_BLOCKS  16u
+#define CYL_BLOCKS    64u       /* 4 heads */
+#define SEEK_FIRST    91688u    /* 18 ms: the first cylinder's step and the arm's settling */
+#define SEEK_EACH     6308u     /* 1.24 ms for each cylinder after it: 205 ms for all 152 */
 
 void lisaProfileInit(struct LisaProfile *p)
 {
@@ -99,6 +107,38 @@ static void schedule(struct LisaProfile *p, int event, uint64_t at)
 {
     p->pending = (uint8_t)event;
     p->due = at;
+}
+
+void lisaProfileSetSpeed(struct LisaProfile *p, uint32_t speed16)
+{
+    p->speed16 = speed16;
+}
+
+uint64_t lisaProfileMechanism(struct LisaProfile *p, uint32_t block, uint64_t now, int verify)
+{
+    uint32_t speed = p->speed16;
+    uint32_t cylinder, apart;
+    uint64_t turn, slot, seek = 0, arrive, under, wait;
+
+    if (speed == 0 || block >= p->blocks) {
+        return 0;                       /* no mechanism, or the drive's identity, which is in its ROM */
+    }
+    cylinder = block / CYL_BLOCKS;
+    apart = cylinder > p->cylinder ? cylinder - p->cylinder : p->cylinder - cylinder;
+    if (apart != 0) {
+        seek = ((uint64_t)SEEK_FIRST + (uint64_t)SEEK_EACH * (apart - 1)) * 16 / speed;
+    }
+    p->cylinder = cylinder;
+    /* a faster drive turns faster: where the disk is follows from the time alone */
+    turn = (uint64_t)TURN_CYCLES * 16 / speed;
+    if (turn < TRACK_BLOCKS) {
+        turn = TRACK_BLOCKS;
+    }
+    slot = turn / TRACK_BLOCKS;
+    arrive = now + seek;
+    under = (block % TRACK_BLOCKS) * slot;              /* where in a turn the block begins */
+    wait = (under + turn - arrive % turn) % turn;       /* until it comes round */
+    return seek + wait + slot + (verify ? turn : 0);
 }
 
 /* the drive's identity, as block $FFFFFF gives it in place of tags and data */
@@ -176,10 +216,10 @@ static void cmdRises(struct LisaProfile *p, uint8_t reply, uint64_t now)
     p->phase = PH_BUSY;
     switch (p->after) {
     case AFTER_READ:
-        schedule(p, EV_READ, now + T_READ);
+        schedule(p, EV_READ, now + T_READ + lisaProfileMechanism(p, block(p), now, 0));
         break;
     case AFTER_WRITE:
-        schedule(p, EV_WRITE, now + T_WRITE);
+        schedule(p, EV_WRITE, now + T_WRITE + lisaProfileMechanism(p, block(p), now, p->command[0] == 2));
         break;
     default:
         schedule(p, EV_READY, now + T_READY);

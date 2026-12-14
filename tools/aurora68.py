@@ -80,6 +80,10 @@ A Lisa takes files inside its disk images, so those are what moves:
   aurora68.py lisa push pm FILE                  parameter memory (which disk the Lisa starts from), the Lisa off
   aurora68.py lisa insert N|NAME                 that floppy into the drive (a Lisa ejects its disks itself)
   aurora68.py lisa power [on|off] [--wait]       the power switch; --wait: until it is so and the card is written
+  aurora68.py lisa speed [original|fastest] [--cpu W] [--ram W] [--disk W] [--json]
+                                                 the 68000's speed, the memory's and the ProFile's pace: shown, or
+                                                 set, each to 1x (the Lisa's own), 2x, 4x, 8x or max. original is
+                                                 all three at 1x, a Lisa as slow as a Lisa was; fastest all at max
   aurora68.py lisa ls | get NAME [OUT]           the files on the ProFile's volume (the image is pulled and read
                                                  here with tools/lisa/lisafs.py)
   aurora68.py lisa put FILE [NAME] [--replace] [--stay-off]
@@ -1359,6 +1363,35 @@ def lisa_main(a, r):
         res = lisa_power(r, a.to, a.wait, a.quiet)
         print(json.dumps(res) if not a.wait else f'the Lisa is {res.get("power")}')
         return 0
+    if a.lcmd == 'speed':
+        # 14 December 2026: the owner asked for the memory's and the disk's speed beside the processor's, "to allow
+        # simulation of original Lisa speeds"; the kernel's /lisa/speed takes the three by name
+        words = {'1': '1x', '2': '2x', '4': '4x', '8': '8x', '1x': '1x', '2x': '2x', '4x': '4x', '8x': '8x', 'max': 'max',
+                 'fastest': 'max', 'own': '1x'}
+        want = {}
+        if a.preset:
+            want = dict.fromkeys(('cpu', 'ram', 'disk'), '1x' if a.preset == 'original' else 'max')
+        for key in ('cpu', 'ram', 'disk'):
+            given = getattr(a, key)
+            if given is not None:
+                if given.lower() not in words:
+                    raise SystemExit(f'lisa speed --{key} {given}: 1x, 2x, 4x, 8x or max')
+                want[key] = words[given.lower()]
+        if want:
+            res = r._json('POST', '/lisa/speed?' + '&'.join(f'{k}={v}' for k, v in want.items()))
+        else:
+            res = r._json('GET', '/lisa/speed')
+        if a.json:
+            print(json.dumps(res, indent=2)); return 0
+        says = {'1x': "the Lisa's own", 'max': 'no limit'}
+        cpu, ram, disk = res.get('cpu'), res.get('ram'), res.get('disk')
+        running = res.get('cpu_running_16', 0) / 16
+        cpu_says = "the Pi's best" if cpu == 'max' else says.get(cpu, cpu)
+        end = '' if not want else '; changed and kept in lisa-speed.txt' if res.get('changed') else '; as it was'
+        if cpu == 'max':
+            cpu_says += f" (now {running:g} times a Lisa's)"
+        print(f"the 68000 at {cpu_says}, the memory at {says.get(ram, ram)}, the ProFile at {says.get(disk, disk)}{end}")
+        return 0
     if a.lcmd == 'insert':
         key = 'n' if a.which.isdigit() else 'name'
         print(json.dumps(r._json('POST', f'/lisa/insert?{key}=' + urllib.parse.quote(a.which, safe=''))))
@@ -1443,6 +1476,12 @@ def add_lisa(sub):
     q = ls.add_parser('disks', help='the ProFile, the floppies, the drive, the power'); q.add_argument('--json', action='store_true')
     q = ls.add_parser('power', help='the power switch: on, off, or pressed as it is'); q.add_argument('to', nargs='?', choices=('on', 'off'))
     q.add_argument('--wait', action='store_true', help='until the Lisa is so and everything is on the card')
+    q = ls.add_parser('speed', help='the 68000\'s speed, the memory\'s and the ProFile\'s pace: shown or set')
+    q.add_argument('preset', nargs='?', choices=('original', 'fastest'), help='all three: a Lisa\'s own pace, or no limit')
+    q.add_argument('--cpu', metavar='W', help='the 68000: 1x, 2x, 4x, 8x or max')
+    q.add_argument('--ram', metavar='W', help='the memory: 1x (a Lisa\'s own), 2x, 4x, 8x or max (as fast as the 68000)')
+    q.add_argument('--disk', metavar='W', help='the ProFile: 1x (its own seeks and turning), 2x, 4x, 8x or max (no waiting)')
+    q.add_argument('--json', action='store_true')
     q = ls.add_parser('insert', help='a floppy of the list into the drive'); q.add_argument('which', metavar='N|NAME')
     q = ls.add_parser('pull', help='an image to this computer: profile [OUT], pm [OUT], floppy N|NAME [OUT]')
     q.add_argument('what', choices=('profile', 'floppy', 'pm')); q.add_argument('arg', nargs='?'); q.add_argument('out', nargs='?')

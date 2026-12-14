@@ -44,6 +44,11 @@
  * "no native calls here", as on any host that has none.
  * --card COMMAND runs the network card's program as a process and --net BASE gives it a network through the
  * files BASE.tx and BASE.rx (emu68/src/lisa/lisacard.h; the card's program is Riptide's, built in its tree).
+ * 14 December 2026, for the owner's "simulation of original Lisa speeds": --ram-speed X keeps the memory to X
+ * times a Lisa's own however fast the 68000 is (lisa_board.h, lisaSetRamSpeed) and --disk-speed X the ProFile to
+ * X times a ProFile's own seeks and turning (lisa_profile.h, lisaProfileSetSpeed); "max", the default of both,
+ * is as it was: memory as fast as the CPU and a disk with no mechanism to wait for. A Lisa program can ask for
+ * either through the information call and gets it at once, as with the CPU's speed.
  */
 #include <fcntl.h>
 #include <poll.h>
@@ -310,6 +315,22 @@ static void stepClick(struct LisaMachine *m, struct Click *c, double now)
         }
         break;
     }
+}
+
+/* --ram-speed and --disk-speed: X times the Lisa's own in 16ths, 0 for "max" or "0"; -1 not a speed */
+static long paceWord(const char *text)
+{
+    double x;
+    char *end;
+
+    if (!strcmp(text, "max")) {
+        return 0;
+    }
+    x = strtod(text, &end);
+    if (end == text || *end != 0 || x < 0 || x > 4096 || (x != 0 && x < 1)) {
+        return -1;
+    }
+    return (long)(x * 16);
 }
 
 static int parseKey(const char *arg, struct KeyPress *k)
@@ -659,7 +680,8 @@ int main(int argc, char **argv)
     uint8_t *ram;
     int i;
     uint64_t total;
-    uint32_t speed_asks = 0;
+    uint32_t speed_asks = 0, pace_asks = 0;
+    long ram_speed = 0, disk_speed = 0;
     struct LisaScript *script = 0;
     const char *net_base = 0;
     int seconds_given = 0, status = 0, native_on = 0;
@@ -682,6 +704,10 @@ int main(int argc, char **argv)
             trace_left = atol(argv[++i]);
         } else if (!strcmp(argv[i], "--speed") && i + 1 < argc) {
             speed = atof(argv[++i]);
+        } else if (!strcmp(argv[i], "--ram-speed") && i + 1 < argc) {
+            ram_speed = paceWord(argv[++i]);
+        } else if (!strcmp(argv[i], "--disk-speed") && i + 1 < argc) {
+            disk_speed = paceWord(argv[++i]);
         } else if (!strcmp(argv[i], "--prom") && i + 1 < argc) {
             prom_path = argv[++i];
         } else if (!strcmp(argv[i], "--floppy") && i + 1 < argc && ndisks < 8) {
@@ -775,9 +801,14 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+    if (ram_speed < 0 || disk_speed < 0) {
+        fprintf(stderr, "lisarun: --ram-speed and --disk-speed take 1 or more (times the Lisa's own) or max\n");
+        return 2;
+    }
     if (!hi_path || !lo_path || load(hi_path, hi, sizeof(hi)) || load(lo_path, lo, sizeof(lo))) {
         fprintf(stderr, "usage: lisarun --hi HI --lo LO [--io IOROM] [--vsrom VSROM] [--seconds S]\n");
         fprintf(stderr, "       [--native] [--card COMMAND] [--net BASE]\n");
+        fprintf(stderr, "       [--speed X] [--ram-speed X|max] [--disk-speed X|max]\n");
         return 2;
     }
     for (i = 0; i < 8192; i++) {
@@ -931,6 +962,12 @@ int main(int argc, char **argv)
     lisaReset(&m);
     lisaSetSpeed(&m, (uint32_t)(speed * 16));
     m.speed_wanted = m.speed16;
+    lisaSetRamSpeed(&m, (uint32_t)ram_speed);
+    lisaProfileSetSpeed(&m.profile, (uint32_t)disk_speed);
+    if (ram_speed != 0 || disk_speed != 0) {
+        fprintf(stderr, "lisarun: the memory at %u/16 of the Lisa's own, the ProFile at %u/16 of its own "
+                "(0: no limit)\n", (unsigned)m.ram16, (unsigned)m.profile.speed16);
+    }
     m.host_kind = LISA_HOST_PC;
     m.host_name = "lisarun on a PC";
     m.host_version = "lisarun";
@@ -963,6 +1000,19 @@ int main(int argc, char **argv)
             m.speed_wanted = m.speed_asked == 0 ? 0 : m.speed16;
             fprintf(stderr, "lisarun: %.1f s: a Lisa program set the 68000's speed to %u/16 of the Lisa's own%s\n",
                     (double)m.cycles / LISA_CPU_HZ, (unsigned)m.speed16, m.speed_asked == 0 ? " (asked: the best)" : "");
+        }
+        if (m.pace_asks != pace_asks) {
+            pace_asks = m.pace_asks;
+            if (m.pace_waiting & LISA_PACE_RAM) {
+                lisaSetRamSpeed(&m, m.ram_asked);
+            }
+            if (m.pace_waiting & LISA_PACE_DISK) {
+                lisaProfileSetSpeed(&m.profile, m.disk_asked);
+            }
+            m.pace_waiting = 0;
+            fprintf(stderr, "lisarun: %.1f s: a Lisa program set the memory to %u/16 of the Lisa's own and the ProFile "
+                    "to %u/16 of its own (0: no limit)\n",
+                    (double)m.cycles / LISA_CPU_HZ, (unsigned)m.ram16, (unsigned)m.profile.speed16);
         }
         for (i = 0; i < nkeys; i++) {
             struct KeyPress *k = &keys[i];

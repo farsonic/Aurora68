@@ -409,6 +409,9 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
             busError(m, logical, !write);
             return 0;
         }
+        if (m->ram_extra != 0 && m->executing) {
+            m68k_use_cycles((int)m->ram_extra);     /* the memory is slower than the CPU: lisaSetRamSpeed */
+        }
         if (write) {
             if (m->bad_parity_address != NO_ADDRESS || m->parity_force) {
                 parityWrite(m, out);
@@ -645,6 +648,10 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->native != 0 && m->host_native ? 1 : 0;
     case LISA_CALL_CARD:
         return m->native != 0 && m->host_native ? m->host_card : 0;
+    case LISA_CALL_RAM_SPEED:
+        return (uint16_t)m->ram16;
+    case LISA_CALL_DISK_SPEED:
+        return (uint16_t)m->profile.speed16;
     case LISA_CALL_MILLIS:
         return (uint16_t)(now(m) * 1000 / LISA_CPU_HZ);
     case LISA_CALL_MILLIS + 1:
@@ -900,6 +907,16 @@ static int illegalInstruction(int opcode)
             m->speed_asked = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
             m->speed_asks++;
             m68k_end_timeslice();       /* the host looks between calls of lisaRun */
+        } else if (r == LISA_CALL_RAM_SPEED || r == LISA_CALL_DISK_SPEED) {
+            if (r == LISA_CALL_RAM_SPEED) {
+                m->ram_asked = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
+                m->pace_waiting |= LISA_PACE_RAM;
+            } else {
+                m->disk_asked = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
+                m->pace_waiting |= LISA_PACE_DISK;
+            }
+            m->pace_asks++;
+            m68k_end_timeslice();
         } else if (r == LISA_CALL_NATIVE) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)nativeCall(m) & 0xffffu);
             return 1;
@@ -946,6 +963,8 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     return 0;
 }
 
+static void ramPace(struct LisaMachine *m);
+
 /* with more than 2 MiB the MMU decodes the top byte of an address (lisa_mmu.h), so the CPU core must pass it on;
  * after every m68k_set_cpu_type, which sets 24 bits for the 68000 and 68010 */
 static void addressBits(const struct LisaMachine *m)
@@ -987,6 +1006,7 @@ int lisaSetCpu(struct LisaMachine *m, unsigned model)
             m68k_set_68000_frames(0);
             m->cpu_compat = 0;
             m->cpu_frames_now = 0;
+            ramPace(m);
             return 1;
         }
     }
@@ -1089,6 +1109,18 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
     return m->cycles - start;
 }
 
+/* What the memory's own pace costs each access of the RAM, in the CPU's cycles. The memory gives a slot of four
+ * of the Lisa's cycles times 16/ram16; at the CPU's speed that is 4 * speed16 / ram16 of its own cycles, of
+ * which the access already counts the bus cycle its instruction's timing holds: four on a 68000, three on a
+ * 68020 or 68030. Nothing when the memory is no slower than the CPU. */
+static void ramPace(struct LisaMachine *m)
+{
+    uint32_t own = m->cpu_model == 68020 || m->cpu_model == 68030 ? 3 : 4;
+    uint32_t slot = m->ram16 != 0 ? (4 * m->speed16 + m->ram16 - 1) / m->ram16 : 0;
+
+    m->ram_extra = slot > own ? slot - own : 0;
+}
+
 void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16)
 {
     if (speed16 < 16) {
@@ -1098,6 +1130,13 @@ void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16)
     m->speed_base_cpu = m->cpu_cycles;
     m->cycles = m->speed_base_cycles;
     m->speed16 = speed16;
+    ramPace(m);
+}
+
+void lisaSetRamSpeed(struct LisaMachine *m, uint32_t ram16)
+{
+    m->ram16 = ram16 != 0 && ram16 < 16 ? 16 : ram16;
+    ramPace(m);
 }
 
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height)

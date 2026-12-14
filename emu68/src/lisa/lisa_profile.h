@@ -19,6 +19,22 @@
  *
  * Images: DiskCopy 4.2 with 512 data bytes and 20 tag bytes a block (9,728 blocks for a 5 MB ProFile, 19,456
  * for a 10 MB one). Times are in machine cycles (5.09376 MHz).
+ *
+ * 14 December 2026: the drive's own pace. The owner, with the processor's speed already his to set, asked for
+ * the memory's and the disk's too, "to allow simulation of original Lisa speeds". Until then the drive took
+ * half a millisecond a block, which no ProFile did. lisaProfileSetSpeed gives it a mechanism to wait for: the
+ * arm moves to the block's cylinder, the disk turns until the block comes under the head, and the block is
+ * read or written as it passes. The figures are those of the Seagate ST-506 a 5 MB ProFile is built on, from
+ * the performance table of Seagate's ST506/ST412 OEM manual (section 1.2.3): 3,600 turns a minute, 153
+ * cylinders, 4 heads, 3 ms from one track to the next, 15 ms for the arm to settle, and with settling 85 ms
+ * for an average seek and 205 ms for the longest ("using fast seek algorithm"); and the ProFile's 16 blocks
+ * a track, which its size gives (153 cylinders of 4 tracks of 16 are its 9,728 blocks and its spares). What
+ * is a model and not a measurement: blocks lie in order round a track and from one head to the next; a seek
+ * of n cylinders takes 18 ms and 1.24 ms for each cylinder past the first, a straight line from the
+ * manual's one track (3 ms and the settling) to its longest seek, on which a third of the disk takes 80 ms
+ * where the manual's average is 85; a write with verify takes one more turn; and the ProFile's own
+ * controller, which steps the arm itself, is taken to be as quick as Seagate's table. No ProFile was timed
+ * for this.
  */
 #ifndef LISA_PROFILE_H
 #define LISA_PROFILE_H
@@ -49,6 +65,8 @@ struct LisaProfile {
     uint8_t buffer[4 + LISA_PROFILE_TAG + 512];
     uint16_t pos, len;
     uint32_t reads, writes;
+    uint32_t speed16;           /* lisaProfileSetSpeed: 16 a ProFile's own pace, 0 no mechanism to wait for */
+    uint32_t cylinder;          /* where the arm is */
     void (*written)(void *context, uint32_t block);    /* called after a block is written, or 0 */
     void *written_context;
 };
@@ -61,6 +79,13 @@ int lisaProfileImage(uint8_t *file, uint32_t size, uint8_t **data, uint8_t **tag
 /* writes a DiskCopy 4.2 header for an empty drive of `blocks` blocks (84 bytes; the checksums are made by
  * lisaSonyDc42Checksums when it is saved) */
 void lisaProfileHeader(uint8_t *file, uint32_t blocks);
+
+/* The drive's pace in 16ths of a ProFile's own (32 twice as fast), or 0 for a drive with no mechanism, which
+ * takes half a millisecond a block: what it was before 14 December 2026, and what lisaProfileInit leaves. */
+void lisaProfileSetSpeed(struct LisaProfile *p, uint32_t speed16);
+/* machine cycles the mechanism takes to reach `block` and pass it once, from `now`, with the arm where it is
+ * (which it moves); 0 with no mechanism. For the drive itself and its test. */
+uint64_t lisaProfileMechanism(struct LisaProfile *p, uint32_t block, uint64_t now, int verify);
 
 /* the port B lines the Lisa drives and port A's pins (the Lisa's reply when CMD rises), and the keyboard VIA's
  * PB7 */

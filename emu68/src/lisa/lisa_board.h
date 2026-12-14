@@ -52,6 +52,10 @@ struct LisaMachine {
     /* The 68000's speed against the machine's (lisaSetSpeed): 16 is the Lisa's own. The devices keep machine
      * time; the CPU's cycles are turned into machine cycles from the last change of speed on. */
     uint32_t speed16;
+    /* The memory's speed (lisaSetRamSpeed): 16 the Lisa's own, 0 as fast as the CPU; and the CPU cycles that
+     * adds to each access of the RAM at the CPU's present speed */
+    uint32_t ram16;
+    uint32_t ram_extra;
     unsigned cpu_model;             /* 0 or 68000: the 68000; lisaSetCpu */
     int cpu_compat;                 /* lisaSetCpuCompat: LISA_COMPAT_* */
     int cpu_frames_now;             /* the CPU's compat bits now (LISA_COMPAT_LOADER drops the frames) */
@@ -84,6 +88,12 @@ struct LisaMachine {
     uint32_t speed_asked;
     uint32_t speed_asks;
     uint32_t speed_wanted;          /* what the host means to run: 16ths, 0 its best */
+    /* level 4: the memory's and the disk's speed a Lisa program asked for, how often either was asked, and
+     * which is waiting for the host (LISA_PACE_*; the host clears the bits it has taken) */
+    uint32_t ram_asked;
+    uint32_t disk_asked;
+    uint32_t pace_asks;
+    uint32_t pace_waiting;
     uint16_t host_kind;             /* LISA_HOST_* */
     uint16_t host_model;            /* the Pi's model number (3, 4), or 0 */
     uint16_t host_busy;             /* per cent of the host's time the Lisa takes, or LISA_CALL_UNKNOWN */
@@ -126,9 +136,18 @@ struct LisaMachine {
  * answers are in the block, and D0.W is the block's status. The block and all an image is given must be memory
  * that is in RAM now: nothing is paged in for the call. Read, the register is 1 while the host takes such
  * calls. A host with no ARM (lisarun) answers every block with LISA_NATIVE_OFF, and a program then runs its own
- * 68000 code, as a Macintosh program built for both does. */
+ * 68000 code, as a Macintosh program built for both does.
+ *
+ * 14 December 2026, level 4: the memory's and the disk's speed. The owner asked that Aurora68's tool "also set
+ * the RAM speed and disk speed to allow simulation of original Lisa speeds". LISA_CALL_RAM_SPEED and
+ * LISA_CALL_DISK_SPEED read what is running (lisaSetRamSpeed, lisaProfileSetSpeed: 16ths of the Lisa's own
+ * memory and of a ProFile's own pace, 0 for no limit) and are written to ask, as the processor's speed is:
+ * the board notes what was asked (ram_asked, disk_asked, pace_waiting, pace_asks) and the host sets it between calls of
+ * lisaRun. */
 #define LISA_CALL_OPCODE 0x71a6u
-#define LISA_CALL_LEVEL 3u
+#define LISA_CALL_LEVEL 4u
+#define LISA_PACE_RAM 1u
+#define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
 /* Later the same day, level 3: the network card. The owner asked for TCP/IP on the Lisa from Riptide, the
  * owner's own stack; lisacard.h tells why it runs on the Pi's ARM as a card's program and how a Lisa program,
@@ -160,6 +179,10 @@ enum {
     LISA_CALL_NATIVE = 16,          /* 1 while the host takes native calls; written (A0 the block), it makes one */
     LISA_CALL_MILLIS = 17,          /* milliseconds the machine has run, the low word and at 18 the high word */
     LISA_CALL_CARD = 19,            /* level 3: the network card, LISA_CARD_* (0 none) */
+    LISA_CALL_RAM_SPEED = 20,       /* level 4: the memory's speed in 16ths of the Lisa's own, 0 as fast as the
+                                       CPU; written to ask */
+    LISA_CALL_DISK_SPEED = 21,      /* level 4: the ProFile's in 16ths of a ProFile's own, 0 no mechanism to
+                                       wait for; written to ask */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
@@ -175,6 +198,13 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles);
 /* The 68000 at speed16/16 of 5.09376 MHz, the rest of the machine as it was: 16 the Lisa's own, 32 twice it.
  * Faster than 16, instructions no longer wait for the video's memory slots. Not inside lisaRun. */
 void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16);
+/* 14 December 2026: the memory's speed, apart from the CPU's. A Lisa's memory answers in slots of four cycles
+ * of its 5.09376 MHz clock, which it shares with the video (docs/28-lisa.md, section 5), and a faster CPU on
+ * a Lisa's own memory waits for them: with ram16 = 16 each access of the RAM takes such a slot whatever the
+ * CPU's speed, with 32 half of one, and with 0 (the default, and what it was before) the memory is as fast as
+ * the CPU. A CPU no faster than the memory is not held back. The disk's pace is the ProFile's own setting
+ * (lisaProfileSetSpeed on m->profile). Not inside lisaRun. */
+void lisaSetRamSpeed(struct LisaMachine *m, uint32_t ram16);
 /* 14 December 2026: more memory than a Lisa had, for a Lisa OS built from source with the memory rules
  * (docs/29-lisa-source.md, section 5). megabytes is 2 (the Lisa, and the default) to 128; the caller's ram must
  * be that long. Past 2, the MMU's wide mode is there for the kernel to switch on (lisa_mmu.h): its latch at $E0E0
