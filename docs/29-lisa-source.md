@@ -80,6 +80,17 @@ edit-rule engine, a script mode for `lisarun` (type text, wait for the screen or
 disks, save, exit with a status), exec files of our own, and a DiskCopy 4.2 writer. Estimate: 15 to 25 days if the
 missing pieces are taken from the user's disks, more if they must be written.
 
+**As built, 14 December 2026** (docs/28, section 23): the command exists, `tools/lisa/build-lisa-os.sh --roms DIR
+--src DIR --workshop DIR --office DIR --out DIR`. It differs from the design above in three ways. The source is not
+checked against a list of hashes as a whole; each edit rule carries the hash of the lines it replaces, so a copy
+that differs where we change it stops the build, and one that differs elsewhere is the owner's business. Six
+Workshop disks are needed, not nine: the last three hold what the kernel's build does not use. And nothing is
+written to floppies: the kernel, the low-level drivers and the Clock built from source go straight onto a copy of an
+Office System ProFile installed from the owner's disks, replacing Apple's files of the same names, which is what
+the Pi's card takes. The check at the start lists everything missing at once; a step whose results are already
+there, made from the same files with the same options, is not repeated; the last step starts the Lisa from the
+result and waits for the desktop.
+
 ## 4. Dates
 
 The COPS keeps the year as four bits counted from 1980, and Lisa OS takes 1981 to 1995 only: its clock code treats
@@ -109,10 +120,11 @@ as 1980, which the kernel takes for a dead battery; the emulator gives it the pa
 was lost, as the bits 0 are now 2028. The changes are rules (`tools/lisa/edits/years.edits`) applied as the source
 is copied in, which name the lines they replace only by a hash. The Lisa then runs with real years
 (`lisa.years=real`, `lisarun --years real`). The Office System runs on that kernel (docs/28, section 22): its
-desktop accepts the years, and its Clock shows them and sets the day and the time. The Clock's year field still
-takes only 81 to 95, a rule in the Clock program, which is Apple's build; a year typed there is read back as the
-year in 2021 to 2036 with the same four bits (94 for 2026). Changing that needs the Office System's programs built
-from source.
+desktop accepts the years, and its Clock shows them and sets the day and the time. The Clock's year field took
+only 81 to 95, a rule in the Clock program; a year typed there was read back as the year in 2021 to 2036 with the
+same four bits (94 for 2026). That night the Clock was built from source (docs/28, section 23): built unchanged
+its code is Apple's, byte for byte, and with three rules (`tools/lisa/edits/clock-years.edits`) its year field
+takes 21 to 36 and sets a year of this century.
 
 ## 5. More memory
 
@@ -128,6 +140,23 @@ The build works now, and a look at where a block read's time goes (14 December 2
 here: the emulated ProFile already answers from memory, with no seek and no rotation to wait for, and what is left
 of a read is the Lisa's own driver and the handshake it paces itself. A RAM disk would save the same parts a real
 one would only on real hardware. It stays research.
+
+**A closer look, later the same day**, for whoever takes this up. The kernel's segment map (`OS` `MMPRIM`, the
+constants at its head) gives every one of the 128 segments of the OS's context a use: user code and the
+debugger's at the bottom, the kernel's code from 17, resident data, the 16 segments of the real-memory window from
+85, the supervisor's stack and globals, the data segments of the running program, its stack, the shared segment,
+the screen, I/O and the ROM. So a wider window has nowhere to go without taking segments from something else.
+Against that, the window is used in few places: about a dozen expressions in the memory manager, the code loader's
+helpers and one assembly equate turn a page number into an address in the window. A second window for the pages
+past 2 MB, reached through one function in the place of those expressions, would be a smaller change than
+widening the first, if 16 segments can be found for it in the OS's context and no segment of memory is ever let
+lie across the 2 MB line. The other parts are as before: the emulated MMU has to take origins past 12 bits, in a
+mode the changed kernel switches on (the boot ROM and Apple's boot loader write 12-bit origins that wrap, and
+must keep working); the boot ROM sizes memory itself and stops at 2 MB, so the kernel has to be told of the rest
+another way; and the memory manager's start-up, which makes one free area between what the loader put low and
+what it put high, has to make a second one. None of it was tried. With a kernel build now taking minutes, it is
+days of work, not weeks, but still the riskiest item here and the one with the least to show: Lisa OS pages to
+disk, and the emulated disk answers from memory.
 
 ## 6. The 68020 and 68030
 
@@ -205,9 +234,12 @@ it does since 13 December). Three loops are pure CPU time:
      Apple shipped with (`tools/lisa/edits/release.edits`), and the segment Apple's build gave each assembled
      file, which the release does not record and which was read from Apple's kernel (docs/28, section 22).
 
-   Next: the boot loaders, the libraries and the Office System's programs, and a writer for floppies.
-5. Real years in the source: done for the kernel and the drivers (section 4). The Office System runs with them;
-   its Clock's year field keeps its own limit until the Clock is built from source.
+   - the one command itself, `tools/lisa/build-lisa-os.sh`: the check of everything needed, the Workshop, the
+     kernel, the Office System, the Clock, the result put together and started (docs/28, section 23).
+
+   Next: the boot loaders, the libraries and the rest of the Office System's programs, and a writer for floppies.
+5. Real years in the source: done for the kernel, the drivers and the Office System's Clock, the first of its
+   programs built from source (section 4; docs/28, section 23).
 6. A RAM disk: research only, and of little use in the emulator, whose ProFile already answers from memory
    (section 5).
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). The caches stay

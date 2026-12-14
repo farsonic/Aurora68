@@ -1009,7 +1009,7 @@ Each run used the kernel and drivers built by `lisa-osbuild.sh --years real` and
 
 - The Office System's own checks: looked at later the same day, once the kernel built from source ran the Office
   System (section 22.4). The desktop raises no objection to a year in 2021 to 2036; the Clock shows it, but its
-  year field takes only 81 to 95.
+  year field takes only 81 to 95. (The Clock built from source takes 21 to 36: section 23.)
 
 ## 21. A Lisa OS kernel for the 68020 and 68030, built from source, 14 December 2026
 
@@ -1181,7 +1181,7 @@ memory, the kernel and drivers from `lisa-osbuild.sh --years real` put in with `
   build. A year typed there reaches the clock chip as the same four bits it always did, and a real-years kernel
   reads them as 2021 to 2036: 95 typed is 2027 read back, and 2026 has to be typed as 94. The date normally
   comes from the Pi (docs/29, section 4), so the field is rarely needed. Changing the rule needs the Office
-  System's programs built from source.
+  System's programs built from source. (Done for the Clock that night: section 23.)
 - **On a 68020.** The whole build with `--cpu 68020 --names off` made a kernel of the same layout (section 21's
   rules change code inside routines, not the table), and booted the Workshop on the 68020. On the Office System
   ProFile, with `lisarun --cpu 68020 --cpu-compat=loader`, the desktop, the disk's window, the Clock and
@@ -1210,6 +1210,116 @@ stays on the owner's computer.
 
 - The Office System's programs and libraries, the boot loaders and the configuration program are still Apple's
   builds. With the kernel's layout right they need no change to run; a change to any of them (the Clock's year
-  field is the first wanted) needs them built from source.
+  field is the first wanted) needs them built from source. (The Clock was, that night: section 23.)
 - The four segments that differ in length from Apple's were not looked into further.
 - A real Pi: so far only QEMU's.
+
+## 23. One command, and the Clock built from source, 14 December 2026
+
+### 23.1 The command
+
+The owner had asked for one command that takes a user's own ROMs, disks and copy of the source and makes a Lisa
+OS they can run, checking first that everything needed is there. The three steps had each become a script that
+day. `tools/lisa/build-lisa-os.sh` joins them:
+
+    tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR
+
+`--src` is Apple's source release, unpacked (the folder that holds `LISA_OS`, that folder itself or the one
+above; or the release's zip file). `--workshop` and `--office` are folders of DiskCopy 4.2 images; the disks are
+known by the volume names on them, so the files may be called anything, and both may be the same folder.
+
+**The check comes first and runs nothing.** It looks for a C compiler, Python 3.6 or later and the standard Unix
+tools; the four ROMs, by part number; the folders of the source that the build reads, the kernel's link list and
+the Clock's source; Workshop 3.0 disks 1 to 6 and Office System 3.0 disks 1 to 5; and about 100 MB of room. It
+lists everything that is missing in one go, each with what it is, and stops. `--check` does only this.
+
+**Then five steps**, each a script that can be run alone:
+
+1. the Workshop installed on a new 10 MB ProFile (`lisa-workshop.sh`, section 18);
+2. the kernel and the low-level drivers built from source on it and booted (`lisa-osbuild.sh`, sections 19 to
+   22); the command stops here if the kernel's jump table is not laid out as Apple's;
+3. the Office System installed on a ProFile of its own, as its disks have it (`lisa-install.sh`, section 17);
+4. the Office System's Clock built from source (`lisa-clock.sh`, below);
+5. the kernel, the drivers and the Clock put over Apple's on a copy of the Office System's ProFile
+   (`lisaput.py --replace`), and the Lisa started from it until the desktop's menu bar is up.
+
+The results are `lisa-profile.dc42` and `lisa-pm.bin` in the output folder, the two files the Pi's card takes,
+and the command ends by printing the words to add to `cmdline.txt` (`lisa.floppy=none lisa.years=real`, and
+`lisa.cpu=68020-loader` for a 68020 kernel). `--cpu 68020|68030`, `--years stand-in`, `--names off`,
+`--switches source` and `--edits` are passed to the kernel's build. Real years are the default here.
+
+A step is not repeated when its results are in the output folder and were made from the same files with the same
+options: each step leaves a line in `made.txt` that names its inputs (sizes and dates of the disks, the ROMs,
+the source files and the step's own scripts, and the options). `--fresh` does everything again.
+
+Nothing of Apple's is in the repository, and the command says at its end that what it made holds Apple's
+software and software built from Apple's source and may not be passed on.
+
+### 23.2 The Clock from source
+
+With the kernel reading the clock's year as 2021 to 2036 (section 20) the Office System showed the right date,
+but its Clock would let only 81 to 95 be typed in the year field, so 2026 had to be set as 94 (section 22.4).
+The rule is in the Clock program. Its source is in the release (`APPS/APCL`), with a link map of Apple's own
+build beside the other link maps.
+
+**What it needs.** The Clock uses twenty units of the system's libraries. The release names each by the path of
+its object file in Apple's build tree, and building those would have meant compiling much of the libraries. It
+was not needed. A Lisa library file carries the interface of each of its units in a block of its own ($92), and
+the copies of the libraries on the Workshop's disks have them (the Office System's copies do not, which is most
+of why they are half the size). Named without a path, a unit is found by the compiler in the libraries through
+the library directory. Two units are not in the libraries: the system calls, whose interface is a file on the
+Workshop's disk, and the privileged system calls, whose interface is compiled with the kernel. So the Clock is
+built on the ProFile the kernel's build leaves, with one rule that rewrites its list of units
+(`tools/lisa/edits/clock.edits`), and nothing but the Clock itself is compiled. The link takes the Clock, the
+Pascal library and the two libraries whose units it uses, the inputs Apple's link map lists
+(`tools/lisa/scripts/clock-build.lsc`).
+
+**Is it Apple's Clock?** Built with no other change (`lisa-clock.sh --years stand-in`), the Clock came out with
+three code segments of the lengths in Apple's link map (2136, 6292 and 3028 bytes) and with the same unit table,
+byte for byte, as the Clock on the Office System's disks. The code could not be compared directly: Apple shipped
+the Office System's programs with their code packed. A packed segment is read from its end; flag bits say for
+each word whether it is in the file as it is or as a one-byte index into a table of common words, which the
+system keeps in a file of its own. `lisaobj.py code FILE [TABLE]` unpacks and prints a hash of each segment's
+code. **All three segments of the Clock built here have the same code as Apple's**, so the Workshop, the
+libraries' interfaces and the link reproduce Apple's build of this program exactly, and a change made to the
+source changes only what it says. `lisa-clock.sh --years stand-in` makes this comparison each time.
+
+**Real years** (`tools/lisa/edits/clock-years.edits`, three rules): the first digit of the year may be 2 or 3;
+the two digits must make 21 to 36; and they are a year of this century when the clock is set. The kernel built for real years takes such a year and keeps its four low bits (section 20). The Clock's
+alert texts are a file of Apple's on the Office System's disk; the one message that names the years is changed
+in the owner's copy (the two numbers, found by their place in the file), so that the Clock says what it now
+takes.
+
+### 23.3 What was checked
+
+- The check, with empty folders: every missing thing listed (four ROMs, the source, six Workshop disks, five
+  Office System disks, a wrong `--cpu`), nothing run, exit status 2. With everything there: one line, status 0.
+- The whole command, from nothing, for the 68000 with real years: all five steps passed, and the Office System
+  started from the new ProFile to its desktop, the emulator's clock at 2026. Run again, steps 1 to 4 were found
+  done and only the last was repeated.
+- The whole command with `--cpu 68020 --names off`. The first run stopped at the Clock: that step started the
+  build's ProFile, which by then holds the 68020 kernel, on a 68000. `lisa-clock.sh` was given `--cpu`, and the
+  run, taken up again from that step, passed: the Workshop compiled and linked the Clock on the 68020 kernel on
+  a 68020, the Clock came out the same file as the one from the 68000 run, and the Office System started to its
+  desktop on a 68020 (`lisarun --cpu 68020 --cpu-compat=loader`).
+- The Clock built for real years, on the ProFile the command made, in `lisarun --years real`: the Clock opened
+  and showed the date with the year 26. 27 typed in the year field was taken, then 31 (the Lisa set the COPS
+  clock both times, and the year bits ended as 3, which is 2031). 95 was refused, with the alert now reading
+  that the year must be between 21 and 36. The same on the 68020 ProFile, on a 68020.
+- The ends of the range, after the rules were rewritten in their final form: 3 then 7 left the field waiting (a
+  second digit that is refused is dropped without an alert, as in Apple's Clock), and 6 then made 36, which was
+  set and shown; 2, 0 (dropped), 1 made 21; a first digit of 1 brought the alert; and 26 put the year back. The
+  Lisa set its clock three times and the year bits ended as 14, which is 2026.
+- `lisaput.py --replace`, found on the way: replacing a file a second time, after a first replacement of
+  another length, stopped with a count of pages that did not add up. A replaced file's old pages are freed but
+  keep their tags, as Lisa OS leaves them, and the rewrite in place took them for the file's own. It now looks
+  only at pages in use.
+
+### 23.4 Not done
+
+- Only the Clock is built from source among the Office System's programs. The others need the same treatment
+  (their units' interfaces are in the same libraries), and the libraries themselves, the boot loaders and the
+  configuration program are still Apple's builds.
+- What the Lisa does when its clock runs from 2036 into 2037 was not tried: the four bits wrap to 2021, and the
+  time stamps end in February 2037 (section 20).
+- A real Pi: so far only the emulator on a PC, and QEMU's Raspberry Pi 3 for the kernel (section 22.4).

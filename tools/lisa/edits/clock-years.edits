@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# clock-years.edits - real years in the Office System's Clock (docs/29-lisa-source.md, section 4), as rules for
+# tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines are ours.
+#
+# Backstory (14 December 2026): with the kernel reading the clock's four year bits as 2021 to 2036
+# (years.edits), the Office System showed the right date, but the Clock's year field still took only 81 to 95,
+# so 2026 had to be typed as 94. These rules make the field take 21 to 36 and hand the kernel a year in this
+# century. The Clock is the first of the Office System's programs built from source (tools/lisa/lisa-clock.sh).
+
+file APCL/CLOCK.TEXT
+
+# EditYear, the first digit: 2 or 3 (the line is the second half of a condition)
+at 696 1 7a645580576cc84f
+|     OR (newChar IN ['2', '3'])
+
+# EditYear, the second digit: the two digits must make 21 to 36
+at 702 2 cb526d56d2138ddb
+|       IF (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') < 21)
+|       OR (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') > 36) THEN GOTO 99;
+
+# ResetTime: the two digits are a year of this century
+at 1803 2 133f06cd363da44d
+|newTime.year := StrToInt (yearOffset, 2) + 2000;
+|IF newTime.year < 2021 THEN newTime.year := 2021;

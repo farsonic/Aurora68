@@ -361,7 +361,9 @@ class Volume(lisafs.LisaVolume):
             return self.resize(name, sfile, data)
         done = 0
         for b in range(self.blocks):
-            if self.file_id(b) == sfile and b in self.block_page:
+            # pages in use only: a file replaced before by one of another length has left its old pages
+            # behind, free but still tagged as its own
+            if self.file_id(b) == sfile and b in self.block_page and self.page_in_use(self.block_page[b]):
                 rel = self.page(b)
                 chunk = data[rel * 512:(rel + 1) * 512]
                 self.write_page(self.block_page[b], chunk + bytes(512 - len(chunk)))

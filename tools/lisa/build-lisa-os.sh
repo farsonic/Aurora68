@@ -1,0 +1,347 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+#
+# tools/lisa/build-lisa-os.sh - the one command: from the owner's ROMs, Apple's source release, the Lisa Workshop
+# disks and the Lisa Office System disks to a ProFile image that starts the Office System on a Lisa OS kernel
+# built from source, with a Clock built from source, on a PC (macOS or Linux). Everything is checked before
+# anything is run, and all that is missing is listed at once.
+#
+# Backstory (14 December 2026): the three steps had each become a script that day (lisa-workshop.sh,
+# lisa-osbuild.sh, lisa-install.sh), and the kernel built from source had just run the Office System for the
+# first time (docs/28-lisa.md, section 22). This script is the command docs/29-lisa-source.md, section 3,
+# designed: it checks, runs the three in order, puts the new kernel on the Office System's ProFile and starts it.
+# Later that night the Office System's Clock was built from source as well (lisa-clock.sh), and became a step.
+#
+#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--years stand-in] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
+#
+#   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
+#                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
+#   --src DIR       Apple's Lisa source release, unpacked: the folder that holds LISA_OS (or LISA_OS itself, or
+#                   the folder above); or the release's .zip, which is then unpacked into OUT/source
+#   --workshop DIR  Lisa Workshop 3.0 disks 1 to 6, DiskCopy 4.2 images, known by their volume names
+#   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
+#   --out DIR       where everything is made
+#   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
+#   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
+#                   clock as 2021 to 2036 and builds the Clock to take those years
+#   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
+#   --check         only check that everything needed is there
+#   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
+#                   same files, is otherwise not repeated)
+#
+# The results are OUT/lisa-profile.dc42 and OUT/lisa-pm.bin, the two files the Pi's card takes, and the words
+# for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office and OUT/clock hold each step's own
+# files, logs and screens. Nothing of Apple's is in this repository, and nothing made here may be passed on: the ROMs, the
+# source and the disks are the owner's, and what is built from them stays on the owner's computer.
+# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk.
+set -e
+top=$(cd "$(dirname "$0")/../.." && pwd)
+roms= src= workshop= office= out= cpu=68000 years=real names=on switches=release edits= speed= check=0 fresh=0
+usage() {
+    sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
+    exit 2
+}
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --roms) roms=$2; shift 2 ;;
+    --src) src=$2; shift 2 ;;
+    --workshop) workshop=$2; shift 2 ;;
+    --office) office=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    --cpu) cpu=$2; shift 2 ;;
+    --years) years=$2; shift 2 ;;
+    --names) names=$2; shift 2 ;;
+    --switches) switches=$2; shift 2 ;;
+    --edits) edits="$edits --edits $2"; shift 2 ;;
+    --speed) speed=$2; shift 2 ;;
+    --check) check=1; shift ;;
+    --fresh) fresh=1; shift ;;
+    -h|--help) sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
+    esac
+done
+if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$workshop" ] || [ -z "$office" ] || [ -z "$out" ]; then
+    usage
+fi
+
+# ---- the check: everything is looked at, and everything missing is said, before the first step
+missing=0
+miss() {
+    echo "build-lisa-os: $*" >&2
+    missing=1
+}
+case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
+case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
+case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
+case "$switches" in release|source) ;; *) miss "--switches is release or source" ;; esac
+
+for tool in "${CC:-cc}" python3 awk sed grep cmp; do
+    if ! command -v "$tool" > /dev/null 2>&1; then
+        case "$tool" in
+        python3) miss "python3 is needed (Python 3.6 or later; on macOS: xcode-select --install)" ;;
+        awk|sed|grep|cmp) miss "$tool is needed (a standard Unix tool)" ;;
+        *) miss "a C compiler is needed, to build lisarun ($tool is not there; on macOS: xcode-select --install, on Debian or Ubuntu: the build-essential package; or set CC)" ;;
+        esac
+    fi
+done
+py="python3 -I"
+if command -v python3 > /dev/null 2>&1 &&
+        ! $py -c 'import sys; sys.exit(sys.version_info < (3, 6))' 2> /dev/null; then
+    miss "python3 is $($py -c 'import sys; print(sys.version.split()[0])' 2> /dev/null): 3.6 or later is needed"
+fi
+
+if [ ! -d "$roms" ]; then
+    miss "--roms $roms is not a folder"
+else
+    for part in 341-0175 341-0176 341-0290 342-0172; do
+        pattern=$(echo "$part" | sed 's/-/-?/')
+        if ! ls "$roms" | grep -q -i -E "$pattern"; then
+            case "$part" in
+            341-0175) what="the boot ROM's high half" ;;
+            341-0176) what="the boot ROM's low half" ;;
+            341-0290) what="the floppy controller's ROM" ;;
+            *) what="the floppy state machine's PROM" ;;
+            esac
+            miss "no ROM $part ($what) in $roms: a file with the part number in its name"
+        fi
+    done
+fi
+
+# the source: the folder that holds LISA_OS, however the owner pointed at it
+unzip_src=
+top_src=
+case "$src" in
+*.zip|*.ZIP)
+    if [ ! -f "$src" ]; then
+        miss "--src $src is not there"
+    elif [ "$missing" = 0 ] && ! $py -m zipfile -l "$src" 2> /dev/null | grep -q 'LISA_OS/'; then
+        miss "--src $src is not Apple's Lisa source release (no LISA_OS folder in it)"
+    else
+        unzip_src=$src
+    fi ;;
+*)
+    for d in "$src" "$src/.." "$src"/*; do
+        if [ -d "$d/LISA_OS/OS" ]; then
+            top_src=$(cd "$d" && pwd)
+            break
+        fi
+    done
+    if [ -z "$top_src" ]; then
+        miss "--src $src does not hold Apple's Lisa source release (a folder LISA_OS with OS, LIBS and BUILD in it)"
+    else
+        for d in OS LIBS/LIBHW BUILD "OS exec files"; do
+            [ -d "$top_src/LISA_OS/$d" ] || miss "the source release is not whole: $top_src/LISA_OS/$d is missing"
+        done
+        [ -f "$top_src/LISA_OS/OS exec files/BUILD-LINKLIST.TEXT.unix.txt" ] ||
+            miss "the source release is not whole: the kernel's link list (OS exec files, BUILD-LINKLIST) is missing"
+        [ "$years" != real ] || [ -f "$top_src/APPS/APCL/APCL-CLOCK.TEXT.unix.txt" ] ||
+            miss "the source release is not whole: the Clock's source (APPS/APCL) is missing"
+    fi ;;
+esac
+
+# the disks, by the volume names on them, whatever the files are called
+disks() {   # disks DIR PREFIX-PATTERN COUNT VARIABLE LABEL
+    if [ ! -d "$1" ]; then
+        miss "$1 is not a folder"
+        return
+    fi
+    command -v python3 > /dev/null 2>&1 || return 0
+    for f in "$1"/*; do
+        [ -f "$f" ] || continue
+        name=$($py "$top/tools/lisa/lisafs.py" "$f" 2> /dev/null | sed -n '1s/^volume "\(.*\)".*/\1/p')
+        case "$name" in
+        "$2 "[1-9]" 3."[0-9])
+            n=${name#"$2" }
+            n=${n%% *}
+            eval "$4$n=\$f"
+            eval "$4_version=\${name##* }" ;;
+        esac
+    done
+    n=1
+    while [ "$n" -le "$3" ]; do
+        eval "d=\${$4$n:-}"
+        [ -n "$d" ] || miss "no $5 disk $n in $1 (a DiskCopy 4.2 image of the volume \"$2 $n 3.0\")"
+        n=$((n + 1))
+    done
+}
+disks "$workshop" "Workshop Pascal" 6 WS "Lisa Workshop 3.0"
+disks "$office" "Office System" 5 OF "Lisa Office System 3.0"
+if [ "${WS_version:-3.0}" != 3.0 ]; then
+    miss "the Workshop disks in $workshop are version $WS_version: the build's keystrokes are for Workshop 3.0"
+fi
+if [ "${OF_version:-3.0}" != 3.0 ]; then
+    miss "the Office System disks in $office are version $OF_version: the kernel built from source takes the place of Office System 3.0's"
+fi
+
+# room for the ProFiles, the prepared source and the objects (OUT itself is made only once the check has passed)
+where=$out
+while [ ! -d "$where" ] && [ "$where" != "$(dirname "$where")" ]; do
+    where=$(dirname "$where")
+done
+if [ ! -w "$where" ]; then
+    miss "--out $out cannot be made: $where cannot be written"
+else
+    free=$(df -Pk "$where" | awk 'NR == 2 {print $4}')
+    if [ -n "$free" ] && [ "$free" -lt 102400 ]; then
+        miss "$where has $((free / 1024)) MB free: about 100 MB are needed"
+    fi
+fi
+if [ "$missing" != 0 ]; then
+    echo "build-lisa-os: nothing was run. What each thing is: docs/29-lisa-source.md, section 3." >&2
+    exit 2
+fi
+echo "build-lisa-os: the compiler, Python, the four ROMs, the source, Workshop disks 1 to 6 and Office System disks 1 to 5 are all there"
+[ "$check" = 0 ] || exit 0
+
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+case "$out" in
+*" "*) echo "build-lisa-os: --out $out has a space in its path, which the steps cannot take" >&2; exit 2 ;;
+esac
+if [ -n "$unzip_src" ]; then
+    if [ ! -d "$out/source" ] || [ "$fresh" = 1 ]; then
+        echo "build-lisa-os: unpacking the source into $out/source"
+        [ ! -d "$out/source" ] || mv "$out/source" "$out/source.old.$$"
+        $py -m zipfile -e "$unzip_src" "$out/source" > /dev/null
+    fi
+    for d in "$out/source" "$out/source"/*; do
+        if [ -d "$d/LISA_OS/OS" ]; then
+            top_src=$d
+            break
+        fi
+    done
+    if [ -z "$top_src" ]; then
+        echo "build-lisa-os: no LISA_OS/OS folder came out of $unzip_src" >&2
+        exit 2
+    fi
+fi
+
+# a step is not repeated when its results are there and were made from the same files with the same options:
+# OUT/STEP/made.txt holds the line that says so
+stamp() {   # stamp FILE... : sizes and dates of the step's inputs
+    ls -l "$@" 2> /dev/null | awk '{print $5, $6, $7, $8}' | cksum | awk '{print $1}'
+}
+done_already() {   # done_already STEP LINE
+    [ "$fresh" = 0 ] && [ -f "$out/$1/made.txt" ] && [ "$(cat "$out/$1/made.txt")" = "$2" ]
+}
+t=$top/tools/lisa
+# ---- 1. the Workshop on a 10 MB ProFile
+line="workshop $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
+if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
+    echo "build-lisa-os: 1 of 5: the Workshop's ProFile is already in $out/workshop"
+else
+    echo "build-lisa-os: 1 of 5: installing the Lisa Workshop on a new ProFile"
+    rm -f "$out/workshop/made.txt"
+    sh "$top/tools/lisa/lisa-workshop.sh" --roms "$roms" --out "$out/workshop" --size 10 ${speed:+--speed "$speed"} \
+        "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6"
+    echo "$line" > "$out/workshop/made.txt"
+fi
+
+# ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
+source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
+    "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
+line="kernel $cpu $years $names $switches$edits $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
+    "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits \
+    "$t"/edits/release.edits)"
+if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
+    echo "build-lisa-os: 2 of 5: the kernel built from source is already in $out/kernel"
+else
+    echo "build-lisa-os: 2 of 5: building the Lisa OS kernel from source on the Workshop (the longest step)"
+    mkdir -p "$out/kernel"
+    rm -f "$out/kernel/made.txt"
+    cpuopt=
+    [ "$cpu" = 68000 ] || cpuopt="--cpu $cpu"
+    # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
+    sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
+        --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
+        --switches "$switches" $cpuopt $edits ${speed:+--speed "$speed"} | tee "$out/kernel/build.txt"
+    echo "$line" > "$out/kernel/made.txt"
+fi
+if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -q -x "502 3a5f6007ce3344d9"; then
+    echo "build-lisa-os: the kernel in $out/kernel is not laid out as Apple's 3.0 kernels (--switches source, or" >&2
+    echo "  rules of one's own that add or remove routines): it runs the Workshop, on $out/kernel/os-profile.dc42," >&2
+    echo "  but the Office System cannot run on it. Stopped here." >&2
+    exit 1
+fi
+
+# ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
+line="office $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
+if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
+    echo "build-lisa-os: 3 of 5: the Office System's ProFile is already in $out/office"
+else
+    echo "build-lisa-os: 3 of 5: installing the Lisa Office System on a new ProFile"
+    rm -f "$out/office/made.txt"
+    sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" ${speed:+--speed "$speed"} \
+        "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
+    echo "$line" > "$out/office/made.txt"
+fi
+
+# ---- 4. the Clock, the first of the Office System's programs built from source: its year field takes 21 to 36
+clock=
+if [ "$years" = real ]; then
+    line="clock $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-clock.sh" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
+    if done_already clock "$line" && [ -f "$out/clock/clock.obj" ] && [ -f "$out/clock/clock.phrase" ]; then
+        echo "build-lisa-os: 4 of 5: the Clock built from source is already in $out/clock"
+    else
+        echo "build-lisa-os: 4 of 5: building the Office System's Clock from source, for this century's years"
+        mkdir -p "$out/clock"
+        rm -f "$out/clock/made.txt"
+        sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
+            --pm "$out/kernel/os-pm.bin" --office "$out/office/lisa-profile.dc42" --out "$out/clock" \
+            --cpu "$cpu" ${speed:+--speed "$speed"}
+        rm -f "$out/clock/clock-profile.dc42"
+        echo "$line" > "$out/clock/made.txt"
+    fi
+    clock="{T13}obj=$out/clock/clock.obj {T13}PHRASE=$out/clock/clock.phrase"
+else
+    echo "build-lisa-os: 4 of 5: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
+fi
+
+# ---- 5. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and a start
+echo "build-lisa-os: 5 of 5: what was built onto the Office System's ProFile, and a start from it"
+for f in lisa-profile.dc42 lisa-pm.bin; do
+    [ ! -e "$out/$f" ] || mv "$out/$f" "$out/$f.old"
+done
+# shellcheck disable=SC2086 # $clock holds NAME=FILE pairs (OUT was checked for spaces)
+$py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-profile.dc42" \
+    --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" $clock > "$out/put.log"
+cp "$out/office/lisa-pm.bin" "$out/lisa-pm.bin"
+$py "$top/tools/lisa/lisafs.py" "$out/lisa-profile.dc42" get system.os "$out/check.os"
+if ! cmp -s "$out/check.os" "$out/kernel/system.os.obj"; then
+    echo "build-lisa-os: the kernel on $out/lisa-profile.dc42 is not the one just built" >&2
+    exit 1
+fi
+rm -f "$out/check.os"
+rom() {
+    echo "$roms/$(ls "$roms" | grep -i -E "$1" | sort | tail -1)"
+}
+mkdir -p "$out/start"
+cp "$out/office/installed-desktop.pbm" "$out/start/installed-desktop.pbm"
+runopts="--years $years"
+tokens="lisa.floppy=none"
+[ "$years" = stand-in ] || tokens="$tokens lisa.years=real"
+if [ "$cpu" != 68000 ]; then
+    runopts="$runopts --cpu $cpu --cpu-compat=loader"
+    tokens="$tokens lisa.cpu=$cpu-loader"
+fi
+# shellcheck disable=SC2086 # $runopts holds options
+if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "$(rom '341-?0176')" \
+        --io "$(rom '341-?0290')" --prom "$(rom '342-?0172')" --profile "$out/lisa-profile.dc42" \
+        --pm "$out/lisa-pm.bin" --date now --speed "${speed:-4}" $runopts \
+        --script "$top/tools/lisa/scripts/boot-desktop.lsc" --screen "$out/start/last.pbm" > "$out/start/start.log" 2>&1; then
+    grep "^lisarun: script\|^lisarun: the script" "$out/start/start.log" >&2 || true
+    echo "build-lisa-os: the Office System did not reach its desktop on the new kernel; the screen is" >&2
+    echo "  $out/start/last.pbm and the log $out/start/start.log" >&2
+    exit 1
+fi
+grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
+echo "build-lisa-os: done. The Office System started from $out/lisa-profile.dc42 on the kernel built from"
+echo "  source, for the $cpu, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
+[ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
+echo "  For the Pi: copy lisa-profile.dc42 and lisa-pm.bin from $out to the card's root, beside the ROMs,"
+echo "  and add to cmdline.txt:  $tokens"
+echo "  On this computer:  build/lisa/lisarun --hi ... --lo ... --io ... --prom ... --profile lisa-profile.dc42"
+echo "    --pm lisa-pm.bin --date now $runopts"
+echo "  These files hold Apple's software and software built from Apple's source: they are for this computer"
+echo "  and the owner's own Lisa or Pi, and may not be passed on."

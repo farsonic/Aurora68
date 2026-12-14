@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# clock.edits - what the Office System's Clock needs to be compiled on the Workshop as its disks install it
+# (tools/lisa/lisa-clock.sh), as rules for tools/lisa/lisaedit.py: the lines replaced are known only by their
+# hash, the new lines are ours.
+#
+# Backstory (14 December 2026): the Clock is the first of the Office System's programs built from source, for
+# its year field (clock-years.edits).
+
+file APCL/CLOCK.TEXT
+
+# the units: the release names each by the path of its object file in Apple's build tree. The Workshop's own
+# libraries carry the interfaces of every one of them but the two system call units, so the names alone do:
+# SysCall's interface is a file on the Workshop's disk, and the privileged calls' is compiled with the kernel
+at 4 21 4ce18675de8feed0
+|USES UnitStd, UnitHz, Storage,
+|     {$U SysCall.Obj} SysCall,
+|     {$U OBJECT/PSYSCALL.OBJ} PSysCall,
+|     QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
+|     PrStdInfo, PrPublic, FilerComm, International;

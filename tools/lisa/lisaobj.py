@@ -20,6 +20,8 @@
 #   lisaobj.py check FILE        exit 0 if FILE is a SYSTEM.OS the boot loader takes, else say why
 #   lisaobj.py jumps FILE        the number of jump table entries, and a mark of which segment each one enters
 #   lisaobj.py chseg FILE OUT SEGMENT   FILE with every module that names no segment put in SEGMENT
+#   lisaobj.py code FILE [TABLE] each code segment's name, length and a mark of its code (a hash); TABLE is the
+#                                system's unpacking table (the file SYSTEM.UNPACK), for a file with packed code
 #
 # The last two came that evening (docs/28-lisa.md, section 22). Apple's build gave each assembled file a segment
 # with the Workshop's ChangeSeg utility; the source release's assembly files name none, and a kernel linked
@@ -27,6 +29,12 @@
 # Apple shipped. A module block ($80) holds the module's name and its segment's, eight characters each; chseg
 # writes the segment where it is blank. `jumps` prints the count and a mark (a hash of the segment names in entry
 # order) so that a build can say whether its table is laid out like Apple's without holding a copy of Apple's.
+#
+# `code` came later the same night (docs/28-lisa.md, section 23), to compare a program built from source with the
+# one on Apple's disks. Apple shipped the Office System's programs with their code packed ($A0 blocks): read from
+# the end, flag bits say for each word whether it is in the file as it is or as a one-byte index into a table of
+# common words that the system keeps in a file of its own. The marks of two files are the same when their code
+# is, packed or not.
 import hashlib
 import sys
 
@@ -36,6 +44,7 @@ PACK_TABLE = 0xA1
 JUMP_TABLE = 0x98
 NAME = 0x80
 CODE = 0x85
+PACKED_CODE = 0xA0
 MMU_SEGMENT = 0x20000
 FIRST_OS_MMU = 17
 
@@ -112,7 +121,70 @@ def chseg(data, name):
     return bytes(out), moved
 
 
+def unpack(packed, size, table):
+    """The size bytes of code that packed holds; table is the unpacking table's words (bytes)."""
+    out = bytearray(size)
+    src, dst = len(packed) - 1, size
+    last = packed[src]
+    if not last & 1:
+        src -= 1                # a slack byte, there to make the length even
+    bit = (last >> 1) & 7
+    while dst > 0:
+        src -= 1
+        flags = packed[src]
+        while bit >= 0 and dst > 0:
+            if flags >> bit & 1:
+                src -= 1
+                index = 2 * packed[src]
+                out[dst - 2:dst] = table[index:index + 2]
+            else:
+                src -= 2
+                out[dst - 2:dst] = packed[src:src + 2]
+            dst -= 2
+            bit -= 1
+        bit = 7
+    if src != 0:
+        raise ValueError('packed code did not come out even (%d bytes left)' % src)
+    return bytes(out)
+
+
+def code(data, table=None):
+    """(segment name, length, mark) for each code block; the mark is a hash of the code itself."""
+    out, name = [], ''
+    for at, kind, size in blocks(data):
+        if kind == NAME and size >= 20:
+            name = data[at + 12:at + 20].decode('latin-1').strip()
+        elif kind == CODE:
+            body = data[at + 8:at + size]
+            out.append((name, len(body), hashlib.sha256(body).hexdigest()[:16]))
+        elif kind == PACKED_CODE:
+            if table is None:
+                raise ValueError('the code is packed: the unpacking table (SYSTEM.UNPACK) is needed')
+            length = int.from_bytes(data[at + 8:at + 12], 'big')
+            body = unpack(data[at + 12:at + size], length, table)
+            out.append((name, len(body), hashlib.sha256(body).hexdigest()[:16]))
+    return out
+
+
 def main(argv):
+    if len(argv) in (3, 4) and argv[1] == 'code':
+        with open(argv[2], 'rb') as f:
+            data = f.read()
+        table = None
+        if len(argv) == 4:
+            with open(argv[3], 'rb') as f:
+                table = f.read()
+            if table[:1] != bytes([PACK_TABLE]):
+                print('lisaobj: %s is not an unpacking table' % argv[3], file=sys.stderr)
+                return 1
+            table = table[8:]
+        try:
+            for name, size, mark in code(data, table):
+                print('%-8s  %6d  %s' % (name or '(blank)', size, mark))
+        except ValueError as e:
+            print('lisaobj: %s: %s' % (argv[2], e), file=sys.stderr)
+            return 1
+        return 0
     if len(argv) == 5 and argv[1] == 'chseg':
         with open(argv[2], 'rb') as f:
             data = f.read()
@@ -144,7 +216,7 @@ def main(argv):
             print('lisaobj: %s: %d code segments in MMU segments %d to %d, %d bytes' %
                   (argv[2], len(segs), min(s[1] for s in segs), max(s[1] for s in segs), len(data)))
         return 0
-    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT\n')
+    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT | code FILE [TABLE]\n')
     return 2
 
 

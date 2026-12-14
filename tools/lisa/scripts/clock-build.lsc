@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# clock-build.lsc - the Workshop compiles the Office System's Clock and links it with the libraries on its own
+# disk (tools/lisa/lisa-clock.sh).
+#
+# Backstory (14 December 2026): the inputs of the link are the ones the release's link map for the Clock names.
+
+busy 300
+idle 5 900
+log comp APCL/CLOCK
+type R
+idle 3 300
+type <BUILD/COMP(APCL/CLOCK,APCL/CLOCK,INTRINSIC.LIB)\n
+idle 6 3600
+shot ${OUT}/clock-1-compiled.pbm
+key 20
+idle 3 300
+log Linker APCL/CLOCK, IOSPASLIB, SYS1LIB, PRLIB
+type L
+idle 3 300
+type APCL/CLOCK\n
+idle 3 300
+type IOSPASLIB\n
+idle 3 300
+type SYS1LIB\n
+idle 3 300
+type PRLIB\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 3 300
+type APCL/CLOCKL\n
+idle 8 3600
+shot ${OUT}/clock-2-linked.pbm
+key 20
+idle 3 300
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end
