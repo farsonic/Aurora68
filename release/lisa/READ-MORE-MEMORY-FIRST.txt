@@ -58,7 +58,9 @@ How to see the memory
 On the Lisa itself: the build puts a tool named Aurora68 in the Disk's window. Double-click it:
 its window says "15 megabytes, all of it in use by Lisa OS" and how much is free for programs,
 names the processor, the Pi and this kernel, and sets the 68000's speed (click a box, use the
-Speed menu, or press 1, 2, 4, 8 or F).
+Speed menu, or press 1, 2, 4, 8 or F). Two more tools are built beside it, a Mandelbrot set drawn
+by the 68000 or by the Pi's ARM with both timed, and a clock with a calendar: READ-ME-FIRST.txt
+describes them.
 
 The kernel's log (serial pins, 115200 8N1) says "RAM 15 MiB". In the Lisa, more tools stay open at
 once before it starts to swap; one tool's own data is bounded as before, by its address space.

@@ -258,6 +258,30 @@ half does one frame per call. `examples/life/` is Aurora68 Life (`make -C mac li
   and a `CopyBits` of the buffer to the window. A 1-bit picture works on every screen; a game would draw in the
   screen's depth (Aurora68 Quake does, in the Mac Quake source).
 
+## From a Lisa program
+
+Since 14 December 2026 a program on Aurora68's Lisa (docs/28, section 28) can make the same calls with the same
+images. What differs is the Lisa's side of it:
+
+- **The way in** is the Lisa's information call, an instruction of the emulated 68000's own (`$71A6`): with D0.W
+  16 it answers 1 while native calls are taken, and with D0.W `$8010` and A0 the address of the 64-byte block
+  it makes the call and leaves the status in D0.W. `tools/lisa/a68info/a68call.asm` has both for Lisa Pascal
+  (`A68Call`, `A68Nativ`), and `tools/lisa/a68mand/a68mand.pas` the block as a Pascal record, the load, the
+  call and the letting go.
+- **The image** is built as for the Mac (`a68arm.h`, `a68arm.ld`, `a68arm_rt.c`, `mkblob.py`);
+  `tools/lisa/lisa-a68tools.sh` has the commands. `tools/lisa/lisaarm.py` then writes it as a source file for
+  the Workshop's assembler, data behind two functions that give its address and its length, because a Lisa
+  program has no resources and Lisa Pascal no constant for a block of bytes.
+- **`a68_mac(env, addr, len)`** takes an address of the Lisa program's own (through the Lisa's memory unit, with
+  the program's context) and gives a pointer the ARM code may read and write. It is 0 for anything that is not
+  memory, or whose pages do not lie one after another.
+- **Not there:** the asks and the C library's files and memory (`--libc`), `mkdual.py`'s 68k half, and the
+  Gestalt selector. A Lisa program reads register 16 instead and keeps a 68000 routine of its own for when the
+  answer is 0.
+- **Options:** `lisa.native=off` and `lisa.native.limit=MS` in cmdline.txt, as `mac.native` and
+  `mac.native.limit`. On a PC, `lisarun --native` answers with a stand-in for the one image of the Mandelbrot
+  tool; without it every call answers "off".
+
 ## How it works
 
 `psmac_native.h` in the kernel is the reference. The kernel leaves one page of the slot-9 window

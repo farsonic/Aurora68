@@ -1,0 +1,304 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+#
+# tools/lisa/lisa-a68tools.sh - builds Aurora68's own tools for the Lisa Office System on the Lisa Workshop in
+# lisarun, and puts them on an Office System ProFile (docs/28-lisa.md, sections 26 and 28):
+#
+#   info    Aurora68        the processor, its speed, the memory, the computer underneath and the ProFile's
+#                           traffic, and the processor's speed set (tools/lisa/a68info)
+#   mand    Mandelbrot      the Mandelbrot set drawn by the 68000 at the speed it is set to, or by the Pi's ARM,
+#                           with the time each took (tools/lisa/a68mand)
+#   clock   Aurora68 Clock  a clock face, the date with its real year, a calendar, the moon (tools/lisa/a68clock)
+#
+# Backstory (14 December 2026): the owner, with the Office System starting on a Pi 3 from the ProFile the
+# one-command build makes, asked for a Lisa application showing the CPU and the memory and setting the CPU's
+# speed (lisa-a68info.sh built that one, earlier the same day), then for something to show the speed off, for
+# the Pi's ARM to be reachable from the Lisa as it is from the Macintosh, and for a nicer clock. With three
+# tools, one Workshop run builds them all, from a script written here for the tools asked for, and this
+# command took the earlier one's place. The sources are ours; the Workshop compiles them against the
+# interfaces of Apple's libraries, which the Workshop's own disks carry, and links each with two of them, as
+# it would any program written on a Lisa.
+#
+#   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
+#                               [--tools info,mand,clock] [--cpu 68020|68030] [--ram N] [--speed N]
+#
+# --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
+# the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
+# beside it (os-pm.bin); both are copied, never written. --cpu and --ram are what the kernel on that ProFile
+# was built for, when that is not the 68000 with 2 MB: the Workshop is then run on that machine (the tools
+# themselves are the same programs on all of them).
+#
+# The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled here for a big-endian AArch64, as the native
+# calls' images are (sdk/native), by aarch64-linux-gnu-gcc and -ld, or ARMCC and ARMLD from the environment;
+# lisaarm.py turns the image into data the Lisa program carries. Without that compiler the tool is built with
+# an image the Pi refuses, and draws with the 68000 alone.
+#
+# The result, in DIR, is a68info.obj, a68mand.obj and a68clock.obj, and tools.txt, a line for each: the
+# tool's number, its object and its name on the desktop. With --office FILE --installed FILE they are also
+# put on a copy of the Office System ProFile FILE, written as the second FILE: each program as {TN}obj with
+# the desktop's label on it, and an entry in the desktop's list, so that its icon is in the disk's window at
+# the next start. By hand that is, for each:
+#
+#   python3 -I tools/lisa/lisaput.py lisa-profile.dc42 step.dc42 '{T69}obj=DIR/a68mand.obj'
+#   python3 -I tools/lisa/lisadesk.py step.dc42 new-profile.dc42 --tool 69 Mandelbrot
+#
+# The tools ask the emulated machine through an instruction only Aurora68's 68000 has ($71A6), so the first
+# two run on Aurora68's Lisa (the Pi's and lisarun's) and nowhere else: on a real Lisa the instruction is an
+# illegal one, and Lisa OS ends the program. The clock asks only Lisa OS. The objects are linked with Apple's
+# libraries, so like everything built with the Workshop they stay on the owner's computer.
+set -e
+top=$(cd "$(dirname "$0")/../.." && pwd)
+roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --roms) roms=$2; shift 2 ;;
+    --build) build=$2; shift 2 ;;
+    --pm) pm=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    --office) office=$2; shift 2 ;;
+    --installed) installed=$2; shift 2 ;;
+    --tools) tools=$2; shift 2 ;;
+    --speed) speed=$2; shift 2 ;;
+    --cpu) cpu=$2; shift 2 ;;
+    --ram) ram=$2; shift 2 ;;
+    *) echo "lisa-a68tools: unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+if [ -z "$roms" ] || [ -z "$build" ] || [ -z "$pm" ] || [ -z "$out" ]; then
+    sed -n '/^#   tools\/lisa\/lisa-a68tools.sh/,/^#  *\[--tools/p' "$0" | sed 's/^# *//' >&2
+    exit 2
+fi
+if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$installed" ]; }; then
+    echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
+    exit 2
+fi
+want_info= want_mand= want_clock=
+for word in $(echo "$tools" | tr ',' ' '); do
+    case "$word" in
+    info) want_info=1 ;;
+    mand) want_mand=1 ;;
+    clock) want_clock=1 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand and clock" >&2; exit 2 ;;
+    esac
+done
+if [ -z "$want_info$want_mand$want_clock" ]; then
+    echo "lisa-a68tools: --tools names no tool" >&2
+    exit 2
+fi
+runcpu=
+case "$cpu" in
+68000) ;;
+68020|68030) runcpu="--cpu $cpu --cpu-compat=loader" ;;
+*) echo "lisa-a68tools: --cpu is 68000, 68020 or 68030" >&2; exit 2 ;;
+esac
+case "$ram" in
+2) ;;
+3|4|5|6|7|8|9|10|11|12|13|14|15) runcpu="$runcpu --ram $ram" ;;
+*) echo "lisa-a68tools: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
+esac
+for f in "$build" "$pm" ${office:+"$office"}; do
+    if [ ! -f "$f" ]; then
+        echo "lisa-a68tools: $f is not there" >&2
+        exit 2
+    fi
+done
+rom() {
+    found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
+    [ -n "$found" ] && echo "$roms/$found"
+}
+hi=$(rom '341-?0175') || true
+lo=$(rom '341-?0176') || true
+io=$(rom '341-?0290') || true
+prom=$(rom '342-?0172') || true
+if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
+    echo "lisa-a68tools: the ROMs 341-0175, 341-0176, 341-0290 and 342-0172 are needed in $roms" >&2
+    exit 2
+fi
+lisarun=$top/build/lisa/lisarun
+if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
+        [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
+    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
+fi
+py="python3 -I"
+t=$top/tools/lisa
+mkdir -p "$out/shots" "$out/arm" "$out/text"
+for f in a68info.obj a68mand.obj a68clock.obj tools.txt list.txt; do
+    rm -f "$out/$f"
+done
+
+$py "$t/lisafs.py" "$build" > "$out/build-files.txt"
+for name in OBJECT/PSYSCALL.OBJ SysCall.Obj BUILD/COMP.TEXT BUILD/ASSEMB.TEXT Sys1Lib.Obj IOSPasLib.Obj; do
+    if ! grep -q -i " $name\$" "$out/build-files.txt"; then
+        echo "lisa-a68tools: $build has no $name: --build is the ProFile a kernel build left (os-profile.dc42)" >&2
+        exit 2
+    fi
+done
+
+# 1. the Mandelbrot's ARM half, as data for the Workshop's assembler
+if [ -n "$want_mand" ]; then
+    armcc=${ARMCC:-aarch64-linux-gnu-gcc}
+    armld=${ARMLD:-aarch64-linux-gnu-ld}
+    rm -f "$out/arm/mand.armc"
+    if command -v "$armcc" > /dev/null 2>&1 && command -v "$armld" > /dev/null 2>&1; then
+        flags="-mbig-endian -march=armv8-a -O2 -std=gnu99 -ffreestanding -fno-pic -fno-pie -mcmodel=small"
+        flags="$flags -mno-outline-atomics -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables"
+        flags="$flags -fno-math-errno -Wall -Werror"
+        quiet=
+        if "$armld" --help 2> /dev/null | grep -e --no-warn-rwx-segments > /dev/null; then
+            quiet=--no-warn-rwx-segments
+        fi
+        # shellcheck disable=SC2086 # $flags and $quiet hold options
+        {
+            "$armcc" $flags -I"$top/sdk/native" -I"$t/a68mand" -c "$t/a68mand/mandarm.c" -o "$out/arm/mandarm.o"
+            "$armcc" $flags -fno-builtin -fno-tree-loop-distribute-patterns -I"$top/sdk/native" \
+                -c "$top/sdk/native/a68arm_rt.c" -o "$out/arm/rt.o"
+            "$armld" -EB -T "$top/sdk/native/a68arm.ld" --emit-relocs $quiet -o "$out/arm/mand.elf" \
+                "$out/arm/mandarm.o" "$out/arm/rt.o"
+        }
+        python3 -I "$top/sdk/native/mkblob.py" "$out/arm/mand.elf" -o "$out/arm/mand.armc" > "$out/arm/mkblob.txt"
+        echo "lisa-a68tools: the Mandelbrot's ARM half: $(wc -c < "$out/arm/mand.armc" | tr -d ' ') bytes"
+    else
+        printf '\0\0\0\0' > "$out/arm/mand.armc"
+        echo "lisa-a68tools: no $armcc here: the Mandelbrot is built without its ARM half (the 68000 draws)"
+    fi
+    $py "$t/lisaarm.py" "$out/arm/mand.armc" "$out/arm/marm.asm"
+fi
+
+# 2. the sources as Lisa text files on a copy of the build's ProFile, and the Workshop's orders
+script=$out/a68tools.lsc
+source_file() {         # the host's file, the Lisa's name
+    $py "$t/lisatext.py" to-lisa "$1" "$out/text/$2.TEXT"
+    printf 'A68/%s.TEXT\t%s\n' "$2" "$out/text/$2.TEXT" >> "$out/list.txt"
+}
+step=0
+assemble() {
+    step=$((step + 1))
+    {
+        echo "log assemb A68/$1"
+        echo "type R"
+        echo "idle 3 300"
+        printf '%s\n' "type <BUILD/ASSEMB(A68/$1,A68/$1)\\n"
+        echo "idle 6 3600"
+        echo "shot \${OUT}/a68-$step-assembled-$1.pbm"
+        echo "key 20"
+        echo "idle 3 300"
+    } >> "$script"
+}
+compile() {
+    step=$((step + 1))
+    {
+        echo "log comp A68/$1"
+        echo "type R"
+        echo "idle 3 300"
+        printf '%s\n' "type <BUILD/COMP(A68/$1,A68/$1,INTRINSIC.LIB)\\n"
+        echo "idle 6 3600"
+        echo "shot \${OUT}/a68-$step-compiled-$1.pbm"
+        echo "key 20"
+        echo "idle 3 300"
+    } >> "$script"
+}
+link() {                # the program, then what it is linked with; the result is the program's name and an L
+    step=$((step + 1))
+    {
+        echo "log Linker $* IOSPASLIB SYS1LIB"
+        echo "type L"
+        echo "idle 3 300"
+        for part in "$@" IOSPASLIB SYS1LIB; do
+            case "$part" in
+            IOSPASLIB|SYS1LIB) printf '%s\n' "type $part\\n" ;;
+            *) printf '%s\n' "type A68/$part\\n" ;;
+            esac
+            echo "idle 3 300"
+        done
+        printf '%s\n' "type \\n"
+        echo "idle 3 300"
+        printf '%s\n' "type \\n"
+        echo "idle 3 300"
+        printf '%s\n' "type A68/${1}L\\n"
+        echo "idle 8 3600"
+        echo "shot \${OUT}/a68-$step-linked-$1.pbm"
+        echo "key 20"
+        echo "idle 3 300"
+    } >> "$script"
+}
+{
+    echo "# written by tools/lisa/lisa-a68tools.sh: the Workshop assembles, compiles and links Aurora68's tools"
+    echo "busy 300"
+    echo "idle 5 900"
+} > "$script"
+if [ -n "$want_info$want_mand" ]; then
+    source_file "$t/a68info/a68call.asm" CALL
+    assemble CALL
+fi
+if [ -n "$want_info" ]; then
+    source_file "$t/a68info/a68info.pas" INFO
+    compile INFO
+    link INFO CALL
+fi
+if [ -n "$want_mand" ]; then
+    source_file "$t/a68mand/mandrow.asm" MROW
+    source_file "$out/arm/marm.asm" MARM
+    source_file "$t/a68mand/a68mand.pas" MAND
+    assemble MROW
+    assemble MARM
+    compile MAND
+    link MAND CALL MROW MARM
+fi
+if [ -n "$want_clock" ]; then
+    source_file "$t/a68clock/a68clock.pas" CLOK
+    compile CLOK
+    link CLOK
+fi
+{
+    echo "log Quit, Yes, Power_off"
+    echo "type Q"
+    echo "idle 3 300"
+    echo "type Y"
+    echo "idle 3 300"
+    echo "type P"
+    echo "off 300"
+    echo "end"
+} >> "$script"
+$py "$t/lisaput.py" "$build" "$out/a68tools-profile.dc42" --list "$out/list.txt" | tail -1
+cp "$pm" "$out/a68tools-pm.bin"
+
+# 3. the Workshop's run
+echo "lisa-a68tools: assembling, compiling and linking (the log in $out/a68tools.log)"
+for f in "$out/shots"/a68-*.pbm; do
+    [ ! -f "$f" ] || rm -f "$f"
+done
+# shellcheck disable=SC2086 # $runcpu holds lisarun options (the chip, the memory)
+if ! OUT="$out/shots" "$lisarun" $runcpu --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
+        --profile "$out/a68tools-profile.dc42" --pm "$out/a68tools-pm.bin" --date now --speed "$speed" \
+        --script "$script" --screen "$out/a68tools.pbm" > "$out/a68tools.log" 2>&1; then
+    tail -n 3 "$out/a68tools.log" >&2
+    echo "lisa-a68tools: the run did not finish; the screens are in $out/shots and $out/a68tools.pbm" >&2
+    exit 1
+fi
+$py "$t/lisafs.py" "$out/a68tools-profile.dc42" > "$out/a68tools-files.txt"
+fetch() {               # the Lisa's name, the object, the tool's number, its name on the desktop
+    if ! grep -q -i " A68/${1}L.OBJ\$" "$out/a68tools-files.txt"; then
+        echo "lisa-a68tools: A68/$1 was not compiled or not linked; what the Workshop said is on the screens" >&2
+        echo "  $out/shots/a68-*-compiled-$1.pbm and $out/shots/a68-*-linked-$1.pbm" >&2
+        exit 1
+    fi
+    $py "$t/lisafs.py" "$out/a68tools-profile.dc42" get "A68/${1}L.OBJ" "$out/$2"
+    printf '%s\t%s\t%s\n' "$3" "$out/$2" "$4" >> "$out/tools.txt"
+    echo "lisa-a68tools: $out/$2 ($(wc -c < "$out/$2" | tr -d ' ') bytes): tool $3, $4"
+}
+[ -z "$want_info" ] || fetch INFO a68info.obj 68 'Aurora68'
+[ -z "$want_mand" ] || fetch MAND a68mand.obj 69 'Mandelbrot'
+[ -z "$want_clock" ] || fetch CLOK a68clock.obj 70 'Aurora68 Clock'
+rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
+
+# 4. onto a copy of an Office System ProFile: each program under its tool's number, and the desktop's entry
+if [ -n "$office" ]; then
+    cp "$office" "$out/a68tools-step.dc42"
+    while IFS="$(printf '\t')" read -r number object name; do
+        $py "$t/lisaput.py" "$out/a68tools-step.dc42" "$out/a68tools-step2.dc42" "{T$number}obj=$object" | tail -1
+        $py "$t/lisadesk.py" "$out/a68tools-step2.dc42" "$out/a68tools-step.dc42" --tool "$number" "$name"
+    done < "$out/tools.txt"
+    mv "$out/a68tools-step.dc42" "$installed"
+    rm -f "$out/a68tools-step2.dc42"
+    echo "lisa-a68tools: $installed is $office with the tools on it: their icons are in the disk's window"
+fi

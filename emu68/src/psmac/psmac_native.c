@@ -44,6 +44,13 @@
  * (the 68k's map then belongs to the guest and the window's page is not ours to leave out), and from the moment the
  * Aurora68 Accelerator panel turns it off (psmac_classic.c, alwaysoff=native): every call but FREE then answers
  * A68N_E_OFF, so a program built with sdk/native/mkdual.py frees its image and runs its 68k code.
+ *
+ * 14 December 2026: the Lisa mode calls the same machinery (psmac_lisa.c; docs/28-lisa.md section 28). A Lisa
+ * program's block comes through the Lisa's information call instead of the slot-9 page, already copied
+ * (psmac_native_block); the Lisa's MMU is emulated, so there is no 68k map for EL0 to see, and the Lisa's RAM is
+ * mapped once in the arena's slot instead (ARENA_GUEST: readable and writable, never executable). An image's
+ * mac_ptr then answers a pointer into that mapping for an address the Lisa's own MMU gives the program as RAM, and
+ * nothing for its I/O space or ROM. Off there with lisa.native=off; the limit is lisa.native.limit.
  */
 #include <stdint.h>
 #include <stddef.h>
@@ -79,6 +86,7 @@ extern int psmac_mmu_full;
 #define ARENA_STACK2      0x180000u              /* the second stack, for calls while one waits for an answer (an
                                                     ask); 0x1c0000-0x1fffff unmapped */
 #define ARENA_IMAGES      0x200000u              /* the images */
+#define ARENA_GUEST       0x1000000u             /* the Lisa's RAM (psmac_native_guest_map): up to 16 MiB, not executable */
 #define MEM_STACK         NATIVE_BYTES           /* in the arena's memory: images first (2 MiB aligned), stacks, env */
 #define MEM_STACK2        (NATIVE_BYTES + NATIVE_STACK)
 #define MEM_ENV           (NATIVE_BYTES + 2u * NATIVE_STACK)
@@ -110,6 +118,8 @@ struct native_image {
 };
 
 static struct native_image images[NATIVE_IMAGES];
+/* 14 December 2026: the Lisa mode's memory in the Mac's place (psmac_native.h, psmac_native_guest_set), or NULL */
+static const struct psmac_native_guest *guest;
 static uint32_t images_bytes;
 static int native_state = -1;                   /* -1 not decided yet, 0 off, 1 on */
 static uint32_t native_limit_ms = NATIVE_LIMIT_MS;
@@ -469,6 +479,17 @@ static int el0_read64(uint64_t va, uint64_t *v)
     return 1;
 }
 
+/* the guest's memory: the Lisa's when the Lisa mode gave its own, the Mac's otherwise */
+static int guest_copy(uint32_t logical, void *buf, uint32_t len, int to_guest)
+{
+    return guest ? guest->copy(logical, buf, len, to_guest) : psmac_mac_copy(logical, buf, len, to_guest);
+}
+
+static const char *guest_name(void)
+{
+    return guest ? "Lisa" : "Mac";
+}
+
 static uint64_t native_micros(void)
 {
     return psmac_boot_now_us();
@@ -480,6 +501,7 @@ static uint64_t native_mac_ptr(uint32_t addr, uint32_t len)
 {
     if (!len) len = 1;
     if ((uint64_t)addr + len > 0x100000000ull) return 0;
+    if (guest) return guest->ptr(addr, len);
     if (el0_range_ok(addr, len, 0, 1)) return addr;
     if (addr >> 24) {
         int v1, v2;
@@ -611,6 +633,7 @@ static void native_log(const uint64_t *ctx)
 
 int psmac_native_enabled(void)
 {
+    if (guest) return native_state > 0;
     return psmac_native_present() && !psmac_classic_native_off();
 }
 
@@ -618,6 +641,7 @@ int psmac_native_enabled(void)
    Mode, but turned off by the panel it does, so that a program is told A68N_E_OFF and they can come back on */
 int psmac_native_present(void)
 {
+    if (guest) return native_state > 0;
     if (native_state < 0) {
         const char *o = psmac_option("mac.native");
         const char *l = psmac_option("mac.native.limit");
@@ -777,7 +801,7 @@ static int native_load(struct a68n_block *b)
     struct a68n_image h;
 
     if (len < sizeof(h) || len > NATIVE_BYTES + (1u << 20)) return A68N_E_IMAGE;
-    if (psmac_mac_copy(addr, &h, sizeof(h), 0)) return A68N_E_ADDRESS;
+    if (guest_copy(addr, &h, sizeof(h), 0)) return A68N_E_ADDRESS;
     if (h.magic != A68N_IMAGE_MAGIC || h.version != 1 || h.header < sizeof(h) || h.header > len) return A68N_E_IMAGE;
     uint64_t need = (uint64_t)h.header + h.size + 4ull * h.relocs;
     if (need > len || h.entry >= h.size || (h.entry & 3u) || (uint64_t)h.size + h.bss > NATIVE_BYTES) return A68N_E_IMAGE;
@@ -791,7 +815,7 @@ static int native_load(struct a68n_block *b)
     uint8_t *k = arena + ((uint32_t)first << 12);                    /* the kernel's view of the image */
     uint64_t va = NATIVE_VA + ARENA_IMAGES + ((uint32_t)first << 12); /* the image's own */
 
-    if (psmac_mac_copy(addr + h.header, k, h.size, 0)) return A68N_E_ADDRESS;
+    if (guest_copy(addr + h.header, k, h.size, 0)) return A68N_E_ADDRESS;
     uint32_t crc = crc32_bytes(k, h.size);
     if (h.crc && crc != h.crc) return A68N_E_IMAGE;
 
@@ -811,7 +835,7 @@ static int native_load(struct a68n_block *b)
     uint32_t roff = addr + h.header + h.size;
     for (uint32_t r = 0; r < h.relocs; r++) {
         uint32_t at;
-        if (psmac_mac_copy(roff + 4u * r, &at, 4, 0)) return A68N_E_ADDRESS;
+        if (guest_copy(roff + 4u * r, &at, 4, 0)) return A68N_E_ADDRESS;
         if (h.size < 8u || (at & 7u) || at > h.size - 8u) return A68N_E_IMAGE;
         uint64_t *w = (uint64_t *)(k + at);
         *w += va;
@@ -877,7 +901,7 @@ static int native_run(struct a68n_block *b, struct native_image *im, int resume)
     int stack = resume ? asked.stack : (asked.im ? !asked.stack : 0);
     if (resume)
         asked.im = NULL;                         /* it runs again: no longer waiting, so it may ask once more */
-    ((struct a68n_env *)(arena + MEM_ENV))->mac_ram = psmac_ram_size();
+    ((struct a68n_env *)(arena + MEM_ENV))->mac_ram = guest ? guest->ram : psmac_ram_size();
     native_running = im;
     native_log_lines = 0;
     if (!resume) im->calls++;
@@ -944,20 +968,21 @@ static int native_run(struct a68n_block *b, struct native_image *im, int resume)
         }
         far[fo] = 0;
         if (how == 3)
-            kprintf("[NATIVE] image %08x selector %u stopped after %u ms (mac.native.limit=%u) %s; the Mac goes on\n",
-                    b->handle, b->sel, (uint32_t)(us / 1000u), native_limit_ms, where);
+            kprintf("[NATIVE] image %08x selector %u stopped after %u ms (%s.native.limit=%u) %s; the %s goes on\n",
+                    b->handle, b->sel, (uint32_t)(us / 1000u), guest ? "lisa" : "mac", native_limit_ms, where,
+                    guest_name());
         else
-            kprintf("[NATIVE] image %08x selector %u stopped: %s%s (ESR %08x), %s%s; the Mac goes on\n",
+            kprintf("[NATIVE] image %08x selector %u stopped: %s%s (ESR %08x), %s%s; the %s goes on\n",
                     b->handle, b->sel, native_fault_el0 ? fault_kind(native_fault_esr, native_fault_far)
                     : "an exception in the kernel's service", far, (uint32_t)native_fault_esr, where,
-                    native_fault_el0 ? "" : " (EL1)");
+                    native_fault_el0 ? "" : " (EL1)", guest_name());
         b->result_hi = 0xffffffffu;
         b->result_lo = (uint32_t)(how == 3 ? A68N_E_TIMEOUT : A68N_E_FAULT);
         return how == 3 ? A68N_E_TIMEOUT : A68N_E_FAULT;
     }
     if (us >= NATIVE_LONG_US)
-        kprintf("[NATIVE] image %08x selector %u ran %u ms; the Mac stood still for it\n", b->handle, b->sel,
-                (uint32_t)(us / 1000u));
+        kprintf("[NATIVE] image %08x selector %u ran %u ms; the %s stood still for it\n", b->handle, b->sel,
+                (uint32_t)(us / 1000u), guest_name());
     b->result_hi = (uint32_t)(r >> 32); b->result_lo = (uint32_t)r;
     return A68N_OK;
 }
@@ -1051,6 +1076,30 @@ void psmac_native_watch(void)
     __atomic_store_n(&native_watch, 2, __ATOMIC_RELEASE);
 }
 
+/* a block's operation: its status, in the block too */
+static int native_block(struct a68n_block *b, uint32_t from)
+{
+    int st;
+    if (b->op == A68N_OP_INFO) st = native_info(b);
+    else if (b->op == A68N_OP_FREE) st = native_free(b);    /* also once turned off: the program gives back its image */
+    else if (!psmac_native_enabled()) st = A68N_E_OFF;
+    else switch (b->op) {
+        case A68N_OP_LOAD: st = native_load(b); break;
+        case A68N_OP_CALL: st = native_call(b); break;
+        case A68N_OP_FREE: st = native_free(b); break;
+        case A68N_OP_RESUME: st = native_resume(b); break;
+        default:           st = A68N_E_OP; break;
+    }
+    b->status = (int16_t)st;
+    last_status = st;
+    if (st < 0 && st != A68N_E_FAULT && st != A68N_E_TIMEOUT && native_errors_logged < 32) {
+        native_errors_logged++;     /* for the program's author: the Mac sees only the number (faults have their own line) */
+        kprintf("[NATIVE] operation %u (handle %08x selector %u) from the block at %08x: status %d\n", b->op, b->handle,
+                b->sel, from, st);
+    }
+    return st;
+}
+
 /* the native page's registers; 1 if the access was ours */
 int psmac_native_access(uint32_t addr, int size, int write, uint32_t data, uint32_t *val)
 {
@@ -1071,25 +1120,33 @@ int psmac_native_access(uint32_t addr, int size, int write, uint32_t data, uint3
 
     struct a68n_block b;
     if (psmac_mac_copy(data, &b, sizeof(b), 0) || b.magic != A68N_MAGIC) { last_status = A68N_E_BLOCK; return 1; }
-
-    int st;
-    if (b.op == A68N_OP_INFO) st = native_info(&b);
-    else if (b.op == A68N_OP_FREE) st = native_free(&b);    /* also once turned off: the program gives back its image */
-    else if (!psmac_native_enabled()) st = A68N_E_OFF;
-    else switch (b.op) {
-        case A68N_OP_LOAD: st = native_load(&b); break;
-        case A68N_OP_CALL: st = native_call(&b); break;
-        case A68N_OP_FREE: st = native_free(&b); break;
-        case A68N_OP_RESUME: st = native_resume(&b); break;
-        default:           st = A68N_E_OP; break;
-    }
-    b.status = (int16_t)st;
-    last_status = st;
-    if (st < 0 && st != A68N_E_FAULT && st != A68N_E_TIMEOUT && native_errors_logged < 32) {
-        native_errors_logged++;     /* for the program's author: the Mac sees only the number (faults have their own line) */
-        kprintf("[NATIVE] operation %u (handle %08x selector %u) from the block at %08x: status %d\n", b.op, b.handle,
-                b.sel, data, st);
-    }
+    native_block(&b, data);
     psmac_mac_copy(data, &b, sizeof(b), 1);
     return 1;
+}
+
+/* ---- the Lisa mode (14 December 2026; psmac_lisa.c, emu68/src/lisa/lisa_board.h) ---- */
+
+void psmac_native_guest_set(const struct psmac_native_guest *g, int on, uint32_t limit_ms)
+{
+    guest = g;
+    native_state = on ? 1 : 0;
+    native_limit_ms = limit_ms;
+}
+
+/* the guest's RAM where EL0 reads and writes it and runs nothing: its address there, or 0 */
+uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes)
+{
+    if (bytes > (16u << 20) || (phys & 0xfffu) || !arena_init()) return 0;
+    mmu_map(phys, NATIVE_VA + ARENA_GUEST, (bytes + 0xfffu) & ~0xfffu, EL0_RWX, HI_PXN | HI_UXN);
+    __asm__ volatile("dsb ishst\n\ttlbi vmalle1is\n\tdsb ish\n\tisb" ::: "memory");
+    return NATIVE_VA + ARENA_GUEST;
+}
+
+/* one parameter block, already in the kernel's memory: its operation done, its status */
+int psmac_native_block(struct a68n_block *b)
+{
+    if (psmac_native_depth) return A68N_E_OP;
+    if (b->magic != A68N_MAGIC) return A68N_E_BLOCK;
+    return native_block(b, 0);
 }

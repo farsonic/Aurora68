@@ -630,6 +630,12 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return (uint16_t)m->profile.writes;
     case LISA_CALL_WRITES + 1:
         return (uint16_t)(m->profile.writes >> 16);
+    case LISA_CALL_NATIVE:
+        return m->native != 0 && m->host_native ? 1 : 0;
+    case LISA_CALL_MILLIS:
+        return (uint16_t)(now(m) * 1000 / LISA_CPU_HZ);
+    case LISA_CALL_MILLIS + 1:
+        return (uint16_t)((now(m) * 1000 / LISA_CPU_HZ) >> 16);
     default:
         break;
     }
@@ -640,6 +646,95 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return callText(m->host_version, r - LISA_CALL_VERSION);
     }
     return 0;
+}
+
+/* ---------------- a program's memory, for the native call ---------------- */
+
+int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int write, uint32_t *offset)
+{
+    int supervisor = (m->fc & 4) != 0;
+    uint32_t first = 0;
+
+    if (len == 0) {
+        len = 1;
+    }
+    if (len > m->ram_size) {
+        return 0;
+    }
+    /* a page at a time: a segment's pages follow one another, two segments' need not */
+    for (uint32_t done = 0; done < len;) {
+        uint32_t at = lisaMmuAddress(&m->mmu, logical + done);
+        uint32_t out;
+
+        if (lisaMmuTranslate(&m->mmu, at, write, supervisor, &out) != LISA_TO_RAM || out >= m->ram_size) {
+            return 0;
+        }
+        if (done == 0) {
+            first = out;
+        } else if (out != first + done) {
+            return 0;
+        }
+        done += 512 - (at & 511);
+    }
+    if (first + len > m->ram_size) {
+        return 0;
+    }
+    *offset = first;
+    return 1;
+}
+
+int lisaGuestCopy(struct LisaMachine *m, uint32_t logical, void *buf, uint32_t len, int to_lisa)
+{
+    uint8_t *bytes = buf;
+    uint32_t offset;
+
+    /* all of it first, so that a block half in RAM is not half copied */
+    for (uint32_t done = 0; done < len;) {
+        uint32_t part = 512 - ((logical + done) & 511);
+
+        part = part > len - done ? len - done : part;
+        if (!lisaGuestSpan(m, logical + done, part, to_lisa, &offset)) {
+            return 0;
+        }
+        done += part;
+    }
+    for (uint32_t done = 0; done < len;) {
+        uint32_t part = 512 - ((logical + done) & 511);
+
+        part = part > len - done ? len - done : part;
+        lisaGuestSpan(m, logical + done, part, to_lisa, &offset);
+        if (to_lisa) {
+            memcpy(m->ram + offset, bytes + done, part);
+        } else {
+            memcpy(bytes + done, m->ram + offset, part);
+        }
+        done += part;
+    }
+    return 1;
+}
+
+/* the native call (lisa_board.h): the block at A0 to the host and back; the block's status */
+static int nativeCall(struct LisaMachine *m)
+{
+    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint8_t block[LISA_NATIVE_BLOCK];
+    uint32_t offset;
+    int status;
+
+    if (!lisaGuestSpan(m, at, sizeof(block), 1, &offset) || !lisaGuestCopy(m, at, block, sizeof(block), 0)) {
+        return LISA_NATIVE_BAD_BLOCK;
+    }
+    m->native_calls++;
+    if (m->native != 0) {
+        status = m->native(m, block);
+    } else {
+        status = LISA_NATIVE_OFF;
+        block[6] = (uint8_t)((unsigned)status >> 8);    /* the block's status word, the 68000's order */
+        block[7] = (uint8_t)status;
+    }
+    lisaGuestCopy(m, at, block, sizeof(block), 1);
+    m68k_end_timeslice();       /* the host's time went by: let it look */
+    return status;
 }
 
 /* Musashi's callback for a word it has no instruction for: 1 when it was ours and is done */
@@ -658,6 +753,9 @@ static int illegalInstruction(int opcode)
             m->speed_asked = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
             m->speed_asks++;
             m68k_end_timeslice();       /* the host looks between calls of lisaRun */
+        } else if (r == LISA_CALL_NATIVE) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)nativeCall(m) & 0xffffu);
+            return 1;
         }
     }
     m68k_set_reg(M68K_REG_D0, callRegister(m, r));

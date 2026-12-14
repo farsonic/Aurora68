@@ -94,6 +94,21 @@ struct a68n_env {
                                                      another image's call is already waiting */
 };
 
+/* 14 December 2026: the Lisa mode (psmac_lisa.c). A Lisa program's block reaches the kernel through the Lisa's
+   information call (emu68/src/lisa/lisa_board.h, LISA_CALL_NATIVE) and comes here already copied; the images are the
+   same and run the same way. The Lisa's memory is not the 68k map EL0 sees on the Macintosh: the Lisa's own MMU is
+   emulated, so its RAM is mapped once for EL0 (psmac_native_guest_map, not executable) and the Lisa mode says where
+   a program's address is in it. copy answers 0 when done, as psmac_mac_copy does; ptr answers EL0's pointer for
+   len bytes at a program's address, or 0 when they are not RAM in one run. */
+struct psmac_native_guest {
+    int      (*copy)(uint32_t logical, void *buf, uint32_t len, int to_guest);
+    uint64_t (*ptr)(uint32_t addr, uint32_t len);
+    uint32_t ram;                               /* bytes of the guest's RAM: the image's env->mac_ram */
+};
+void psmac_native_guest_set(const struct psmac_native_guest *g, int on, uint32_t limit_ms);
+uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes);
+int  psmac_native_block(struct a68n_block *b);  /* the block's operation done; its status */
+
 /* the kernel side (psmac_native.c) */
 int  psmac_native_enabled(void);                /* calls are taken now */
 int  psmac_native_present(void);                /* the Mac is told they exist (the panel may have them off) */

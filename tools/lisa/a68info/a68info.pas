@@ -18,7 +18,7 @@
 { needs no file of its own beside its program.                                                         }
 {                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
-{ Built on the Workshop by tools/lisa/lisa-a68info.sh.                                                 }
+{ Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
 
 PROGRAM A68Info;
 

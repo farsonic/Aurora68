@@ -1835,3 +1835,159 @@ On a PC (`lisarun`) unless it says QEMU.
 
 and `lisa.ram=15` in `cmdline.txt`, which the command prints at its end. The sheet that goes with a card for it
 is `release/lisa/READ-MORE-MEMORY-FIRST.txt` (it was `READ-8MB-FIRST.txt` until this day).
+
+## 28. The Pi's ARM for Lisa programs, a Mandelbrot set and a clock, 14 December 2026
+
+With the tool of section 26 on the Pi and the 15 MB of section 27 behind it, the owner's next message read:
+"What is a good useful app or game we could make to show off the new CPU speed? Can we also look to expose the
+ARM CPU like we have on the Mac also? Create a nicer clock app also to show off the graphics and our new time
+capabilities". This section is the three answers: a call that lets a Lisa program hand work to the Pi's ARM,
+a Mandelbrot set that is drawn either way and timed, and a clock.
+
+### 28.1 The native call
+
+On the Macintosh, a program gives the kernel a block of 64 bytes and an image of ARM code, and the kernel runs
+the image on the Pi's own processor in its unprivileged mode, inside an arena it can be stopped in (docs/08,
+`emu68/src/psmac/psmac_native.c`, `sdk/native/README.md`). The Macintosh reaches the kernel through a write to an address.
+A Lisa program has no address to write to (section 26.1), so the block goes through the instruction of that
+section, and the list is now at level 2:
+
+| Register | What it holds |
+|---|---|
+| 0 | the level of this list (2) |
+| 16 | 1 while the host takes native calls; **written with A0 the address of a block: the call is made**, and D0.W comes back as its status |
+| 17, 18 | milliseconds the machine has run, low and high word |
+
+The block is the Macintosh's (`struct a68n_block`: the mark, the operation, the status, a handle, a selector,
+six arguments, the result and the time taken), and so are the operations (what the host is, load an image, call
+it, let it go) and the images: what `sdk/native/a68arm.h`, `a68arm.ld` and `mkblob.py` make runs unchanged.
+The milliseconds are the machine's own time, which a Lisa program can ask Lisa OS for only in whole seconds.
+
+What is the Lisa's own is how the ARM code reaches the program's memory. A Lisa program's addresses go through
+the Lisa's memory management unit, 128 segments with an origin and a limit each, and the kernel must not trust
+an address a program hands it. Two routines in the board (`lisaGuestSpan`, `lisaGuestCopy`) translate a range
+page by page with the program's own context, without the side effects a real access has, and answer only when
+every page is memory and the pages lie one after another in it. The kernel copies the block and the image in
+and out through them. For the image's own pointer into the program (`a68_mac`, which a Lisa image uses under
+the same name), the kernel maps the Lisa's memory, and nothing else of the Lisa, into the arena for the ARM to
+read and write but not to run; the pointer is refused for a range that is not memory, such as I/O space or the
+ROM. The watchdog on the third core that stops an image after `mac.native.limit` does the same here after
+`lisa.native.limit=MS` (2000 unless set, 0 for none), and `lisa.native=off` takes the calls away. The Lisa
+waits while an image runs: the 68000 and the image share one core.
+
+On a PC there is no ARM to run. `lisarun --native` answers the calls with a stand-in that knows the one image
+of 28.2 and does its work in C, so that the Lisa's side can be tried; without the option every block comes
+back "off", which a program must take as "use the 68000".
+
+A Lisa program carries its image as data. Lisa Pascal has no constant for a block of bytes, so
+`tools/lisa/lisaarm.py` writes the image as a source file for the Workshop's assembler: the bytes as words
+behind two functions that give Pascal its address and its length.
+
+### 28.2 The Mandelbrot
+
+`tools/lisa/a68mand` is a tool for the Office System that draws the Mandelbrot set, 512 by 224 pixels (a Lisa's
+pixels are half again as tall as wide), and can draw it two ways:
+
+- **with the 68000**, a row at a time, by `mandrow.asm`: 16-bit sums with 12 bits after the point and the
+  68000's own multiply, which is what a program of 1983 would have done. It runs at whatever speed the
+  processor is set to, and the tool's Speed menu sets that as the tool of section 26 does;
+- **with the Pi's ARM**, 56 rows at a call, by `mandarm.c`: the same picture in double precision, written
+  straight into the Lisa program's own buffer.
+
+Under the picture are the time each took and how many times as fast the ARM was. A click in the picture goes
+twice as close at that point; the 68000's numbers run out at 32 times, and the ARM goes on. Keys: 6 the 68000,
+A the ARM, B both with the 68000 first, S stop, O a step back, W the whole set, and 1, 2, 4, 8, F for the
+speed. Where the host offers no native calls the tool says so and draws with the 68000 alone. If the Pi stops
+the ARM's work, the tool says that, with the status.
+
+It answers the owner's first question: the same picture at the Lisa's own speed, at eight times, and by the
+ARM is the difference made visible, and it is our own code that is timed, not Apple's.
+
+### 28.3 The clock
+
+`tools/lisa/a68clock` is a second clock beside Apple's, which shows the time and the date as a line of
+figures. This one draws a face with hour, minute and second hands, and beside it the day, the date with its
+real year (section 20), the time in figures, the day of the year and the week, a calendar of the month with
+today marked, and the moon with its lit side and its age.
+
+- The face is round on the Lisa's screen, so an oval in pixels: 162 across for each 108 down. The hands stand
+  at one of sixty places, from a table of sixteen sines; Lisa Pascal's real numbers are not used.
+- The hour and minute hands are needles made of lines from across the middle to the point. They and the
+  figures under them are drawn once a minute. The second hand is drawn by exchanging black and white along
+  its line, so drawing it again takes it away and nothing under it is redrawn.
+- The time is asked of Lisa OS whenever nothing else waits, and five times a second when another window is
+  the active one, so the clock goes on behind other windows. Apple's Clock uses a second program as its
+  timer; this one needs none.
+- The calendar turns to any month from 1901 to 2399 (a click at either end of its heading, or the Calendar
+  menu, or the keys `,` and `.`, `[` and `]` for a year, T for today), with weeks from Monday or from Sunday.
+  The week's number is the one counted from Mondays.
+- The moon's age is the mean one, from the new moon of 6 January 2000 in months of 29.531 days. The true moon
+  runs up to half a day ahead of it or behind.
+
+The clock asks only Lisa OS, so it would run on any Lisa with this Office System; its year is right only where
+Lisa OS keeps real years.
+
+### 28.4 Built and installed together
+
+`tools/lisa/lisa-a68tools.sh` took the place of `lisa-a68info.sh` the same day: one run of the Workshop
+assembles, compiles and links all three tools (`--tools` picks some), from a script the command writes for
+the tools asked for, and `--office FILE --installed FILE` puts them on a ProFile, each under a tool number of
+its own: 68 Aurora68, 69 Mandelbrot, 70 Aurora68 Clock. The Mandelbrot's ARM half is compiled first, for a
+big-endian AArch64, by `aarch64-linux-gnu-gcc` or what `ARMCC` and `ARMLD` name; without such a compiler the
+tool is built with an image the Pi refuses and draws with the 68000. The fifth step of the one command
+(section 23) is now this, and `--tool` takes `off` or a list. The objects are 6,656, 9,216 and 10,752 bytes,
+linked with Apple's libraries and so not for passing on.
+
+    tools/lisa/lisa-a68tools.sh --roms DIR --build OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin \
+        --out DIR2 --office lisa-profile.dc42 --installed new-profile.dc42
+
+The script the command writes holds the keys the Workshop is to be given. Its first form was written with the
+shell's `echo`, which on some systems turns the two characters `\n` into a line's end, and the Workshop was
+never given its Return: nothing was assembled. It is written with `printf` now.
+
+### 28.5 What was checked
+
+On a PC (`lisarun`) unless it says QEMU. QEMU is its Raspberry Pi 3 with the Pi's kernel, a USB keyboard and
+mouse.
+
+- **The three tools built by the one command's fifth step**, and installed by its sixth, on the kernel built
+  from source for 4 MB: the disk's window shows Mandelbrot, Aurora68 Clock and Aurora68 beside Apple's Clock
+  and Calculator, and the Office System reached its desktop. Each was then opened from that disk: Aurora68
+  with its eight lines, the clock at 10:36:14, and the Mandelbrot with the stand-in, whose third line on a PC
+  reads "It was 1306 times as fast as the 68000."
+- **The Mandelbrot with the stand-in** (`--native`, 16 times a Lisa's speed): the first picture by the
+  stand-in in 0.005 s; with B, the 68000's in 6.9 s and the line that says how many times as fast; a click
+  went twice as close, six clicks to 128 times with the line that the 68000's sums stop at 32; W back to the
+  whole set; the Draw menu. Without `--native` the tool says the computer offers no ARM and the 68000 draws
+  the first picture.
+- **The first native call from a Lisa program, in QEMU** (the kernel built from the tree before its commit,
+  8 MB, eight times a Lisa's speed): the log has the arena, "native ARM calls from Lisa programs: on" and the
+  image loaded, 780 bytes; the window says "The ARM of the Raspberry Pi 3 Model B" and its time, 0.07 s; with
+  B the 68000 took 13.8 s and the ARM was 201 times as fast; a click went closer and a change of speed began
+  the 68000's picture again. (QEMU's Pi is a slow one: its best for the 68000 was 1.2 times a Lisa's.)
+- **The ARM kept in its place, in QEMU**, with an image made to misbehave in the Mandelbrot's stead, one
+  fault at each step closer: reading the kernel's memory, stopped, "a bad data address"; a loop without end,
+  stopped after 2000 ms; writing past the Lisa's memory, stopped; asking for a pointer to I/O space and to the
+  ROM, both refused. The tool showed the status each time (6, 9, 6), the Lisa went on, and the next picture
+  was drawn by the same image.
+- **The clock**: opened from its icon at 10:23:46 on 14 December 2026, a Monday, day 348, week 51, the moon a
+  waxing crescent on its fifth day (the new moon was on the 9th); the second hand and the figures moved each
+  second; the calendar turned to January 2027 and back; twelve hours with am; weeks from Sunday; after a
+  click on the desktop, with the desktop's menus in the bar, the clock went on; Set Aside left its icon on
+  the desktop.
+- **Both at once**: the clock open behind the Mandelbrot while the 68000 drew, the same 6.9 s; the Lisa
+  switched off with both open, and at the next start the desktop put the windows back and a click brought the
+  Mandelbrot back.
+- `sonytest`, `datetest` and the memory unit's test pass with the board's change.
+
+### 28.6 Not done
+
+- **A real Pi.** The times above are QEMU's; a Pi 3's ARM is many times faster than QEMU's model of it, and
+  so is its 68000.
+- **Native calls with the 68020 or 68030**, and from the Workshop. The call is the same on all of them.
+- **An image that asks the Lisa for something** (the Macintosh's "asks", for files and memory): the block
+  carries them, but no Lisa program uses them yet, and the image's C library has no Lisa side.
+- **Sound, colour, a game.** The picture is the Lisa's: black and white, 720 by 364.
+- **Pictures of their own for the three icons** (section 26.5).
+- **A test of its own on the host for the board's address check** (`lisaGuestSpan`): it was tried through the
+  tool and the image made to misbehave, in QEMU, and not by a unit test.

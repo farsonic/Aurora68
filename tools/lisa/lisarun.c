@@ -37,6 +37,10 @@
  * Later the same day: --script FILE drives the Lisa from a script (lisascript.c: wait for the disks or the
  * screen, click, type, change disks); the run ends with the script, with status 0, or 1 if a command failed or
  * --seconds (an hour by default with a script) ran out first.
+ * --native takes the Lisa's native calls (lisa_board.h, LISA_CALL_NATIVE) with a stand-in, for testing the Lisa
+ * side of a program on a PC, which has no ARM: any image loads, and its selector 1 is the Mandelbrot tool's
+ * (tools/lisa/a68mand/mandcore.h), run by this computer's own processor. Without it every block is answered
+ * "no native calls here", as on any host that has none.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +51,7 @@
 #include "lisa_date.h"
 #include "lisascript.h"
 #include "musashi/m68k.h"
+#include "a68mand/mandcore.h"
 
 static int load(const char *path, uint8_t *buf, size_t size)
 {
@@ -313,6 +318,89 @@ static int parseKey(const char *arg, struct KeyPress *k)
     return *end == 0;
 }
 
+/* --native: the stand-in for the Pi's ARM (above). The block is the Macintosh's struct a68n_block, in the
+   68000's byte order: magic 0, operation 4, status 6, handle 8, selector 12, six arguments from 16, the result's
+   high and low longs 40 and 44, the microseconds 48. */
+static uint32_t blockLong(const uint8_t *block, unsigned at)
+{
+    return (uint32_t)block[at] << 24 | (uint32_t)block[at + 1] << 16 | (uint32_t)block[at + 2] << 8 | block[at + 3];
+}
+
+static void blockPutLong(uint8_t *block, unsigned at, uint32_t value)
+{
+    block[at] = (uint8_t)(value >> 24);
+    block[at + 1] = (uint8_t)(value >> 16);
+    block[at + 2] = (uint8_t)(value >> 8);
+    block[at + 3] = (uint8_t)value;
+}
+
+static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
+{
+    static uint32_t loaded;
+    const uint32_t handle = 0x0101;
+    unsigned op = (unsigned)block[4] << 8 | block[5];
+    int status = 0;
+
+    if (blockLong(block, 0) != 0x4136384eu) {
+        status = -1;
+    } else if (op == 0) {           /* info: the version, images loaded, their bytes; calls are on */
+        blockPutLong(block, 16, 3);
+        blockPutLong(block, 20, loaded);
+        blockPutLong(block, 24, 0);
+        blockPutLong(block, 40, 0);
+        blockPutLong(block, 44, 1);
+    } else if (op == 1) {           /* load: the image's header must be an image's */
+        uint8_t header[32];
+
+        if (!lisaGuestCopy(m, blockLong(block, 16), header, sizeof(header), 0)) {
+            status = -8;
+        } else if (blockLong(header, 0) != 0x41363841u || blockLong(block, 20) < sizeof(header)) {
+            status = -4;
+        } else {
+            loaded++;
+            blockPutLong(block, 8, handle);
+            fprintf(stderr, "lisarun: native: an image of %u bytes loaded (the stand-in runs in its place)\n",
+                    (unsigned)blockLong(block, 20));
+        }
+    } else if (op == 2) {           /* call */
+        if (blockLong(block, 8) != handle || loaded == 0) {
+            status = -5;
+        } else {
+            uint32_t width = blockLong(block, 20) & 0xffffu;
+            uint32_t height = blockLong(block, 20) >> 16;
+            uint64_t result = (uint64_t)(int64_t)-1000;     /* a selector not known */
+            struct timespec t0, t1;
+            uint32_t offset;
+
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            if (blockLong(block, 12) == 1) {
+                result = (uint64_t)(int64_t)-1001;          /* a bad address */
+                if (width != 0 && (width & 7u) == 0 && height != 0 &&
+                        lisaGuestSpan(m, blockLong(block, 16), width / 8 * height, 1, &offset)) {
+                    mandRows(m->ram + offset, width, height, (int32_t)blockLong(block, 24),
+                             (int32_t)blockLong(block, 28), (int32_t)blockLong(block, 32), blockLong(block, 36));
+                    result = 0;
+                }
+            }
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            blockPutLong(block, 40, (uint32_t)(result >> 32));
+            blockPutLong(block, 44, (uint32_t)result);
+            blockPutLong(block, 48, (uint32_t)((t1.tv_sec - t0.tv_sec) * 1000000 + (t1.tv_nsec - t0.tv_nsec) / 1000));
+        }
+    } else if (op == 3) {           /* free */
+        if (blockLong(block, 8) != handle || loaded == 0) {
+            status = -5;
+        } else {
+            loaded--;
+        }
+    } else {
+        status = -2;
+    }
+    block[6] = (uint8_t)((unsigned)status >> 8);
+    block[7] = (uint8_t)status;
+    return status;
+}
+
 int main(int argc, char **argv)
 {
     static struct KeyPress keys[16];
@@ -350,7 +438,7 @@ int main(int argc, char **argv)
     uint64_t total;
     uint32_t speed_asks = 0;
     struct LisaScript *script = 0;
-    int seconds_given = 0, status = 0;
+    int seconds_given = 0, status = 0, native_on = 0;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--hi") && i + 1 < argc) {
@@ -451,6 +539,8 @@ int main(int argc, char **argv)
             every = atof(argv[++i]);
         } else if (!strcmp(argv[i], "--log")) {
             log_on = 1;
+        } else if (!strcmp(argv[i], "--native")) {
+            native_on = 1;
         } else {
             fprintf(stderr, "lisarun: unknown argument %s\n", argv[i]);
             return 2;
@@ -614,6 +704,10 @@ int main(int argc, char **argv)
     m.host_kind = LISA_HOST_PC;
     m.host_name = "lisarun on a PC";
     m.host_version = "lisarun";
+    if (native_on) {
+        m.native = nativeStandIn;
+        m.host_native = 1;
+    }
     if (script && !seconds_given) {
         seconds = 3600;
     }

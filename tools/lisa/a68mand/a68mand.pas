@@ -1,0 +1,837 @@
+{ SPDX-License-Identifier: MPL-2.0 }
+{                                                                                                      }
+{ a68mand.pas - Aurora68's Mandelbrot tool for the Lisa Office System (the Lisa name: A68/MAND.TEXT):  }
+{ the Mandelbrot set in a window, drawn by the 68000 at whatever speed it is set to, or by the Pi's    }
+{ ARM, with the time each took, so that the two can be seen side by side. A click in the picture       }
+{ zooms in there.                                                                                      }
+{                                                                                                      }
+{ Backstory (14 December 2026). The owner, with the Lisa's 68000 running at up to many times its own   }
+{ speed on a Raspberry Pi, asked "what is a good useful app or game we could make to show off the new  }
+{ CPU speed" and for the Pi's ARM to be reachable from the Lisa as it is from the Macintosh. This is   }
+{ both: the picture every computer of the time was timed with, and the first Lisa program that hands   }
+{ work to the ARM. The 68000's half is M68Row (mandrow.asm), 16-bit sums with 12 bits after the point; }
+{ the ARM's is an image the program carries as data (mandarm.c, made into ArmImage by lisaarm.py) and  }
+{ gives to the Pi through A68Nativ (a68call.asm, emu68/src/lisa/lisa_board.h). The ARM works in double }
+{ precision, so it goes on zooming where the 68000's numbers run out.                                  }
+{                                                                                                      }
+{ Points are kept as 32 bits with 28 after the point. The picture is 512 by 224 pixels, a Lisa's       }
+{ pixels being half again as tall as wide. What a tool owes the desktop is as in a68info.pas.          }
+{                                                                                                      }
+{ Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
+{ Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
+
+PROGRAM A68Mand;
+
+USES UnitStd, UnitHz, Storage,
+     {$U SysCall.Obj} SysCall,
+     {$U OBJECT/PSYSCALL.OBJ} PSysCall,
+     QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
+     PrStdInfo, PrPublic, FilerComm, International;
+
+CONST
+  heapSize  = 3000;       { the menus' texts live here }
+  menuRoom  = 240;
+  picWide   = 512;
+  picHigh   = 224;
+  rowBytes  = 64;
+  picBytes  = 14336;      { rowBytes times picHigh }
+  picLeft   = 8;
+  picTop    = 8;
+  nSpeeds   = 5;
+  nLines    = 4;          { lines of words under the picture }
+  armBand   = 56;         { rows the ARM draws in one call }
+  homeStep  = 2097152;    { 4 across the picture: 1/128, 28 bits after the point }
+  homeX     = -201326592; { -0.75 }
+  least68   = 65536;      { the smallest step the 68000's 16-bit numbers hold }
+  winWidth  = 528;
+  fileId    = 1;
+  drawId    = 2;
+  viewId    = 3;
+  speedId   = 4;
+
+  regSpeed  = 2;
+  regWanted = 3;
+  regHost   = 6;
+  regNative = 16;
+  regMillis = 17;
+  regName   = 32;
+
+  natMagic  = $4136384E;
+  opLoad    = 1;
+  opCall    = 2;
+  opFree    = 3;
+
+  { what is being drawn }
+  doNone      = 0;
+  do68    = 1;
+  doArm   = 2;
+
+TYPE
+  LineStr  = STRING[100];
+  ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
+  RunPtr   = ^ByteRun;
+  NatBlock = RECORD
+               magic  : LONGINT;
+               op     : INTEGER;
+               status : INTEGER;
+               handle : LONGINT;
+               sel    : LONGINT;
+               arg    : ARRAY [0..5] OF LONGINT;
+               resHi  : LONGINT;
+               resLo  : LONGINT;
+               timeUs : LONGINT;
+               spare  : ARRAY [0..2] OF LONGINT;
+             END;
+
+VAR
+  myHeap    : ARRAY [0..heapSize] OF CHAR;
+  dots      : PACKED ARRAY [1..picBytes] OF CHAR;
+  myWindow  : WindowPtr;
+  theEvent  : EventRecord;
+  toldToDie : BOOLEAN;
+  started   : BOOLEAN;
+  fileMenu  : MenuInfo;
+  drwMenu  : MenuInfo;
+  viewMenu  : MenuInfo;
+  speedMenu : MenuInfo;
+  menuUsed  : INTEGER;
+  speedVal  : ARRAY [1..nSpeeds] OF INTEGER;
+  nat       : NatBlock;
+  haveArm   : BOOLEAN;
+  armHandle : LONGINT;
+  midX      : LONGINT;    { the picture's middle }
+  midY      : LONGINT;
+  step      : LONGINT;
+  zoom      : LONGINT;    { 1 the whole set, doubled at each click }
+  doing     : INTEGER;    { doNone, do68 or doArm }
+  thenArm   : BOOLEAN;    { the ARM follows the 68000: "both" }
+  nextRow   : INTEGER;
+  ms68      : LONGINT;    { the 68000's time for this picture, -1 not drawn }
+  speed68   : LONGINT;    { the speed it ran at, 16ths }
+  usArm     : LONGINT;    { the ARM's, -1 not drawn }
+  armErr    : INTEGER;    { what the Pi answered when it stopped the ARM's work, 0 nothing }
+  runMs     : LONGINT;
+  lineHigh  : INTEGER;
+  lineBase  : INTEGER;
+  winHigh   : INTEGER;
+  textTop   : INTEGER;
+  everDrew  : BOOLEAN;    { the first picture is drawn when the window first opens }
+
+FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
+FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
+FUNCTION ArmImage: LONGINT; EXTERNAL;
+FUNCTION ArmBytes: LONGINT; EXTERNAL;
+PROCEDURE M68Row (dst: LONGINT; x0, y0, step, count, most: INTEGER); EXTERNAL;
+
+PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
+
+{ ---------------- the machine's registers ---------------- }
+
+FUNCTION Reg (r: INTEGER): LONGINT;
+VAR v: LONGINT;
+BEGIN
+  v := A68Call (r, 0);
+  IF v < 0 THEN v := v + 65536;
+  Reg := v;
+END;
+
+{ the machine's milliseconds: two words, read until the high one holds still }
+FUNCTION Millis: LONGINT;
+VAR hi, lo, again: LONGINT;
+BEGIN
+  REPEAT
+    hi := Reg (regMillis + 1);
+    lo := Reg (regMillis);
+    again := Reg (regMillis + 1);
+  UNTIL hi = again;
+  Millis := (hi MOD 32768) * 65536 + lo;
+END;
+
+{ ---------------- texts ---------------- }
+
+PROCEDURE AddChar (VAR s: LineStr; c: CHAR);
+BEGIN
+  IF LENGTH (s) < 99 THEN
+    BEGIN
+      s := CONCAT (s, ' ');
+      s[LENGTH (s)] := c;
+    END;
+END;
+
+PROCEDURE AddText (VAR s: LineStr; t: LineStr);
+BEGIN
+  IF LENGTH (s) + LENGTH (t) < 100 THEN s := CONCAT (s, t);
+END;
+
+PROCEDURE AddNum (VAR s: LineStr; n: LONGINT; least: INTEGER);
+VAR d: STRING[14];
+    digit: INTEGER;
+BEGIN
+  IF n < 0 THEN n := 0;
+  d := '';
+  REPEAT
+    digit := n MOD 10;
+    n := n DIV 10;
+    d := CONCAT (' ', d);
+    d[1] := CHR (ORD ('0') + digit);
+  UNTIL n = 0;
+  WHILE LENGTH (d) < least DO d := CONCAT ('0', d);
+  AddText (s, d);
+END;
+
+{ a text of the host's, two characters a register, to a zero }
+PROCEDURE AddHost (VAR s: LineStr; first: INTEGER);
+VAR i, hi, lo: INTEGER;
+    w: LONGINT;
+    done: BOOLEAN;
+BEGIN
+  i := 0;
+  done := FALSE;
+  WHILE (i < 31) AND NOT done DO
+    BEGIN
+      w := Reg (first + i);
+      hi := w DIV 256;
+      lo := w MOD 256;
+      IF hi = 0 THEN done := TRUE
+      ELSE
+        BEGIN
+          AddChar (s, CHR (hi));
+          IF lo = 0 THEN done := TRUE ELSE AddChar (s, CHR (lo));
+        END;
+      i := i + 1;
+    END;
+END;
+
+{ a speed in 16ths of the Lisa's own, as "4" or "12.5" }
+PROCEDURE AddTimes (VAR s: LineStr; speed: LONGINT);
+VAR tenths: LONGINT;
+BEGIN
+  tenths := speed * 10 DIV 16;
+  AddNum (s, tenths DIV 10, 1);
+  IF tenths MOD 10 <> 0 THEN
+    BEGIN
+      AddChar (s, '.');
+      AddNum (s, tenths MOD 10, 1);
+    END;
+END;
+
+{ thousandths as "12.345" }
+PROCEDURE AddThou (VAR s: LineStr; n: LONGINT);
+BEGIN
+  AddNum (s, n DIV 1000, 1);
+  AddChar (s, '.');
+  AddNum (s, n MOD 1000, 3);
+END;
+
+PROCEDURE MakeLine (n: INTEGER; VAR s: LineStr);
+VAR t: LONGINT;
+BEGIN
+  s := '';
+  CASE n OF
+    1: BEGIN
+         AddText (s, 'The 68000');
+         IF step < least68 THEN
+           AddText (s, ': too fine for its 16-bit sums, which stop at 32 times')
+         ELSE IF (doing = do68) OR (ms68 >= 0) THEN
+           BEGIN
+             AddText (s, ' at ');
+             AddTimes (s, speed68);
+             AddText (s, ' times a Lisa''s speed: ');
+             IF doing = do68 THEN
+               BEGIN
+                 AddText (s, 'row ');
+                 AddNum (s, nextRow, 1);
+                 AddText (s, ', ');
+                 AddThou (s, runMs);
+                 AddText (s, ' seconds');
+               END
+             ELSE
+               BEGIN
+                 AddThou (s, ms68);
+                 AddText (s, ' seconds');
+               END;
+           END
+         ELSE AddText (s, ': not drawn yet');
+       END;
+    2: BEGIN
+         IF NOT haveArm THEN AddText (s, 'The ARM: this computer offers none to Lisa programs')
+         ELSE
+           BEGIN
+             IF Reg (regHost) = 2 THEN
+               BEGIN
+                 AddText (s, 'The ARM of the ');
+                 AddHost (s, regName);
+               END
+             ELSE AddText (s, 'This computer''s own processor');
+             IF usArm >= 0 THEN
+               BEGIN
+                 AddText (s, ': ');
+                 AddThou (s, (usArm + 500) DIV 1000);
+                 AddText (s, ' seconds');
+               END
+             ELSE IF armErr <> 0 THEN
+               BEGIN
+                 AddText (s, ': stopped by the Pi (number ');
+                 AddNum (s, -armErr, 1);
+                 AddText (s, ')');
+               END
+             ELSE AddText (s, ': not drawn yet');
+           END;
+       END;
+    3: IF (ms68 > 0) AND (usArm >= 0) AND (doing = doNone) THEN
+         BEGIN
+           t := usArm;
+           IF t < 1 THEN t := 1;
+           { ms68 times 1000 would not fit for a long picture: divide the smaller way }
+           IF ms68 < 2000000 THEN t := ms68 * 1000 DIV t ELSE t := ms68 DIV ((t + 999) DIV 1000);
+           IF Reg (regHost) = 2 THEN AddText (s, 'The ARM was ') ELSE AddText (s, 'It was ');
+           AddNum (s, t, 1);
+           AddText (s, ' times as fast as the 68000.');
+         END;
+    4: BEGIN
+         IF zoom = 1 THEN AddText (s, 'The whole set')
+         ELSE
+           BEGIN
+             AddText (s, 'Enlarged ');
+             AddNum (s, zoom, 1);
+             AddText (s, ' times');
+           END;
+         AddText (s, '. Click in the picture to go closer there.');
+       END;
+  END;
+END;
+
+{ ---------------- the window ---------------- }
+
+PROCEDURE PutLines;
+VAR i, y: INTEGER;
+    s: LineStr;
+    r: Rect;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      FOR i := 1 TO nLines DO
+        BEGIN
+          y := textTop + (i - 1) * lineHigh;
+          MakeLine (i, s);
+          SetRect (r, 0, y, winWidth, y + lineHigh);
+          EraseRect (r);
+          MoveTo (picLeft, y + lineBase);
+          DrawString (s);
+        END;
+    END;
+END;
+
+{ rows first to last of the picture's bytes, onto the window }
+PROCEDURE ShowRows (first, last: INTEGER);
+VAR src: BitMap;
+    from, onto: Rect;
+BEGIN
+  IF (myWindow <> NIL) AND (last >= first) THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      src.baseAddr := POINTER (ORD4 (@dots));
+      src.rowBytes := rowBytes;
+      SetRect (src.bounds, 0, 0, picWide, picHigh);
+      SetRect (from, 0, first, picWide, last + 1);
+      SetRect (onto, picLeft, picTop + first, picLeft + picWide, picTop + last + 1);
+      CopyBits (src, myWindow^.portBits, from, onto, srcCopy, NIL);
+    END;
+END;
+
+PROCEDURE DrawAll;
+VAR r: Rect;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      EraseRect (myWindow^.portRect);
+      SetRect (r, picLeft - 1, picTop - 1, picLeft + picWide + 1, picTop + picHigh + 1);
+      FrameRect (r);
+      ShowRows (0, picHigh - 1);
+      PutLines;
+    END;
+END;
+
+PROCEDURE Measure;
+VAR info: FontInfo;
+BEGIN
+  SetPort (myWindow);
+  GetFontInfo (info);
+  lineBase := info.ascent + 1;
+  lineHigh := info.ascent + info.descent + info.leading + 3;
+  textTop := picTop + picHigh + 6;
+  winHigh := textTop + nLines * lineHigh + 4;
+END;
+
+{ ---------------- drawing the set ---------------- }
+
+PROCEDURE ClearPic;
+VAR i: INTEGER;
+BEGIN
+  FOR i := 1 TO picBytes DO dots[i] := CHR (0);
+END;
+
+{ the rounds a point is given: more the closer the view }
+FUNCTION Rounds: INTEGER;
+VAR n, z: LONGINT;
+BEGIN
+  n := 64;
+  z := zoom;
+  WHILE (z > 1) AND (n < 400) DO
+    BEGIN
+      n := n + 24;
+      z := z DIV 2;
+    END;
+  Rounds := n;
+END;
+
+PROCEDURE StartPic (how: INTEGER; both: BOOLEAN);
+BEGIN
+  IF (how = do68) AND (step < least68) THEN how := doArm;
+  IF (how = doArm) AND NOT haveArm THEN how := doNone;
+  doing := how;
+  thenArm := both AND haveArm AND (how = do68);
+  nextRow := 0;
+  runMs := 0;
+  IF how = doArm THEN armErr := 0;
+  IF how <> doNone THEN
+    BEGIN
+      ClearPic;
+      ShowRows (0, picHigh - 1);
+    END;
+  IF how = do68 THEN
+    BEGIN
+      ms68 := -1;
+      speed68 := Reg (regSpeed);
+    END;
+  IF how = doArm THEN usArm := -1;
+  PutLines;
+END;
+
+{ one row by the 68000 }
+PROCEDURE Row68;
+VAR x0, y0: LONGINT;
+    before: LONGINT;
+BEGIN
+  x0 := (midX - (picWide DIV 2) * step) DIV 65536;
+  y0 := (midY + (nextRow - picHigh DIV 2) * step) DIV 65536;
+  before := Millis;
+  M68Row (ORD4 (@dots) + ORD4 (nextRow) * rowBytes, x0, y0, step DIV 65536, picWide, Rounds);
+  runMs := runMs + (Millis - before);
+  ShowRows (nextRow, nextRow);
+  nextRow := nextRow + 1;
+  IF nextRow MOD 8 = 0 THEN PutLines;
+  IF nextRow >= picHigh THEN
+    BEGIN
+      ms68 := runMs;
+      IF thenArm THEN StartPic (doArm, FALSE)
+      ELSE
+        BEGIN
+          doing := doNone;
+          PutLines;
+        END;
+    END;
+END;
+
+{ a band of rows by the ARM }
+PROCEDURE BandArm;
+VAR rows, err: INTEGER;
+BEGIN
+  rows := picHigh - nextRow;
+  IF rows > armBand THEN rows := armBand;
+  nat.magic := natMagic;
+  nat.op := opCall;
+  nat.handle := armHandle;
+  nat.sel := 1;
+  nat.arg[0] := ORD4 (@dots) + ORD4 (nextRow) * rowBytes;
+  nat.arg[1] := ORD4 (rows) * 65536 + picWide;
+  nat.arg[2] := midX - (picWide DIV 2) * step;
+  nat.arg[3] := midY + (nextRow - picHigh DIV 2) * step;
+  nat.arg[4] := step;
+  nat.arg[5] := Rounds;
+  err := A68Nativ (ORD4 (@nat));
+  IF (err <> 0) OR (nat.resLo <> 0) THEN
+    BEGIN
+      { the Pi stopped it, or took the calls away: no ARM for this picture }
+      doing := doNone;
+      usArm := -1;
+      IF err <> 0 THEN armErr := err ELSE armErr := -1;
+      IF err = -7 THEN haveArm := FALSE;
+      PutLines;
+    END
+  ELSE
+    BEGIN
+      runMs := runMs + nat.timeUs;
+      ShowRows (nextRow, nextRow + rows - 1);
+      nextRow := nextRow + rows;
+      IF nextRow >= picHigh THEN
+        BEGIN
+          usArm := runMs;
+          doing := doNone;
+          PutLines;
+        END;
+    END;
+END;
+
+PROCEDURE NewView (x, y, s, z: LONGINT);
+BEGIN
+  midX := x;
+  midY := y;
+  step := s;
+  zoom := z;
+  ms68 := -1;
+  usArm := -1;
+  armErr := 0;
+  IF haveArm THEN StartPic (doArm, FALSE) ELSE StartPic (do68, FALSE);
+END;
+
+PROCEDURE ZoomOut;
+BEGIN
+  IF zoom > 1 THEN NewView (midX, midY, step * 2, zoom DIV 2);
+END;
+
+PROCEDURE LoadArm;
+VAR err: INTEGER;
+BEGIN
+  haveArm := FALSE;
+  armHandle := 0;
+  IF Reg (regNative) = 1 THEN
+    BEGIN
+      nat.magic := natMagic;
+      nat.op := opLoad;
+      nat.arg[0] := ArmImage;
+      nat.arg[1] := ArmBytes;
+      err := A68Nativ (ORD4 (@nat));
+      IF err = 0 THEN
+        BEGIN
+          haveArm := TRUE;
+          armHandle := nat.handle;
+        END;
+    END;
+END;
+
+PROCEDURE FreeArm;
+VAR err: INTEGER;
+BEGIN
+  IF armHandle <> 0 THEN
+    BEGIN
+      nat.magic := natMagic;
+      nat.op := opFree;
+      nat.handle := armHandle;
+      err := A68Nativ (ORD4 (@nat));
+      armHandle := 0;
+      haveArm := FALSE;
+    END;
+END;
+
+{ ---------------- the speed ---------------- }
+
+PROCEDURE ShowSpeed;
+VAR i: INTEGER;
+    wanted: LONGINT;
+BEGIN
+  wanted := Reg (regWanted);
+  FOR i := 1 TO nSpeeds DO CheckItem (speedMenu, i, speedVal[i] = wanted);
+END;
+
+PROCEDURE SetSpeed (which: INTEGER);
+VAR tries: LONGINT;
+    old: INTEGER;
+BEGIN
+  IF (which >= 1) AND (which <= nSpeeds) THEN
+    BEGIN
+      old := A68Call (regWanted - 32767 - 1, speedVal[which]);
+      tries := 0;
+      REPEAT
+        tries := tries + 1;
+      UNTIL (Reg (regWanted) = speedVal[which]) OR (tries > 30000);
+      ShowSpeed;
+      { a picture under way is begun again, so that its time is one speed's }
+      IF doing = do68 THEN StartPic (do68, thenArm);
+    END;
+END;
+
+{ ---------------- the menus ---------------- }
+
+{$R-}   { the text's length byte is read as its character 0 }
+PROCEDURE PutBytes (VAR menu: MenuInfo; s: Str255; extra: BOOLEAN);
+VAR p: RunPtr;
+    i: INTEGER;
+BEGIN
+  p := POINTER (ORD (menu.menuData^));
+  FOR i := 0 TO LENGTH (s) DO
+    BEGIN
+      p^[menuUsed] := s[i];
+      menuUsed := menuUsed + 1;
+    END;
+  IF extra THEN
+    BEGIN
+      p^[menuUsed] := ' ';                  { no key }
+      p^[menuUsed + 1] := CHR (noMark);
+      p^[menuUsed + 2] := ' ';              { plain }
+      menuUsed := menuUsed + 3;
+    END;
+END;
+{$R+}
+
+PROCEDURE StartMenu (VAR menu: MenuInfo; id: INTEGER; title: Str255);
+VAR i: INTEGER;
+BEGIN
+  menu.menuId := id;
+  menu.drawProc := @DrawTxtMenu;
+  menu.chooseProc := @ChooseTxtItem;
+  FOR i := 0 TO maxItem DO menu.enableFlags[i] := TRUE;
+  menu.menuData := NewHandle (menuRoom);
+  menuUsed := 0;
+  PutBytes (menu, title, FALSE);
+END;
+
+PROCEDURE EndMenu (VAR menu: MenuInfo);
+BEGIN
+  PutBytes (menu, '', TRUE);
+  SetSize (menu.menuData, menuUsed);
+  CalcMenuSize (menu);
+END;
+
+PROCEDURE BuildMenus;
+BEGIN
+  StartMenu (fileMenu, fileId, 'File/Print');
+  PutBytes (fileMenu, 'Set Aside', TRUE);
+  EndMenu (fileMenu);
+  StartMenu (drwMenu, drawId, 'Draw');
+  PutBytes (drwMenu, 'With the 68000', TRUE);
+  PutBytes (drwMenu, 'With the ARM', TRUE);
+  PutBytes (drwMenu, 'With Both, the 68000 First', TRUE);
+  PutBytes (drwMenu, 'Stop', TRUE);
+  EndMenu (drwMenu);
+  StartMenu (viewMenu, viewId, 'View');
+  PutBytes (viewMenu, 'Step Back', TRUE);
+  PutBytes (viewMenu, 'The Whole Set', TRUE);
+  EndMenu (viewMenu);
+  StartMenu (speedMenu, speedId, 'Speed');
+  PutBytes (speedMenu, 'A Lisa''s own speed, 5 MHz', TRUE);
+  PutBytes (speedMenu, '2 times a Lisa''s', TRUE);
+  PutBytes (speedMenu, '4 times a Lisa''s', TRUE);
+  PutBytes (speedMenu, '8 times a Lisa''s', TRUE);
+  PutBytes (speedMenu, 'As fast as it goes', TRUE);
+  EndMenu (speedMenu);
+END;
+
+PROCEDURE ShowMenus;
+BEGIN
+  InsertMenu (fileMenu, 0);
+  InsertMenu (drwMenu, 0);
+  InsertMenu (viewMenu, 0);
+  InsertMenu (speedMenu, 0);
+  ShowSpeed;
+  DrawMenuBar;
+  SetPort (myWindow);
+  ClipRect (myWindow^.portRect);
+  InitCursor;
+END;
+
+PROCEDURE StopPic;
+BEGIN
+  IF doing <> doNone THEN
+    BEGIN
+      doing := doNone;
+      PutLines;
+    END;
+END;
+
+PROCEDURE DoMenu (menu, item: INTEGER);
+BEGIN
+  IF menu = fileId THEN
+    BEGIN
+      IF item = 1 THEN DoFilingCmd (cmdClose);
+    END
+  ELSE IF menu = drawId THEN
+    CASE item OF
+      1: StartPic (do68, FALSE);
+      2: StartPic (doArm, FALSE);
+      3: StartPic (do68, TRUE);
+      4: StopPic;
+    END
+  ELSE IF menu = viewId THEN
+    CASE item OF
+      1: ZoomOut;
+      2: NewView (homeX, 0, homeStep, 1);
+    END
+  ELSE IF menu = speedId THEN SetSpeed (item);
+  HiliteMenu (0);
+END;
+
+{ ---------------- events ---------------- }
+
+PROCEDURE DoClick (pt: Point);
+VAR r: Rect;
+BEGIN
+  SetRect (r, picLeft, picTop, picLeft + picWide, picTop + picHigh);
+  IF PtInRect (pt, r) AND (step >= 32) THEN
+    NewView (midX + (pt.h - picLeft - picWide DIV 2) * step, midY + (pt.v - picTop - picHigh DIV 2) * step,
+             step DIV 2, zoom * 2);
+END;
+
+PROCEDURE DoKey (c: CHAR);
+BEGIN
+  IF c = '1' THEN SetSpeed (1)
+  ELSE IF c = '2' THEN SetSpeed (2)
+  ELSE IF c = '4' THEN SetSpeed (3)
+  ELSE IF c = '8' THEN SetSpeed (4)
+  ELSE IF (c = 'f') OR (c = 'F') THEN SetSpeed (5)
+  ELSE IF c = '6' THEN StartPic (do68, FALSE)
+  ELSE IF (c = 'a') OR (c = 'A') THEN StartPic (doArm, FALSE)
+  ELSE IF (c = 'b') OR (c = 'B') THEN StartPic (do68, TRUE)
+  ELSE IF (c = 's') OR (c = 'S') THEN StopPic
+  ELSE IF (c = 'o') OR (c = 'O') THEN ZoomOut
+  ELSE IF (c = 'w') OR (c = 'W') THEN NewView (homeX, 0, homeStep, 1);
+END;
+
+PROCEDURE DoFiler;
+VAR ext: FilerExt;
+    err: INTEGER;
+BEGIN
+  GetAddParms (err, theEvent, ext);
+  CASE ext.theFlrOp OF
+    fcNone, fcResume:
+      BEGIN
+        TakeWindow (theEvent.who);
+        myWindow := theEvent.who;
+        Measure;
+        FolderSize (myWindow, winWidth, winHigh, FALSE);
+        DrawAll;
+        IF myWindow = activeFolder THEN ShowMenus;
+        IF NOT everDrew THEN
+          BEGIN
+            everDrew := TRUE;
+            NewView (homeX, 0, homeStep, 1);
+          END;
+      END;
+    fcClose, fcSuspend:
+      BEGIN
+        StopPic;
+        TellFiler (err, docClosd, allOk, myWindow);
+        myWindow := NIL;
+      END;
+    fcTerminate:
+      toldToDie := TRUE;
+    OTHERWISE
+      TellFiler (err, docClosd, internalError, theEvent.who);
+  END;
+END;
+
+PROCEDURE DoEvent;
+VAR menu, item: INTEGER;
+BEGIN
+  CASE theEvent.what OF
+    buttonDown:
+      IF theEvent.who = menuFolder THEN
+        BEGIN
+          MenuSelect (theEvent.where, menu, item);
+          DoMenu (menu, item);
+        END
+      ELSE IF (theEvent.who = myWindow) AND (myWindow <> NIL) THEN DoClick (theEvent.where);
+    keyDown:
+      IF myWindow <> NIL THEN DoKey (theEvent.ascii);
+    filerEvent:
+      DoFiler;
+    folderActivate:
+      BEGIN
+        TakeControl (theEvent, FALSE, FALSE);
+        IF myWindow <> NIL THEN ShowMenus;
+      END;
+    folderDeactivate:
+      GiveControl (theEvent);
+    folderUpdate:
+      BEGIN
+        BeginUpdate (theEvent.who);
+        IF theEvent.who = myWindow THEN DrawAll;
+        EndUpdate (theEvent.who);
+      END;
+    OTHERWISE
+      ;
+  END;
+END;
+
+{ ---------------- the start and the end ---------------- }
+
+FUNCTION HeapOver (hz: THz; bytesNeeded: INTEGER): INTEGER;
+BEGIN
+  HeapOver := 0;        { the heap does not grow }
+END;
+
+PROCEDURE LastWishes { (environPtr: P_env_blk; excepDataPtr: P_ex_data) };
+VAR err: INTEGER;
+BEGIN
+  FreeArm;
+  IF NOT started THEN TellFiler (err, initFailed, internalError, NIL);
+  ImDying;
+END;
+
+PROCEDURE Initialize;
+VAR err: INTEGER;
+    name: T_Ex_Name;
+BEGIN
+  started := FALSE;
+  toldToDie := FALSE;
+  everDrew := FALSE;
+  myWindow := NIL;
+  doing := doNone;
+  thenArm := FALSE;
+  nextRow := 0;
+  runMs := 0;
+  ms68 := -1;
+  usArm := -1;
+  armErr := 0;
+  speed68 := 16;
+  midX := homeX;
+  midY := 0;
+  step := homeStep;
+  zoom := 1;
+  armHandle := 0;
+  haveArm := FALSE;
+  speedVal[1] := 16;
+  speedVal[2] := 32;
+  speedVal[3] := 64;
+  speedVal[4] := 128;
+  speedVal[5] := 0;
+  ClearPic;
+  Sched_Class (err, TRUE);
+  InitGraf (@thePort);
+  OpenWm;
+  name := 'SYS_TERMINATE';
+  Declare_Excep_Hdl (err, name, @LastWishes);
+  IF err <> 0 THEN HALT;
+  SetPort (deskPort);
+  InitHeap (@myHeap[0], @myHeap[heapSize], @HeapOver);
+  BuildMenus;
+  LoadArm;
+  started := TRUE;
+END;
+
+BEGIN
+  Initialize;
+  REPEAT
+    IF ImActive THEN
+      BEGIN
+        IF EventAvail THEN
+          BEGIN
+            GetEvent (theEvent);
+            DoEvent;
+          END
+        ELSE IF (doing = do68) AND (myWindow <> NIL) THEN Row68
+        ELSE IF (doing = doArm) AND (myWindow <> NIL) THEN BandArm
+        ELSE LetOthersRun;
+      END
+    ELSE
+      BEGIN
+        GetEvent (theEvent);
+        DoEvent;
+      END;
+  UNTIL toldToDie;
+END.

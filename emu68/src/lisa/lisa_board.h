@@ -89,6 +89,11 @@ struct LisaMachine {
     uint16_t host_busy;             /* per cent of the host's time the Lisa takes, or LISA_CALL_UNKNOWN */
     const char *host_name;          /* "Raspberry Pi 3": at most LISA_CALL_TEXT characters are read */
     const char *host_version;       /* "git:1234567" */
+    /* the native call (below): the host's, which carries out the block's operation and returns its status, or 0
+     * for a host with no ARM to offer; and how often it was called */
+    int (*native)(struct LisaMachine *m, uint8_t *block);
+    uint16_t host_native;           /* 1 while the host takes native calls */
+    uint32_t native_calls;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -103,9 +108,21 @@ struct LisaMachine {
  * goes. The board counts the asking in speed_asks, and the host, between calls of lisaRun, sets the speed and
  * speed_wanted (the Pi kernel as its speed panel does, lisarun at once). Texts are read two characters a
  * register, from LISA_CALL_NAME and LISA_CALL_VERSION on, to a zero. On a real Lisa, or an emulator without
- * the call, the word is an illegal instruction and Lisa OS ends the program that ran it. */
+ * the call, the word is an illegal instruction and Lisa OS ends the program that ran it.
+ *
+ * 14 December 2026, level 2: the native call. The owner asked that Lisa programs reach the Pi's ARM as Macintosh
+ * programs do (psmac_native.h, sdk/native). With D0.W = LISA_CALL_WRITE | LISA_CALL_NATIVE, A0 is the address of a
+ * parameter block of LISA_NATIVE_BLOCK bytes in the program's memory, the Macintosh's struct a68n_block byte for
+ * byte: the host carries out its operation (load an ARM image, call it, free it) while the 68000 waits, the
+ * answers are in the block, and D0.W is the block's status. The block and all an image is given must be memory
+ * that is in RAM now: nothing is paged in for the call. Read, the register is 1 while the host takes such
+ * calls. A host with no ARM (lisarun) answers every block with LISA_NATIVE_OFF, and a program then runs its own
+ * 68000 code, as a Macintosh program built for both does. */
 #define LISA_CALL_OPCODE 0x71a6u
-#define LISA_CALL_LEVEL 1u
+#define LISA_CALL_LEVEL 2u
+#define LISA_NATIVE_BLOCK 64
+#define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
+#define LISA_NATIVE_OFF (-7)        /* no native calls here (A68N_E_OFF) */
 #define LISA_CALL_WRITE 0x8000u
 #define LISA_CALL_UNKNOWN 0xffffu
 #define LISA_CALL_TEXT 62
@@ -122,6 +139,8 @@ enum {
     LISA_CALL_SECONDS = 9,          /* seconds the machine has run, the low word and at 10 the high word */
     LISA_CALL_READS = 11,           /* blocks read from the ProFile, low and high word */
     LISA_CALL_WRITES = 13,          /* blocks written to it */
+    LISA_CALL_NATIVE = 16,          /* 1 while the host takes native calls; written (A0 the block), it makes one */
+    LISA_CALL_MILLIS = 17,          /* milliseconds the machine has run, the low word and at 18 the high word */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
@@ -159,6 +178,12 @@ int lisaSetCpu(struct LisaMachine *m, unsigned model);
 #define LISA_COMPAT_LOADER 4        /* the frames until a RAM address is written to the bus error vector */
 #define LISA_COMPAT_ALL (LISA_COMPAT_FRAMES | LISA_COMPAT_SR)
 void lisaSetCpuCompat(struct LisaMachine *m, int flags);
+/* A Lisa program's memory as the CPU sees it at this moment, for the native call's host. lisaGuestSpan: 1 if the
+ * len bytes at logical are RAM in one run (and, with write, may be written), *offset their place in the machine's
+ * ram. lisaGuestCopy: len bytes from the Lisa to buf, or with to_lisa from buf to the Lisa; 1 if all of them were
+ * RAM (nothing is copied otherwise). Neither changes the machine: no bus error, nothing paged in. */
+int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int write, uint32_t *offset);
+int lisaGuestCopy(struct LisaMachine *m, uint32_t logical, void *buf, uint32_t len, int to_lisa);
 /* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
 /* the 68000's registers for diagnostics */

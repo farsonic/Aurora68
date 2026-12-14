@@ -35,6 +35,7 @@
 #include "version.h"
 #include "psmac.h"
 
+#include "psmac_native.h"
 #include "../lisa/lisa_board.h"
 #include "../lisa/lisa_date.h"
 
@@ -1237,6 +1238,80 @@ static void describeHost(struct LisaMachine *m)
     }
 }
 
+/* ---------------- native ARM calls from Lisa programs ---------------- */
+
+/* 14 December 2026. The owner asked that the Lisa reach the Pi's ARM as the Macintosh does (psmac_native.c,
+ * sdk/native). A Lisa program's parameter block comes through the information call (lisa_board.h,
+ * LISA_CALL_NATIVE); the Macintosh's machinery loads and runs the image at EL0 on this core while the Lisa stands
+ * still. The Lisa's RAM is mapped once where EL0 reads and writes it, and a program's address is found in it
+ * through the Lisa's MMU as the CPU has it at the call. lisa.native=off leaves all of it out;
+ * lisa.native.limit=MS is how long one call may run (2000 unless given, 0 for no limit). */
+static uint64_t native_ram_at;      /* the Lisa's RAM as EL0 sees it, or 0 */
+
+static int nativeCopy(uint32_t logical, void *buf, uint32_t len, int to_guest)
+{
+    return lisaGuestCopy(machine, logical, buf, len, to_guest) ? 0 : 1;
+}
+
+static uint64_t nativePointer(uint32_t address, uint32_t len)
+{
+    uint32_t offset;
+
+    if (native_ram_at == 0 || !lisaGuestSpan(machine, address, len, 0, &offset)) {
+        return 0;
+    }
+    return native_ram_at + offset;
+}
+
+static int nativeBlock(struct LisaMachine *m, uint8_t *block)
+{
+    struct a68n_block b;
+    int status;
+
+    (void)m;
+    memcpy(&b, block, sizeof(b));       /* the 68000's byte order is the kernel's */
+    status = psmac_native_block(&b);
+    b.status = (int16_t)status;
+    memcpy(block, &b, sizeof(b));
+    return status;
+}
+
+static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t ram_bytes)
+{
+    static struct psmac_native_guest guest;
+    uint32_t limit = 2000;
+    const char *limit_option = psmac_option("lisa.native.limit");
+
+    if (optionIs("lisa.native", "off")) {
+        kprintf("[LISA] native ARM calls from Lisa programs: off (lisa.native=off)\n");
+        return;
+    }
+    if (limit_option != 0 && limit_option[0] >= '0' && limit_option[0] <= '9') {
+        limit = 0;
+        for (const char *c = limit_option; *c >= '0' && *c <= '9' && limit < 100000000u; c++) {
+            limit = limit * 10 + (uint32_t)(*c - '0');
+        }
+    }
+    guest.copy = nativeCopy;
+    guest.ptr = nativePointer;
+    guest.ram = ram_bytes;
+    psmac_native_guest_set(&guest, 1, limit);
+    native_ram_at = psmac_native_guest_map(ram_physical, ram_bytes);
+    if (native_ram_at == 0) {
+        psmac_native_guest_set(&guest, 0, limit);
+        kprintf("[LISA] native ARM calls from Lisa programs: off (no room for the arena)\n");
+        return;
+    }
+    m->native = nativeBlock;
+    m->host_native = 1;
+    if (limit != 0) {
+        kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0, the Lisa waits; calls stopped after "
+                "%u ms)\n", limit);
+    } else {
+        kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0, the Lisa waits; no time limit)\n");
+    }
+}
+
 /* The panel's keys: left and right (or 1 to 5) choose, F12, Escape and Return close */
 static void panelKey(uint32_t usage)
 {
@@ -1669,6 +1744,7 @@ void psmac_lisa_core2(void)
     uint64_t now = psmac_counter();
     uint64_t frequency = counterFrequency();
 
+    psmac_native_watch();       /* stops a native ARM call that runs past lisa.native.limit (psmac_native.c) */
     if (now < next) {
         __asm__ volatile("yield");
         return;
@@ -1857,6 +1933,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
     describeHost(machine);
+    nativeStart(machine, base, ram_bytes);
     machine->speed_wanted = speed_wanted;
     lisaReset(machine);
     psmac_boot_mark("the Lisa's first instruction");

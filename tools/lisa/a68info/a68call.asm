@@ -17,4 +17,20 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A0)
+;
+; Later the same day, the native call:
+;
+;       FUNCTION A68Nativ(block: LONGINT): INTEGER; EXTERNAL;
+;
+; block is the address of a parameter block of 64 bytes (lisa_board.h, sdk/native/README.md): the Pi loads an
+; ARM image, calls it or frees it while the 68000 waits, and the answer is the block's status, which is in
+; the block too. Register 16 written, with the block's address in A0.
+;
+        .FUNC   A68NATIV,2
+        MOVE.L  (SP)+,A1        ; where to return to
+        MOVE.L  (SP)+,A0        ; the block
+        MOVE.W  #$8010,D0
+        .WORD   $71A6
+        MOVE.W  D0,(SP)         ; the function's result
+        JMP     (A1)
         .END
