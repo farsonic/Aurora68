@@ -2680,8 +2680,8 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
 
 - Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
   which the Pi's kernel shares without a video state ROM (seen in QEMU with LisaCalc on the 68020 disk and
-  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; LisaCalc on
-  the 68000 disk and LisaDraw on the 68020 disk were, later the same evening: section 36.6).
+  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; they were,
+  later the same evening, LisaDraw on the 68020 disk and the rest on the 68000 disk: section 36.6).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
 - Why Lisa Calendar brings the kernel built from source down.
@@ -2848,6 +2848,14 @@ A choice made in the tool, the panel or by the remote control is taken at once a
   a sheet was torn off LisaDraw Paper and opened as a drawing, and F10 switched the Lisa off;
   `lisa-speed.txt` held `4x`, `ram=1x`, `disk=max`, with the two command-line words it was made under
   written as absent.
+- The four applications not yet opened under the Pi's kernel, on `f54d250` with the 68000 disk at 8×:
+  a sheet torn off LisaGraph Paper, LisaList Paper, LisaProject Paper and LisaTerminal Paper, each opened
+  (a graph with its table, an empty list asking for its columns, a chart with its start and end, a
+  terminal's empty page) and set aside, then F10 to a clean end. All by the remote control's `click` and
+  `drag`. Two things about driving the Office System this way: a double click on the Disk's icon does not
+  bring its window forward while an application's covers it, and `drag 100 8 110 23` (File/Print, Set
+  Aside Everything) does clear the screen, after which the Disk opens again. With these, each of the
+  seven applications has been opened once under the Pi's kernel in QEMU, on one disk or another.
 
 ### 36.7 Not done
 
