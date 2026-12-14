@@ -191,4 +191,4 @@ it does since 13 December). Three loops are pure CPU time:
 5. Real years in the source: done for the kernel and the drivers (section 4); the Office System's own checks remain.
 6. A RAM disk, only after that and as research.
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). Still open: the
-   instruction cache on real hardware, and a run on the Pi.
+   instruction cache on real hardware, and a run on a real Pi (QEMU's Pi 3 booted it).

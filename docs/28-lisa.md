@@ -1065,6 +1065,11 @@ On the host, with the 10 MB Workshop ProFile and the owner's source:
   linked on the 68000.
 - Unchanged: the kernel built from the release without these rules still boots on the 68000, and on a 68020 with
   `--cpu-compat`.
+- The whole build in one command, `lisa-osbuild.sh --years real --cpu 68020`, made the same kernel and booted it on
+  the 68020.
+- On the Pi kernel, in QEMU's Raspberry Pi 3: a card with the ROMs and that build's ProFile, and `lisa.cpu=68020-loader
+  lisa.years=real lisa.date=2026-12-14 lisa.floppy=none lisa.speed=2` in the command line. The Lisa booted from the
+  ProFile to the Workshop's command line.
 
 While checking the objects, `lisafs.py` was found to read some files wrongly: it gathered every page tagged with a
 file's number, and a deleted file's pages keep their tags. A file made again under a number used before could read
@@ -1079,5 +1084,4 @@ object in the earlier build (`OBJECT/CDCHAR.OBJ`), now read correctly.
   and after the front is written.
 - The libraries and the Office System are still Apple's builds. They run because the kernel emulates MOVE from SR
   for them. The 68030's MMU is not used; the Lisa's own MMU does the mapping.
-- The Pi: `lisa.cpu=68020-loader` is in the kernel, but it has not yet been run on a Pi with a kernel built this
-  way.
+- A real Pi: so far only QEMU's.
