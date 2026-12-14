@@ -2113,7 +2113,8 @@ static void drawPanel(void)
         }
         panelText(panel_pixels, bx + 32 - (int)(i == 4 ? 12 : 8), by + 7, labels[i], i == chosen);
     }
-    appendText(line, &n, "68000 at ");
+    appendNumber(line, &n, machine->cpu_model ? machine->cpu_model : 68000u, 0);
+    appendText(line, &n, " at ");
     appendNumber(line, &n, speed_running * 509u / 16u / 10u, 1);   /* in tenths of a MHz */
     appendText(line, &n, " MHz, the Pi busy ");
     appendNumber(line, &n, busy_percent, 0);
