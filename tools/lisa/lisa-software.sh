@@ -111,8 +111,8 @@ case "$cpu" in
 esac
 case "$ram" in
 2) ;;
-3|4|5|6|7|8|9|10|11|12|13|14|15) runopts="$runopts --ram $ram" ;;
-*) echo "lisa-software: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
+""|*[!0-9]*) echo "lisa-software: --ram is a number of MB, as the kernel on the ProFile was built for" >&2; exit 2 ;;
+*) runopts="$runopts --ram $ram" ;;     # lisarun says what it takes
 esac
 rom() {
     found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
