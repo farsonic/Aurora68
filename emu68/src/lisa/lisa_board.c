@@ -579,12 +579,99 @@ uint32_t lisaCpuPc(void)
     return m68k_get_reg(NULL, M68K_REG_PC);
 }
 
+/* ---------------- the information call (lisa_board.h) ---------------- */
+
+static uint16_t callText(const char *text, unsigned word)
+{
+    unsigned n = 0;
+
+    if (text == 0) {
+        return 0;
+    }
+    while (n < LISA_CALL_TEXT && text[n] != 0) {
+        n++;
+    }
+    return (uint16_t)((word * 2 < n ? (uint8_t)text[word * 2] << 8 : 0) |
+                      (word * 2 + 1 < n ? (uint8_t)text[word * 2 + 1] : 0));
+}
+
+static uint16_t callRegister(struct LisaMachine *m, unsigned r)
+{
+    uint32_t seconds = (uint32_t)(now(m) / LISA_CPU_HZ);
+
+    switch (r) {
+    case LISA_CALL_VERSION_LEVEL:
+        return LISA_CALL_LEVEL;
+    case LISA_CALL_CPU:
+        return (uint16_t)(m->cpu_model > 68000 ? m->cpu_model - 68000 : 0);
+    case LISA_CALL_SPEED:
+        return (uint16_t)m->speed16;
+    case LISA_CALL_SPEED_WANTED:
+        return (uint16_t)m->speed_wanted;
+    case LISA_CALL_RAM:
+        return (uint16_t)(m->ram_size >> 17);
+    case LISA_CALL_WIDE:
+        return m->mmu.wide ? 1 : 0;
+    case LISA_CALL_HOST:
+        return m->host_kind;
+    case LISA_CALL_HOST_MODEL:
+        return m->host_model;
+    case LISA_CALL_BUSY:
+        return m->host_busy;
+    case LISA_CALL_SECONDS:
+        return (uint16_t)seconds;
+    case LISA_CALL_SECONDS + 1:
+        return (uint16_t)(seconds >> 16);
+    case LISA_CALL_READS:
+        return (uint16_t)m->profile.reads;
+    case LISA_CALL_READS + 1:
+        return (uint16_t)(m->profile.reads >> 16);
+    case LISA_CALL_WRITES:
+        return (uint16_t)m->profile.writes;
+    case LISA_CALL_WRITES + 1:
+        return (uint16_t)(m->profile.writes >> 16);
+    default:
+        break;
+    }
+    if (r >= LISA_CALL_NAME && r < LISA_CALL_NAME + 32) {
+        return callText(m->host_name, r - LISA_CALL_NAME);
+    }
+    if (r >= LISA_CALL_VERSION && r < LISA_CALL_VERSION + 32) {
+        return callText(m->host_version, r - LISA_CALL_VERSION);
+    }
+    return 0;
+}
+
+/* Musashi's callback for a word it has no instruction for: 1 when it was ours and is done */
+static int illegalInstruction(int opcode)
+{
+    struct LisaMachine *m = cur;
+    unsigned r;
+
+    if (((unsigned)opcode & 0xffffu) != LISA_CALL_OPCODE || m == 0) {
+        return 0;
+    }
+    r = m68k_get_reg(NULL, M68K_REG_D0) & 0xffffu;
+    if (r & LISA_CALL_WRITE) {
+        r &= ~LISA_CALL_WRITE;
+        if (r == LISA_CALL_SPEED_WANTED) {
+            m->speed_asked = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
+            m->speed_asks++;
+            m68k_end_timeslice();       /* the host looks between calls of lisaRun */
+        }
+    }
+    m68k_set_reg(M68K_REG_D0, callRegister(m, r));
+    return 1;
+}
+
 /* ---------------- the machine ---------------- */
 
 int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom)
 {
     memset(m, 0, sizeof(*m));
     m->speed16 = 16;
+    m->speed_wanted = 16;
+    m->host_busy = LISA_CALL_UNKNOWN;
     m->ram = ram;
     m->ram_size = LISA_RAM_MAX;
     memcpy(m->rom, rom, sizeof(m->rom));
@@ -609,6 +696,7 @@ int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint
     m->parity_mask = 1;
     cur = m;
     m68k_init();
+    m68k_set_illg_instr_callback(illegalInstruction);
     m68k_set_cpu_type(M68K_CPU_TYPE_68000);
     return 0;
 }

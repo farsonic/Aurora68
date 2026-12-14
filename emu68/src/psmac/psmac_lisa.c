@@ -32,6 +32,7 @@
 #include <stdint.h>
 
 #include "support.h"
+#include "version.h"
 #include "psmac.h"
 
 #include "../lisa/lisa_board.h"
@@ -1180,6 +1181,62 @@ static int speedIndex(uint32_t speed16)
     return 0;
 }
 
+/* Core 0: a Lisa program (Aurora68's tool on the Office System's disk, tools/lisa/a68info) asked for a speed
+ * through the information call. One of the panel's five is taken as the panel's own choice is, and kept in
+ * lisa-speed.txt like it; anything else is refused, so a program cannot set what the panel could not undo. */
+static void programSpeed(uint32_t asked)
+{
+    for (int i = 0; i < 5; i++) {
+        if (speed_choices[i] == asked) {
+            if (asked != speed_wanted) {
+                speed_wanted = asked;
+                kprintf("[LISA] a Lisa program: the 68000 at %s\n", i == 4 ? "the Pi's best" :
+                        i == 0 ? "the Lisa's own 5 MHz" : i == 1 ? "2x" : i == 2 ? "4x" : "8x");
+                speed_save_now = 1;
+                panel_sequence++;
+            }
+            return;
+        }
+    }
+    kprintf("[LISA] a Lisa program asked for the 68000 at %u/16 of the Lisa's own: not one of the panel's, left\n",
+            asked);
+}
+
+/* What the information call says of the computer the Lisa runs on: the Pi's model by its board type, and this
+ * kernel's commit */
+static void describeHost(struct LisaMachine *m)
+{
+    extern int psmac_board_type(void);
+    static char version[16] = "git:";
+    static const struct {
+        int type;
+        uint16_t model;
+        const char *name;
+    } boards[] = {
+        {0x08, 3, "Raspberry Pi 3 Model B"}, {0x0d, 3, "Raspberry Pi 3 Model B+"},
+        {0x0e, 3, "Raspberry Pi 3 Model A+"}, {0x12, 3, "Raspberry Pi Zero 2 W"},
+        {0x11, 4, "Raspberry Pi 4 Model B"}, {0x13, 4, "Raspberry Pi 400"},
+        {0x14, 4, "Raspberry Pi Compute Module 4"},
+    };
+    const char *sha = GIT_SHA;
+    int type = psmac_board_type();
+
+    for (int i = 0; i < 7 && sha[i] != 0; i++) {
+        version[4 + i] = sha[i];
+        version[5 + i] = 0;
+    }
+    m->host_kind = LISA_HOST_PI;
+    m->host_model = 0;
+    m->host_name = "Raspberry Pi";
+    m->host_version = version;
+    for (unsigned i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
+        if (boards[i].type == type) {
+            m->host_model = boards[i].model;
+            m->host_name = boards[i].name;
+        }
+    }
+}
+
 /* The panel's keys: left and right (or 1 to 5) choose, F12, Escape and Return close */
 static void panelKey(uint32_t usage)
 {
@@ -1288,10 +1345,19 @@ static void run(void)
     uint32_t adaptive = 16;
     int off_told = 0;
 
+    uint32_t asks_seen = machine->speed_asks;
+
     startEventStream();
     for (;;) {
+        /* a Lisa program asked for a speed through the information call (lisa_board.h) */
+        if (machine->speed_asks != asks_seen) {
+            asks_seen = machine->speed_asks;
+            programSpeed(machine->speed_asked);
+        }
         uint32_t wanted = speed_wanted;
         uint32_t speed = wanted != 0 ? wanted : adaptive;
+
+        machine->speed_wanted = wanted;
 
         inputDrain();
         /* the power switch: on, the COPS tells Lisa OS, which puts everything away and turns the power off;
@@ -1349,6 +1415,7 @@ static void run(void)
             uint64_t lost = lost_us - lost_us_check;
 
             busy_percent = idle > 100 ? 0 : 100 - idle;
+            machine->host_busy = (uint16_t)busy_percent;
             lost_ms = lost_us / 1000;
             if (wanted == 0) {
                 if (lost * 100 > elapsed * 1000000 / frequency * 2) {
@@ -1789,6 +1856,8 @@ int psmac_lisa_boot(void *image, uint32_t size)
             ram_megabytes, (void *)base,
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
+    describeHost(machine);
+    machine->speed_wanted = speed_wanted;
     lisaReset(machine);
     psmac_boot_mark("the Lisa's first instruction");
     __atomic_store_n(&services_ready, 1, __ATOMIC_RELEASE);

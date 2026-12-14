@@ -348,6 +348,7 @@ int main(int argc, char **argv)
     uint8_t *ram;
     int i;
     uint64_t total;
+    uint32_t speed_asks = 0;
     struct LisaScript *script = 0;
     int seconds_given = 0, status = 0;
 
@@ -609,6 +610,10 @@ int main(int argc, char **argv)
     }
     lisaReset(&m);
     lisaSetSpeed(&m, (uint32_t)(speed * 16));
+    m.speed_wanted = m.speed16;
+    m.host_kind = LISA_HOST_PC;
+    m.host_name = "lisarun on a PC";
+    m.host_version = "lisarun";
     if (script && !seconds_given) {
         seconds = 3600;
     }
@@ -616,6 +621,15 @@ int main(int argc, char **argv)
     next_shot = (uint64_t)(every * LISA_CPU_HZ);
     while (m.cycles < total) {
         lisaRun(&m, LISA_CPU_HZ / 100);
+        if (m.speed_asks != speed_asks) {
+            /* a Lisa program asked for a speed through the information call (lisa_board.h); "the host's best"
+               is 16 times the Lisa's here, where nothing keeps the Lisa to the wall clock */
+            speed_asks = m.speed_asks;
+            lisaSetSpeed(&m, m.speed_asked == 0 ? 256 : m.speed_asked > 256 ? 256 : m.speed_asked);
+            m.speed_wanted = m.speed_asked == 0 ? 0 : m.speed16;
+            fprintf(stderr, "lisarun: %.1f s: a Lisa program set the 68000's speed to %u/16 of the Lisa's own%s\n",
+                    (double)m.cycles / LISA_CPU_HZ, (unsigned)m.speed16, m.speed_asked == 0 ? " (asked: the best)" : "");
+        }
         for (i = 0; i < nkeys; i++) {
             struct KeyPress *k = &keys[i];
             double now = (double)m.cycles / LISA_CPU_HZ;

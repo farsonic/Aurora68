@@ -179,8 +179,9 @@ int lisaCpuInterruptAck(int level);
  * it will use a dummy default handler and you'll have to call
  * m68k_set_illg_instr_callback explicitly.
  */
+/* Aurora68 (Lisa), 14 December 2026: on, for the information call (lisa_board.h, LISA_CALL_OPCODE) */
 #ifndef M68K_ILLG_HAS_CALLBACK
-#define M68K_ILLG_HAS_CALLBACK      M68K_OPT_OFF
+#define M68K_ILLG_HAS_CALLBACK      M68K_OPT_ON
 #define M68K_ILLG_CALLBACK(opcode)  your_op_illg_handler_function(opcode)
 #endif
 

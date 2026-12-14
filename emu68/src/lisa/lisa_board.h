@@ -79,7 +79,55 @@ struct LisaMachine {
     uint32_t bus_errors;
     uint32_t halt_resets;       /* resets after the 68000 halted (lisa_board.c, haltReset) */
     uint32_t last_bus_error_address;
+    /* the information call (below): the speed a Lisa program asked for (0 the host's best) and how often one
+     * was asked; and what the host says of itself */
+    uint32_t speed_asked;
+    uint32_t speed_asks;
+    uint32_t speed_wanted;          /* what the host means to run: 16ths, 0 its best */
+    uint16_t host_kind;             /* LISA_HOST_* */
+    uint16_t host_model;            /* the Pi's model number (3, 4), or 0 */
+    uint16_t host_busy;             /* per cent of the host's time the Lisa takes, or LISA_CALL_UNKNOWN */
+    const char *host_name;          /* "Raspberry Pi 3": at most LISA_CALL_TEXT characters are read */
+    const char *host_version;       /* "git:1234567" */
 };
+
+/* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
+ * program that shows the CPU, the memory and so on, and that can slow the CPU down and speed it up. A Lisa has
+ * nowhere to ask such things. A port in I/O space was tried first and is no use: Lisa OS gives its programs no
+ * way into I/O space (the Workshop stopped the test program with a bus error at the port). So this machine's
+ * CPU has one instruction of its own, LISA_CALL_OPCODE, a word no 68000, 68010, 68020 or 68030 has an
+ * instruction for (a MOVEQ with bit 8 set), which works the same in user and supervisor mode:
+ *   D0.W the number of a register; D0.L comes back as its value (0 for a number not known);
+ *   with bit 15 of D0.W set, D1.W is written to the register first.
+ * Only LISA_CALL_SPEED_WANTED is written: a speed in 16ths of the Lisa's own, or 0 for as fast as the host
+ * goes. The board counts the asking in speed_asks, and the host, between calls of lisaRun, sets the speed and
+ * speed_wanted (the Pi kernel as its speed panel does, lisarun at once). Texts are read two characters a
+ * register, from LISA_CALL_NAME and LISA_CALL_VERSION on, to a zero. On a real Lisa, or an emulator without
+ * the call, the word is an illegal instruction and Lisa OS ends the program that ran it. */
+#define LISA_CALL_OPCODE 0x71a6u
+#define LISA_CALL_LEVEL 1u
+#define LISA_CALL_WRITE 0x8000u
+#define LISA_CALL_UNKNOWN 0xffffu
+#define LISA_CALL_TEXT 62
+enum {
+    LISA_CALL_VERSION_LEVEL = 0,    /* LISA_CALL_LEVEL: what this list is */
+    LISA_CALL_CPU = 1,              /* the CPU less 68000: 0, 10, 20 or 30 */
+    LISA_CALL_SPEED = 2,            /* the speed running, in 16ths of the Lisa's own */
+    LISA_CALL_SPEED_WANTED = 3,     /* the speed asked for (0 the host's best); written to ask */
+    LISA_CALL_RAM = 4,              /* the memory, in 128 KiB segments */
+    LISA_CALL_WIDE = 5,             /* 1 while the MMU's wide mode is on */
+    LISA_CALL_HOST = 6,             /* LISA_HOST_* */
+    LISA_CALL_HOST_MODEL = 7,
+    LISA_CALL_BUSY = 8,
+    LISA_CALL_SECONDS = 9,          /* seconds the machine has run, the low word and at 10 the high word */
+    LISA_CALL_READS = 11,           /* blocks read from the ProFile, low and high word */
+    LISA_CALL_WRITES = 13,          /* blocks written to it */
+    LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
+    LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
+};
+#define LISA_HOST_UNKNOWN 0
+#define LISA_HOST_PC 1              /* lisarun */
+#define LISA_HOST_PI 2              /* the Pi kernel */
 
 /* rom: 16 KiB, interleaved (even bytes from the "hi" chip); io_rom: 4 KiB or 0; vsrom: 256 bytes or 0 */
 int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom);
