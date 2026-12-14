@@ -2681,7 +2681,7 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
 - Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
   which the Pi's kernel shares without a video state ROM (seen in QEMU with LisaCalc on the 68020 disk and
   LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; LisaCalc on
-  the 68000 disk was, later the same evening: section 36.6).
+  the 68000 disk and LisaDraw on the 68020 disk were, later the same evening: section 36.6).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
 - Why Lisa Calendar brings the kernel built from source down.
@@ -2838,6 +2838,16 @@ A choice made in the tool, the panel or by the remote control is taken at once a
   Paper and opened as a spreadsheet, and F10 switched the Lisa off with everything on the card;
   `lisa-speed.txt` held `1x`, `ram=1x`, `disk=1x`. This is the first time an application of the 68000
   disk was opened under the Pi's kernel.
+- The same kernel with the 68030 disk and the words of an original Lisa, `lisa.speed=1 lisa.ramspeed=1
+  lisa.diskspeed=1`: the desktop, the Disk's window, the tool ("Motorola 68030", all three at 1×); a click
+  on "Fastest" set all three free, F10 switched the Lisa off, and the file on the card said so.
+- Two commits that change words only followed (the log and the F12 panel said "68000" whatever processor
+  was fitted). The 68020 disk was run on each. On `160ec78`, started with `lisa.speed=4` and neither new
+  word: `aurora68.py lisa speed original` set the three, the tool showed them, a click on Memory 4× and
+  the panel's D changed one each. On `f54d250`: the panel named the 68020 and its M set the memory to 1×,
+  a sheet was torn off LisaDraw Paper and opened as a drawing, and F10 switched the Lisa off;
+  `lisa-speed.txt` held `4x`, `ram=1x`, `disk=max`, with the two command-line words it was made under
+  written as absent.
 
 ### 36.7 Not done
 
