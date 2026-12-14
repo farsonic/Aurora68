@@ -1,0 +1,322 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# mem128.edits - a Lisa OS kernel for 16 to 128 MB of memory (docs/29-lisa-source.md, section 5), as rules for
+# tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines are ours.
+#
+# Backstory (14 December 2026): the first memory rules (mem.edits, the same day) stopped at 15 MB for two
+# reasons of Lisa OS's own. Its memory manager keeps where a region of memory begins and how long it is as
+# 16-bit signed numbers of 512-byte pages, 32,767 at most, in the record every segment and every free region has;
+# and the window through which it reaches physical memory (a free region's record lies in the free memory itself,
+# segments are moved through it, drivers run in it) was 128 segments, 16 MB. The owner then asked for 128 MB,
+# 262,144 pages. These rules are the first ones with those two limits taken away, for the machine Aurora68
+# emulates (lisarun --ram N, lisa.ram=N on the Pi; emu68/src/lisa/lisa_mmu.h, "Past 15 MiB"). They stand in
+# mem.edits's place, not beside it: a build takes one file or the other. What they do, beyond what mem.edits does:
+#   - a region's first page and its length are 32 bits in the record (which grows by 4 bytes, and the assembler's
+#     offsets into it with it), and so are the count of free pages and every variable a page number passes
+#     through: the ones that slide segments, look for a hole, take memory from the top, add up what could be
+#     swapped;
+#   - Lisa OS's table of segments keeps 16 bits of a segment's first page, and the routine that writes the MMU
+#     registers from it is in the boot loader, which is not rebuilt. So wherever the kernel puts an origin in the
+#     table it also writes the bits above the 16 to the machine (the entries at $FCE400), which adds them when
+#     the routine writes the register; and where it looks a segment up in the table by its page, it compares both;
+#   - at start-up it reads the size as a word ($FCE0E6) and writes it back, which takes that much memory and opens
+#     the machine's window on all of it at $01000000: no registers, so the 128 lent table entries of mem.edits
+#     are gone;
+#   - the end stop of the chain of regions stands past any page of 128 MB;
+#   - a free region keeps the free chain's links where the other regions keep their flags. Through the old window
+#     a link's top byte was 0; through this one it is 1 to 8, and 2 is the flag "to be released". The one walk
+#     that read that flag before looking at the kind of region now looks first (found at 32 MB: a free region
+#     was handed to the pool, system error 11901).
+# The switch-on, the split, the buffer address in the window and the way to the boot ROM on a system error are
+# mem.edits's, unchanged in what they do. A kernel built with these rules runs on the emulated machine with 3 to
+# 128 MB; the build uses it from 16 MB up and keeps mem.edits, which changes seven places where this changes
+# over forty, for 3 to 15.
+
+file SOURCE/MMPRIM.TEXT
+
+# the window on physical memory, for Pascal, and the machine's entries for the origins' high bits
+at 77 1 ae7e585f093e1580
+|  logrealmem = $1000000;  {the wide machine's window on all of physical memory}
+|  bighigh = $FCE400;      {  and where it takes the bits above 16 of each segment's first page}
+
+# a region's record: its first page and its length in 32 bits, so the free chain lies 4 bytes further on
+at 106 1 a6d8d8756fa229e3
+|  oset_freechain= 18;          (* the free chain follows two 32-bit page numbers *)
+
+at 196 2 b84dd8d4f3a07d7c
+|  (*#*)        memaddr: int4;                 (* first page of this region, 32 bits *)
+|  (*#*)        memsize: int4;                 (* pages in this region, 32 bits *)
+
+at 210 2 b84dd8d4f3a07d7c
+|  (*#*)        memaddr: int4;                 (* first page of this region, 32 bits *)
+|  (*#*)        memsize: int4;                 (* pages in this region, 32 bits *)
+
+# a page number taken apart
+after 274 1 d0680953a8e98aa1
+|
+|bigpage = record        (* a 32-bit page number and its halves: the table of segments holds the low one *)
+|            case boolean of
+|              true:  (all: int4);
+|              false: (hi, lo: int2);
+|          end;
+|bighi_ptr = ^int2;      (* one of the machine's entries for the high half *)
+
+# the count of free pages
+at 315 1 fb7b68bac846fffe
+|          avail_space: int4;      (* free pages, 32 bits *)
+
+at 357 1 c9bd56342dd53da5
+|procedure REMAP_SEGMENT(c_sdb: sdb_ptr; old_memaddr, old_memsize: int4);
+
+# MAP_SYSLOCAL: the origin's low half to the table, the high half to the machine
+after 464 1 bd2c67a1346e41f6
+|  bigorg: bigpage;
+|  bighi: bighi_ptr;
+
+at 481 1 a2d7c00c4dfdb3c1
+|      bigorg.all:=c_sysl_sdb^.memaddr;
+|      origin:=bigorg.lo;
+|      bighi:=pointer(bighigh + 2*syslocmmu);
+|      bighi^:=bigorg.hi;
+
+# MAP_SPACE: the same for every segment of a process's address space
+after 512 1 c5438a1a49d72c51
+|  bigorg: bigpage;
+|  bighi: bighi_ptr;
+
+after 526 1 f451fb79c6384fc7
+|          bighi:=pointer(bighigh + 2*ord4(domainbase+i));
+|          bighi^:=0;
+
+at 551 1 d508289b53db2f00
+|                              bigorg.all:=memaddr + position_in_seg;
+|                              origin:=bigorg.lo;
+|                              bighi:=pointer(bighigh + 2*ord4(domainbase+i+j));
+|                              bighi^:=bigorg.hi;
+
+# MAP_SEGMENT: the same for one segment
+after 653 1 1c6dd0143a4a847e
+|  bigorg: bigpage;
+|  bighi: bighi_ptr;
+
+after 684 1 ab86af9587110270
+|              bighi:=pointer(bighigh + 2*ord4(index+i));
+|              bighi^:=0;
+
+at 692 1 2e56c0b7ca4e1ad3
+|                  bigorg.all:=memaddr + position_in_seg;
+|                  origin:=bigorg.lo;
+|                  bighi:=pointer(bighigh + 2*ord4(index+i));
+|                  bighi^:=bigorg.hi;
+
+# REMAP_SEGMENT: a moved segment's table entries are found by its old first page, both halves of it
+after 737 1 a6ec021a45591b9b
+|  bigorg: bigpage;
+|  bighi: bighi_ptr;
+
+after 744 1 ca4c411d201d25b9
+|  bigorg.all:=old_memaddr;
+
+at 749 1 3a10e97ca99baea9
+|          bighi:=pointer(bighigh + 2*ord4(i));
+|          if (c_smt^[i].origin = bigorg.lo) and (bighi^ = bigorg.hi) then
+
+file SOURCE/PASCALDEFS.TEXT
+
+# the window for the assembler
+at 54 1 9a1cb3ba013df71b
+|REALMMU         .EQU    $1000000        ; the wide machine's window on all of physical memory
+
+file SOURCE/MMASM.TEXT
+
+# the record's offsets as Pascal now lays it out
+at 35 15 9b1bac5ba608eab9
+|MEMSIZE        .EQU     12       ; the page numbers are 32 bits, and what follows lies 4 bytes further on
+|LOCKCOUNT      .EQU     16
+|SDBTYPE        .EQU     17
+|SDBSTATE       .EQU     18
+|PAD1           .EQU     19
+|LENGTH         .EQU     20
+|PACKEDLEN      .EQU     24
+|DISCADDR       .EQU     28
+|NUMBOPEN       .EQU     34
+|PAD2           .EQU     35
+|NEWLENGTH      .EQU     36
+|DISCLENGTH     .EQU     38
+|IO_COUNT       .EQU     42
+|FREEZE_COUNT   .EQU     43
+|SRBRP          .EQU     44
+
+# the sampler (only assembled for debugging): the first page is a long
+at 245 1 857c95623ce7595c
+|               MOVE.L   MEMADDR(A1),D0   ; the region's first page, 32 bits
+
+at 329 1 8e60d586f166b8b4
+|               CMPI.B   #1,SDBTYPE(A4)   ; a code segment? (the offset by its name)
+
+# FREEZE_SEG: a buffer's address in the window from a 32-bit page number
+at 393 4 399b17854631b5d7
+|               MOVE.L   MEMADDR(A0),D1          ;the region's first page, 32 bits
+|               LSL.L    #8,D1
+|               LSL.L    #1,D1                   ;times 512
+
+file SOURCE/MM0.TEXT
+
+# the memory manager's own routines: page numbers in 32 bits
+at 104 1 e58ee18dbb433406
+|function GetFree(size: int4; var allocaddr: int4) : boolean;
+
+at 112 1 ffce0bfae2ea935c
+|procedure MAKE_FREE(maddr, msize: int4);
+
+file SOURCE/MM1.TEXT
+
+# where a segment was, when it is thrown out or released
+at 336 1 12c5864aca8a150d
+|  old_memaddr, old_memsize: int4;
+
+at 453 1 7273d287c9918a2c
+|  oldmemaddr, oldmemsize: int4;
+
+# the page of a parity error
+at 834 1 09a4474b48e19a4a
+|    badpage: int4;
+
+file SOURCE/MM2.TEXT
+
+at 82 1 a04f1d3c1a3850a5
+|    old_memaddr, old_memsize: int4;
+
+# the clock hand's starting page
+at 143 1 df566404e25c5936
+|    start_addr: int4;
+
+# a free region has a link where the others keep their flags, and a link to memory past 16 MB reads as "to be released"
+at 183 1 516e93db38d745d2
+|                if (c_sdb^.sdbtype <> free) and c_sdb^.sdbstate.releaseF then
+
+# sliding segments to make a hole: the hole, the pages gained, both ends of the free region and of the move
+at 296 1 11da5aabac365917
+|procedure CLEAR_SPACE(hole_memaddr, space_needed: int4;
+
+at 306 1 df7a67a9191dbd04
+|    space_gained: int4;
+
+at 308 1 00a1ca64b934517f
+|    free_start, free_end: int4;
+
+at 395 1 1051382e7bb55d35
+|      srcsize, srcaddr, destsize, destaddr: int4;
+
+file SOURCE/MM3.TEXT
+
+# a data segment growing or shrinking
+at 553 1 99ceaa96f81d7dcd
+|  oldmemaddr, holeAddr, delta_size: int4;
+
+file SOURCE/MM4.TEXT
+
+# moving the memory manager's own segments to the top of memory
+at 108 2 2579bf7d32fcd79b
+|      allocaddr: int4;
+|      old_memaddr, old_memsize: int4;
+
+# the end stop of the chain of memory regions stood at 2 MB's page count
+at 252 1 19af16eae536e95f
+|          memaddr:=1048576; (* past any page of 128 MB, and of four times that *)
+
+file SOURCE/MMPRIM2.TEXT
+
+# CVT_BUFF_ADDR: a buffer in the window is in the region of all physical memory, at its offset
+before 602 1 3cb3d6e31c177290
+|  if buffaddr >= logrealmem then
+|    begin (* the wide machine's window: no table has its segments *)
+|      ordsdb:=sdb_realmem;
+|      offset:=buffaddr - logrealmem;
+|      if (offset+byte_cnt) <= memleng then errnum:=0;
+|      EXIT(CVT_BUFF_ADDR);
+|    end;
+
+# S_SWAP_SPACE adds every region's pages up
+at 762 1 efbef2cbc43c0484
+|     swapable, locked: int4;
+
+file SOURCE/DS3.TEXT
+
+# the drivers' code space: a page number to its address in the window
+at 489 1 d20fdf8978743ffa
+|function REALADDR(addr: longint): longint;
+
+at 550 1 4413d07cafdf8153
+|        oldaddr, oldsize, newsize: int4;
+
+at 666 1 a6d91a873bfd0f70
+|    oldmemaddr, oldmemsize: longint;
+
+file SOURCE/LOAD1.TEXT
+
+# the first byte of a code segment in memory, through the window
+at 160 2 25aa1b3042930e0d
+|    checkByte := pointer(mempgsize*ord4(csSdb_ptr^.memaddr) + logrealmem);
+
+file SOURCE/STARTUP.TEXT
+
+# SETMMU: the origin's low half to the table, the high half to the machine
+after 130 1 c2b8593c611395ef
+|    bigorg : bigpage;
+|    bighi : bighi_ptr;
+
+at 144 1 865b844dc71d16eb
+|      bigorg.all := base div mempgsize;
+|      origin := bigorg.lo;
+|      bighi := pointer(bighigh + 2*ord4(128*domain+index));
+|      bighi^ := bigorg.hi;
+
+# AVAIL_INIT's variables
+after 333 1 dcd579e55ca5071c
+|    widebyte : ^int1;            {the wide machine: its latch, }
+|    wideword : ^integer;         {  its size and its split, }
+|    widesegs, widesplit : integer; {  128 KB segments, first page of the top part, }
+|    wideadd : int4;              {  added pages}
+|    bigorg : bigpage;
+|    bighi : bighi_ptr;
+
+# before the free memory is made: the wide mode, the size, the split and the table; then the free region is
+# longer by the added memory, and the screen's data, which is in the top part, has moved up with the rest
+before 416 1 4471b69ee531a9d7
+|   widebyte := pointer($FCE0E2);          {reading the latch switches the wide mode on}
+|   widesegs := widebyte^;
+|   wideword := pointer($FCE0E6);          {the memory in 128 KB segments, as a word}
+|   widesegs := wideword^;
+|   if (widesegs <= 16) or (widesegs > 1024) then
+|      SYSTEM_ERROR(stup_nospace);         {not a machine this kernel is for}
+|   wideword^ := widesegs;                 {written back: all of it is taken, and the window opens}
+|   wideadd := ord4(widesegs-16)*maxpgmmu;
+|   widesplit := (freebase+freelen) div mempgsize;
+|   wideword := pointer($FCE0E4);
+|   wideword^ := widesplit;                {the added pages come in where the free memory ends}
+|   for i := 0 to 4*numbmmus-1 do          {what is mapped above them has moved up}
+|      with sys_smt^[i] do
+|         if (access >= 4) and (access <= mmureadwrite) and
+|            (origin >= widesplit) and (origin < 4096) then
+|         begin
+|            bigorg.all := origin + wideadd;
+|            origin := bigorg.lo;
+|            bighi := pointer(bighigh + 2*ord4(i));
+|            bighi^ := bigorg.hi;
+|            PROG_MMU(i mod numbmmus, i div numbmmus, 1, oscontext);
+|         end;
+|   memleng := ord4(widesegs)*maxmmusize;
+|   freelen := freelen + wideadd*mempgsize;
+|   b_scrdata := b_scrdata + wideadd*mempgsize;
+
+# GET_BOOTSPACE: the page GetFree gives
+at 1168 1 8e0efa32d28118c4
+|   page_got: longint;
+
+file SOURCE/STARASM1.TEXT
+
+# DISP_ERROR, a system error's way to the boot ROM: the wide mode off first. The ROM draws the error through the
+# first 2 MB as a Lisa has them
+before 433 1 c2f51e06740f9269
+|        tst.b   $FCE0E0                 ;the wide machine: its mode off, the prom finds a Lisa's 2 MB

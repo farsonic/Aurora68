@@ -51,6 +51,27 @@
  * boot ROM, which draws the error on the screen through the first 2 MiB as it knows them, and the kernel
  * switches the latch off just before it jumps there. (Found on 14 December 2026 by provoking a system error
  * with the latch on: the ROM drew its picture into the added memory, and the screen stood still.)
+ *
+ * Past 15 MiB (later on 14 December 2026): a kernel built with the first memory rules stopped at 15 MiB, because
+ * Lisa OS kept page numbers in 16 signed bits and the window on physical memory was the 128 segments of $01xxxxxx.
+ * For a kernel whose page numbers are 32 bits (tools/lisa/edits/mem128.edits) the wide mode has four more parts,
+ * none of which a kernel that does not ask for them sees:
+ *  - the size as a word at $E0E6, in 128 KiB segments (1024 for 128 MiB). The byte a read of the latch gives
+ *    stops at 120, and until a kernel takes more the split lets in the first 13 MiB of the added memory only:
+ *    a 15 MiB kernel runs as it did on a machine with any more. A kernel takes a size by writing the word back
+ *    (17 to the machine's own, with the latch on), before it writes its split and its origins.
+ *  - an origin's bits 16 and up, one entry for each of the 4 x 128 segments of a Lisa, at $E400 (two bytes each,
+ *    the context's 128 after one another as Lisa OS's own table of segments has them). An origin written in the
+ *    wide mode takes them from there at that moment, so the kernel writes the entry and then has its routine
+ *    for the MMU registers, which stays the boot loader's, write the 16 bits it knows. That routine gives a
+ *    stack segment's origin as origin + length - 128 KiB summed in 16 bits; where that sum borrowed (the 16 bits
+ *    written plus the first page the limit allows carry), the entry counts one less. Origins are kept to 19 bits
+ *    of pages (256 MiB), whose wrap also serves a sum that borrowed with nothing above it.
+ *  - a window on all of memory without registers: once a size is taken, $01000000 up to the size taken is, in
+ *    context 0 and outside setup mode, the memory itself by page number, the split applied. 128 segments of
+ *    16 MiB could not show more, and Lisa OS reaches a free region's header, moves segments and runs its
+ *    drivers through this window. Elsewhere, and past its end, addresses decode as before.
+ *  - switching the latch off also forgets the size taken, the window and the entries.
  */
 #ifndef LISA_MMU_H
 #define LISA_MMU_H
@@ -90,17 +111,27 @@ struct LisaSegment {
 
 #define LISA_SEGMENTS 256   /* 128 the Lisa's, and 128 more behind the wide mode's top byte $01 */
 #define LISA_SPLIT_NONE 4096    /* the split at 2 MiB: the added memory follows the Lisa's own */
+#define LISA_BASE_BYTES 0x200000u       /* the Lisa's own 2 MiB, which the added memory follows in the RAM */
+#define LISA_WIDE_WRAP 0x0fffffffu      /* a wide origin's physical address is kept to these bits (256 MiB) */
+#define LISA_OLD_SEGMENTS 120           /* the most the size byte says, and what the split lets in untold: 15 MiB */
+#define LISA_WINDOW 0x01000000u         /* where the window on all of memory begins */
+#define LISA_HIGH_ENTRIES 512           /* the entries at $E400: 4 contexts of 128 segments */
 
 struct LisaMmu {
     uint16_t sor[4][LISA_SEGMENTS];
     uint16_t slr[4][LISA_SEGMENTS];
     struct LisaSegment segment[4][LISA_SEGMENTS];
-    uint8_t sor_wide[4][LISA_SEGMENTS];     /* 1: this origin was written in the wide mode, and is 16 bits */
+    uint8_t sor_wide[4][LISA_SEGMENTS];     /* 1: this origin was written in the wide mode, and is 16 bits and more */
+    uint8_t sor_top[4][LISA_SEGMENTS];      /* such an origin's bits 16 to 18, as taken when it was written */
+    uint8_t high[LISA_HIGH_ENTRIES];        /* the entries at $E400: bits 16 up for the next origin written */
     uint8_t seg_bits;       /* SEG1 in bit 0, SEG2 in bit 1: the user context */
     uint8_t setup;          /* the SETUP latch: 1 from reset until the boot ROM clears it */
     uint8_t wide;           /* the wide mode's latch: 0 from reset until a kernel built for it sets it */
     uint16_t split;         /* the wide mode's split, in pages */
-    uint32_t extra;         /* the memory past 2 MiB, in bytes: what the split lets in */
+    uint8_t size_high;      /* the high byte of a size being written at $E0E6 */
+    uint32_t extra;         /* the memory past 2 MiB, in bytes */
+    uint32_t taken;         /* what of it the split lets in: 13 MiB at most until a kernel takes a size */
+    uint32_t window;        /* the window's length in bytes; 0 until a kernel takes a size */
 };
 
 void lisaMmuInit(struct LisaMmu *mmu);      /* power on: registers clear (not present), context 0, SETUP set */
@@ -113,16 +144,32 @@ int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address);
 
 /* the wide mode's latch, for the board: the boot ROM's overlay switches it off (lisa_board.c) */
 void lisaMmuSetWide(struct LisaMmu *mmu, int on);
-/* the memory past 2 MiB, in bytes (0 at lisaMmuInit) */
+/* the memory past 2 MiB, in bytes (0 at lisaMmuInit), a multiple of 128 KiB */
 void lisaMmuSetExtra(struct LisaMmu *mmu, uint32_t bytes);
 /* the split's two bytes at $E0E4 and $E0E5; a write counts only while the latch is on */
 uint8_t lisaMmuSplitRead(const struct LisaMmu *mmu, int low_byte);
 void lisaMmuSplitWrite(struct LisaMmu *mmu, int low_byte, uint8_t value);
+/* the size's two bytes at $E0E6 and $E0E7, in 128 KiB segments; a write of the low byte takes the size written
+   (the latch on, more than 2 MiB, no more than there is) and opens the window */
+uint8_t lisaMmuSizeRead(const struct LisaMmu *mmu, int low_byte);
+void lisaMmuSizeWrite(struct LisaMmu *mmu, int low_byte, uint8_t value);
+/* the byte a read of the latch gives: the size in 128 KiB segments, 120 at most */
+uint8_t lisaMmuSizeByte(const struct LisaMmu *mmu);
+/* the origins' high bits at $E400-$E7FF: offset is 0 to 1023, the odd bytes hold the bits; a write counts only
+   while the latch is on */
+uint8_t lisaMmuHighRead(const struct LisaMmu *mmu, uint32_t offset);
+void lisaMmuHighWrite(struct LisaMmu *mmu, uint32_t offset, uint8_t value);
 
-/* the address as the MMU decodes it: 24 bits, or 25 with bit 24 set for the wide mode's $01xxxxxx */
-static inline uint32_t lisaMmuAddress(const struct LisaMmu *mmu, uint32_t logical)
+/* an address outside the window: 24 bits, or 25 with bit 24 set for the wide mode's $01xxxxxx */
+static inline uint32_t lisaMmuFold(const struct LisaMmu *mmu, uint32_t logical)
 {
     return (mmu->wide && (logical >> 24) == 1) ? (logical & 0x1ffffff) : (logical & 0xffffff);
+}
+
+/* the address as the MMU decodes it: whole inside the window on all of memory, else as lisaMmuFold has it */
+static inline uint32_t lisaMmuAddress(const struct LisaMmu *mmu, uint32_t logical)
+{
+    return logical - LISA_WINDOW < mmu->window ? logical : lisaMmuFold(mmu, logical);
 }
 
 /* translates one access (any 32-bit address: lisaMmuAddress is applied); *out gets the address for the target (see

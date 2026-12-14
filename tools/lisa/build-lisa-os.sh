@@ -26,8 +26,9 @@
 #   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
 #   --out DIR       where everything is made
 #   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
-#   --ram           a kernel for the emulated machine with N MB, 3 to 15, and for that machine only (the default
-#                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own)
+#   --ram           a kernel for the emulated machine with N MB, 3 to 128, and for that machine only (the default
+#                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own). From 16 MB
+#                   the kernel is built with page numbers of 32 bits (tools/lisa/edits/mem128.edits)
 #   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
 #                   clock as 2021 to 2036 and builds the Clock to take those years
 #   --tool          off leaves Aurora68's own tools out; the default builds them on the Workshop and puts
@@ -132,7 +133,7 @@ miss() {
     missing=1
 }
 case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
-case "$ram" in 2|3|4|5|6|7|8|9|10|11|12|13|14|15) ;; *) miss "--ram is 2 to 15 (MB)" ;; esac
+{ [ "$ram" -ge 2 ] && [ "$ram" -le 128 ]; } 2> /dev/null || miss "--ram is 2 to 128 (MB)"
 case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
 case "$owntool" in
 on) owntool=info,mand,clock,net ;;
@@ -324,7 +325,7 @@ source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
 line="kernel $cpu $ram $years $names $switches$edits $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
     "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
-    "$t"/edits/release.edits)"
+    "$t"/edits/mem128.edits "$t"/edits/release.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
     echo "build-lisa-os: 2 of 6: the kernel built from source is already in $out/kernel"
 else

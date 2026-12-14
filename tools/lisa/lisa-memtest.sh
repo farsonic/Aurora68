@@ -15,18 +15,23 @@
 # and reads back a word in every page of each. Later the same day, when the most memory went from 8 MB to 15,
 # a second part was added so that all of it is used and not 2 MB of it: the program lets go of each segment's
 # address but keeps the segment, makes more the same way until under 700 KB is free, and then takes each back
-# and reads every page again.
+# and reads every page again. Later still, for the kernel with 32-bit page numbers
+# (tools/lisa/edits/mem128.edits, to 128 MB): where the OS reports more than 20 MB the second part makes its
+# segments of 896 KB, the most Lisa OS gives one private data segment (seven segment numbers; 1 MB was tried
+# first and refused with error 306), then of 256 KB for what is left, 200 of them at most, and the program says
+# how many pages it wrote and read.
 #
-#   tools/lisa/lisa-memtest.sh --roms DIR --profile FILE --pm FILE --out DIR [--ram N] [--cpu 68020|68030] [--speed N]
+#   tools/lisa/lisa-memtest.sh --roms DIR --profile FILE --pm FILE --out DIR [--ram N] [--cpu 68020|68030] [--speed N] [--big N]
 #
 # FILE is a ProFile with the Workshop on it and the kernel to be asked: os-profile.dc42 from
 # tools/lisa/lisa-osbuild.sh, or a Workshop ProFile from tools/lisa/lisa-workshop.sh for Apple's kernel; --pm is
 # the parameter memory beside it. Both are copied, never written. --ram and --cpu are the machine that kernel
-# was built for. The script prints what the Lisa wrote; exit status 0 when the program ran and every word read
+# was built for. --big N is the free memory, in MB, from which the second part's segments are 896 KB and not
+# 256 KB (20; 1000 for 256 KB at any size). The script prints what the Lisa wrote; exit status 0 when the program ran and every word read
 # back as written.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= profile= pm= out= speed=16 ram=2 cpu=68000
+roms= profile= pm= out= speed=16 ram=2 cpu=68000 big=20
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -36,6 +41,7 @@ while [ $# -gt 0 ]; do
     --speed) speed=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
+    --big) big=$2; shift 2 ;;
     *) echo "lisa-memtest: unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -51,8 +57,11 @@ case "$cpu" in
 esac
 case "$ram" in
 2) ;;
-3|4|5|6|7|8|9|10|11|12|13|14|15) machine="$machine --ram $ram" ;;
-*) echo "lisa-memtest: --ram is 2 to 15 (MB)" >&2; exit 2 ;;
+*) if [ "$ram" -ge 3 ] 2> /dev/null && [ "$ram" -le 128 ]; then
+       machine="$machine --ram $ram"
+   else
+       echo "lisa-memtest: --ram is 2 to 128 (MB)" >&2; exit 2
+   fi ;;
 esac
 rom() {
     found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
@@ -80,10 +89,10 @@ CONST segbytes = 262144;   { two data segment numbers' worth }
 TYPE  wordptr = ^INTEGER;
 VAR f: TEXT;
     e, ldsn, made, ref, i, held: INTEGER;
-    swap, data, cur, max, base, a, wrong: LONGINT;
+    swap, data, cur, max, base, a, wrong, fillbytes, big, pages: LONGINT;
     name: PathName;
-    segs: ARRAY [1..80] OF LONGINT;
-    refs: ARRAY [1..80] OF INTEGER;
+    segs, lens: ARRAY [1..200] OF LONGINT;
+    refs: ARRAY [1..200] OF INTEGER;
     p: wordptr;
 BEGIN
   REWRITE(f, 'MEMTEST.OUT.TEXT');
@@ -136,19 +145,27 @@ BEGIN
   FOR i := 1 TO made DO Unbind_DataSeg(e, refs[i]);
   held := made;
   e := 0;
-  WHILE (held < 80) AND (swap > 700000) AND (e <= 0) DO
+  fillbytes := segbytes;
+  IF swap > 20000000 THEN fillbytes := 917504;
+  big := fillbytes;
+  pages := made * (segbytes DIV 512);
+  WHILE (held < 200) AND (swap > 700000) AND (e <= 0) DO
     BEGIN
-      name := 'MEMFILLSEG00';
-      name[11] := CHR(ORD('0') + held DIV 10);
+      IF swap <= 700000 + fillbytes - segbytes THEN fillbytes := segbytes;
+      name := 'MEMFILLSG000';
+      name[10] := CHR(ORD('0') + held DIV 100);
+      name[11] := CHR(ORD('0') + (held DIV 10) MOD 10);
       name[12] := CHR(ORD('0') + held MOD 10);
-      Make_DataSeg(e, name, segbytes, 0, ref, base, 1, ds_private);
+      Make_DataSeg(e, name, fillbytes, 0, ref, base, 1, ds_private);
       IF e <= 0 THEN
         BEGIN
           held := held + 1;
           segs[held] := base;
           refs[held] := ref;
+          lens[held] := fillbytes;
+          pages := pages + fillbytes DIV 512;
           a := 0;
-          WHILE a < segbytes DO
+          WHILE a < fillbytes DO
             BEGIN
               p := POINTER(base + a);
               p^ := (ORD4(held) * 521 + a DIV 512) MOD 32000;
@@ -176,7 +193,7 @@ BEGIN
       ELSE
         BEGIN
           a := 0;
-          WHILE a < segbytes DO
+          WHILE ((i <= made) AND (a < segbytes)) OR ((i > made) AND (a < lens[i])) DO
             BEGIN
               p := POINTER(segs[i] + a);
               IF i <= made THEN
@@ -190,11 +207,16 @@ BEGIN
           Unbind_DataSeg(e, refs[i]);
         END;
     END;
-  WRITELN(f, 'segments of 256 KB held at once: ', held, ', pages read back wrong: ', wrong);
+  WRITELN(f, 'pages written and read in them: ', pages, ' (the later segments ', big DIV 1024, ' KB at most)');
+  WRITELN(f, 'segments held at once: ', held, ', pages read back wrong: ', wrong);
   CLOSE(f, LOCK);
   WRITELN('MemTest wrote MEMTEST.OUT.TEXT');
 END.
 PAS
+if [ "$big" != 20 ]; then
+    sed "s/swap > 20000000/swap > ${big}000000/" "$out/memtest.pas" > "$out/memtest.tmp"
+    mv "$out/memtest.tmp" "$out/memtest.pas"
+fi
 python3 -I "$top/tools/lisa/lisatext.py" to-lisa "$out/memtest.pas" "$out/MEMTEST.TEXT"
 python3 -I "$top/tools/lisa/lisaput.py" "$profile" "$out/mem-profile.dc42" "MEMTEST.TEXT=$out/MEMTEST.TEXT" > /dev/null
 cp "$pm" "$out/mem-pm.bin"
