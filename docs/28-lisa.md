@@ -2132,6 +2132,8 @@ searched for it. The kit, with its own ROM, was for MacWorks.
   screens; grey or colour.
 
 Nothing of this is started. The first item is the one to do first, and the second waits for the owner's word.
+(The library the second item needs has since been built from source, unchanged and equal to Apple's: section
+38. The rules that would change it are still not started.)
 
 ## 31. The 68030 as a choice of its own, 14 December 2026
 
@@ -2626,7 +2628,8 @@ Two of the three other applications are not on the image:
   month. It fails the same way with 4 MB and with 15 MB, and with a date in 2022 as with one in 2026, so it
   is neither the memory nor the day. The last faults before the stop: an opcode $FFFF at $C04FE6 with a
   fault at $1F7D100, then a store in system code at $2E032C faulting at $F7A8AC. Not found further. The
-  build's check sees the Lisa go down and leaves the tool out.
+  build's check sees the Lisa go down and leaves the tool out. (Found later that day, and it was the
+  emulated hardware for added memory and not the kernel: section 37.6.)
 
 Phone Dialer (the Lisa Phone Book diskette) is on the image and opens. Its diskette carries the entries of
 whoever owned it, a private person's name, address and number among them, and they come onto the image
@@ -2641,7 +2644,8 @@ kept, and the image file is no bigger for it (5,175,380 bytes: a ProFile's image
 answers with the 10 MB drive's name above 9,728 blocks, `lisarun` has `--profile-size 10`, `lisa-workshop.sh`
 has `--size 10`, and the Pi's side takes an image of up to 21 MB (a 10 MB ProFile's is 10.4 MB), so nothing
 is needed there. What is missing is only the Office System's installation on a 10 MB ProFile:
-`lisa-install.sh` has no size option, and that was not tried.
+`lisa-install.sh` has no size option, and that was not tried. (It has one since later that day, and the
+build has `--disk 10`: section 37.5.)
 
 ### 35.7 What was checked
 
@@ -2684,7 +2688,7 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
   later the same evening, LisaDraw on the 68020 disk and the rest on the 68000 disk: section 36.6).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
-- Why Lisa Calendar brings the kernel built from source down.
+- Why Lisa Calendar brings the kernel built from source down. (Found since: section 37.6.)
 - Each tool was opened; none was used further than a line typed into LisaWrite (nothing saved or printed,
   no LisaTerminal session).
 - The applications were run on kernels built for 15 MB (68000) and for 128 MB (all three processors); not
@@ -2698,7 +2702,7 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
   continues on a second diskette, are refused by the planner (such a diskette is left out with that
   reason). None of the eleven is like that.
 - Office System 3.1 with its tools, the Workshop languages and the ToolKit: later options (35.2).
-- The Office System on a 10 MB ProFile (35.6).
+- The Office System on a 10 MB ProFile (35.6). (Done since: section 37.5.)
 
 ## 36. The memory's and the disk's speed: a Lisa as slow as a Lisa, 14 December 2026
 
@@ -2891,3 +2895,270 @@ pixel, or three, two pixels, down). After 400 looks without the lot being taken 
 that reads no mouse does not hold the remote control for ever. Checked as section 36.6 says. One thing
 that looked like a second miss was not: opening an icon half hidden at the window's lower edge makes the
 Office System scroll the window to show it, so what is clicked next has moved.
+
+## 37. Five changes to Lisa OS and its build, 14 December 2026
+
+### 37.1 What was asked
+
+With the applications on the image the owner asked three things at once: whether a new image now holds all
+the Lisa's applications, "Can we change the version number of Lisa OS to be customised?", and "What other
+changes should we make or patch in the OS". The answer to the last was a list of five, and the word back
+was "Start work on all 5": the limit of 2030 that the release's notes give the time stamps, the years after
+2036, why Lisa Calendar stops the kernel built from source (section 35.5), a 10 MB disk for the Office
+System (section 35.6), and the first system library from source, which the screen sizes of section 30 wait
+for. The library has section 38 to itself. The version number came first.
+
+### 37.2 A version number of one's own
+
+The kernel carries its version twice in one line of its start-up unit, as a number and as text: 1331 and
+13.3.1 in the source release, 1333 on Apple's Office System 3.0 disks. The number is what a program is told
+when it asks the system for the versions of its parts, and what the Workshop prints.
+`lisa-osbuild.sh --osversion A.B.C` (and the same option of `build-lisa-os.sh`) writes both with one rule,
+`tools/lisa/edits/osversion.edits`: the number is A × 100 + B × 10 + C, held in sixteen bits, so A goes
+from 1 to 327 and B and C are a digit each. The Aurora68 tool asks for the versions and shows the kernel's
+as a line of its window, "Lisa OS 13.3.1" on a kernel built without the option.
+
+Nothing else reads the number that was found: the Office System and the seven applications start on a
+kernel that calls itself 13.4.0.
+
+### 37.3 The time stamps, and a fault of Apple's on the last day of a leap year
+
+Lisa OS dates everything in seconds from 1 January 1901, 32 bits without a sign, which run out on 7 February
+2037. A date is turned into that count and back by two routines of the low-level drivers (`LIBHW`,
+`TIMERS`), and the release's notes give 2030 as the last year they are good for. Read through, their
+arithmetic holds to the count's end: nothing in them stops at 2030.
+
+To have the Lisa say so there is `tools/lisa/lisa-datecheck.sh`. It writes a small Pascal program, has the
+Workshop compile, link and run it on a kernel built from source, and reads its answers back: every day the
+stamps can hold is turned into a stamp and back, each a day's seconds after the one before, and the clock
+is read three ways (through the drivers, through the kernel's call and through a stamp) on the last evening
+of the kernel's sixteen years.
+
+The first run did not pass, and not at 2030. Of 49,674 days, 34 came back wrong: the 31 December of every
+leap year, which came back as day 4 of the year 365 years after the first of its four, 1992's as day 4 of
+2354. Two lines of the routine that turns a stamp into a date put the two numbers for that one day, its
+place in the year and its year in the cycle, in each other's halves of a register. The same answer came
+from Apple's own Workshop 3.0 as its disks install it, so the fault is not the release's alone: Apple's
+Lisa OS 3.0 dates the last day of a leap year wrongly wherever it turns a stamp back into a date. One rule
+mends it (in `years.edits` and `years-from.edits`; the two lines are known by their hash and one line of
+ours takes their place), and with it all 49,674 days go there and back.
+
+A kernel built with `--years stand-in` keeps Apple's routine as it is, with the fault: that choice is for a
+system as Apple shipped it.
+
+### 37.4 The years after 2036
+
+Two things end in 2036 on a kernel built with `--years real` (section 20). The clock chip keeps four bits
+of the year, read as 2021 to 2036; and the stamps end in February 2037.
+
+`--years YYYY`, with a year from 2022 to 2049, builds a Lisa OS for the sixteen years from that one
+(`tools/lisa/edits/years-from.edits`, filled in by the build; `clock-from.edits` does the same for the
+Office System's Clock). The four bits mean what they always did, the year less 1980 in sixteens, so the
+emulator gives the clock chip the same bits whichever sixteen years are built; it is told which sixteen
+with `lisa.years=YYYY` on the Pi and `lisarun --years YYYY`, for the dates the Lisa sets and to refuse a
+date outside them. A Lisa can so be built again for later years when its sixteen run out.
+
+Such a system counts its stamps from 1929 and not from 1901. 1929 is 28 years later and has 1901's
+calendar, the same weekdays and the same leap years (2000 was one, and 2100 lies past the end), so the two
+routines change by one number each and the stamps last until February 2065.
+
+**The price** is that a date written by a system that counts from 1901, Apple's or one built with `--years
+real`, is read 28 years late by one built this way: the files on Apple's disks, of 1984, show as 2012, and
+a document moved from one kind of system to the other moves 28 years with it. That is why `--years real`
+stays the default and stays as it was, and why this is the builder's choice.
+
+A system built for years that today is not in can still be built and tried: `lisarun --date now` gives
+such a Lisa today's day and time in the first of its years and says so. The Pi's kernel does not: a date
+that lies outside the sixteen years is refused with a line in the log and the Lisa says its clock is not
+set, so on a Pi such a system is given its date with `lisa.date=`.
+
+### 37.5 A 10 MB disk
+
+`build-lisa-os.sh --disk 10` makes the Office System's ProFile a 10 MB one (`lisa-install.sh --size 10`
+underneath, which was the missing piece of section 35.6). Apple's installer takes the bigger drive without
+a question. With section 35's applications and the four Aurora68 tools 13,720 pages (of 512 bytes) are free
+on it, against some 3,900 on the 5 MB disk. The image is 10,350,676 bytes in place of 5,175,380 and goes
+onto the card under the same name; the Pi's kernel takes it as it is and says so in its log. The 5 MB ProFile stays the
+default: it is the drive the Lisa 2/5 was sold with, and its image is half the size.
+
+One thing differs for a script: the disk's window, with all those icons in it, takes a while to open, and
+a script that opens it has to wait for it (`lisa-syslib.sh` does).
+
+### 37.6 Lisa Calendar: the cause, and it was ours
+
+Section 35.5 left Lisa Calendar off the image: on the kernel built from source, opening a sheet of its
+paper ended in system error 10201. The cause is found, and it is neither the kernel nor the build but the
+emulated hardware for added memory (section 34).
+
+Lisa Calendar is written with the Toolkit, in Clascal. The Pascal class library keeps a small number in the
+top byte of the pointers in a class's table, 1 among them, and follows such a pointer as it stands when a
+method calls the one it overrides. On a Lisa that is harmless: the 68000 has 24 address lines and the top
+byte goes nowhere. Aurora68's wide mode, which a kernel built for more than 2 MB switches on, decoded a top
+byte of exactly $01 as the second half of a longer segment table, segments 128 to 255, and did so in every
+context. The program's read at $01F7D100 so went to a segment that does not exist and took a bus error.
+Lisa OS took the bus error for the program's stack needing to grow, and what it then did left the stack's
+mapping shorter than the stack: the next exception's frame could not be pushed. A fault in system code is
+error 10201. On Apple's kernel, and on any built for 2 MB, the wide mode stays off, which is why the same
+copy always opened there.
+
+The mend is in the emulated MMU (`lisaMmuAddressFor`, `lisa_mmu.h`): the top byte counts in context 0, the
+kernel's, where the window for the added segments is; an access in a program's context gets the 68000's 24
+address lines whatever its top byte holds, as on any Lisa. The kernel built for 128 MB reaches its window
+from supervisor state only, so nothing of section 34 changes. `tools/lisa_mmu_test.c` has the case.
+
+The build's check for an application is whether it opens without the Lisa going down, so Lisa Calendar now
+passes on its own account on a kernel built for more memory; whether it belongs on the owner's image is
+still the owner's word, as with the other two of section 35.5.
+
+### 37.7 What was checked
+
+All on a PC, in `lisarun` unless QEMU is named.
+
+- `tools/lisa_mmu_test.sh` with the new case (a program's context with $01 and with $A0 in the top byte;
+  the supervisor still reaching segment 133 through the window): 2,723,352 checks, none failed. `datetest`
+  with the movable sixteen years, `scripttest` and `profiletest`: no failures.
+- Lisa Calendar on the kernel built for 128 MB with the mend: a sheet of its paper opens and shows its
+  month, on the 68000 kernel and on the 68030's; LisaCalc opens there as before. Without the mend the same
+  disk ends in 10201, as section 35.5 found.
+- One build with everything at once, `build-lisa-os.sh --years 2037 --osversion 13.4.0 --disk 10` and the
+  software folder: all seven applications copied and opened by the build, none left out, 13,720 pages
+  free. Started with `--years 2037 --date now`, the desktop came up; the disk's window shows the seven
+  applications with their papers, Apple's Clock and Calculator and the four Aurora68 tools. The Aurora68
+  tool's window has the line "Lisa OS 13.4.0"; Aurora68 Clock shows Monday 14 December 2037, which is that
+  day's weekday; Apple's Clock, built from source with the rules for those years, shows 12/14/37.
+- `lisa-datecheck.sh --years 2037` on that kernel: 49,674 days, none wrong; the clock on 31 December 2052
+  at 23:40 read as day 366 of 2052 through the drivers, through the kernel and through a stamp.
+- A kernel built with the default, `--years real`, which has the leap-day rule too: built, booted to the
+  Workshop, and `lisa-datecheck.sh` on it: 49,674 days, none wrong; 31 December 2036 at 23:40 read as day
+  366 of 2036 all three ways.
+- The same check with `--years stand-in` against Apple's own Workshop system: 34 days wrong, the fault of
+  section 37.3, as shipped.
+- The Pi's kernel in QEMU's Pi 3 with that disk on a card image and `lisa.years=2037 lisa.date=2037-12-14`:
+  the log has the ProFile as 19,456 blocks (10 MB) and the clock as 2037-12-14 "the real year (lisa.years:
+  2037-2052)", and the Office System's desktop came up. Nothing was opened there.
+
+### 37.8 Not done
+
+- Nothing was tried on a Pi.
+- A Lisa built for later years was run for minutes. Nothing was left running across a year's end, a leap
+  day or the end of its sixteen years.
+- The 28 years between the two kinds of stamps are not converted anywhere: there is no tool that re-dates a
+  disk's files from one count to the other.
+- The Office System's own date checks were met only as far as the desktop, the two Clocks and the build's
+  scripts go. The applications' date fields (LisaCalc's and LisaList's date formats, LisaProject's
+  calendar) were not tried with years after 2036.
+- The Workshop's date prompt takes two digits of the year; on a kernel built for later years it was used
+  only by the build's own scripts.
+- Lisa Calendar with the mend was opened, not used, and not on the 68020 kernel or under the Pi's kernel
+  in QEMU. The network card's and the native calls' tools were not run again after the MMU change (their
+  accesses are the kernel's own or go through 24-bit addresses, by reading).
+- The 10 MB disk was built for the 68000 kernel at 2 MB. With `--cpu` and `--ram` it is the same step and
+  was not run.
+- The model of the ProFile's pace (section 36.4) is the 5 MB drive's whatever the image's size.
+- The version: a number above 327.9.9 does not fit, and nothing checks what an application would make of a
+  version below Apple's.
+
+## 38. The first system library from source, 14 December 2026
+
+### 38.1 Why
+
+Section 30 found the screen's size held as constants in `SYS1LIB`, the first of the Lisa's system
+libraries: LisaGraf, the Font Manager, the Window Manager, the menus, the alerts and dialogs, the scrap,
+the standard units every program of the Office System draws and talks with. Apple's programs are linked
+against it by number: each calls a routine as an entry in a numbered segment of a numbered library file. A
+library built from source is only of use if it comes out with Apple's layout exactly. So before any rule
+changes a line of it, it had to be built unchanged and compared.
+
+### 38.2 What the release has, and what it has lost
+
+The sources are there, 34 Pascal units and 36 assembly files in a dozen of the release's folders. The exec
+files that compiled and linked the library are not. Three files say enough between them:
+
+- Apple's own listing of the link, among the release's link maps: every input file in order, 70 objects
+  and the Pascal library, and every segment with its size;
+- the exec file that assembled the assembly files, which gives each the segment its code went into;
+- the exec file that linked a cut-down library for the installer's disk, which has the Linker's map from
+  the 80-odd segment names in the sources to the library's 23.
+
+`tools/lisa/lisalib.py` reads the three from the owner's copy, so none of the lists is kept in the
+repository, finds each source and what it includes, and puts the units in an order their USES clauses
+allow. The Linker's dialogue for an intrinsic library was taken from the one such exec file the release
+still has, the Toolkit library's.
+
+Four things came out on the way, none of them written down in the release:
+
+- One unit names another by a second path, so the system-call unit is compiled twice, once under each
+  name.
+- Apple's build ran a small program over one assembled file of LisaGraf: the assembler takes `MOVE` for an
+  instruction, so the source spells a routine of that name with a Q and the name is put right in the
+  object afterwards. It occurs three times; `lisalib.py fixmove` does the same.
+- The Workshop's disks have no ChangeSeg, the program that gave each assembled file its segment;
+  `lisaobj.py chseg` (section 22) does it, and now also for a file whose modules already name a segment
+  each, which one of these does.
+- Two segment names in the sources are in none of the release's maps and belong, by the sizes, to the
+  utilities' segment; without a line for each the Linker refuses the whole library.
+
+### 38.3 The build
+
+`tools/lisa/lisa-syslib.sh` does it as the kernel's build does (section 19), each step a run of the Lisa:
+the 88 source files and the release's two exec files for compiling and assembling go onto a copy of a 10 MB
+Workshop disk; the Workshop compiles 38 times and assembles 36 files; the assembled objects get their
+segments on the PC and go back; the Linker links 71 files into an intrinsic library and writes its listing;
+the listing's segments and sizes are compared with Apple's. `--edits` takes rules as the kernel's build
+does, for the changes this was built for.
+
+### 38.4 The result
+
+The first complete run compiled and assembled everything without an error. The first link the Linker
+accepted reported no errors and "a usable IULibrary file": 1,069 modules, 1,252 entries, 23 segments,
+164,858 bytes of code in a file of 275,968 bytes. Each of the 23 segments has the size Apple's listing
+gives it.
+
+Then the code itself. The library on the Office System's disk is packed; Apple's own unpacker on the
+Workshop unpacks it, and `lisaobj.py code` compares code segment by segment. **The code of all 23 segments
+is, byte for byte, the code of the SYS1LIB the Office System 3.0 disks install.** The library that comes
+with the Workshop 3.0 is the same size but an older build: three of its segments differ from both, two of
+them by 16 bytes.
+
+One difference from Apple's listing remains and does not show in the result: the Linker names one segment,
+the scroll bars', two places earlier in its list than Apple's did. Its number, its size and its code are
+Apple's.
+
+### 38.5 Putting it into a system
+
+A library file is found through a directory, `INTRINSIC.LIB`, which holds for each segment of each library
+its place in the file and its size, packed and unpacked. Apple's tool for it is the Workshop's IUManager,
+and the build drives it: it reads a copy of the Office System's own directory, is pointed at our file in
+the place of file 4, installs it, is pointed back at the name `SYS1LIB.OBJ` and writes the directory. The
+new directory differs from the Office System's in 115 bytes, the places and packed sizes of the 23
+segments: ours is not packed.
+
+With `--office` the script then puts library and directory onto a copy of an Office System disk and starts
+it. The Office System came up on the library built from source; the desktop's picture is, bit for bit, the
+one the same disk gives with Apple's library, and so is the disk's window; Aurora68 Clock opened and the
+Lisa turned itself off when told. The unpacked library costs the disk 291 pages.
+
+### 38.6 What was checked
+
+- The whole of the above twice: once by hand, step by step, and once as one run of `lisa-syslib.sh` from
+  a Workshop disk and an Office System disk (the 10 MB one of section 37.7, built for the years from
+  2037) to the desktop, with exit status 0.
+- The sizes against Apple's listing and the code against the Office System's library, as 38.4 says.
+- On the library built from source: the desktop, the disk's window with all its icons, one tool opened,
+  the power switch. Nothing more: no application of Apple's was opened on it, nothing was printed, and
+  the Pi's kernel was not run with it.
+
+### 38.7 Not done
+
+- **The screen-size rules.** This was the way there, not the thing itself: no line of the library is
+  changed yet. That waits for the owner's choice among section 30.2's items.
+- The library is not packed. Apple's disks pack it to save room; the Workshop has the unpacker only, and
+  no packer is in the release's tools as they were found.
+- The one-command build does not use it: `build-lisa-os.sh` still installs Apple's library from the
+  owner's disks, and `lisa-syslib.sh` is run by hand on the disks that build leaves.
+- The Pascal library the link takes in (`IOSPASLIB`) is Apple's object from the Workshop's disk, not built
+  from source, and so are the second system library and the others (`SYS2LIB`, the printing and the
+  Toolkit libraries).
+- A library changed by rules will differ in size, and then the comparison with Apple's listing can only
+  say where; whether Apple's programs run on it is what would have to be tried, segment by segment.
+- Like everything built from the release, the library stays on the owner's computer: it is Apple's code.

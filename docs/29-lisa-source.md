@@ -126,6 +126,16 @@ same four bits (94 for 2026). That night the Clock was built from source (docs/2
 its code is Apple's, byte for byte, and with three rules (`tools/lisa/edits/clock-years.edits`) its year field
 takes 21 to 36 and sets a year of this century.
 
+**The stamps, and the years after 2036, later that day** (docs/28, section 37). The release's notes give 2030 as
+the last year of the two routines that turn a date into a time stamp and back (`LIBHW` `TIMERS`). Read through
+and then run on the Lisa for every day the stamps hold (`tools/lisa/lisa-datecheck.sh`), they are good to the
+stamps' end in 2037, with one fault that is Apple's and is in the shipped 3.0 as well: the last day of a leap year
+comes back from a stamp as a day more than three centuries on. One rule in `years.edits` mends it.
+`lisa-osbuild.sh --years YYYY` (2022 to 2049) builds for the sixteen years from YYYY, with the stamps counted from
+1929, whose calendar is 1901's, so that they last to 2065 (`years-from.edits`, `clock-from.edits`;
+`lisa.years=YYYY`, `lisarun --years YYYY`). Dates written by a system that counts from 1901 read 28 years late on
+one built so, which is why it is a choice and not the default.
+
 ## 5. More memory
 
 Two megabytes is a limit of the hardware and of the OS together. Each MMU segment's origin register holds 12 bits of
@@ -267,3 +277,36 @@ it does since 13 December). Three loops are pure CPU time:
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). The caches stay
    off from reset, as nothing writes CACR, so nothing needs clearing. Still open: a run on a real Pi (QEMU's Pi 3
    booted it).
+8. The dates to the end: the stamps checked on the Lisa and Apple's leap-day fault mended; the years after 2036 as
+   a build option (section 4; docs/28, section 37).
+9. A version number of one's own for the kernel, `--osversion A.B.C` (docs/28, section 37.2).
+10. The first system library, `SYS1LIB`, from source: done unchanged, its code Apple's byte for byte (section 9;
+    docs/28, section 38). Next: the rules for another screen size (docs/28, section 30), on the owner's word; the
+    other libraries; a packer.
+
+## 9. The first system library
+
+*14 December 2026.* `SYS1LIB` is what every program of the Office System draws with: LisaGraf, the fonts, the
+windows, the menus, the alerts, the scrap and the standard units. Programs are linked against it by number (library
+file, segment, entry), so a build from source is of use only if it has Apple's layout exactly. It has: built
+unchanged, each of its 23 segments is the size in Apple's own listing of the link, and the code of every one is,
+byte for byte, that of the library the Office System 3.0 disks install (docs/28, section 38).
+
+The release has the sources (34 Pascal units, 36 assembly files) and has lost the exec files that built them.
+`tools/lisa/lisalib.py` works the build out from three files the release still has, read from the owner's copy and
+not kept here: Apple's listing of the link (the inputs in order, the segments and their sizes), the exec file that
+assembled the assembly files (each file's segment), and the exec file that linked the installer's cut-down library
+(the Linker's map from the sources' segment names to the library's 23).
+
+    tools/lisa/lisa-syslib.sh --roms DIR --src DIR --profile WORKSHOP.dc42 --pm WORKSHOP-pm.bin --out DIR \
+        [--office OFFICE.dc42 --office-pm OFFICE-pm.bin] [--years real|YYYY] [--edits RULES]...
+
+It wants a 10 MB Workshop disk (`lisa-workshop.sh --size 10`, or the one `build-lisa-os.sh` leaves in
+`OUT/workshop`). It leaves `sys1lib.obj` and the Linker's listing, and says whether the segments are Apple's sizes.
+With `--office` it compares the code with that disk's library, has the Workshop's IUManager make a library
+directory (`INTRINSIC.LIB`) that knows the new file, puts both on a copy of the disk and starts the Office System
+from it. `--edits` is for what this was built for, rules that change the library; none exist yet.
+
+Not done: the library is not packed as Apple's is on the Office System's disks (it takes about 290 pages more);
+the one-command build does not use it; the Pascal library it takes in and the other system libraries are Apple's
+objects still.
