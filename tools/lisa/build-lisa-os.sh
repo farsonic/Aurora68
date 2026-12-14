@@ -19,7 +19,7 @@
 # System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
 # step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -41,7 +41,15 @@
 #                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own). From 16 MB
 #                   the kernel is built with page numbers of 32 bits (tools/lisa/edits/mem128.edits)
 #   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
-#                   clock as 2021 to 2036 and builds the Clock to take those years
+#                   clock as 2021 to 2036 and builds the Clock to take those years. A year from 2022 to 2049
+#                   builds for the sixteen years from that one, for the time after 2036: such a system
+#                   counts its time stamps from 1929 and not 1901, so they last to 2065, and reads the dates
+#                   another Lisa OS wrote 28 years late (the files on Apple's disks, of 1984, as 2012)
+#   --disk          10 makes the Office System's ProFile a 10 MB one (the default is the 5 MB ProFile): about
+#                   16,000 pages are free on it in place of 6,300, room for every application and for work.
+#                   The image is 10,350,676 bytes in place of 5,175,380, and the Pi takes it the same way
+#   --osversion     a version of one's own for the kernel, A.B.C (A from 1 to 327, B and C one digit), in
+#                   place of the release's 13.3.1; Aurora68's tool shows it
 #   --tool          off leaves Aurora68's own tools out; the default builds them on the Workshop and puts
 #                   them in the disk's window: Aurora68 (the processor, the memory, the speed), Mandelbrot (the
 #                   68000 against the Pi's ARM), Aurora68 Clock and Aurora68 Network (the terminal of the
@@ -68,7 +76,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -84,6 +92,8 @@ while [ $# -gt 0 ]; do
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
+    --osversion) osversion=$2; shift 2 ;;
+    --disk) disk=$2; shift 2 ;;
     --tool) owntool=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
     --switches) switches=$2; shift 2 ;;
@@ -161,7 +171,20 @@ miss() {
 }
 case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
 { [ "$ram" -ge 2 ] && [ "$ram" -le 128 ]; } 2> /dev/null || miss "--ram is 2 to 128 (MB)"
-case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
+yearsfrom=2021 yearsto=2036
+case "$years" in
+real|stand-in) ;;
+20[2-4][0-9])
+    if [ "$years" -lt 2022 ]; then
+        miss "--years $years: the sixteen years from 2021 are --years real; a year is 2022 to 2049"
+    fi
+    yearsfrom=$years yearsto=$((years + 15)) ;;
+*) miss "--years is real, stand-in or the first of sixteen years, 2022 to 2049" ;;
+esac
+case "$disk" in 5|10) ;; *) miss "--disk is 5 or 10 (MB)" ;; esac
+if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12][0-9][0-9]|3[01][0-9]|32[0-7])\.[0-9]\.[0-9]'; then
+    miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
+fi
 case "$owntool" in
 on) owntool=info,mand,clock,net ;;
 off) ;;
@@ -367,9 +390,10 @@ fi
 # ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
 source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
-line="kernel $cpu $ram $years $names $switches$edits $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
-    "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
-    "$t"/edits/mem128.edits "$t"/edits/release.edits)"
+line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
+    "$t/lisa-osbuild.sh" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisatext.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisaobj.py" \
+    "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
+    "$t"/edits/mem128.edits "$t"/edits/release.edits "$t"/edits/years-from.edits "$t"/edits/osversion.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
     echo "build-lisa-os: 2 of 7: the kernel built from source is already in $out/kernel"
 else
@@ -382,7 +406,8 @@ else
     # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
     sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
         --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
-        --switches "$switches" $cpuopt $edits ${speed:+--speed "$speed"} | tee "$out/kernel/build.txt"
+        --switches "$switches" $cpuopt $edits ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
+        tee "$out/kernel/build.txt"
     echo "$line" > "$out/kernel/made.txt"
 fi
 if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -q -x "502 3a5f6007ce3344d9"; then
@@ -393,21 +418,22 @@ if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -
 fi
 
 # ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
-line="office $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
+line="office $disk $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
 if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
     echo "build-lisa-os: 3 of 7: the Office System's ProFile is already in $out/office"
 else
     echo "build-lisa-os: 3 of 7: installing the Lisa Office System on a new ProFile"
     rm -f "$out/office/made.txt"
-    sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" ${speed:+--speed "$speed"} \
+    sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" --size "$disk" ${speed:+--speed "$speed"} \
         "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
     echo "$line" > "$out/office/made.txt"
 fi
 
-# ---- 4. the Clock, the first of the Office System's programs built from source: its year field takes 21 to 36
+# ---- 4. the Clock, the first of the Office System's programs built from source: its year field takes the
+#         kernel's sixteen years (21 to 36 with --years real)
 clock=
-if [ "$years" = real ]; then
-    line="clock $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
+if [ "$years" != stand-in ]; then
+    line="clock $years $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-clock.sh" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
     if done_already clock "$line" && [ -f "$out/clock/clock.obj" ] && [ -f "$out/clock/clock.phrase" ]; then
         echo "build-lisa-os: 4 of 7: the Clock built from source is already in $out/clock"
@@ -417,7 +443,7 @@ if [ "$years" = real ]; then
         rm -f "$out/clock/made.txt"
         sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
             --pm "$out/kernel/os-pm.bin" --office "$out/office/lisa-profile.dc42" --out "$out/clock" \
-            --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
+            --years "$years" --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
         rm -f "$out/clock/clock-profile.dc42"
         echo "$line" > "$out/clock/made.txt"
     fi
@@ -519,7 +545,7 @@ mkdir -p "$out/start"
 cp "$out/office/installed-desktop.pbm" "$out/start/installed-desktop.pbm"
 runopts="--years $years"
 tokens="lisa.floppy=none"
-[ "$years" = stand-in ] || tokens="$tokens lisa.years=real"
+[ "$years" = stand-in ] || tokens="$tokens lisa.years=$years"
 if [ "$cpu" != 68000 ]; then
     runopts="$runopts --cpu $cpu --cpu-compat=loader"
     tokens="$tokens lisa.cpu=$cpu-loader"
@@ -541,7 +567,9 @@ fi
 grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
 echo "build-lisa-os: done. The Office System started from the new disk on the kernel built from source, for the"
 echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
-[ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
+[ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes $((yearsfrom % 100)) to $((yearsto % 100)), for $yearsfrom to $yearsto."
+[ "$yearsfrom" = 2021 ] || echo "  This system counts its time stamps from 1929 (to 2065): dates written by another Lisa OS read 28 years late."
+[ -z "$osversion" ] || echo "  The kernel calls itself Lisa OS $osversion."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
 if [ -n "$softnames" ]; then
     echo "  The applications on it, copied by the Office System from their disks: $softnames."
@@ -555,7 +583,7 @@ if [ -n "$softleft" ]; then
 fi
 echo
 echo "  THE DISK IMAGE:  $out/lisa-profile.dc42"
-echo "    (the Lisa's ProFile hard disk, $(wc -c < "$out/lisa-profile.dc42" | tr -d ' ') bytes), and beside it its settings,"
+echo "    (the Lisa's ProFile hard disk of $disk MB, $(wc -c < "$out/lisa-profile.dc42" | tr -d ' ') bytes), and beside it its settings,"
 echo "                   $out/lisa-pm.bin"
 echo "    (the Lisa's parameter memory). Both go together."
 echo

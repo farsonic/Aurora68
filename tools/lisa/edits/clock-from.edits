@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# clock-from.edits - the Office System's Clock for any sixteen years from 2022-2037 to 2049-2064
+# (docs/29-lisa-source.md, section 4): rules for tools/lisa/lisaedit.py with words between @ signs that
+# tools/lisa/lisa-clock.sh --years YYYY fills in before it applies them. The lines replaced are known only by
+# their hash; the new lines are ours.
+#
+# Backstory (14 December 2026): clock-years.edits made the Clock's year field take 21 to 36, for a kernel built
+# with years.edits. When the owner asked for the years after 2036 the kernel's sixteen years became movable
+# (years-from.edits), and the Clock's field has to take the same sixteen: @F2@ to @L2@ in this copy.
+#
+#   @FIRST@         the first of the sixteen years
+#   @F2@ @L2@       its last two digits and those of the last year
+#   @T1@ @T2@       the tens digits of those
+
+file APCL/CLOCK.TEXT
+
+# EditYear, the first digit (the line is the second half of a condition)
+at 696 1 7a645580576cc84f
+|     OR ((newChar >= '@T1@') AND (newChar <= '@T2@'))
+
+# EditYear, the second digit: the two digits must make @F2@ to @L2@
+at 702 2 cb526d56d2138ddb
+|       IF (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') < @F2@)
+|       OR (10 * ORD (editTime[yearOffset+1]) + ORD (newChar) - 11 * ORD ('0') > @L2@) THEN GOTO 99;
+
+# ResetTime: the two digits are a year of this century
+at 1803 2 133f06cd363da44d
+|newTime.year := StrToInt (yearOffset, 2) + 2000;
+|IF newTime.year < @FIRST@ THEN newTime.year := @FIRST@;

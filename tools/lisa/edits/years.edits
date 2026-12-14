@@ -19,6 +19,13 @@
 
 file LIBHW/TIMERS.TEXT
 
+# TimeToDate: the last day of a leap year. The release's two lines put the 365 days and the 3 years of the
+# cycle's fourth year in each other's halves of the register, so 31 December of every leap year came back as day
+# 4 of the year 365 years after the first of its four, 1992's as day 4 of 2354 (tools/lisa/lisa-datecheck.sh
+# found it: 34 days wrong in 136 years)
+at 554 2 9c4cdf6d9f1dc477
+|                MOVE.L  #$016D0003,D1       ; day 365 (from 0) of the cycle's fourth year
+
 # ClockToDate: the four bits of the year as 2021-2036
 at 713 1 12ff30889c871619
 |                ADDQ.W  #7,D0               ; the bits for 2021 are 9

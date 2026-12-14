@@ -14,10 +14,15 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
-# and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi). Each
+# and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi).
+# --years YYYY (2022 to 2049; that evening, for the years after 2036) builds with tools/lisa/edits/years-from.edits
+# filled in for the sixteen years from YYYY: such a kernel counts its time stamps from 1929 and not 1901, so they
+# last to 2065, and reads dates written by any other Lisa OS 28 years late (lisarun --years YYYY, lisa.years=YYYY).
+# --osversion A.B.C (the same evening) gives the kernel a version of one's own in place of the release's 13.3.1,
+# with tools/lisa/edits/osversion.edits: A is 1 to 327, B and C one digit each. Each
 # --edits adds a file of rules of one's own. --cpu 68020 or 68030 builds with tools/lisa/edits/cpu020.edits, a
 # kernel for those chips only: the Workshop still compiles on the 68000, and the kernel is then booted on the chip
 # asked for, with Apple's boot loader given the 68000's frames (lisarun --cpu-compat=loader, lisa.cpu=68020-loader
@@ -43,7 +48,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2
+roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion=
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -53,6 +58,7 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
+    --osversion) osversion=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
@@ -65,11 +71,34 @@ if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z 
     sed -n '/^#   tools\/lisa\/lisa-osbuild.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
+# rules with words to fill in are written into OUT with the words filled, and applied from there
+filled=
 case "$years" in
 real) edits=" --edits $top/tools/lisa/edits/years.edits$edits" ;;
 stand-in) ;;
-*) echo "lisa-osbuild: --years is real or stand-in" >&2; exit 2 ;;
+20[2-4][0-9])
+    if [ "$years" -lt 2022 ]; then
+        echo "lisa-osbuild: --years $years: the sixteen years from 2021 are --years real; a year is 2022 to 2049" >&2
+        exit 2
+    fi
+    filled="$filled years-from"
+    edits=" --edits $out/years-from.edits$edits" ;;
+*) echo "lisa-osbuild: --years is real, stand-in or the first of sixteen years, 2022 to 2049" >&2; exit 2 ;;
 esac
+osnumber=
+if [ -n "$osversion" ]; then
+    if ! echo "$osversion" | grep -q -x -E '[1-9][0-9]{0,2}\.[0-9]\.[0-9]'; then
+        echo "lisa-osbuild: --osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)" >&2
+        exit 2
+    fi
+    osnumber=$(echo "$osversion" | awk -F. '{print $1 * 100 + $2 * 10 + $3}')
+    if [ "$osnumber" -gt 32767 ]; then
+        echo "lisa-osbuild: --osversion $osversion: the number is kept in 16 bits, so A is 327 at most" >&2
+        exit 2
+    fi
+    filled="$filled osversion"
+    edits="$edits --edits $out/osversion.edits"
+fi
 case "$cpu" in
 68000) bootcpu= ;;
 68020|68030) edits=" --edits $top/tools/lisa/edits/cpu020.edits$edits" bootcpu="--cpu $cpu --cpu-compat=loader" ;;
@@ -125,6 +154,18 @@ if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
 fi
 py="python3 -I"
 mkdir -p "$out/shots"
+for rules in $filled; do
+    case "$rules" in
+    years-from)
+        sed -e "s/@FIRST@/$years/g" -e "s/@LAST@/$((years + 15))/g" \
+            -e "s/@ADD@/$(((16 - (years - 1980) % 16) % 16))/g" \
+            -e "s/@OLDFIRST@/$((years - 100))/g" -e "s/@OLDLAST@/$((years - 85))/g" \
+            "$top/tools/lisa/edits/years-from.edits" > "$out/years-from.edits" ;;
+    osversion)
+        sed -e "s/@NUMBER@/$osnumber/g" -e "s/@TEXT@/$osversion/g" \
+            "$top/tools/lisa/edits/osversion.edits" > "$out/osversion.edits" ;;
+    esac
+done
 
 # one run of the Lisa on the build's ProFile: run NAME SCRIPT [LISARUN OPTIONS]
 run() {

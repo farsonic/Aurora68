@@ -94,6 +94,49 @@ int main(void)
     if (nib != 14 || yday != 348) {
         failures++;
     }
+    /* the sixteen years moved (a Lisa OS built with --years YYYY): every day of each window goes there and back,
+     * with the same nibble as in any other window, and the days either side cannot be set */
+    int moved_days = 0;
+    for (int first = LISA_YEARS_FIRST; first <= LISA_YEARS_FIRST_MAX; first++) {
+        lisaDateRealYears(first);
+        if (lisaDateRealYearsOn() != first) {
+            printf("moved years: %d was not taken\n", first);
+            failures++;
+        }
+        for (int32_t d = lisaDaysFromCivil(first - 1, 12, 30); d < lisaDaysFromCivil(first + 16, 1, 3); d++) {
+            int32_t y;
+            unsigned m, md;
+            int64_t t = (int64_t)d * 86400 + 12 * 3600 + 34 * 60 + 56;
+
+            lisaCivilFromDays(d, &y, &m, &md);
+            int ok = lisaDateToClock(t, &nib, &yday, &h, &mi, &s);
+            if (y < first || y > first + 15) {
+                if (ok) {
+                    printf("moved years from %d: %04d-%02u-%02u was set\n", first, (int)y, m, md);
+                    failures++;
+                }
+                continue;
+            }
+            if (!ok || nib != (unsigned)(y - 1980) % 16 || lisaDateFromClock(nib, yday, h, mi, s) != t) {
+                printf("moved years from %d: %04d-%02u-%02u does not go there and back\n", first, (int)y, m, md);
+                failures++;
+            }
+            moved_days++;
+        }
+    }
+    if (lisaDateYearsWord("real") != 1 || lisaDateYearsWord("stand-in") != 0 || lisaDateYearsWord("2037") != 2037 ||
+        lisaDateYearsWord("2020") != -1 || lisaDateYearsWord("2050") != -1 || lisaDateYearsWord("20370") != -1 ||
+        lisaDateYearsWord("reel") != -1 || lisaDateYearsWord("") != -1) {
+        printf("the years word is read wrongly\n");
+        failures++;
+    }
+    lisaDateRealYears(7);
+    if (lisaDateRealYearsOn() != LISA_YEARS_FIRST) {
+        printf("an odd first year was not taken as the default\n");
+        failures++;
+    }
+    printf("moved years: %d days checked in the windows from %d to %d\n", moved_days, LISA_YEARS_FIRST,
+           LISA_YEARS_FIRST_MAX);
     lisaDateRealYears(0);
     printf("%d failures; 29 February shown as the 28th %d times (split leap years to 2199)\n", failures, split_days);
     return failures != 0;

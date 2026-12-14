@@ -11,22 +11,54 @@
 #define LAST_YEAR 1995
 #define DAY_SECONDS 86400
 
-static int real_years;
+static int real_first;              /* the first of the sixteen real years, or 0 for stand-ins */
 
-void lisaDateRealYears(int on)
+void lisaDateRealYears(int first)
 {
-    real_years = on != 0;
+    if (first == 0) {
+        real_first = 0;
+    } else if (first >= LISA_YEARS_FIRST && first <= LISA_YEARS_FIRST_MAX) {
+        real_first = first;
+    } else {
+        real_first = LISA_YEARS_FIRST;
+    }
 }
 
 int lisaDateRealYearsOn(void)
 {
-    return real_years;
+    return real_first;
 }
 
-/* the year of LISA_YEARS_FIRST .. LISA_YEARS_FIRST + 15 whose COPS nibble is n */
+int lisaDateYearsWord(const char *word)
+{
+    int year = 0;
+
+    if (word == 0) {
+        return -1;
+    }
+    if (word[0] == 'r' && word[1] == 'e' && word[2] == 'a' && word[3] == 'l' && word[4] == 0) {
+        return 1;
+    }
+    if (word[0] == 's' && word[1] == 't' && word[2] == 'a' && word[3] == 'n' && word[4] == 'd' && word[5] == '-' &&
+        word[6] == 'i' && word[7] == 'n' && word[8] == 0) {
+        return 0;
+    }
+    for (unsigned i = 0; i < 4; i++) {
+        if (word[i] < '0' || word[i] > '9') {
+            return -1;
+        }
+        year = year * 10 + (word[i] - '0');
+    }
+    if (word[4] != 0 || year < LISA_YEARS_FIRST || year > LISA_YEARS_FIRST_MAX) {
+        return -1;
+    }
+    return year;
+}
+
+/* the year of the sixteen from real_first whose COPS nibble is n */
 static int32_t realYear(unsigned n)
 {
-    return LISA_YEARS_FIRST + (int32_t)((n + 16 - (unsigned)(LISA_YEARS_FIRST - 1980) % 16) % 16);
+    return real_first + (int32_t)((n + 16 - (unsigned)(real_first - 1980) % 16) % 16);
 }
 
 static int isLeap(int32_t year)
@@ -116,8 +148,8 @@ int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsig
     unsigned yday = (unsigned)(days - lisaDaysFromCivil(year, 1, 1)) + 1;
     int32_t stand_in = year;
 
-    if (real_years) {
-        if (year < LISA_YEARS_FIRST || year > LISA_YEARS_FIRST + 15) {
+    if (real_first) {
+        if (year < real_first || year > real_first + 15) {
             return 0;
         }
     } else if (year > LAST_YEAR) {
@@ -152,7 +184,7 @@ int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsig
 int64_t lisaDateFromClock(unsigned year_nibble, unsigned day, unsigned hour, unsigned minute,
                           unsigned second)
 {
-    int32_t year = real_years ? realYear(year_nibble & 15) : 1980 + (int32_t)(year_nibble & 15);
+    int32_t year = real_first ? realYear(year_nibble & 15) : 1980 + (int32_t)(year_nibble & 15);
     int32_t days = lisaDaysFromCivil(year, 1, 1) + (int32_t)day - 1;
 
     return (int64_t)days * DAY_SECONDS + hour * 3600 + minute * 60 + second;

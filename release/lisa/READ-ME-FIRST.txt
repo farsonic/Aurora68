@@ -149,6 +149,16 @@ What you get that Apple's build does not have:
     the memory board for it is Aurora68's own invention. Add lisa.ram=N to cmdline.txt with it
     (the command prints it). That kernel stops with error 10701 without lisa.ram=, and so on
     any real Lisa. It can be combined with --cpu.
+  - with --disk 10: the Office System on a 10 MB ProFile in place of the 5 MB one, with about
+    three times the room left for your own work. lisa-profile.dc42 is then twice the size and
+    goes onto the card the same way.
+  - with --osversion A.B.C: the kernel calls itself that version (Apple's source is 13.3.1); the
+    Aurora68 tool shows it.
+  - with --years YYYY (2022 to 2049): a Lisa OS for the sixteen years from YYYY, for the time
+    after 2036, when the years of the ordinary build run out. The command prints lisa.years=YYYY
+    for cmdline.txt. The price: such a system counts its dates from another year than every other
+    Lisa OS does, so files written by Apple's system, or by one built without this, show a date 28
+    years late on it (and the other way round, 28 years early). Do not use it before you need it.
   - a tool named Aurora68 in the Disk's window (double-click it). Its window shows the processor,
     its speed, the Lisa's memory and how much of it is free, the Pi's model, the kernel's version
     and how busy the Pi is, the ProFile's traffic and the time since power-on, and it sets the
@@ -211,7 +221,8 @@ it to lisa-clock.txt at once. With none of these (a new card), the Lisa says its
 With lisa.years=real in cmdline.txt the kernel tells the Lisa the real year instead. That is only
 for a Lisa OS built from its source (above), which reads the years 2021 to 2036; a date outside
 them leaves the clock unset. Apple's own Lisa OS would read 2026 as 1994, so leave the word out
-with it.
+with it. lisa.years=2037 (any year from 2022 to 2049) is for a Lisa OS built with --years and the
+same year: its sixteen years start there.
 
 Before you switch the Pi off, use F10 (above), or at least leave it a few seconds after the last
 thing Lisa OS saved: changes to lisa-profile.dc42 reach the card within about ten seconds (the
@@ -282,7 +293,8 @@ Options (cmdline.txt, one line, words separated by spaces)
                             mounts, so keep copies of master disks elsewhere before using this
   lisa.date=2026-12-14      the date to start from (see "The date and time"); lisa.time=09:30
   lisa.years=real           the real year, for a Lisa OS built from its source (see "The date and
-                            time"); not for Apple's own build
+                            time"); not for Apple's own build. lisa.years=YYYY for one built
+                            with --years YYYY
   lisa.cpu=68020-loader     for a Lisa OS built from its source with --cpu 68020: the chip
                             stacks the 68000's exception frames only while Apple's boot loader
                             runs, and is a 68020 as it is once Lisa OS has its own handlers in

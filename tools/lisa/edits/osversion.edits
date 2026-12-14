@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# osversion.edits - a version number of one's own for the Lisa OS kernel built from source
+# (docs/28-lisa.md, section 37): a rule for tools/lisa/lisaedit.py with words between @ signs that
+# tools/lisa/lisa-osbuild.sh --osversion A.B.C fills in before it applies it. The line replaced is known only by
+# its hash; the new lines are ours.
+#
+# Backstory (14 December 2026): the owner asked whether the version number of Lisa OS could be made one's own.
+# The kernel carries it twice, as a number (1331 in the source release, 1333 on Apple's Office System 3.0 disks)
+# and as text ('13.3.1'), in one line of its start-up unit that asks for both to be kept the same; the number is
+# what a program is told when it asks for the versions of the system's parts, and what the Workshop prints. A
+# version A.B.C is the number A * 100 + B * 10 + C, so B and C are one digit each.
+#
+#   @NUMBER@        the version as a number
+#   @TEXT@          and as text
+
+file SOURCE/STARTUP.TEXT
+
+at 39 1 90c0ebbe7d7fd5c1
+|   osversion = @NUMBER@;                  { the kernel's version as programs are told it }
+|   welcome = '@TEXT@';                 { and as text: the two say the same }

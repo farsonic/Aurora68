@@ -25,7 +25,8 @@
  * 14 December 2026: --date YYYY-MM-DD[THH:MM] (or --date now, the host's local time) sets the COPS clock to
  * that date's stand-in in 1981-1995 (lisa_date.h); without it the clock reads as never set, as with a flat
  * battery. --years real gives the COPS the real year instead, for a Lisa OS built with real years
- * (tools/lisa/edits/years.edits; 2021-2036).
+ * (tools/lisa/edits/years.edits; 2021-2036), and --years YYYY for one built for the sixteen years from YYYY
+ * (tools/lisa/edits/years-from.edits).
  * --cpu 68010|68020|68030 puts that CPU in the 68000's place, a test (lisa_board.h, lisaSetCpu); --cpu-compat
  * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N
  * reports where the first N halts came from. (14 December 2026: --cpu-compat=frames,sr,loader picks them one by
@@ -739,11 +740,12 @@ int main(int argc, char **argv)
             date = argv[++i];
         } else if (!strcmp(argv[i], "--years") && i + 1 < argc) {
             i++;
-            if (strcmp(argv[i], "real") && strcmp(argv[i], "stand-in")) {
-                fprintf(stderr, "lisarun: --years real or --years stand-in\n");
+            if (lisaDateYearsWord(argv[i]) < 0) {
+                fprintf(stderr, "lisarun: --years real, --years stand-in or --years YYYY (%d to %d)\n",
+                        LISA_YEARS_FIRST, LISA_YEARS_FIRST_MAX);
                 return 2;
             }
-            lisaDateRealYears(!strcmp(argv[i], "real"));
+            lisaDateRealYears(lisaDateYearsWord(argv[i]));
         } else if (!strcmp(argv[i], "--pm") && i + 1 < argc) {
             pm_path = argv[++i];
         } else if (!strcmp(argv[i], "--rom-watch") && i + 1 < argc) {
@@ -938,13 +940,24 @@ int main(int argc, char **argv)
             localtime_r(&host, &local);
             t = lisaDateSeconds(local.tm_year + 1900, (unsigned)local.tm_mon + 1, (unsigned)local.tm_mday,
                                 (unsigned)local.tm_hour, (unsigned)local.tm_min, (unsigned)local.tm_sec);
+            /* a Lisa OS built for sixteen years that today is not in (built ahead, for the years after 2036) is
+             * given the same day and time in the first of its years, so that the builds' own runs can be made */
+            if (lisaDateRealYearsOn() && (local.tm_year + 1900 < lisaDateRealYearsOn() ||
+                                          local.tm_year + 1900 > lisaDateRealYearsOn() + 15)) {
+                unsigned mday = local.tm_mon == 1 && local.tm_mday == 29 ? 28 : (unsigned)local.tm_mday;
+
+                t = lisaDateSeconds(lisaDateRealYearsOn(), (unsigned)local.tm_mon + 1, mday, (unsigned)local.tm_hour,
+                                    (unsigned)local.tm_min, (unsigned)local.tm_sec);
+                fprintf(stderr, "lisarun: --date now: today is outside %d-%d, so the Lisa is given today's day in %d\n",
+                        lisaDateRealYearsOn(), lisaDateRealYearsOn() + 15, lisaDateRealYearsOn());
+            }
         } else {
             t = lisaDateParse(date, 0);
         }
         if (t <= 0 || !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
             if (lisaDateRealYearsOn()) {
-                fprintf(stderr, "lisarun: --date %s: with --years real, a date in %d-%d\n", date, LISA_YEARS_FIRST,
-                        LISA_YEARS_FIRST + 15);
+                fprintf(stderr, "lisarun: --date %s: with these --years, a date in %d-%d\n", date,
+                        lisaDateRealYearsOn(), lisaDateRealYearsOn() + 15);
             } else {
                 fprintf(stderr, "lisarun: --date %s: give YYYY-MM-DD or YYYY-MM-DDTHH:MM, 1981 or later\n", date);
             }
@@ -952,8 +965,10 @@ int main(int argc, char **argv)
         }
         lisaCopsSetClock(&m.cops, nibble, day, hour, minute, second);
         if (lisaDateRealYearsOn()) {
-            fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (--years real)\n",
-                    LISA_YEARS_FIRST + (nibble + 16 - (LISA_YEARS_FIRST - 1980) % 16) % 16, day, hour, minute, second);
+            unsigned first = (unsigned)lisaDateRealYearsOn();
+
+            fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (--years: %u-%u)\n",
+                    first + (nibble + 16 - (first - 1980) % 16) % 16, day, hour, minute, second, first, first + 15);
         } else {
             fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (the stand-in for %s)\n", 1980 + nibble,
                     day, hour, minute, second, date);

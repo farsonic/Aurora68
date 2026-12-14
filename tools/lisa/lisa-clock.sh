@@ -10,7 +10,7 @@
 # Clock's source is in the release (APPS/APCL); what it needs of the libraries is their interfaces, and the
 # Workshop's own copies of the libraries carry those, so nothing but the Clock itself has to be compiled.
 #
-#   tools/lisa/lisa-clock.sh --roms DIR --src DIR --build FILE --pm FILE --office FILE --out DIR [--years stand-in] [--cpu 68020|68030] [--ram N] [--speed N]
+#   tools/lisa/lisa-clock.sh --roms DIR --src DIR --build FILE --pm FILE --office FILE --out DIR [--years stand-in|YYYY] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --src is the top of the release (the folder holding APPS and LISA_OS). --build is the ProFile a kernel build
 # left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop, the release's exec files and the
@@ -28,6 +28,8 @@
 #       --replace '{T13}obj=DIR/clock.obj' '{T13}PHRASE=DIR/clock.phrase'
 #
 # With --years stand-in the Clock is built as the release has it (years 81 to 95), a check of the build itself.
+# With --years YYYY (that evening; 2022 to 2049) its year field takes the sixteen years from YYYY, for a kernel
+# built for them (lisa-osbuild.sh --years YYYY, tools/lisa/edits/clock-from.edits).
 # The Clock built for real years is for a kernel built for them (lisa-osbuild.sh --years real): Apple's kernel
 # takes no year after 1995. Like everything built from Apple's source, the results stay on the owner's computer.
 set -e
@@ -53,10 +55,20 @@ if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$build" ] || [ -z "$pm" ] || [ -z "$
     exit 2
 fi
 edits="--edits $top/tools/lisa/edits/clock.edits"
+# the two digits the year field takes, first and last (with --years YYYY the rules are filled in for them below,
+# once OUT is there)
+first2= last2=
 case "$years" in
-real) edits="$edits --edits $top/tools/lisa/edits/clock-years.edits" ;;
+real) edits="$edits --edits $top/tools/lisa/edits/clock-years.edits" first2=21 last2=36 ;;
 stand-in) ;;
-*) echo "lisa-clock: --years is real or stand-in" >&2; exit 2 ;;
+20[2-4][0-9])
+    if [ "$years" -lt 2022 ]; then
+        echo "lisa-clock: --years $years: the sixteen years from 2021 are --years real; a year is 2022 to 2049" >&2
+        exit 2
+    fi
+    first2=$((years % 100)) last2=$(((years + 15) % 100))
+    edits="$edits --edits $out/clock-from.edits" ;;
+*) echo "lisa-clock: --years is real, stand-in or the first of sixteen years, 2022 to 2049" >&2; exit 2 ;;
 esac
 case "$cpu" in
 68000) runcpu= ;;
@@ -100,6 +112,12 @@ if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
 fi
 py="python3 -I"
 mkdir -p "$out/shots"
+case "$years" in
+20*)
+    sed -e "s/@FIRST@/$years/g" -e "s/@F2@/$first2/g" -e "s/@L2@/$last2/g" \
+        -e "s/@T1@/$((first2 / 10))/g" -e "s/@T2@/$((last2 / 10))/g" \
+        "$top/tools/lisa/edits/clock-from.edits" > "$out/clock-from.edits" ;;
+esac
 rm -f "$out/clock.obj" "$out/clock.phrase"
 
 # 1. the Clock's source under its Lisa name, with our rules, on a copy of the build's ProFile
@@ -139,15 +157,15 @@ $py "$top/tools/lisa/lisafs.py" "$out/clock-profile.dc42" get APCL/CLOCKL.OBJ "$
 #    owner's Office System ProFile, and holds each word with its length before it; the two numbers are found
 #    by their place, one word apart, and only they are changed
 $py "$top/tools/lisa/lisafs.py" "$office" get '{T13}PHRASE' "$out/clock.phrase.apple"
-if [ "$years" = real ]; then
-    $py - "$out/clock.phrase.apple" "$out/clock.phrase" << 'EOF'
+if [ -n "$first2" ]; then
+    $py - "$out/clock.phrase.apple" "$out/clock.phrase" "$first2" "$last2" << 'EOF'
 import re
 import sys
 data = open(sys.argv[1], 'rb').read()
 found = re.findall(rb'81 [\x01-\x1f][a-z]+ [\x01-\x1f]95', data)
 if len(found) != 1:
     sys.exit('lisa-clock: the message that names the years was found %d times in the alert texts' % len(found))
-new = b'21' + found[0][2:-2] + b'36'
+new = sys.argv[3].encode() + found[0][2:-2] + sys.argv[4].encode()
 open(sys.argv[2], 'wb').write(data.replace(found[0], new))
 EOF
 else

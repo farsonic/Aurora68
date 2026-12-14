@@ -23,6 +23,9 @@
 { item's text and three bytes for its key, its mark and its style, then an empty item), so the tool    }
 { needs no file of its own beside its program.                                                         }
 {                                                                                                      }
+{ That evening the owner asked whether Lisa OS's version number could be made one's own; the kernel   }
+{ build took an option for it, and the window a ninth line that shows what the kernel says it is.      }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
 
@@ -37,7 +40,7 @@ USES UnitStd, UnitHz, Storage,
 CONST
   heapSize  = 6000;       { the menus' texts live here }
   menuRoom  = 300;
-  nLines    = 8;
+  nLines    = 9;
   nSpeeds   = 5;
   nRows     = 3;          { the processor, the memory, the ProFile }
   leftEdge  = 12;
@@ -187,6 +190,7 @@ PROCEDURE MakeLine (n: INTEGER; VAR s: LineStr);
 VAR err: INTEGER;
     a, b: LONGINT;
     swap, data, code, most: LONGINT;
+    parts: Vers_Info;
 BEGIN
   s := '';
   CASE n OF
@@ -262,6 +266,16 @@ BEGIN
          AddChar (s, ':');
          AddNum (s, a MOD 60, 2);
        END;
+    9: BEGIN
+         { the kernel's own number: 1331 is 13.3.1 }
+         List_Versions (parts);
+         a := parts.OSVers;
+         AddNum (s, a DIV 100, 1);
+         AddChar (s, '.');
+         AddNum (s, a MOD 100 DIV 10, 1);
+         AddChar (s, '.');
+         AddNum (s, a MOD 10, 1);
+       END;
   END;
 END;
 
@@ -276,6 +290,7 @@ BEGIN
     6: s := 'Aurora68';
     7: s := 'ProFile';
     8: s := 'Switched on';
+    9: s := 'Lisa OS';
   END;
 END;
 

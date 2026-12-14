@@ -9,7 +9,11 @@
 # Backstory (14 December 2026): the first step of the one-command build (docs/29-lisa-source.md, section 3),
 # and a test of the whole Lisa: the boot ROM, the floppy drive, the ProFile, the keyboard and the mouse.
 #
-#   tools/lisa/lisa-install.sh --roms DIR --out DIR DISK1 DISK2 DISK3 DISK4 DISK5 [--speed N] [--date YYYY-MM-DD]
+#   tools/lisa/lisa-install.sh --roms DIR --out DIR DISK1 DISK2 DISK3 DISK4 DISK5 [--speed N] [--date YYYY-MM-DD] [--size 5|10]
+#
+# --size 10 (that evening, one of five changes the owner asked to be started) makes the new ProFile a
+# 10 MB one, 19,456 blocks in place of 9,728: Apple's installer takes it as it finds it, and the Office System
+# then has some 16,000 pages free in place of 6,300.
 #
 # DIR holds the user's ROMs, found by their part numbers as the kernel finds them on the card: 341-0175 and
 # 341-0176 (the boot ROM, revision H or the latest there), 341-0290 (the floppy controller's) and 342-0172
@@ -18,7 +22,7 @@
 # Needs a C compiler (lisarun is built if it is not there) and nothing else.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= out= speed=4 date=now
+roms= out= speed=4 date=now size=5
 set_disk=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -26,6 +30,7 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --date) date=$2; shift 2 ;;
+    --size) size=$2; shift 2 ;;
     -*) echo "lisa-install: unknown option $1" >&2; exit 2 ;;
     *) set_disk=$((set_disk + 1)); eval "LISA_DISK$set_disk=\$1"; shift ;;
     esac
@@ -34,6 +39,10 @@ if [ -z "$roms" ] || [ -z "$out" ] || [ "$set_disk" -ne 5 ]; then
     sed -n '12p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
+case "$size" in
+5|10) ;;
+*) echo "lisa-install: --size is 5 or 10 (MB)" >&2; exit 2 ;;
+esac
 
 missing=0
 need() {
@@ -84,7 +93,7 @@ done
 export LISA_DISK1 LISA_DISK2 LISA_DISK3 LISA_DISK4 LISA_DISK5 OUT="$out"
 run() {
     "$lisarun" --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" --profile "$out/lisa-profile.dc42" \
-        --pm "$out/lisa-pm.bin" --date "$date" --speed "$speed" --script "$1" --screen "$out/$2.pbm" > "$out/$2.log" 2>&1
+        --pm "$out/lisa-pm.bin" --date "$date" --speed "$speed" --profile-size "$size" --script "$1" --screen "$out/$2.pbm" > "$out/$2.log" 2>&1
 }
 echo "lisa-install: installing (the log in $out/install.log; a few minutes)"
 if ! run "$top/tools/lisa/scripts/install-office-system.lsc" install; then

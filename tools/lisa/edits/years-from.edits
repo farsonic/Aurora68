@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# years-from.edits - real years in any sixteen years from 2022-2037 to 2049-2064, with the time stamps counted
+# from 1929 (docs/29-lisa-source.md, section 4): rules for tools/lisa/lisaedit.py with words between @ signs that
+# tools/lisa/lisa-osbuild.sh --years YYYY fills in before it applies them. The lines replaced are known only by
+# their hash; the new lines are ours.
+#
+# Backstory (14 December 2026): the owner, told that the kernel built with years.edits keeps real years to 2036
+# and no further, asked for the years after. Two things end in 2036. The COPS keeps four bits of the year, which
+# years.edits reads as 2021 to 2036: here the sixteen years start where the build says (@FIRST@ to @LAST@ in this
+# copy), so a Lisa can be built again for later years when its sixteen run out. And Lisa OS dates everything in
+# seconds from 1 January 1901 in 32 bits without a sign, which end on 7 February 2037: here they are counted from
+# 1929, which is 28 years later and so has 1901's calendar, the same weekdays and the same leap years (2000 was
+# one, and 2100 is past the end), and they end in February 2065. The count is turned into a date and back in two
+# routines of the low-level drivers, DateToTime and TimeToDate, which everything goes through: the kernel's clock
+# calls, the file system's stamps, and the desktop's and the Clock's dates. The price is that a date written by a
+# system that counts from 1901, Apple's or one built with years.edits, is read 28 years late by this one: the
+# files on Apple's disks, of 1984, show as 2012. That is why --years real stays as it was, and why this is a
+# choice of the builder's. The four bits themselves mean what they always did, (year - 1980) mod 16, so the
+# emulator gives the COPS the same bits whichever sixteen years are built (lisarun --years YYYY and lisa.years=YYYY
+# say which sixteen, for the dates the Lisa sets and for refusing a date outside them).
+#
+#   @FIRST@ @LAST@      the sixteen years
+#   @ADD@               what is added to the four bits before they are masked: (16 - (FIRST - 1980) mod 16) mod 16
+#   @OLDFIRST@ @OLDLAST@  the same years a century earlier, which the Workshop's two-digit date prompt gives
+
+file LIBHW/TIMERS.TEXT
+
+# DateToTime: years counted from 1929
+at 376 1 e51927135819be20
+|                SUB.W   #1929,D0            ; years since 1929, whose calendar is 1901's
+
+# TimeToDate: and back
+at 557 1 8cd74753a24c5f92
+|                ADD.W   #1929,D0            ; the year, counted from 1929
+
+# TimeToDate: the last day of a leap year. The release's two lines put the 365 days and the 3 years of the
+# cycle's fourth year in each other's halves of the register, so 31 December of every leap year came back as day
+# 4 of the year 365 years after the first of its four, 1992's as day 4 of 2354 (tools/lisa/lisa-datecheck.sh
+# found it: 34 days wrong in 136 years)
+at 554 2 9c4cdf6d9f1dc477
+|                MOVE.L  #$016D0003,D1       ; day 365 (from 0) of the cycle's fourth year
+
+# ClockToDate: the four bits of the year as @FIRST@-@LAST@
+at 713 1 12ff30889c871619
+|                ADD.W   #@ADD@,D0               ; the bits for @FIRST@ come out as 0
+|                AND.W   D7,D0               ; years since @FIRST@
+|                ADD.W   #@FIRST@,D0            ; year @FIRST@..@LAST@
+
+file SOURCE/CLOCK.TEXT
+
+# ADD_INTERVAL: dates to the end of 2064, where the time stamps counted from 1929 end
+at 106 1 07d9f95041291ae0
+|    if (time1.year < 1900) or (time1.year > 2064) then
+
+# SET_TIME: the years that can be set: @FIRST@-@LAST@; @OLDFIRST@-@OLDLAST@, the century a two-digit year gets from the
+# Workshop's date prompt; and the old range, 1981-1995, for the default date a shell sets on finding the clock
+# unset, which the Workshop needs to have been taken before it asks for the date
+at 262 1 37da4665d7e0b4b4
+|        if ((year > @LAST@) or (year < @FIRST@)) and ((year > @OLDLAST@) or (year < @OLDFIRST@)) and
+|        ((year > 1995) or (year <= 1980)) then
+
+# SET_TIME: @OLDFIRST@-@OLDLAST@ as @FIRST@-@LAST@
+at 267 1 c9ca408de8c9e3ad
+|          if year < 1980 then date.year := year + 100 else date.year := year;
