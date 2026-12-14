@@ -1523,7 +1523,7 @@ unless it says QEMU.
   test passed with 7,948,288 bytes free at the start, 8 segments kept and none read back wrong, and the Office
   System's desktop is byte for byte the installed picture, 721 of the 12,288 added pages holding something. On
   QEMU's Raspberry Pi 3 with the kernel at `eb5f335` and `lisa.ram=8`: RAM 8 MiB, 1,279 blocks read and 109
-  written, the desktop on the screen. `release/lisa/READ-8MB-FIRST.txt` is the sheet that went with that card's
+  written, the desktop on the screen. `release/lisa/READ-8MB-FIRST.txt` (since renamed, section 27) is the sheet that went with that card's
   files; the card holds no ProFile, which the owner builds.
 
 ### 24.7 Not done
@@ -1533,7 +1533,7 @@ unless it says QEMU.
   128 KB. The added memory lets more programs, and more of each, stay in memory; it does not let one program hold
   more than before.
 - **More than 8 MB.** The rules stop at 64 segments; the kernel's page numbers are 16-bit integers and nothing
-  larger was tried.
+  larger was tried. (Tried later the same day, to 15 MB: section 27.)
 - **A real Pi**, and macOS for the build, as in section 23.4.
 - MacWorks and anything else that is not this kernel knows nothing of the added memory.
 
@@ -1760,3 +1760,77 @@ ProFile with the kernel and the Clock. `--tool off` leaves it out. By hand:
   that one.
 - More registers (the temperature, the card's free room) are a matter of adding numbers to the list; the level
   in register 0 is there so that a tool can tell.
+
+## 27. Fifteen megabytes, 14 December 2026
+
+When the owner asked for the Workshop's disks to be brought in, the message ended: "Once this is working you need
+to see about being able to use more memory with the Lisa as the 020 or 030 can address more RAM". Section 24 had
+stopped at 8 MB without having tried more. This is what more turned out to need, and where it stops.
+
+### 27.1 What sets the limit
+
+It is not the chip. The wide mode of section 24 already reaches the added memory through a top address byte that
+no 68000's pins could carry, the emulated 68000 passes it on as the emulated 68020 does, and the mode's origins,
+16 bits of 512-byte pages, reach 32 MB. Three things in Lisa OS and in the rules of section 24.4 come first:
+
+- **Page numbers in 16 signed bits.** The memory manager keeps where a region is and how long it is as counts of
+  512-byte pages in 16-bit signed integers: 32,767 pages, one page short of 16 MB. Every region's record, the
+  free list and the sums the manager does with them are of that type.
+- **The window.** The kernel's window on all of physical memory is the 128 segments the wide mode adds at
+  `$01000000`: 16 MB.
+- **The size as a byte.** The kernel reads the memory's size from the latch as a signed byte of 128 KB
+  segments: 127 at most.
+
+So the most whole megabytes is 15: 30,720 pages, 120 segments. None of the three needed touching for that. The
+change is one number in the rules (the most segments the kernel accepts, 120 where it was 64), the board's limit
+(`LISA_RAM_LIMIT`), and the lists of sizes the scripts take. `lisarun --ram N`, `lisa.ram=N` and `--ram N` now
+take up to 15. The kernel still reads the size at start-up, so one kernel serves 3 to 15 MB; a kernel built
+before this refuses more than 8.
+
+Past 15 MB the first of the three is the wall. Page numbers would have to become unsigned, or 32 bits wide,
+through the memory manager and everything that reads its records; that is a rewrite of the manager's types and
+not a rule or two, and unsigned would only buy 32 MB. A 68020 or 68030 does not help with it: Lisa OS's tables
+are the limit, and a program's own address space stays the 24 bits Lisa OS lays out for it.
+
+### 27.2 What was checked
+
+On a PC (`lisarun`) unless it says QEMU.
+
+- **The hardware model** (`tools/lisa_mmu_test.sh`): a 15 MB machine was added to the test, with the window's
+  120 segments, a word past 8 MB, the added memory's last word, the top part after it and the window's end;
+  2,097,653 checks, none failed.
+- **The one command**, `build-lisa-os.sh --ram 15` and `--cpu 68020 --ram 15`: all six steps passed for both, the
+  kernel booted the Workshop on its 15 MB machine, and the Office System reached its desktop on each. The
+  kernels are 193,536 and 194,048 bytes, as with less memory.
+- **That all of it is used.** The memory test of section 24.6 kept 2 MB of data in memory, which is all one
+  program's sixteen segment numbers hold, and with 15 MB that left most of the memory untouched. It was given a
+  second part: the program lets go of each segment's address but keeps the segment, makes another the same way,
+  writes a word in every page and lets it go, until under 700 KB is free; then it takes each back in turn and
+  reads every page again.
+
+  | Kernel and machine | Free at the start | Held at once | Pages read back wrong | Free with them | Added pages holding something |
+  |---|---|---|---|---|---|
+  | memory rules, 68000, 15 MB | 15,291,392 | 56 segments, 14 MB | 0 of 28,672 | 609,792 | 26,624 of 26,624 |
+  | memory rules and 68020, 15 MB | 15,291,392 | 56 segments, 14 MB | 0 of 28,672 | 609,792 | 26,624 of 26,624 |
+  | memory rules and 68020, 3 MB | 2,708,480 | 8 segments, 2 MB | 0 of 4,096 | 611,328 | 2,048 of 2,048 |
+
+  `lisarun` now also says how high the used memory reaches; in all three it is the top.
+- **The Pi's kernel, in QEMU's Raspberry Pi 3**, built from the committed tree (`e5fb83a`), with
+  `lisa.ram=15` and the ProFile from the 68000 build: the log says `RAM 15 MiB`, the Office System's desktop
+  came up, and Aurora68's tool (section 26), opened from its icon, says 15 megabytes, all of it in use by Lisa
+  OS, and 15,017 K for programs and their data.
+
+### 27.3 Not done
+
+- **A real Pi**, and the 68030 (the 68020's rules are the 68030's; not run with 15 MB).
+- **The 68020 with 15 MB on the Pi's kernel in QEMU**: run on the PC only.
+- **The Office System with a great many tools open**, which is how a person would fill the memory. The test
+  above fills it from one program.
+- **More than 15 MB**, for the reason in 27.1.
+
+### 27.4 Using it
+
+    tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR --ram 15
+
+and `lisa.ram=15` in `cmdline.txt`, which the command prints at its end. The sheet that goes with a card for it
+is `release/lisa/READ-MORE-MEMORY-FIRST.txt` (it was `READ-8MB-FIRST.txt` until this day).

@@ -1,0 +1,75 @@
+Aurora68 Lisa for the Raspberry Pi 3 - the setup with more memory (up to 15 MB)
+===============================================================================
+14 December 2026, kernel git:e5fb83a.
+
+This is the same kernel and the same files as Aurora68-Lisa-Pi3, with cmdline.txt set for a Lisa
+with 15 MB. READ-ME-FIRST.txt still holds for everything not said here.
+
+What more memory needs
+----------------------
+A real Lisa stops at 2 MB, and so does Apple's own Lisa OS: with it, lisa.ram=15 changes nothing.
+The extra memory is used only by a Lisa OS kernel built from Apple's source with Aurora68's memory
+rules. Apple's licence lets you build that yourself but lets nobody pass the result on, so this zip
+holds no ProFile: you make it on your own Mac or Linux computer with one command, from the
+Aurora68 source (the lisa branch):
+
+      tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out OUT --ram 15
+
+  --roms      a folder with your four Lisa ROM files
+  --src       Apple's Lisa OS source release (the folder that holds LISA_OS, or its zip)
+  --workshop  a folder with the six Lisa Workshop 3.0 disk images
+  --office    a folder with the five Lisa Office System 3.0 disk images
+  --out       a new folder for the results
+
+Add --check first: it runs nothing and lists whatever is missing (a C compiler, Python 3.6 or
+later, the ROMs, the source's folders, each disk). The build takes a while and ends by starting
+the Office System on the new kernel and saying whether it reached its desktop.
+
+The kernel it makes reads the memory's size when it starts, so the same ProFile runs with any
+lisa.ram= from 3 to 15. (A ProFile built before 15 MB was offered runs with 3 to 8 only: build
+again for more.)
+
+Why 15 and not more
+-------------------
+Lisa OS counts memory in pages of 512 bytes and keeps the count in 16 bits with a sign: 32,767
+pages, a page short of 16 MB. 15 MB is the most whole megabytes below that. A 68020 or 68030 in
+the 68000's place does not change it: the limit is in Lisa OS's own tables, not in the chip's
+address lines (which this emulated machine already goes past: the added memory is reached through
+addresses no 68000 pin could carry). One program's data is bounded as before by its own address
+space, 2 MB of data segments; what the memory buys is that many more programs, and more of each,
+stay in memory without going to the disk.
+
+The card
+--------
+  1. One FAT32 partition; copy everything inside this folder to the card's root.
+  2. In the card's root:   sh get-firmware.sh
+     (the Raspberry Pi's own boot files; without them the Pi shows nothing and its green light
+     stays dark)
+  3. Copy your four ROM files to the card's root.
+  4. Copy OUT/lisa-profile.dc42 and OUT/lisa-pm.bin from the build to the card's root.
+
+cmdline.txt here already ends with the words the build prints:
+      lisa.ram=15 lisa.years=real lisa.floppy=none
+
+For a 68020 as well, build with --cpu 68020 --ram 15 and add lisa.cpu=68020-loader to cmdline.txt.
+
+How to see the memory
+---------------------
+On the Lisa itself: the build puts a tool named Aurora68 in the Disk's window. Double-click it:
+its window says "15 megabytes, all of it in use by Lisa OS" and how much is free for programs,
+names the processor, the Pi and this kernel, and sets the 68000's speed (click a box, use the
+Speed menu, or press 1, 2, 4, 8 or F).
+
+The kernel's log (serial pins, 115200 8N1) says "RAM 15 MiB". In the Lisa, more tools stay open at
+once before it starts to swap; one tool's own data is bounded as before, by its address space.
+If the kernel built for more memory is started without lisa.ram=, the Lisa stops at start-up with
+the boot ROM's error screen and the number 10701: that is the kernel saying the memory is missing.
+
+What was tested
+---------------
+On a PC: the Office System's desktop with 15 MB, for the 68000 and for the 68020; a memory test
+on the Lisa that held 56 pieces of 256 KB, 14 MB, in memory at once and read every page of them
+back right, on both chips, with 14.6 of the 15 MB free at the start. On QEMU's model of the Raspberry Pi 3
+with this kernel, the 68000 with 15 MB: the desktop, and the Aurora68 tool opened from its icon,
+showing 15 megabytes, the Pi and this kernel. Not tested: a real Raspberry Pi, and the build
+command on macOS (it was run on Linux).
