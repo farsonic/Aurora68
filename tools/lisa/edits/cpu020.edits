@@ -30,45 +30,42 @@
 file SOURCE/PROCASM.TEXT
 
 # SETREGS: the frame for RTE gets its format word (format 0) under the PC
-at 48 1 ff0cd78d39a4a167
+before 48 1 ff0cd78d39a4a167
 |          CLR.W    -(SP)                    ; 68020: format word (format 0) for RTE
-|          MOVE.L   (A6)+,-(SP)              ; push PC on Supervisor's stack
 
 # SCHDTRAP: after the SR and the PC, the rest of the frame: the format word, and the instruction's address of a
 # format 2 frame (zero divide, CHK, TRAPV, trace)
-at 92 1 40e3d9a56b515cf0
-|          MOVE.L   (SP)+,-(A6)              ; save PC from Super stack to save area
+after 92 1 40e3d9a56b515cf0
 |          BTST     #5,(SP)                  ; 68020: a format 2 frame (six words)?
 |          BEQ.S    @1
 |          ADDQ     #4,SP                    ;   pop its instruction address
 |@1        ADDQ     #2,SP                    ; pop the format word
 
-# NILSETUP: the same, without saving
-at 98 1 53db79a089f11a91
-|          BTST     #5,6(SP)                 ; 68020: a format 2 frame (six words)?
+# NILSETUP: the same, without saving; the SR and the PC are off the stack by then
+after 98 1 53db79a089f11a91
+|          BTST     #5,(SP)                  ; 68020: a format 2 frame (six words)?
 |          BEQ.S    @2
 |          ADDQ     #4,SP                    ;   pop its instruction address
-|@2        ADDQ     #8,SP                    ; pop SR, PC and format word laid down by trap
+|@2        ADDQ     #2,SP                    ; pop the format word
 
 # FROMHDLR: the trap's frame, or the fake one, is four words
-at 412 1 3d939851bc936075
-|FROMHDLR  ADDQ     #8,SP                    ; pop SR, PC and format word due to trap (68020)
+after 412 1 3d939851bc936075
+|          ADDQ     #2,SP                    ; 68020: and the frame's format word
 
 file SOURCE/EXCEPASM.TEXT
 
 # LAUNCHDL: the fake trap frame for ReturnUser gets its format word
-at 172 1 6023af90e748f4fe
+before 172 1 6023af90e748f4fe
 |        clr.w   -(sp)           ; 68020: format word of the fake trap
-|        clr.l   -(sp)           ; put pc and sr on top of sup stack to fake trap
 
 # exituser: the same
-at 259 1 47495ef5960e3501
+before 259 1 47495ef5960e3501
 |        clr.w   -(sp)                   ; 68020: format word of the fake trap
-|        clr.l   -(sp)                   ; put pc and sr on top of stack to fake trap
 
-# priviolation_trap: MOVE from SR in user state, done for the program
-at 350 4 674b9876a57cc8d0
-|priviolation_trap                       ; privilege violation trap
+# priviolation_trap: MOVE from SR in user state, done for the program; anything else falls through to the
+# handler as it was
+at 350 1 a1929c207eb70f28
+|priviolation_trap                       ; 68020: first, is it MOVE from SR?
 |        movem.l d0-d7/a0-a1,-(sp)       ; 68020: MOVE from SR, privileged on it, is done here
 |        move.l  42(sp),a0               ; the instruction (SR at 40(sp), PC at 42(sp))
 |        moveq   #2,d0                   ; user program space
@@ -109,14 +106,11 @@ at 350 4 674b9876a57cc8d0
 |@18     add.l   d0,42(sp)               ; on past the instruction
 |        movem.l (sp)+,d0-d7/a0-a1
 |        rte
-|@19     movem.l (sp)+,d0-d7/a0-a1
-|        movem.l d0-d7/a0-a6,-(sp)       ; save all registers
-|        move.w  #priv_violation,d0      ; excep_kind
-|        bra     he_trap
+|@19     movem.l (sp)+,d0-d7/a0-a1       ; not one: on as before
 
 # FRAME20: a 68020 bus or address error frame (format $A or $B) turned into the 68000's, with a format word under
 # it, for the handlers below; called first thing, with BSR
-at 415 1 59ba009fab86b4f3
+before 415 1 59ba009fab86b4f3
 |FRAME20        MOVEM.L  D0-D3/A0,-(SP) ; 68020: return address at 20(SP), frame at 24(SP)
 |               LEA      24(SP),A0      ; the 68020's frame
 |               MOVE.W   10(A0),D3      ; special status word
@@ -160,73 +154,68 @@ at 415 1 59ba009fab86b4f3
 |               MOVEA.L  A0,SP
 |               MOVEA.L  (SP)+,A0
 |               RTS
-|CODE_CHK       MOVE.L   BADADDR+4(SP),D0 ; get bad address into D0
 
-# BUS_ERR: the 68000's frame first
+# BUS_ERR: the 68000's frame first. The label stood on the handler's first instruction, which is why that one
+# instruction is written again here
 at 435 1 d66c0cc61cf0dfd8
 |BUS_ERR        BSR      FRAME20        ; 68020: the 68000's frame first
-|               MOVEM.L  D0-D3/A0-A2/A5,-(SP) ; save user's registers
+|               MOVEM.L  D0-D3/A0-A2/A5,-(SP) ; then as it was
 
 # addrerror_trap: the same
-at 573 1 9678b3f90d2640d5
-|addrerror_trap                          ; address error trap handler
+after 573 1 9678b3f90d2640d5
 |        bsr     FRAME20                 ; 68020: the 68000's frame first
 
 file SOURCE/MOVER.TEXT
 
 # TRAP7: the trap's frame is four words
-at 238 1 06d844f49db87fa2
-|        ADDQ    #8,SP           ;REMOVE TRAP PARAMETERS FROM STACK (68020: AND FORMAT WORD)
+after 238 1 06d844f49db87fa2
+|        ADDQ    #2,SP           ;68020: and the frame's format word
 
 file SOURCE/STARASM1.TEXT
 
 # trap7hand, the first trap 7 handler: the same
-at 83 1 59b01e6d95ae7912
-|        addq    #8,SP           ;clear stack from trap (68020: and format word)
+after 83 1 59b01e6d95ae7912
+|        addq    #2,SP           ;68020: and the frame's format word
 
 file SOURCE/STARASM3.TEXT
 
 # EXISTS_CARD's bus error: a 68020 frame of 16 or 46 words
 at 31 3 9234bb58373871d2
-|        move    (SP),d0         ;get SR (68020 frame)
-|        btst    #4,6(SP)        ;long bus fault frame ($B)?
+|        move    (SP),d0         ;68020: the SR is the frame's first word
+|        btst    #4,6(SP)        ;the long bus fault frame ($B)?
 |        beq.s   @1
 |        add     #60,SP          ;its other 60 bytes
-|@1      add     #32,SP          ;clear sup stack of the frame
+|@1      add     #32,SP          ;the short frame's 32 bytes
 
 file SOURCE/NMIHANDLER.TEXT
 
 # pmacsbug, from user state: the fake trap frame gets its format word
-at 291 1 36cf2bf419fd0d17
+before 291 1 36cf2bf419fd0d17
 |        clr.w   -(sp)           ; 68020: format word for the trap frame
-|        clr.l   -(sp)           ; reserve place for pc for trap
 
 # pmacsbug, from supervisor state: a format word under the return address
-at 308 1 a8d7bcadb69bee92
+before 308 1 a8d7bcadb69bee92
 |        subq.l  #2,sp           ; 68020: room for a format word
 |        move.l  2(sp),(sp)      ; the return address down a word
 |        clr.w   4(sp)           ; format 0
-|        move.w  sr,-(sp)        ; push sr (return adr already on sup stack)
 
 file SOURCE/LOAD.TEXT
 
 # Setup_IUInfo: the intrinsic units' A-line handler (IUJSR) comes ready-made from INTRINSIC.LIB and takes the
 # 68000's three-word frame, so it would leave the 68020's format word on the stack at every intrinsic call. A front
 # put in the shared segment beside it lifts the SR and the PC over the format word and jumps on.
-at 862 1 5db707cea05cb659
-|               end;
+after 862 1 5db707cea05cb659
 |
 |    IU020 = record                        { 68020: front of the IUJSR handler }
 |              iu20_code : array [0..9] of int2;
 |              iu20_handler : absptr
 |            end;
 
-at 882 1 83ba538a63df09c6
-|    mymrbt_ptr : mrbt_ptr;                { ptr to calling process's MRBT }
+after 882 1 83ba538a63df09c6
 |    iu20_ord : absptr;                    { 68020: the front of the IUJSR handler }
 |    iu20_ptr : ^IU020;
 
-at 980 2 c56b37fa891eb1f5
+before 980 1 7d9ba4c306c9bd4f
 |        if not GetSpace (Sizeof (IU020), MMU_Base (shrsegmmu), iu20_ord) then
 |          Recover;
 |        iu20_ptr := pointer(iu20_ord);
@@ -244,5 +233,7 @@ at 980 2 c56b37fa891eb1f5
 |            iu20_code[9] := $4EF9;        { JMP the handler }
 |            iu20_handler := ord_ptr
 |          end;
-|        iujsrHandler := pointer(AEm_Vector);
-|        iujsrHandler^ := iu20_ord
+
+# the vector then gets the front's address; the line above it ends without a semicolon
+after 981 1 3e2369046e8e3983
+|        ; iujsrHandler^ := iu20_ord       { 68020: the front, not the handler itself }
