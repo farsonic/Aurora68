@@ -26,12 +26,15 @@
 #    characters, the kind of object, two flags (a tool without documents; several documents at once), the
 #    window's rectangle, three more fields. The Clock's and the Calculator's on an installed disk show it;
 # Nothing is taken from Apple's source, LisaEm or the community build. Floppies (12-byte tags) are read by
-# lisafs.py but not written here yet.
+# lisafs.py; here one thing is done to them (the evening of 14 December 2026, to put a rebuilt ProFile driver
+# on a copy of the Office System's first disk): --replace with new contents of the same length, which rewrites
+# the file's own data blocks and nothing else. A floppy's tags hold no check of the data.
 #
 #   lisaput.py IMAGE OUT NAME=FILE ...        IMAGE with the files added, as OUT (IMAGE is not changed)
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
 #   lisaput.py IMAGE OUT --replace NAME=FILE  new contents for a file already there (in place when the length is
-#                                             the same; otherwise in new pages, the old ones freed)
+#                                             the same; otherwise in new pages, the old ones freed; on a
+#                                             floppy image only when the length is the same)
 #   ... --tool-label NAME=TITLE               after the files: the desktop's label on a tool's program file
 #                                             ({Tn}obj), which is where the Office System's desktop reads the
 #                                             name of a tool it has no name of its own for
@@ -454,12 +457,7 @@ class Volume(lisafs.LisaVolume):
 
     def save(self, path):
         # DiskCopy 4.2's two checksums: each a sum of big-endian words, rotated right a bit after each
-        def checksum(data):
-            total = 0
-            for i in range(0, len(data) - 1, 2):
-                total = (total + (data[i] << 8 | data[i + 1])) & 0xffffffff
-                total = (total >> 1 | total << 31) & 0xffffffff
-            return total
+        checksum = checksum42
         data = self.image[self.data_at:self.tags_at]
         tags = self.image[self.tags_at:self.tags_at + self.blocks * 20]
         struct.pack_into('>II', self.image, 72, checksum(data), checksum(tags[12:]))
@@ -475,6 +473,52 @@ class Volume(lisafs.LisaVolume):
     def tag(self, b):
         return bytes(self.image[self.tags_at + b * 20:self.tags_at + (b + 1) * 20]) \
             if hasattr(self, 'image') else super().tag(b)
+
+
+def checksum42(data):
+    """DiskCopy 4.2's checksum: a sum of big-endian words, rotated right a bit after each."""
+    total = 0
+    for (word,) in struct.iter_unpack('>H', bytes(data[:len(data) & ~1])):
+        total = (total + word) & 0xffffffff
+        total = (total >> 1 | total << 31) & 0xffffffff
+    return total
+
+
+def replace_on_floppy(src, dst, pairs):
+    """New contents of the same length for files on a floppy image (12-byte tags): each file's data blocks
+    are rewritten where they are; tags, catalog and dates stay. Returns (name, bytes, file) of each."""
+    vol = lisafs.LisaVolume(src)
+    with open(src, 'rb') as f:
+        image = bytearray(f.read())
+    files = vol.catalog()
+    done = []
+    for name, path in pairs:
+        with open(path, 'rb') as f:
+            data = f.read()
+        found = [x for x in files if x[0].lower() == name.lower()]
+        if not found:
+            raise PutError('no file "%s" on the volume' % name)
+        sfile, length = found[0][1], found[0][4]
+        if length != len(data):
+            raise PutError('"%s" is %d bytes on the floppy and the new contents %d: on a floppy only contents '
+                           'of the same length can be put in' % (name, length, len(data)))
+        pages = 0
+        for b in range(vol.blocks):
+            if vol.file_id(b) == sfile:
+                rel = vol.page(b)
+                chunk = data[rel * 512:(rel + 1) * 512]
+                if not chunk:
+                    continue                    # a block of the file past its end
+                image[84 + b * 512:84 + (b + 1) * 512] = chunk + bytes(512 - len(chunk))
+                pages += 1
+        if pages != (length + 511) // 512:
+            raise PutError('"%s" has %d blocks on the floppy, not %d' % (name, pages, (length + 511) // 512))
+        done.append((name, len(data), sfile))
+    struct.pack_into('>I', image, 72, checksum42(image[84:84 + vol.blocks * 512]))
+    with open(dst + '.part', 'wb') as f:
+        f.write(image)
+    os.replace(dst + '.part', dst)
+    return done
 
 
 def main(argv):
@@ -508,6 +552,10 @@ def main(argv):
             name, path = item.split('=', 1)
             pairs.append((name, path))
     try:
+        if replace and lisafs.LisaVolume(argv[1]).tag_bytes == 12:
+            for name, size, sfile in replace_on_floppy(argv[1], argv[2], pairs):
+                print('%-32s %8d bytes, file %d (replaced on the floppy)' % (name, size, sfile))
+            return 0
         vol = Volume(argv[1])
         for name, path in pairs:
             with open(path, 'rb') as f:

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# os-link-profile.lsc - links the Lisa OS ProFile driver from the objects the Workshop compiled
+# (tools/lisa/lisa-osbuild.sh --bigdisk runs it), copies it over the ProFile's SYSTEM.CD_PROFILE and turns the
+# Lisa off.
+#
+# Backstory (14 December 2026): the driver is a file of its own beside the kernel, and the release has no link
+# list for it. It has one for four other drivers (OS exec files: the modem's, the console's, the tape's, the
+# two-port card's), all of one shape: the drivers' common assembly, the driver's own assembly, the drivers' main
+# program, the driver's unit, the OS interface library. The same shape with the ProFile driver's two files was
+# linked that evening and laid beside the driver on Apple's Workshop 3.0 disk: the same blocks, the same main
+# program, the code 2 bytes longer in 5,428, the difference in one routine that the Workshop's compiler writes
+# a little differently. The options are the kernel's (-O, +F), which Apple's file shows too; the code itself
+# is loaded wherever there is room and has no fixed address in it.
+
+busy 300
+idle 5 900
+log Linker -O +F the ProFile driver
+type L
+idle 3 300
+type ?\n
+idle 3 300
+type -O\n
+idle 3 300
+type +F\n
+idle 3 300
+type \n
+idle 3 300
+type OBJECT/DRIVERASM\n
+idle 3 300
+type OBJECT/PROFILEASM\n
+idle 3 300
+type OBJECT/DRIVERMAIN\n
+idle 3 300
+type OBJECT/PROFILE\n
+idle 3 300
+type OBJECT/OSINTPASLIB\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 3 300
+type OBJECT/CDPROFILE\n
+idle 8 3600
+shot ${OUT}/link-6-profile.pbm
+key 20
+idle 3 300
+log FILE-MGR copy OBJECT/CDPROFILE.OBJ over SYSTEM.CD_PROFILE
+type F
+idle 3 300
+type C
+idle 3 300
+type OBJECT/CDPROFILE.OBJ,SYSTEM.CD_PROFILE\n
+idle 3 300
+type Y
+idle 4 600
+shot ${OUT}/link-7-profile-copied.pbm
+type Q
+idle 3 300
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end

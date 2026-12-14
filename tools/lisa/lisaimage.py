@@ -121,7 +121,13 @@ def cmd_to_image(src, dst):
         f.write(out)
     print('%s: %d blocks, %d bytes (%s): tags then data, block after block' % (dst, blocks, len(out),
                                                                            megabytes(blocks)))
-    if blocks not in (9728, 19456):
+    if blocks > 30000:
+        # 14 December 2026: drives past Apple's driver's 30,000 blocks (tools/lisa/edits/bigdisk.edits)
+        print('lisaimage: note: %d blocks is more than Apple\'s ProFile driver takes (30,000): the system on '
+              'this image has the driver built with the bigdisk patch, and the board must report %d blocks '
+              'in the drive\'s identity block (see what the board\'s own notes say of sizes it can play)'
+              % (blocks, blocks))
+    elif blocks not in (9728, 19456):
         print('lisaimage: note: not a 5 MB (9,728 blocks) or 10 MB (19,456) drive; see what the board\'s own '
               'notes say of other sizes')
     return 0

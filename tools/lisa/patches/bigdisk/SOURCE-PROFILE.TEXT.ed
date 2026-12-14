@@ -1,0 +1,3 @@
+283c
+                    if (discsize <= 9728) or (discsize > 262136)
+.

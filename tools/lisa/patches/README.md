@@ -60,9 +60,12 @@ python3 tools/lisa/lisapatch.py list
 | `cpu020` | 19 | A kernel for a 68020 or 68030 (not for a 68000, and see the reference) |
 | `mem` | 8 | 3 to 15 MB of memory, on Aurora68's emulated Lisa only |
 | `mem128` | 50 | 16 to 128 MB, on Aurora68's emulated Lisa only (in `mem`'s place) |
+| `bigdisk` | 1 | The ProFile driver takes a drive of up to 262,136 blocks (128 MB) at its word |
 
-`release`, `years` (or `years-from`), `osversion` and the three Clock patches change only
-software and ask nothing of the machine. `cpu020`, `mem` and `mem128` are for hardware no
+`release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
+change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
+driver, a file of its own beside the kernel: the reference says how it is linked and how a
+disk comes to be initialised by it.) `cpu020`, `mem` and `mem128` are for hardware no
 Lisa of 1983 to 1985 had: the reference says what each needs.
 
 ## Applying them

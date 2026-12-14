@@ -14,7 +14,7 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--bigdisk] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
 # and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi).
@@ -29,7 +29,12 @@
 # on the Pi). --ram N (3 to 128, in MB) builds a kernel for the emulated machine with more than a Lisa's 2 MB and
 # for that machine only (lisarun --ram N, lisa.ram=N on the Pi): with tools/lisa/edits/mem.edits to 15 MB, and
 # from 16 MB with tools/lisa/edits/mem128.edits, whose kernel keeps page numbers in 32 bits; the Workshop still
-# compiles on the plain machine, and the new kernel is then booted with N MB.
+# compiles on the plain machine, and the new kernel is then booted with N MB. --bigdisk (later that evening)
+# builds the ProFile driver too, with tools/lisa/edits/bigdisk.edits: a driver that takes a drive of up to
+# 262,136 blocks (128 MB) at its word, where Apple's takes one above 30,000 for a 5 MB ProFile. The driver is
+# linked as the release links its other drivers (tools/lisa/scripts/os-link-profile.lsc), put in place of the
+# Workshop ProFile's SYSTEM.CD_PROFILE, so that the boot in step 5 is from it, and left in DIR as
+# system.cd_profile.obj. It asks nothing of the machine: it is as good on a Lisa with a ProFile.
 #
 # The kernel is laid out as the ones Apple shipped with 3.0 (docs/28-lisa.md, section 22), which the Office
 # System needs: the kernel's jump table must hold the same entries in the same order. Two things give that. The
@@ -48,7 +53,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion=
+roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion= bigdisk=0
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -60,6 +65,7 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --osversion) osversion=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
+    --bigdisk) bigdisk=1; shift ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
@@ -113,6 +119,9 @@ case "$ram" in
        echo "lisa-osbuild: --ram is 2 to 128 (MB)" >&2; exit 2
    fi ;;
 esac
+if [ "$bigdisk" = 1 ]; then
+    edits=" --edits $top/tools/lisa/edits/bigdisk.edits$edits"
+fi
 case "$switches" in
 release) edits=" --edits $top/tools/lisa/edits/release.edits$edits" ;;
 source) ;;
@@ -259,6 +268,17 @@ if ! cmp -s "$out/system.os.obj" "$out/installed.os" || ! cmp -s "$out/system.ll
     exit 1
 fi
 rm -f "$out/installed.os" "$out/installed.lld"
+if [ "$bigdisk" = 1 ]; then
+    echo "lisa-osbuild: linking the ProFile driver (the log in $out/osdriver.log)"
+    run osdriver "$top/tools/lisa/scripts/os-link-profile.lsc"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/CDPROFILE.OBJ "$out/system.cd_profile.obj"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.CD_PROFILE "$out/installed.cd"
+    if ! cmp -s "$out/system.cd_profile.obj" "$out/installed.cd"; then
+        echo "lisa-osbuild: SYSTEM.CD_PROFILE on the ProFile is not the driver just linked" >&2
+        exit 1
+    fi
+    rm -f "$out/installed.cd"
+fi
 
 # 5. boot it
 echo "lisa-osbuild: booting the kernel built from source on a $cpu with $ram MB (the log in $out/osboot.log)"

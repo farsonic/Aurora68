@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# bigdisk.edits - a Lisa OS ProFile driver that believes the size a drive reports up to what the file system can
+# hold, about 128 MB (docs/30-lisa-patches.md, section 8), as a rule for tools/lisa/lisaedit.py: the line
+# replaced is known only by its hash, the new line is ours.
+#
+# Backstory (14 December 2026): that afternoon the largest ProFile had been measured as 30,000 blocks, 15 MB:
+# Apple's driver reads the block count from the drive's identity (block $FFFFFF) and takes it only from 9,729
+# to 30,000; a drive that reports more is treated as a 5 MB ProFile. The owner then asked for a disk that holds
+# every piece of Lisa software, 100 MB if that could be had, and for the change to serve a real Lisa with a
+# ProFile or one of the boards that stand in for one. Reading the driver that evening showed the 30,000 to be
+# the only bound in it: the block number is 32 bits wide in the driver and its request, 24 bits on the cable,
+# and the interleave the driver undoes touches the low four bits only. The next ceiling is the file system's:
+# the volume's allocation map is one bit a page and its length in bytes is kept as a 16-bit signed integer, so
+# a volume has at most 262,136 pages. That is the new bound. Nothing here asks what machine it runs on: a 5 MB
+# ProFile (9,728 blocks) and a 10 MB ProFile or Widget (19,456) are treated as before, and so is a drive that
+# reports more than the new bound. A drive's block count should be a multiple of 16, as the interleave is
+# undone within runs of 16 blocks.
+#
+# The driver is a file of its own, SYSTEM.CD_PROFILE, which the release has no link list for; the build links
+# it as the release links its other drivers (tools/lisa/lisa-osbuild.sh --bigdisk). A volume is given its size
+# when it is initialised, by the driver of the system that initialises it: the Office System's first disk
+# carries the driver too (tools/lisa/lisa-install.sh --driver).
+
+file SOURCE/PROFILE.TEXT
+
+# the test on the reported size: the upper bound becomes the file system's
+at 283 1 e169b6badbedbea7
+|                     if (discsize <= 9728) or (discsize > 262136)

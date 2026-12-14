@@ -6,6 +6,8 @@
 # Backstory (14 December 2026): the clicks the installation was first done with by hand, on the host, at fixed
 # times; here each waits until the Lisa is idle. Positions are the Lisa's pixels. The disks are the user's:
 # LISA_DISK1 to LISA_DISK5, and OUT a folder for the pictures.
+# LISA_INIT_MAX (that evening, for ProFiles of up to 127 MB) is how long the installer may take to initialise
+# the ProFile, where it writes every block, and copy the first disk: 1200 for the sizes a Lisa had.
 
 insert ${LISA_DISK1}
 # the boot ROM's self-test: Apple-3 and Apple-2 start from the floppy whatever parameter memory says
@@ -30,7 +32,7 @@ idle 4 600
 shot ${OUT}/install-4-macworks.pbm
 log Don't Share (no part for MacWorks)
 click 588 70
-ejected 1200
+ejected ${LISA_INIT_MAX}
 insert ${LISA_DISK2}
 ejected 1200
 insert ${LISA_DISK3}

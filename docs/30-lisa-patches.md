@@ -58,6 +58,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `cpu020` | EXCEPASM, LOAD, MOVER, NMIHANDLER, PROCASM, STARASM1, STARASM3 | 19 | a 68020 or 68030, and help with Apple's boot loader | not as it is (section 4) |
 | `mem` | LOAD1, MM4, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 8 | Aurora68's wide mode | no: stops with a system error |
 | `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
+| `bigdisk` | SOURCE/PROFILE | 1 | nothing (it matters with a drive that reports more than 30,000 blocks) | fit (section 8) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -65,7 +66,8 @@ not have. It does not mean tried: nothing in this project has run on a real Lisa
 Which ones a build takes: `release` unless `--switches source`; `years`, or `years-from` and `clock-from`
 with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-years` for the Office System's
 Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
-`15` and `mem128` with `--ram 16` to `128`.
+`15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
+which needs it.
 
 ## 3. The small ones
 
@@ -329,21 +331,29 @@ over the serial port in a format of its own, with a header block and the blocks 
 not the drive's. LisaEm's ProFile images are DiskCopy 4.2 files like Aurora68's but in the driver's
 order too, so the two emulators' images are not each other's.
 
-For a real Lisa stay with a 5 MB or 10 MB image (`--disk 5`, the default, or `--disk 10`): those are the
-sizes the boards' documents name for Lisa OS.
+For a real Lisa with Apple's driver stay with a 5 MB or 10 MB image (`--disk 5`, the default, or
+`--disk 10`): those are the sizes the boards' documents name for Lisa OS. A bigger image (`--disk 16` to
+`127`) carries the driver built with `bigdisk`, and is for a board that can play a drive of that many
+blocks and say so in the drive's identity block (section 8.3). `lisaimage.py` converts any size and says
+which kind it has in hand.
 
 The parameter memory (`lisa-pm.bin`) has no way onto a real Lisa and needs none: the real machine keeps
 its own.
 
-## 8. The biggest ProFile
+## 8. The biggest ProFile, and the `bigdisk` patch
 
-Three layers set a limit, and the narrowest is Apple's driver.
+### 8.1 Where the limits are
+
+Four layers set a limit, and the narrowest is Apple's driver.
 
 - **The protocol** counts blocks in 24 bits: 8 GB.
 - **Aurora68's model** takes an image of any number of blocks. The Pi's kernel holds the image in memory
-  and stops at 21 MB (`PROFILE_MAX_BYTES` in `emu68/src/psmac/psmac_lisa.c`), a constant.
+  and stops at 140 MB (`PROFILE_MAX_BYTES` in `emu68/src/psmac/psmac_lisa.c`; it was 21 MB until the
+  patch below).
 - **Lisa OS's file system** keeps its sizes in 32 bits except one: the byte count of the map of free
-  pages, which is good for about 262,000 pages, 128 MB.
+  pages is a 16-bit integer, in the volume's first block and in the routine that makes a new volume. That
+  is 32,767 bytes of map, **262,136 pages, 128 MB**. The map is kept whole in memory while the volume is
+  mounted (25,599 bytes for 100 MB, where a 5 MB ProFile's is 1,215).
 - **Apple's ProFile driver** asks the drive how many blocks it has and believes the answer only from
   9,729 to 30,000. A drive that says more is used as a 5 MB ProFile.
 
@@ -356,11 +366,73 @@ ProFile was ever that big, so it is for the emulated Lisa and for boards that pl
 with `--disk 15` and the seven applications ended with 24,240 pages free (docs/28, section 39.1); on the
 10 MB disk the same left 13,720.
 
-Past that the driver has to change: one bound in its source, and the driver built from source, which the
-build does not do yet (its list of what is linked into it is not in the release, as with the libraries of
-docs/29, section 9), and the same for the driver on the installer's floppy. Then the ceiling is the file
-system's, about 128 MB. The other way is to emulate a different drive, the Priam card's, whose driver
-ships with 3.0; that would be Aurora68's alone. Neither was started.
+### 8.2 The patch
+
+Later the same day the owner asked for more: "larger profile drives so we can install every piece of
+software ever. 100MB? Can we make a patch to the OS to support larger profile disks with this patch
+supporting real Lisa and profile systems also?"
+
+Reading the driver (`SOURCE/PROFILE` and its assembly half) for anything else that would stop it found
+nothing. Block numbers are 32-bit in the driver, in the requests it is handed and in the boot loader's
+reading routine, and three bytes on the cable. The driver's undoing of the ProFile's interleave changes
+the low four bits of a block number and nothing else, from a table of sixteen, so a drive's size should
+be a multiple of 16 blocks. The layer above the drivers has no 16-bit block count. So `bigdisk` is one
+changed line: the upper bound of the size the driver believes goes from 30,000 to 262,136, the file
+system's own limit. It asks nothing of the machine. A drive that reports 9,728 or fewer is a 5 MB ProFile
+as before, a 10 MB ProFile is what it was, and nothing changes for a system that never meets a bigger
+drive.
+
+A changed driver has to be built, and the release has no list of what is linked into
+`SYSTEM.CD_PROFILE`. The list was made after the four driver lists the release does have: the two common
+driver units, the driver's own two, and the system's interface library, linked as those are
+(`tools/lisa/scripts/os-link-profile.lsc`). The driver built that way from unchanged source has the
+form of Apple's file (the same length on disk, the same blocks in it); its code is two bytes longer, the
+difference lying inside one routine that the Workshop's compiler of the disks turns out slightly unlike
+the one Apple shipped. Built with the patch it differs from the unpatched build in the constant and
+nowhere else. Both of Lisa OS's loaders of drivers copy the code to wherever there is room, so nothing
+depends on where it was linked for. `lisa-osbuild.sh --bigdisk` builds the driver, puts it on the
+Workshop's disk in place of Apple's and starts the Workshop from it.
+
+One more thing needs the driver: the Office System's installer runs from its first floppy, with the
+driver on that floppy, and it is that system which makes the new volume. So `lisa-install.sh --driver
+FILE` makes a copy of the owner's disk 1 with the built driver in the place of Apple's (the file is the
+same length, so only its blocks and the image's checksum change; `lisaput.py --replace` on a floppy
+image) and installs from the copy. The installer then copies that driver onto the ProFile itself. The
+copy of the disk stays in the build's folder with the rest of the owner's files.
+
+The sizes: `--disk`, `--size` and `--profile-size` take 16 to 127, whole megabytes of 2,048 blocks, on
+top of 5, 10 and 15. `build-lisa-os.sh --disk 100` does all of the above; `--bigdisk` alone builds the
+driver into a system on a smaller disk, for a Lisa that will be given a bigger drive later.
+
+### 8.3 What was seen
+
+All in lisarun, on the 68000 with 2 MB, 14 December 2026:
+
+- The Workshop started from its 10 MB disk with the built driver in place of Apple's.
+- On an empty image of 204,800 blocks the installer from the changed copy of disk 1 made a volume of
+  **204,792 blocks**; the Office System installed, reached its desktop and left 201,157 pages free. The
+  driver on the ProFile was the built one.
+- To have Lisa OS use the far end of the disk, five files of 14 MB each were put on that volume from
+  outside (`lisaput.py`), leaving the first free space above block 140,000, and then the Office System,
+  running on the kernel built from source, copied the seven applications from their disks and opened each
+  from the ProFile. Twelve of the files it wrote lie wholly above block 131,072, the applications'
+  programs among them near block 164,000, and each application opened.
+- The image went to a `profile.image` and back with `lisaimage.py`, byte for byte.
+
+For a real Lisa: the patch is software only and depends on nothing but the number the drive gives, so a
+system built with it should run on a Lisa as it does here, with a real 5 MB or 10 MB ProFile as before
+and with a stand-in board that plays a bigger drive. The board has to give the size in the identity
+block (block $FFFFFF: the block count is its bytes 18 to 20, high byte first) and that size should be a
+multiple of 16. Whether a given board can do that is in its own notes; none was at hand. An image built
+here goes over with `lisaimage.py` (section 7.4). To make a big volume on the Lisa itself, with the
+installer and real floppies, the installer's first disk needs the built driver as above, written to a
+floppy from the changed image. None of this was tried on a Lisa or on a board.
+
+Not looked into: the Office System's tools for a damaged disk on a volume this size; a second big drive
+on an expansion card; a Lisa 2/10, whose built-in disk has a driver of its own that this does not touch.
+
+The other way to a big disk, emulating the Priam card's drive, whose driver ships with 3.0, was not
+started: it would be Aurora68's alone.
 
 ## 9. The Pascal compiler
 
@@ -400,8 +472,9 @@ specification.
   Pi's kernel was compiled with the change to the CPU and not started.
 - `ed` and `patch -e` themselves were not run on the scripts.
 - A build with a real video state ROM was not made.
-- The 15 MB disk was built and started in lisarun on the 68000 with 2 MB; not under the Pi's kernel,
-  not with the 68020 or the memory patches.
+- The 15 MB disk and the 100 MB disk were built and started in lisarun on the 68000 with 2 MB; not
+  with the 68020 or the memory patches. The Pi's kernel was compiled with room for the bigger image.
+- A drive bigger than 30,000 blocks on a real Lisa, on any stand-in board: section 8.3.
 - A whole build with `cpu020`, `mem` or `mem128` has not been run since the scripts took over; the
   source the build prepares for them was compared with the old way's and was the same.
 - Whether a Lisa 2/10 or a Lisa 1 takes any of this.

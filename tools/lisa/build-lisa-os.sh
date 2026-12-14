@@ -19,7 +19,7 @@
 # System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
 # step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -49,7 +49,15 @@
 #                   16,000 pages are free on it in place of 6,300, room for every application and for work.
 #                   The image is 10,350,676 bytes in place of 5,175,380, and the Pi takes it the same way.
 #                   15 makes it 30,000 blocks (14.6 MB, an image of 15,960,084 bytes): the most Apple's
-#                   ProFile driver takes, a size no ProFile had. For a real Lisa stay with 5 or 10
+#                   ProFile driver takes, a size no ProFile had. For a real Lisa stay with 5 or 10.
+#                   16 to 127 (whole megabytes of 2,048 blocks; 100 is an image of 108,953,684 bytes) build
+#                   the ProFile driver from source as well, with tools/lisa/edits/bigdisk.edits: it takes
+#                   a drive of up to 262,136 blocks at its word, which is what a Lisa OS volume can hold.
+#                   The driver goes on a copy of the Office System's first disk, whose system initialises
+#                   the ProFile, and from there onto the ProFile. On a real Lisa such a disk needs a board
+#                   in a ProFile's place that says it has that many blocks
+#   --bigdisk       builds and installs that driver whatever the size of the disk made here: for a Lisa
+#                   that will have such a drive as a second disk
 #   --osversion     a version of one's own for the kernel, A.B.C (A from 1 to 327, B and C one digit), in
 #                   place of the release's 13.3.1; Aurora68's tool shows it
 #   --tool          off leaves Aurora68's own tools out; the default builds them on the Workshop and puts
@@ -80,11 +88,12 @@
 # OUT/software hold each step's own files, logs and screens. Nothing of Apple's is in this repository, and
 # nothing made here may be passed on: the ROMs, the source and the disks are the owner's, and what is built
 # from them stays on the owner's computer.
-# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk (15 MB more with applications);
+# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk (15 MB more with applications;
+# with --disk above 15, five times the disk's size more);
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -102,6 +111,7 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --osversion) osversion=$2; shift 2 ;;
     --disk) disk=$2; shift 2 ;;
+    --bigdisk) bigdisk=1; shift ;;
     --vsrom) vsrom=$2; shift 2 ;;
     --tool) owntool=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
@@ -112,7 +122,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
-    -h|--help) sed -n '3,76p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,85p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
@@ -190,7 +200,14 @@ real|stand-in) ;;
     yearsfrom=$years yearsto=$((years + 15)) ;;
 *) miss "--years is real, stand-in or the first of sixteen years, 2022 to 2049" ;;
 esac
-case "$disk" in 5|10|15) ;; *) miss "--disk is 5, 10 or 15 (MB)" ;; esac
+case "$disk" in
+5|10|15) ;;
+*) if [ "$disk" -ge 16 ] 2> /dev/null && [ "$disk" -le 127 ]; then
+       bigdisk=1
+   else
+       miss "--disk is 5, 10, 15 or 16 to 127 (MB)"
+   fi ;;
+esac
 if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12][0-9][0-9]|3[01][0-9]|32[0-7])\.[0-9]\.[0-9]'; then
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
@@ -426,11 +443,17 @@ fi
 # ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
 source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
-line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
+bigopt= driver=
+if [ "$bigdisk" = 1 ]; then
+    bigopt=--bigdisk driver=$out/kernel/system.cd_profile.obj
+fi
+line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion}${bigopt:+ bigdisk} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
     "$t/lisa-osbuild.sh" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisatext.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisaobj.py" \
     "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
-    "$t"/edits/mem128.edits "$t"/edits/release.edits "$t"/edits/years-from.edits "$t"/edits/osversion.edits)"
-if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
+    "$t"/edits/mem128.edits "$t"/edits/release.edits "$t"/edits/years-from.edits "$t"/edits/osversion.edits \
+    "$t"/edits/bigdisk.edits)"
+if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ] &&
+        { [ -z "$driver" ] || [ -f "$driver" ]; }; then
     echo "build-lisa-os: 2 of 7: the kernel built from source is already in $out/kernel"
 else
     echo "build-lisa-os: 2 of 7: building the Lisa OS kernel from source on the Workshop (the longest step)"
@@ -442,7 +465,7 @@ else
     # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
     sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
         --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
-        --switches "$switches" $cpuopt $edits ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
+        --switches "$switches" $cpuopt $edits $bigopt ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
         tee "$out/kernel/build.txt"
     echo "$line" > "$out/kernel/made.txt"
 fi
@@ -454,13 +477,14 @@ if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -
 fi
 
 # ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
-line="office $disk$vsline $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
+line="office $disk${driver:+ driver $(cksum < "$driver" | awk '{print $1}')}$vsline $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
 if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
     echo "build-lisa-os: 3 of 7: the Office System's ProFile is already in $out/office"
 else
     echo "build-lisa-os: 3 of 7: installing the Lisa Office System on a new ProFile"
     rm -f "$out/office/made.txt"
     sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" --size "$disk" ${speed:+--speed "$speed"} \
+        ${driver:+--driver "$driver"} \
         "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
     echo "$line" > "$out/office/made.txt"
 fi
@@ -519,7 +543,8 @@ for f in lisa-profile.dc42 lisa-pm.bin; do
 done
 # shellcheck disable=SC2086 # $clock holds NAME=FILE pairs (OUT was checked for spaces)
 $py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-profile.dc42" \
-    --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" $clock > "$out/put.log"
+    --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" \
+    ${driver:+"SYSTEM.CD_PROFILE=$driver"} $clock > "$out/put.log"
 if [ -n "$a68tools" ]; then
     # each program under a tool number no Apple tool has, and its entry in the desktop's list
     while IFS="$(printf '\t')" read -r number object name; do
@@ -606,6 +631,7 @@ echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes $((yearsfrom % 100)) to $((yearsto % 100)), for $yearsfrom to $yearsto."
 [ "$yearsfrom" = 2021 ] || echo "  This system counts its time stamps from 1929 (to 2065): dates written by another Lisa OS read 28 years late."
 [ -z "$osversion" ] || echo "  The kernel calls itself Lisa OS $osversion."
+[ -z "$driver" ] || echo "  Its ProFile driver is built from source too, and takes a drive of up to 262,136 blocks (128 MB) at its word."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
 if [ -n "$softnames" ]; then
     echo "  The applications on it, copied by the Office System from their disks: $softnames."
