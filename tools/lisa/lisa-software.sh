@@ -203,7 +203,7 @@ while IFS="$tab" read -r kind a b c d e tie; do
     fi
     dir=$out/t$number
     mkdir -p "$dir"
-    for f in try.dc42 try-pm.bin install.lsc run.log last.pbm copied.pbm open.lsc open.log opened.pbm; do
+    for f in try.dc42 try-pm.bin install.lsc run.log last.pbm copied.pbm open.lsc open.log opened.pbm open-last.pbm; do
         rm -f "$dir/$f"
     done
     cp "$out/work.dc42" "$dir/try.dc42"
@@ -232,7 +232,7 @@ while IFS="$tab" read -r kind a b c d e tie; do
         if $py "$t/lisasoft.py" try "$dir/open.dc42" "$disk" > "$dir/open.lsc" 2> "$dir/open.log" &&
             OUT="$dir" DESKTOP="$out/installed-desktop.pbm" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" \
                 --prom "$prom" --profile "$dir/open.dc42" --pm "$dir/open-pm.bin" --date now --speed "$speed" \
-                $runopts --script "$dir/open.lsc" > "$dir/open.log" 2>&1; then
+                $runopts --script "$dir/open.lsc" --screen "$dir/open-last.pbm" > "$dir/open.log" 2>&1; then
             verdict=$($py "$t/lisasoft.py" opened "$out/installed-desktop.pbm" "$dir/opened.pbm") ||
                 verdict=unchecked
         fi
