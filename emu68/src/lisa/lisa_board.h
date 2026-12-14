@@ -94,6 +94,15 @@ struct LisaMachine {
     int (*native)(struct LisaMachine *m, uint8_t *block);
     uint16_t host_native;           /* 1 while the host takes native calls */
     uint32_t native_calls;
+    /* the network card (below, and lisacard.h): what the host has of it, the card's image and its block in the
+     * Lisa's memory while a terminal runs it, the host's network, and counts */
+    uint16_t host_card;             /* LISA_CARD_* */
+    uint32_t card_handle;           /* the handle LOAD gave for the card's program, or 0 */
+    uint32_t card_block;            /* the exchange block's address while the card runs, or 0 */
+    uint32_t (*net_state)(struct LisaMachine *m, uint8_t *hwaddr);                      /* LISACARD_H_* */
+    uint32_t (*net_recv)(struct LisaMachine *m, uint8_t *frame, uint32_t max);          /* a frame's length, or 0 */
+    int (*net_send)(struct LisaMachine *m, const uint8_t *frame, uint32_t len);         /* 1 taken */
+    uint32_t card_turns, card_frames_in, card_frames_out;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -119,8 +128,17 @@ struct LisaMachine {
  * calls. A host with no ARM (lisarun) answers every block with LISA_NATIVE_OFF, and a program then runs its own
  * 68000 code, as a Macintosh program built for both does. */
 #define LISA_CALL_OPCODE 0x71a6u
-#define LISA_CALL_LEVEL 2u
+#define LISA_CALL_LEVEL 3u
 #define LISA_NATIVE_BLOCK 64
+/* Later the same day, level 3: the network card. The owner asked for TCP/IP on the Lisa from Riptide, the
+ * owner's own stack; lisacard.h tells why it runs on the Pi's ARM as a card's program and how a Lisa program,
+ * the terminal, talks to it through the native call. The board's part is the host's errand between turns: when
+ * a block is the card's LOAD, CALL, RESUME or FREE it notes the card's handle and where the terminal's exchange
+ * block is, puts the frames the host's network received into the block before the card runs, and sends the
+ * frames the card left there afterwards. A host offers the card by setting host_card and the three net_
+ * functions; register LISA_CALL_CARD tells a program what is there. */
+#define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
+#define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
 #define LISA_NATIVE_OFF (-7)        /* no native calls here (A68N_E_OFF) */
 #define LISA_CALL_WRITE 0x8000u
@@ -141,6 +159,7 @@ enum {
     LISA_CALL_WRITES = 13,          /* blocks written to it */
     LISA_CALL_NATIVE = 16,          /* 1 while the host takes native calls; written (A0 the block), it makes one */
     LISA_CALL_MILLIS = 17,          /* milliseconds the machine has run, the low word and at 18 the high word */
+    LISA_CALL_CARD = 19,            /* level 3: the network card, LISA_CARD_* (0 none) */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

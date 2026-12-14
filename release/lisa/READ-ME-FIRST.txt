@@ -275,6 +275,23 @@ and tools/aurora68.py from the Aurora68 source (Python 3, nothing else) can, fro
 Set AURORA68_URL=http://aurora68-lisa.local and AURORA68_TOKEN=WORD first. Without the token
 nothing is served, and only computers on your own network are answered.
 
+A network (the network card)
+----------------------------
+New on 14 December 2026, and tested only on a PC and on QEMU's model of the Pi, not on a Pi's own
+WiFi or wired port. The Lisa has no TCP/IP of its own, so its network card is a program on the
+Pi's ARM: Riptide (github.com/farsonic/riptide, GPL-2.0, not part of this archive). Build it there
+(make -f Makefile.lisa arm AURORA68=...; its docs/LISA.md tells how) and put the file
+  lisa-net.a68
+in the SD card's root, beside the ROMs. Set the WiFi up as for Aurora68 on the Macintosh
+(docs/13-remote-control.md in the source) and leave wifi=off out of cmdline.txt; a Pi with a
+wired port uses that when its cable is in. lisa.net=wifi or lisa.net=ether chooses, lisa.net=off
+leaves the card out.
+With a Lisa OS built from its source (above), open "Aurora68 Network" in the disk's window: a
+terminal to the card. It asks for an address by DHCP; help lists the commands (ping, telnet,
+host, ifconfig and others). The Lisa has no Control key: Apple with a letter is that control
+character (Apple-] leaves telnet) and Apple-period stops a command. The card works only while
+that window is the active one. docs/28-lisa.md, section 33, has the rest and what is not done.
+
 Files the kernel writes on the card
 -----------------------------------
   lisa-profile.dc42   the ProFile, block by block as Lisa OS writes (the DiskCopy checksums in its

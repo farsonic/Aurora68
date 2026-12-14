@@ -41,13 +41,22 @@
  * side of a program on a PC, which has no ARM: any image loads, and its selector 1 is the Mandelbrot tool's
  * (tools/lisa/a68mand/mandcore.h), run by this computer's own processor. Without it every block is answered
  * "no native calls here", as on any host that has none.
+ * --card COMMAND runs the network card's program as a process and --net BASE gives it a network through the
+ * files BASE.tx and BASE.rx (emu68/src/lisa/lisacard.h; the card's program is Riptide's, built in its tree).
  */
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "lisa_board.h"
+#include "lisacard.h"
 #include "lisa_date.h"
 #include "lisascript.h"
 #include "musashi/m68k.h"
@@ -334,6 +343,206 @@ static void blockPutLong(uint8_t *block, unsigned at, uint32_t value)
     block[at + 3] = (uint8_t)value;
 }
 
+/* --card COMMAND and --net BASE: the network card (emu68/src/lisa/lisacard.h). 14 December 2026: the owner
+   asked for TCP/IP on the Lisa from Riptide, which on the Pi is an ARM program the Lisa's terminal loads as a
+   card's own. A PC has no ARM, so here the card is a process: COMMAND is run by the shell when a Lisa program
+   loads the card, each turn sends it the terminal's exchange block on its standard input and reads the block
+   back from its standard output, and its standard error is ours. The network is a pair of files as the Pi
+   kernel's test bed has them (mac.net=): frames sent are added to BASE.tx and frames to receive are read from
+   BASE.rx as they are added there, each a length of two bytes and the frame; a helper joins them to a network. */
+#define CARD_HANDLE 0x4c430001u
+static const char *card_command;
+static pid_t card_pid;
+static int card_to = -1, card_from = -1;
+static FILE *net_tx;
+static int net_rx = -1;
+static off_t net_rx_at;
+static const uint8_t net_hwaddr[6] = { 0x02, 0x4c, 0x49, 0x53, 0x41, 0x01 };
+
+static void cardStop(void)
+{
+    if (card_to >= 0) {
+        close(card_to);
+    }
+    if (card_from >= 0) {
+        close(card_from);
+    }
+    card_to = card_from = -1;
+    if (card_pid > 0) {
+        int tries;
+
+        for (tries = 0; tries < 50 && waitpid(card_pid, 0, WNOHANG) == 0; tries++) {
+            struct timespec nap = { 0, 20000000 };
+
+            nanosleep(&nap, 0);
+            if (tries == 25) {
+                kill(card_pid, SIGTERM);        /* it did not end with its input */
+            }
+        }
+        fprintf(stderr, "lisarun: card: the card's process has ended\n");
+    }
+    card_pid = 0;
+}
+
+static int cardStart(void)
+{
+    int to[2], from[2];
+
+    if (card_pid > 0) {
+        return 1;
+    }
+    if (pipe(to) != 0) {
+        return 0;
+    }
+    if (pipe(from) != 0) {
+        close(to[0]);
+        close(to[1]);
+        return 0;
+    }
+    signal(SIGPIPE, SIG_IGN);
+    card_pid = fork();
+    if (card_pid == 0) {
+        dup2(to[0], 0);
+        dup2(from[1], 1);
+        close(to[0]);
+        close(to[1]);
+        close(from[0]);
+        close(from[1]);
+        execl("/bin/sh", "sh", "-c", card_command, (char *)0);
+        _exit(127);
+    }
+    close(to[0]);
+    close(from[1]);
+    if (card_pid < 0) {
+        close(to[1]);
+        close(from[0]);
+        card_pid = 0;
+        return 0;
+    }
+    card_to = to[1];
+    card_from = from[0];
+    fprintf(stderr, "lisarun: card: started \"%s\"\n", card_command);
+    return 1;
+}
+
+/* all n bytes to or from the card's process within two seconds, the Pi's limit for a turn: 1 if so */
+static int cardBytes(int fd, uint8_t *bytes, size_t n, int out)
+{
+    size_t done = 0;
+
+    while (done < n) {
+        struct pollfd wait = { fd, (short)(out ? POLLOUT : POLLIN), 0 };
+        ssize_t got;
+
+        if (poll(&wait, 1, 2000) <= 0) {
+            return 0;
+        }
+        got = out ? write(fd, bytes + done, n - done) : read(fd, bytes + done, n - done);
+        if (got <= 0) {
+            return 0;
+        }
+        done += (size_t)got;
+    }
+    return 1;
+}
+
+/* one turn of the card: the block's status */
+static int cardTurn(struct LisaMachine *m, uint8_t *block, unsigned op)
+{
+    static uint8_t back[LISACARD_BYTES];
+    uint32_t offset;
+
+    blockPutLong(block, 40, 0);
+    blockPutLong(block, 44, 0);
+    if (card_pid <= 0) {
+        return -5;
+    }
+    if (op == 4 && blockLong(block, 16) == LISACARD_END) {
+        cardStop();
+        return 0;
+    }
+    if (m->card_block == 0 || !lisaGuestSpan(m, m->card_block, LISACARD_BYTES, 1, &offset)) {
+        cardStop();
+        blockPutLong(block, 40, 0xffffffffu);
+        blockPutLong(block, 44, (uint32_t)-1001);       /* a bad address, as an image answers it */
+        return 0;
+    }
+    if (!cardBytes(card_to, m->ram + offset, LISACARD_BYTES, 1) || !cardBytes(card_from, back, sizeof(back), 0)) {
+        fprintf(stderr, "lisarun: card: the card's process did not answer the turn\n");
+        cardStop();
+        return -6;
+    }
+    memcpy(m->ram + offset, back, sizeof(back));
+    blockPutLong(block, 44, LISACARD_ASK_EXCHANGE);
+    return 1;
+}
+
+static uint32_t netState(struct LisaMachine *m, uint8_t *hwaddr)
+{
+    (void)m;
+    if (net_tx == 0 || net_rx < 0) {
+        return 0;
+    }
+    memcpy(hwaddr, net_hwaddr, 6);
+    return LISACARD_H_NET | LISACARD_H_LINK;
+}
+
+static uint32_t netRecv(struct LisaMachine *m, uint8_t *frame, uint32_t max)
+{
+    (void)m;
+    for (;;) {
+        struct stat st;
+        uint8_t head[2];
+        uint32_t len;
+
+        if (net_rx < 0 || fstat(net_rx, &st) != 0 || st.st_size < net_rx_at + 2 ||
+                pread(net_rx, head, 2, net_rx_at) != 2) {
+            return 0;
+        }
+        len = (uint32_t)head[0] << 8 | head[1];
+        if (st.st_size < net_rx_at + 2 + (off_t)len) {
+            return 0;           /* the frame is still being written */
+        }
+        if (len < 14 || len > max || pread(net_rx, frame, len, net_rx_at + 2) != (ssize_t)len) {
+            net_rx_at += 2 + (off_t)len;
+            continue;
+        }
+        net_rx_at += 2 + (off_t)len;
+        if ((frame[0] & 1) != 0 || memcmp(frame, net_hwaddr, 6) == 0) {
+            return len;         /* ours, or to everybody or a group */
+        }
+    }
+}
+
+static int netSend(struct LisaMachine *m, const uint8_t *frame, uint32_t len)
+{
+    uint8_t head[2] = { (uint8_t)(len >> 8), (uint8_t)len };
+
+    (void)m;
+    if (net_tx == 0) {
+        return 0;
+    }
+    fwrite(head, 1, 2, net_tx);
+    fwrite(frame, 1, len, net_tx);
+    fflush(net_tx);
+    return 1;
+}
+
+static int netOpen(const char *base)
+{
+    char name[1024];
+
+    snprintf(name, sizeof(name), "%s.tx", base);
+    net_tx = fopen(name, "ab");
+    snprintf(name, sizeof(name), "%s.rx", base);
+    net_rx = open(name, O_RDONLY | O_CREAT, 0644);
+    if (net_tx == 0 || net_rx < 0) {
+        return 0;
+    }
+    net_rx_at = lseek(net_rx, 0, SEEK_END);     /* from now on, as the kernel's test bed reads its own */
+    return 1;
+}
+
 static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
 {
     static uint32_t loaded;
@@ -343,6 +552,18 @@ static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
 
     if (blockLong(block, 0) != 0x4136384eu) {
         status = -1;
+    } else if (op == 1 && blockLong(block, 16) == LISACARD_ROM) {       /* the network card's program */
+        if (card_command == 0) {
+            status = -8;
+        } else if (!cardStart()) {
+            status = -3;
+        } else {
+            blockPutLong(block, 8, CARD_HANDLE);
+        }
+    } else if ((op == 2 || op == 4) && blockLong(block, 8) == CARD_HANDLE) {
+        status = cardTurn(m, block, op);
+    } else if (op == 3 && blockLong(block, 8) == CARD_HANDLE) {
+        cardStop();
     } else if (op == 0) {           /* info: the version, images loaded, their bytes; calls are on */
         blockPutLong(block, 16, 3);
         blockPutLong(block, 20, loaded);
@@ -353,6 +574,7 @@ static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
         uint8_t header[32];
 
         if (!lisaGuestCopy(m, blockLong(block, 16), header, sizeof(header), 0)) {
+            fprintf(stderr, "lisarun: native: no image to load at %08x\n", (unsigned)blockLong(block, 16));
             status = -8;
         } else if (blockLong(header, 0) != 0x41363841u || blockLong(block, 20) < sizeof(header)) {
             status = -4;
@@ -438,6 +660,7 @@ int main(int argc, char **argv)
     uint64_t total;
     uint32_t speed_asks = 0;
     struct LisaScript *script = 0;
+    const char *net_base = 0;
     int seconds_given = 0, status = 0, native_on = 0;
 
     for (i = 1; i < argc; i++) {
@@ -541,6 +764,11 @@ int main(int argc, char **argv)
             log_on = 1;
         } else if (!strcmp(argv[i], "--native")) {
             native_on = 1;
+        } else if (!strcmp(argv[i], "--card") && i + 1 < argc) {
+            card_command = argv[++i];
+            native_on = 1;
+        } else if (!strcmp(argv[i], "--net") && i + 1 < argc) {
+            net_base = argv[++i];
         } else {
             fprintf(stderr, "lisarun: unknown argument %s\n", argv[i]);
             return 2;
@@ -548,6 +776,7 @@ int main(int argc, char **argv)
     }
     if (!hi_path || !lo_path || load(hi_path, hi, sizeof(hi)) || load(lo_path, lo, sizeof(lo))) {
         fprintf(stderr, "usage: lisarun --hi HI --lo LO [--io IOROM] [--vsrom VSROM] [--seconds S]\n");
+        fprintf(stderr, "       [--native] [--card COMMAND] [--net BASE]\n");
         return 2;
     }
     for (i = 0; i < 8192; i++) {
@@ -704,6 +933,16 @@ int main(int argc, char **argv)
     m.host_kind = LISA_HOST_PC;
     m.host_name = "lisarun on a PC";
     m.host_version = "lisarun";
+    if (net_base != 0 && !netOpen(net_base)) {
+        fprintf(stderr, "lisarun: --net: %s.tx and %s.rx cannot be opened\n", net_base, net_base);
+        return 1;
+    }
+    if (card_command != 0) {
+        m.host_card = (uint16_t)(LISA_CARD_PROGRAM | (net_base != 0 ? LISA_CARD_NET : 0));
+        m.net_state = netState;
+        m.net_recv = netRecv;
+        m.net_send = netSend;
+    }
     if (native_on) {
         m.native = nativeStandIn;
         m.host_native = 1;
@@ -878,6 +1117,7 @@ int main(int argc, char **argv)
         printf(" %06x", pc_ring[(pc_pos - 16 + i) & 63]);
     }
     printf("\n");
+    cardStop();
     free(ram);
     return status;
 }

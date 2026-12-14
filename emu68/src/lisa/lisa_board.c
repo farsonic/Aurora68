@@ -10,6 +10,7 @@
  * and the parity error address register gives the address.
  */
 #include "lisa_board.h"
+#include "lisacard.h"
 
 #include <string.h>
 
@@ -632,6 +633,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return (uint16_t)(m->profile.writes >> 16);
     case LISA_CALL_NATIVE:
         return m->native != 0 && m->host_native ? 1 : 0;
+    case LISA_CALL_CARD:
+        return m->native != 0 && m->host_native ? m->host_card : 0;
     case LISA_CALL_MILLIS:
         return (uint16_t)(now(m) * 1000 / LISA_CPU_HZ);
     case LISA_CALL_MILLIS + 1:
@@ -713,24 +716,158 @@ int lisaGuestCopy(struct LisaMachine *m, uint32_t logical, void *buf, uint32_t l
     return 1;
 }
 
+/* ---------------- the network card (lisa_board.h, lisacard.h) ---------------- */
+
+/* places in the native call's block and in the card's exchange block, both in the 68000's byte order */
+#define NB_OP 4
+#define NB_STATUS 6
+#define NB_HANDLE 8
+#define NB_SEL 12
+#define NB_ARG0 16
+#define NB_OP_LOAD 1
+#define NB_OP_CALL 2
+#define NB_OP_FREE 3
+#define NB_OP_RESUME 4
+#define NB_ASKS 1
+#define CB_HOST_FLAGS 14
+#define CB_HWADDR 16
+#define CB_RX_LEN 22
+#define CB_CARD_FLAGS 24
+#define CB_OUT_LEN 26
+#define CB_TX_LEN 28
+#define CB_RX 1120
+#define CB_TX 4192
+
+static uint32_t blockLong(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+static void blockWord(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+/* the card's exchange block as the Lisa's MMU has it now, or 0 if it is not RAM in one run */
+static uint8_t *cardBlock(struct LisaMachine *m)
+{
+    uint32_t offset;
+
+    if (m->card_block == 0 || !lisaGuestSpan(m, m->card_block, LISACARD_BYTES, 1, &offset)) {
+        return 0;
+    }
+    return m->ram + offset;
+}
+
+/* Before the host runs the block: 1 if it is a turn of the card, with the host's fields of the exchange block
+ * written (the link, the frames received). */
+static int cardBefore(struct LisaMachine *m, const uint8_t *block)
+{
+    unsigned op = (unsigned)block[NB_OP] << 8 | block[NB_OP + 1];
+    uint32_t handle = blockLong(block + NB_HANDLE);
+    uint8_t *card;
+    uint32_t flags = 0, used = 0;
+
+    if (m->card_handle == 0 || handle != m->card_handle) {
+        return 0;
+    }
+    if (op == NB_OP_CALL && blockLong(block + NB_SEL) == LISACARD_SEL_RUN) {
+        m->card_block = blockLong(block + NB_ARG0);
+    } else if (op != NB_OP_RESUME) {
+        return 0;
+    }
+    card = cardBlock(m);
+    if (card == 0) {
+        return 0;       /* the card's own look at the block fails the same way, and it says so */
+    }
+    m->card_turns++;
+    memset(card + CB_HWADDR, 0, 6);
+    if (m->net_state != 0) {
+        flags = m->net_state(m, card + CB_HWADDR);
+    }
+    while (m->net_recv != 0 && (flags & LISACARD_H_LINK) != 0) {
+        uint32_t len;
+
+        if (used + 2 + LISACARD_FRAME_MAX > LISACARD_FRAMES) {
+            flags |= LISACARD_H_MORE;   /* there may be more: the terminal comes back at once to see */
+            break;
+        }
+        len = m->net_recv(m, card + CB_RX + used + 2, LISACARD_FRAME_MAX);
+        if (len == 0) {
+            break;
+        }
+        blockWord(card + CB_RX + used, len);
+        used += 2 + ((len + 1) & ~1u);
+        m->card_frames_in++;
+    }
+    blockWord(card + CB_HOST_FLAGS, flags);
+    blockWord(card + CB_RX_LEN, used);
+    blockWord(card + CB_CARD_FLAGS, 0);     /* the card's fields, in case it stops before it writes them */
+    blockWord(card + CB_OUT_LEN, 0);
+    blockWord(card + CB_TX_LEN, 0);
+    return 1;
+}
+
+/* After it: the frames the card left are sent; a card that ended has no block any more. */
+static void cardAfter(struct LisaMachine *m, int status)
+{
+    uint8_t *card = cardBlock(m);
+    uint32_t total, at = 0;
+
+    if (card != 0 && (status == NB_ASKS || status == 0)) {
+        total = (uint32_t)card[CB_TX_LEN] << 8 | card[CB_TX_LEN + 1];
+        while (total <= LISACARD_FRAMES && at + 2 <= total) {
+            uint32_t len = (uint32_t)card[CB_TX + at] << 8 | card[CB_TX + at + 1];
+
+            if (len < 14 || len > LISACARD_FRAME_MAX || at + 2 + len > total) {
+                break;
+            }
+            if (m->net_send != 0 && m->net_send(m, card + CB_TX + at + 2, len)) {
+                m->card_frames_out++;
+            }
+            at += 2 + ((len + 1) & ~1u);
+        }
+        blockWord(card + CB_TX_LEN, 0);
+    }
+    if (status != NB_ASKS) {
+        m->card_block = 0;
+    }
+}
+
 /* the native call (lisa_board.h): the block at A0 to the host and back; the block's status */
 static int nativeCall(struct LisaMachine *m)
 {
     uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
     uint8_t block[LISA_NATIVE_BLOCK];
     uint32_t offset;
-    int status;
+    int status, card, card_load;
+    unsigned op;
 
     if (!lisaGuestSpan(m, at, sizeof(block), 1, &offset) || !lisaGuestCopy(m, at, block, sizeof(block), 0)) {
         return LISA_NATIVE_BAD_BLOCK;
     }
     m->native_calls++;
+    op = (unsigned)block[NB_OP] << 8 | block[NB_OP + 1];
+    card_load = op == NB_OP_LOAD && blockLong(block + NB_ARG0) == LISACARD_ROM;
+    if (op == NB_OP_FREE && m->card_handle != 0 && blockLong(block + NB_HANDLE) == m->card_handle) {
+        m->card_handle = 0;
+        m->card_block = 0;
+    }
+    card = cardBefore(m, block);
     if (m->native != 0) {
         status = m->native(m, block);
     } else {
         status = LISA_NATIVE_OFF;
         block[6] = (uint8_t)((unsigned)status >> 8);    /* the block's status word, the 68000's order */
         block[7] = (uint8_t)status;
+    }
+    if (card) {
+        cardAfter(m, status);
+    }
+    if (card_load && status == 0) {
+        m->card_handle = blockLong(block + NB_HANDLE);
+        m->card_block = 0;
     }
     lisaGuestCopy(m, at, block, sizeof(block), 1);
     m68k_end_timeslice();       /* the host's time went by: let it look */

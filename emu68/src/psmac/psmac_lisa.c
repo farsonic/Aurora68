@@ -44,6 +44,8 @@
 #include "psmac_native.h"
 #include "../lisa/lisa_board.h"
 #include "../lisa/lisa_date.h"
+#include "../lisa/lisacard.h"
+#include "../alice/alice_net.h"
 
 #define KERNEL_ALIAS 0xffffff9000000000ull
 
@@ -1268,8 +1270,231 @@ static void describeHost(struct LisaMachine *m)
  * lisa.native.limit=MS is how long one call may run (2000 unless given, 0 for no limit). */
 static uint64_t native_ram_at;      /* the Lisa's RAM as EL0 sees it, or 0 */
 
+/* ---------------- the network card ---------------- */
+
+/* 14 December 2026. The owner asked for "a basic TCP stack based on Riptide working in this system, telnet, ping
+ * etc." Riptide runs as a card's program on the ARM and a Lisa program is its terminal (../lisa/lisacard.h tells
+ * why and how; the board, lisa_board.c, moves the frames between the terminal's block and the host). The
+ * kernel is the host. The program is the file lisa-net.a68 in the SD card's root, built in Riptide's tree and
+ * not part of this kernel; it is kept in memory and a Lisa program loads it by the address LISACARD_ROM, which
+ * no Lisa has, so the half megabyte never passes through the Lisa. The network is Aurora68's network board
+ * (alice_net.h), which core 3 runs: this takes the place of the Macintosh's driver on it, the wired port if its
+ * link is up, else the WiFi (lisa.net=wifi or =ether to choose, =off for no network), with two small rings
+ * between core 3 and the Lisa's core. The remote control's own address (psmac_ip.c) shares the WiFi with the
+ * Lisa as it does with a Macintosh. */
+#define NET_FILE "lisa-net.a68"
+#define NET_FILE_MAX (4u << 20)
+#define NET_RING 16u
+struct NetFrame {
+    uint32_t len;
+    uint8_t data[LISACARD_FRAME_MAX + 2];
+};
+static struct NetFrame net_in[NET_RING], net_out[NET_RING];
+static uint32_t net_in_head, net_in_tail, net_out_head, net_out_tail;   /* counting up; one writer each */
+static uint8_t *net_program;
+static uint32_t net_program_bytes;
+static int net_enabled;             /* the program is here and lisa.net is not off: core 3 runs the network */
+static uint32_t net_flags;          /* LISACARD_H_* as core 3 last saw them */
+static uint8_t net_address[6];
+static int net_unit = -1;           /* the board's unit in use, or -1 */
+static uint32_t net_dropped;
+
+volatile uint8_t *alice_net_board(void);
+void psmac_mbox_net_open(void);
+
+static uint32_t netState(struct LisaMachine *m, uint8_t *hwaddr)
+{
+    (void)m;
+    memcpy(hwaddr, net_address, 6);
+    return __atomic_load_n(&net_flags, __ATOMIC_ACQUIRE);
+}
+
+static uint32_t netRecv(struct LisaMachine *m, uint8_t *frame, uint32_t max)
+{
+    uint32_t tail = net_in_tail;
+    uint32_t len;
+
+    (void)m;
+    if (tail == __atomic_load_n(&net_in_head, __ATOMIC_ACQUIRE)) {
+        return 0;
+    }
+    len = net_in[tail % NET_RING].len;
+    if (len > max) {
+        len = 0;
+    } else {
+        memcpy(frame, net_in[tail % NET_RING].data, len);
+    }
+    __atomic_store_n(&net_in_tail, tail + 1, __ATOMIC_RELEASE);
+    return len;
+}
+
+static int netSend(struct LisaMachine *m, const uint8_t *frame, uint32_t len)
+{
+    uint32_t head = net_out_head;
+
+    (void)m;
+    if (len > LISACARD_FRAME_MAX || head - __atomic_load_n(&net_out_tail, __ATOMIC_ACQUIRE) >= NET_RING) {
+        return 0;
+    }
+    net_out[head % NET_RING].len = len;
+    memcpy(net_out[head % NET_RING].data, frame, len);
+    __atomic_store_n(&net_out_head, head + 1, __ATOMIC_RELEASE);
+    return 1;
+}
+
+/* core 3's turn: the unit chosen and told to hand frames over while a card runs, frames moved both ways */
+static void netService(void)
+{
+    volatile uint8_t *board = alice_net_board();
+    const char *choice = psmac_option("lisa.net");
+    volatile struct an_unit *unit;
+    int wanted = machine != 0 && machine->card_handle != 0;
+    int want_unit;
+    uint32_t flags = 0;
+
+    if (board == 0 || !net_enabled) {
+        return;
+    }
+    volatile struct an_unit *wifi = (volatile struct an_unit *)(board + AN_OFF_UNIT(0));
+    volatile struct an_unit *wired = (volatile struct an_unit *)(board + AN_OFF_UNIT(1));
+    if (choice != 0 && choice[0] == 'w') {
+        want_unit = 0;
+    } else if (choice != 0 && choice[0] == 'e') {
+        want_unit = 1;
+    } else if (wired->kind != AN_KIND_NONE && (wired->link || wifi->kind == AN_KIND_NONE)) {
+        want_unit = 1;
+    } else if (net_unit == 1 && wired->kind != AN_KIND_NONE && !wifi->link) {
+        want_unit = 1;
+    } else {
+        want_unit = 0;
+    }
+    if (net_unit >= 0 && net_unit != want_unit) {
+        unit = (volatile struct an_unit *)(board + AN_OFF_UNIT(net_unit));
+        if (unit->rx_on && unit->cmd_done == unit->cmd_seq) {
+            unit->cmd = AN_CMD_RXOFF;
+            unit->cmd_seq = unit->cmd_seq + 1;
+        }
+        if (!unit->rx_on) {
+            net_unit = -1;
+        }
+        return;
+    }
+    net_unit = want_unit;
+    unit = (volatile struct an_unit *)(board + AN_OFF_UNIT(net_unit));
+    if (unit->kind == AN_KIND_NONE) {
+        __atomic_store_n(&net_flags, 0, __ATOMIC_RELEASE);
+        return;
+    }
+    if (unit->cmd_done == unit->cmd_seq && (unit->rx_on != 0) != wanted) {
+        unit->cmd = wanted ? AN_CMD_RXON : AN_CMD_RXOFF;
+        unit->cmd_seq = unit->cmd_seq + 1;
+        kprintf("[LISA] network card: %s takes frames from the %s\n", wanted ? "a terminal's card" : "nobody now",
+                net_unit == 0 ? "WiFi" : "wired port");
+    }
+    for (int i = 0; i < 6; i++) {
+        net_address[i] = unit->mac[i];
+    }
+    flags = LISACARD_H_NET | (unit->link ? LISACARD_H_LINK : 0);
+    __atomic_store_n(&net_flags, flags, __ATOMIC_RELEASE);
+    /* in: the board's slots to our ring (a full ring loses the frame, as a full card would) */
+    for (int budget = 0; budget < 8 && unit->rx_tail != unit->rx_head; budget++) {
+        volatile struct an_slot *slot = (volatile struct an_slot *)(board + AN_OFF_RX(net_unit) +
+                                                                     (unit->rx_tail % AN_RX_SLOTS) * AN_SLOT_BYTES);
+        uint32_t len = slot->len;
+        uint32_t head = net_in_head;
+
+        if (wanted && len >= 14 && len <= LISACARD_FRAME_MAX &&
+                head - __atomic_load_n(&net_in_tail, __ATOMIC_ACQUIRE) < NET_RING) {
+            net_in[head % NET_RING].len = len;
+            memcpy(net_in[head % NET_RING].data, (const void *)slot->data, len);
+            __atomic_store_n(&net_in_head, head + 1, __ATOMIC_RELEASE);
+        } else if (wanted) {
+            net_dropped++;
+        }
+        __asm__ volatile("dmb ish" ::: "memory");
+        unit->rx_tail = unit->rx_tail + 1;
+    }
+    /* out: our ring to the board's slots; with no link the frames are let go */
+    for (int budget = 0; budget < 8 && net_out_tail != __atomic_load_n(&net_out_head, __ATOMIC_ACQUIRE); budget++) {
+        const struct NetFrame *f = &net_out[net_out_tail % NET_RING];
+
+        if (unit->link) {
+            volatile struct an_slot *slot;
+
+            if (unit->tx_head - unit->tx_tail >= AN_TX_SLOTS) {
+                break;
+            }
+            slot = (volatile struct an_slot *)(board + AN_OFF_TX(net_unit) +
+                                               (unit->tx_head % AN_TX_SLOTS) * AN_SLOT_BYTES);
+            memcpy((void *)slot->data, f->data, f->len);
+            slot->len = f->len;
+            slot->flags = (f->data[0] & 1) == 0 ? 0 : (f->data[0] & f->data[1] & f->data[2] & f->data[3] &
+                                                       f->data[4] & f->data[5]) == 0xff ? AN_SF_BCAST : AN_SF_MCAST;
+            __asm__ volatile("dmb ish" ::: "memory");
+            unit->tx_head = unit->tx_head + 1;
+        }
+        __atomic_store_n(&net_out_tail, net_out_tail + 1, __ATOMIC_RELEASE);
+    }
+}
+
+/* the card's program from the SD card, at the start */
+static void cardNet(struct LisaMachine *m)
+{
+    uint32_t size = 0;
+
+    for (uint32_t i = 0; i < card_file_count; i++) {
+        if (sameName(card_files[i].name, NET_FILE)) {
+            size = card_files[i].size;
+        }
+    }
+    if (optionIs("lisa.net", "off")) {
+        kprintf("[LISA] network card: off (lisa.net=off)\n");
+        return;
+    }
+    if (size == 0) {
+        kprintf("[LISA] network card: none (no " NET_FILE " on the card: Riptide's program for it)\n");
+        return;
+    }
+    if (size < sizeof(struct a68n_image) || size > NET_FILE_MAX) {
+        kprintf("[LISA] network card: " NET_FILE " is %u bytes, which no card's program is: left out\n", size);
+        return;
+    }
+    uintptr_t base = carve((size + 4095) & ~4095u);
+    if (base == 0) {
+        kprintf("[LISA] network card: no memory for " NET_FILE "\n");
+        return;
+    }
+    net_program = (uint8_t *)(KERNEL_ALIAS + base);
+    if (psmac_card_read_file(NET_FILE, net_program, size) != (int32_t)size ||
+            ((const struct a68n_image *)net_program)->magic != A68N_IMAGE_MAGIC) {
+        kprintf("[LISA] network card: " NET_FILE " cannot be read or is not an ARM image: left out\n");
+        net_program = 0;
+        return;
+    }
+    net_program_bytes = size;
+    net_enabled = 1;
+    if (psmac_option("mac.net") != 0 || psmac_option("mac.wifinet") != 0) {
+        psmac_mbox_net_open();          /* the test bed's network files */
+    }
+    m->host_card = LISA_CARD_PROGRAM | LISA_CARD_NET;
+    m->net_state = netState;
+    m->net_recv = netRecv;
+    m->net_send = netSend;
+    kprintf("[LISA] network card: " NET_FILE " (%u KiB) is the card's program; a Lisa program loads and runs it, and "
+            "core 3 runs its network\n", (size + 1023) >> 10);
+}
+
 static int nativeCopy(uint32_t logical, void *buf, uint32_t len, int to_guest)
 {
+    if (logical >= LISACARD_ROM) {      /* the network card's program, at an address no Lisa has */
+        uint32_t at = logical - LISACARD_ROM;
+
+        if (to_guest || net_program == 0 || at > net_program_bytes || len > net_program_bytes - at) {
+            return 1;
+        }
+        memcpy(buf, net_program + at, len);
+        return 0;
+    }
     return lisaGuestCopy(machine, logical, buf, len, to_guest) ? 0 : 1;
 }
 
@@ -1290,6 +1515,14 @@ static int nativeBlock(struct LisaMachine *m, uint8_t *block)
 
     (void)m;
     memcpy(&b, block, sizeof(b));       /* the 68000's byte order is the kernel's */
+    if (b.magic == A68N_MAGIC && b.op == A68N_OP_LOAD && b.arg[0] == LISACARD_ROM) {
+        if (net_program == 0) {         /* no card's program here */
+            b.status = A68N_E_ADDRESS;
+            memcpy(block, &b, sizeof(b));
+            return A68N_E_ADDRESS;
+        }
+        b.arg[1] = net_program_bytes;
+    }
     status = psmac_native_block(&b);
     b.status = (int16_t)status;
     memcpy(block, &b, sizeof(b));
@@ -2591,7 +2824,8 @@ void psmac_lisa_core3(void)
     int remote_wanted = remoteWanted();
 
     kprintf("[LISA] core 3: Bluetooth, USB input and the HDMI picture%s\n",
-            remote_wanted ? ", the network and the remote control (remote=on)" : "");
+            remote_wanted ? ", the network and the remote control (remote=on)" :
+            net_enabled ? ", the network for the Lisa's network card" : "");
     if (!optionIs("mac.display", "off")) {
         makeFrame();
     }
@@ -2607,12 +2841,15 @@ void psmac_lisa_core3(void)
             offService();
         }
         bt_pi_uart_pump();
-        if (remote_wanted) {
+        if (remote_wanted || net_enabled) {
             /* Aurora68's network turn: the status page, Bluetooth (bt_pi_poll), the wired port, the WiFi's
-             * coroutine; then the Pi's power state */
+             * coroutine; then the Lisa's network card, and for the remote control the Pi's power state */
             alice_net_poll();
             bt_pi_uart_pump();
-            psmac_power_poll();
+            netService();
+            if (remote_wanted) {
+                psmac_power_poll();
+            }
         } else {
             bt_pi_poll();
         }
@@ -2713,6 +2950,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
         cardProfile(machine);
         cardFloppies();
         cardParameterMemory(machine);
+        cardNet(machine);
     }
     if (remoteWanted() || psmac_option("mac.remotefile") != 0) {
         /* room for a disk image that comes in through the remote control, until it is whole and judged */

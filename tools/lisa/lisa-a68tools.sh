@@ -9,6 +9,8 @@
 #   mand    Mandelbrot      the Mandelbrot set drawn by the 68000 at the speed it is set to, or by the Pi's ARM,
 #                           with the time each took (tools/lisa/a68mand)
 #   clock   Aurora68 Clock  a clock face, the date with its real year, a calendar, the moon (tools/lisa/a68clock)
+#   net     Aurora68 Network  the terminal of the Lisa's network card, which is Riptide on the Pi's ARM: ping,
+#                           telnet and the rest in a window (tools/lisa/a68net, emu68/src/lisa/lisacard.h)
 #
 # Backstory (14 December 2026): the owner, with the Office System starting on a Pi 3 from the ProFile the
 # one-command build makes, asked for a Lisa application showing the CPU and the memory and setting the CPU's
@@ -20,7 +22,7 @@
 # it would any program written on a Lisa.
 #
 #   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
-#                               [--tools info,mand,clock] [--cpu 68020|68030] [--ram N] [--speed N]
+#                               [--tools info,mand,clock,net] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
 # the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
@@ -33,7 +35,7 @@
 # lisaarm.py turns the image into data the Lisa program carries. Without that compiler the tool is built with
 # an image the Pi refuses, and draws with the 68000 alone.
 #
-# The result, in DIR, is a68info.obj, a68mand.obj and a68clock.obj, and tools.txt, a line for each: the
+# The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj and a68net.obj, and tools.txt, a line for each: the
 # tool's number, its object and its name on the desktop. With --office FILE --installed FILE they are also
 # put on a copy of the Office System ProFile FILE, written as the second FILE: each program as {TN}obj with
 # the desktop's label on it, and an entry in the desktop's list, so that its icon is in the disk's window at
@@ -48,7 +50,7 @@
 # libraries, so like everything built with the Workshop they stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock armcheck=
+roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net armcheck=
 while [ $# -gt 0 ]; do
     case "$1" in
     --arm-check) armcheck=1; shift ;;
@@ -98,16 +100,17 @@ if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$
     echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
     exit 2
 fi
-want_info= want_mand= want_clock=
+want_info= want_mand= want_clock= want_net=
 for word in $(echo "$tools" | tr ',' ' '); do
     case "$word" in
     info) want_info=1 ;;
     mand) want_mand=1 ;;
     clock) want_clock=1 ;;
-    *) echo "lisa-a68tools: --tools is a list of info, mand and clock" >&2; exit 2 ;;
+    net) want_net=1 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand, clock and net" >&2; exit 2 ;;
     esac
 done
-if [ -z "$want_info$want_mand$want_clock" ]; then
+if [ -z "$want_info$want_mand$want_clock$want_net" ]; then
     echo "lisa-a68tools: --tools names no tool" >&2
     exit 2
 fi
@@ -148,7 +151,7 @@ fi
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"
-for f in a68info.obj a68mand.obj a68clock.obj tools.txt list.txt; do
+for f in a68info.obj a68mand.obj a68clock.obj a68net.obj tools.txt list.txt; do
     rm -f "$out/$f"
 done
 
@@ -251,7 +254,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand" ]; then
+if [ -n "$want_info$want_mand$want_net" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -273,6 +276,11 @@ if [ -n "$want_clock" ]; then
     source_file "$t/a68clock/a68clock.pas" CLOK
     compile CLOK
     link CLOK
+fi
+if [ -n "$want_net" ]; then
+    source_file "$t/a68net/a68net.pas" NET
+    compile NET
+    link NET CALL
 fi
 {
     echo "log Quit, Yes, Power_off"
@@ -314,6 +322,7 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
 [ -z "$want_info" ] || fetch INFO a68info.obj 68 'Aurora68'
 [ -z "$want_mand" ] || fetch MAND a68mand.obj 69 'Mandelbrot'
 [ -z "$want_clock" ] || fetch CLOK a68clock.obj 70 'Aurora68 Clock'
+[ -z "$want_net" ] || fetch NET a68net.obj 71 'Aurora68 Network'
 rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
 
 # 4. onto a copy of an Office System ProFile: each program under its tool's number, and the desktop's entry

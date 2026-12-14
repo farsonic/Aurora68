@@ -2243,3 +2243,130 @@ the network does), with the built Office System disk:
 - A new floppy image is not written to the card as a new file, for the same reason.
 - The web page at `/` is the Macintosh's and names the Macintosh.
 - Typing text into a Lisa program was not tried (the keys' path was, with F12 and Escape).
+
+## 33. A network card: TCP/IP for the Lisa from Riptide, 14 December 2026
+
+The owner's list for the day had "get a basic TCP Stack based on Riptide working in this system, telnet,
+ping etc." Riptide is the owner's own TCP/IP stack (GPL-2.0, github.com/farsonic/riptide), written for the
+Amiga's 68020 and since ported to the Macintosh.
+
+### 33.1 Where the stack runs
+
+Not on the Lisa's processor. Riptide is about 400 KB of 68020 code; the Lisa has a 68000, programs made of
+segments of 128 KiB at most, and an operating system with no place for a network stack or for other
+programs to call one. The Lisa's own years had the same trouble with TCP/IP on small computers, and one
+common answer was a network card with a processor of its own that ran the protocols while the computer
+talked to the card. Aurora68 already lets a Lisa program run ARM code on the Pi (section 28), so that is
+what was built: **the Lisa's network card is Riptide running on the Pi's ARM**, and the Lisa has a terminal
+to it.
+
+Three parts:
+
+| Part | What | Where it lives | Licence |
+|---|---|---|---|
+| The card's program | Riptide's core unchanged, a small OS layer, a console and the commands (ping, telnet, host, ifconfig, status, route, arp, netstat) | Riptide's tree, `src/lisa`, branch `lisa-port`; built there as `lisa-net.a68` (ARM) and `riptide-lisacard` (a PC process) | GPL-2.0 |
+| The terminal | "Aurora68 Network", a Lisa Office System tool: a window of 80 by 24 characters, the keys typed and the bytes shown | `tools/lisa/a68net/a68net.pas`, tool 71, built on the Workshop by `lisa-a68tools.sh` with the other three | MPL-2.0 (the object, linked with Apple's libraries, stays on the owner's computer) |
+| The host | Runs the card's program and moves Ethernet frames between it and the network | The Pi's kernel (`psmac_lisa.c`) and `lisarun` | MPL-2.0 |
+
+Riptide is not linked into the kernel and not copied into Aurora68's tree: the owner had decided that
+earlier, and the kernel only loads the file as it loads any Lisa program's ARM image. `lisa-net.a68` is a
+file of its own on the SD card, with its own licence.
+
+### 33.2 The interface
+
+`emu68/src/lisa/lisacard.h` is the whole of it (Riptide's tree has a copy; the two must stay the same).
+The terminal owns one block of 7,264 bytes in its own memory:
+
+- from the terminal: its columns and rows, a break flag, up to 64 bytes typed;
+- from the host: whether there is a network and a link, the Ethernet address, up to 3,072 bytes of frames
+  received (each after its length);
+- from the card: up to 1,024 bytes for the screen, up to 3,072 bytes of frames to send, and whether it has
+  more to do at once.
+
+The work goes in turns. The terminal loads the card's program (a native-call LOAD from the address
+`$A68C0000`, which the host answers from the file it holds), calls it once with the block's address, and
+from then on gives it a turn with RESUME each time round its event loop: the card works for a moment,
+fills its part of the block and asks to be resumed. The host fills its part before a turn and takes the
+frames out after it. A turn is a native call like any other: it runs at EL0, cannot touch the kernel and
+is stopped after two seconds. The screen bytes are a glass teletype's: printable ASCII, return, line feed,
+backspace, bell, tab, and form feed to clear. The prompt, the echo and the line editing are the card's.
+
+The information instruction (`$71A6`, section 26) is at level 3 for this: register 19 says whether a
+card's program is there and whether the host has a network for it.
+
+### 33.3 On the Pi
+
+Put `lisa-net.a68` in the SD card's root. The kernel says at the start that it found it. With it there,
+core 3 also runs the Pi's network (it ran Bluetooth, USB and the picture): the wired port where the Pi has
+one and its cable is in, else the WiFi; `lisa.net=wifi` or `lisa.net=ether` chooses, `lisa.net=off` leaves
+the card out. The WiFi is set up as for the Macintosh (docs/13-remote-control.md) and `wifi=off` must not
+be in `cmdline.txt`. Frames are received only while a terminal has the card's program loaded.
+
+Open **Aurora68 Network** in the disk's window. The card greets, asks for an address by DHCP and shows a
+prompt; `help` lists the commands. The Lisa has no Control key: **Apple with a letter** sends that control
+character (Apple-] leaves a telnet session), and **Apple-period** stops a running command. The Network
+menu has Stop the Command, Clear the Window and Start the Card Again.
+
+Building the card's program, in Riptide's tree:
+
+    make -f Makefile.lisa arm AURORA68=/path/to/Aurora68
+
+It needs the same ARM compiler the Mandelbrot tool's ARM half does (section 28). The image is 388 KB as a
+file and 1.5 MiB in memory, of the 4 MiB the kernel keeps for loaded images.
+
+### 33.4 On a PC
+
+`lisarun --card COMMAND` runs the card as a process (Riptide's `riptide-lisacard`, built with
+`make -f Makefile.lisa host`): the block goes to its standard input at each turn and comes back from its
+standard output. `lisarun --net BASE` gives the card an Ethernet made of two files, `BASE.tx` and
+`BASE.rx`, each frame after its length, the same pair the kernel's testbed uses in QEMU (`mac.net=BASE`).
+`tools/lisa/lisanet.py BASE --dhcp` is the other end on Linux: a TAP device of the PC's own, so that the PC
+answers the card's ping and a server on the PC takes its telnet, and a DHCP answer for the card. Without
+`--net` the card runs with no network and says so.
+
+### 33.5 What was checked
+
+All on a PC; the addresses are a test range on a TAP device that reaches nothing but the PC.
+
+- **Riptide's own tests of the card** (`tests/lisa/run.sh` there, a scripted terminal against the PC
+  process on a TAP): DHCP, ifconfig, status, ping by address and by name, a ping stopped, host, a telnet
+  session with its option negotiation, a line service, a refused connection, a static address, link down
+  and up. Passed, also with the sanitizers.
+- **The terminal against a stand-in card** in lisarun (a short script that echoes and prints forty lines):
+  the tool built on the Workshop first time, its icon is in the disk's window, typing is echoed, the
+  window scrolls, and the Lisa shuts down cleanly with the tool open.
+- **The terminal against Riptide's card in lisarun** with `--net` and lisanet.py: an address by DHCP,
+  `ifconfig`, `ping` of the PC (4 sent, 4 received), a telnet session to a line server on the PC (its
+  greeting shown, a line sent and answered, the server closing the connection).
+- **The Pi's kernel in QEMU's Pi 3** with `lisa-net.a68` on the card image and the testbed's Ethernet
+  files: the kernel found the file, the tool loaded the image (385 KB of code and data, 1.1 MB zeroed, 792
+  relocations) and Riptide greeted in the Lisa's window; an address by DHCP; `ping` of the PC (4 of 4);
+  the same telnet session; the power switch with the tool open, and the Lisa turned itself off with
+  everything on the card.
+
+Two mistakes on the way, for the record. The terminal's first run could not load the card: the address
+`$A68C0000` had been written in the Pascal source as a negative decimal number that was 65,536 out. The
+error was in the arithmetic done by hand, though for an hour the compiler was blamed for it and a
+workaround written; the number was corrected and the workaround taken out. And the first run in QEMU got
+no DHCP answer because the kernel starts its frame file afresh where lisarun adds to it, and the bridge
+went on reading from the old place; lisanet.py now follows a file that has been started again.
+
+### 33.6 Not done, and the limits
+
+- **Nothing has run on a Pi.** The kernel's path from the card to the WiFi or the wired port is the one the
+  Macintosh mode's network board uses, but in the Lisa mode it has only moved frames through QEMU's file
+  bridge. The WiFi joining with only the card wanting it, and the remote control (section 32) and the card
+  sharing one Ethernet address with two IP stacks, are untried.
+- **The card works only while its terminal is the active window.** Lisa OS gives a tool its turns then.
+  Set aside, the card's clock stands still and a connection is not answered; a long absence loses it.
+- **Only the terminal uses the network.** No other Lisa program can open a connection: there is no call
+  for it, and Lisa OS has nowhere to put one. Files are not moved by the card (the remote control moves
+  files, section 32).
+- **A dumb terminal.** No cursor addressing, so a shell and line programs work over telnet and full-screen
+  ones do not. Riptide's notes (docs/LISA.md there) list what the card does with a server's options.
+- **No Riptide on the 68000.** A port to the Lisa's own processor would need the stack cut to fit segments
+  of 128 KiB and a way for Lisa OS programs to share it; it was not attempted.
+- In lisarun the card's clock is the PC's while the Lisa's own time runs as fast as the PC allows, so a
+  ping's second is a real one and many of the Lisa's.
+- Nothing is saved: the card has no disk and starts from DHCP each time its program is loaded. An address
+  set by hand lasts until the tool is closed.
