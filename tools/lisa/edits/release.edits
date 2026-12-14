@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# release.edits - the two build switches of the Lisa OS kernels Apple shipped with 3.0, as rules for
+# tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines are ours.
+#
+# Backstory (14 December 2026): the kernel built from the source release booted the Workshop but, put on an Office
+# System ProFile, left the desktop without its menu bar (docs/28-lisa.md, section 22). The release's two
+# definition files, one for the Pascal units and one for the assembly units, have the performance measurements
+# (DEBUG1) and the Twiggy drive's driver (TWIGGYBUILD) switched on. The kernels on Apple's Office System and
+# Workshop 3.0 disks were built with both off: each switch adds routines, and so entries to the kernel's jump
+# table, which those kernels do not have. The first try switched off the debugger support (DEBUG) too; Apple's
+# kernels have it, and that rule was dropped. tools/lisa/lisa-osbuild.sh applies these rules unless told
+# --switches source.
+
+file SOURCE/DRIVERDEFS.TEXT
+
+# the Pascal units: no measurements
+at 14 1 7954a2359c943c3a
+|(*$SETC DEBUG1:=FALSE*)
+
+# the Pascal units: no Twiggy driver
+at 18 1 ca44a19976c6fe40
+|(*$SETC TWIGGYBUILD:=FALSE*)
+
+file SOURCE/PASCALDEFS.TEXT
+
+# the assembly units: no measurements
+at 16 1 7137a3d43c899d20
+|DEBUG1          .EQU    0
+
+# the assembly units: no Twiggy driver
+at 21 1 22b8a16e1c7c9794
+|TWIGGYBUILD     .EQU    0

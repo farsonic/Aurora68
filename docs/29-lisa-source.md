@@ -49,6 +49,12 @@ They have to come from the user's own original disks, or be written anew. A comm
 2023-24 this way, with some 80 small fixes and a new PACKSEG; its work has no licence, so only the fact that it can
 be done is used here.
 
+Two things about the kernel's own build are also missing, and only showed when the Office System would not run on
+a kernel built from the release as it stands (docs/28, section 22): the exec files that gave each assembled file
+its code segment (the segment renamer's job), and the settings of two build switches, which the release has as
+its developers used them and not as the kernels on the 3.0 disks were built. Both were recovered from the layout
+of Apple's own kernel. The release is also two small versions behind those kernels (13.3.1 against 13.3.3).
+
 ## 3. The one-command build: design
 
 `tools/lisa/build-lisa-os.sh --src DIR --workshop DIR --os DIR --out DIR`, on macOS or Linux, needing a C compiler
@@ -102,8 +108,11 @@ limits move from 1995 to 2036 for intervals and to 2021–2036 for setting the c
 as 1980, which the kernel takes for a dead battery; the emulator gives it the pattern of a real COPS whose battery
 was lost, as the bits 0 are now 2028. The changes are rules (`tools/lisa/edits/years.edits`) applied as the source
 is copied in, which name the lines they replace only by a hash. The Lisa then runs with real years
-(`lisa.years=real`, `lisarun --years real`). Still to do: the desktop's and the Clock accessory's own checks, in the
-Office System, which is not yet built from source.
+(`lisa.years=real`, `lisarun --years real`). The Office System runs on that kernel (docs/28, section 22): its
+desktop accepts the years, and its Clock shows them and sets the day and the time. The Clock's year field still
+takes only 81 to 95, a rule in the Clock program, which is Apple's build; a year typed there is read back as the
+year in 2021 to 2036 with the same four bits (94 for 2026). Changing that needs the Office System's programs built
+from source.
 
 ## 5. More memory
 
@@ -114,6 +123,11 @@ are derived from that window. Going past it means widening the emulated MMU and 
 throughout: 15 to 30 days, with a high risk, and the debugger and MacWorks would need changes too. The realistic way
 to give the Lisa more usable memory is a RAM disk outside the 2 MB, through a new disk driver, which the OS then uses
 for swapping; that needs the build to work first.
+
+The build works now, and a look at where a block read's time goes (14 December 2026) says the gain would be small
+here: the emulated ProFile already answers from memory, with no seek and no rotation to wait for, and what is left
+of a read is the Lisa's own driver and the handshake it paces itself. A RAM disk would save the same parts a real
+one would only on real hardware. It stays research.
 
 ## 6. The 68020 and 68030
 
@@ -187,9 +201,15 @@ it does since 13 December). Three loops are pure CPU time:
    - the low-level drivers, `SYSTEM.LLD`, from the release's `LIBHW/BUILDLLD` inputs with `-O`; and changes to
      the source on the way in, as rules that keep none of Apple's text (`tools/lisa/lisaedit.py`, `--edits`).
 
-   Next: the boot loaders, the libraries and the Office System, and a writer for floppies.
-5. Real years in the source: done for the kernel and the drivers (section 4); the Office System's own checks remain.
-6. A RAM disk, only after that and as research.
+   - the kernel laid out as Apple's 3.0 kernels, so that the Office System runs on it: the two build switches
+     Apple shipped with (`tools/lisa/edits/release.edits`), and the segment Apple's build gave each assembled
+     file, which the release does not record and which was read from Apple's kernel (docs/28, section 22).
+
+   Next: the boot loaders, the libraries and the Office System's programs, and a writer for floppies.
+5. Real years in the source: done for the kernel and the drivers (section 4). The Office System runs with them;
+   its Clock's year field keeps its own limit until the Clock is built from source.
+6. A RAM disk: research only, and of little use in the emulator, whose ProFile already answers from memory
+   (section 5).
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). The caches stay
    off from reset, as nothing writes CACR, so nothing needs clearing. Still open: a run on a real Pi (QEMU's Pi 3
    booted it).

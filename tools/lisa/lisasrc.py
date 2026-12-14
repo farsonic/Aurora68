@@ -18,10 +18,11 @@
 # the one exception found is SOURCE/VOLCHK, whose object the others call OBJECT/VOLCHECK. Nothing from Apple is
 # kept in this repository, and nothing here quotes it.
 #
-#   lisasrc.py prepare OUT [--edits RULES]... DIR...
+#   lisasrc.py prepare OUT [--edits RULES]... [--no-names] DIR...
 #                                     each DIR's files to OUT/files/ as .TEXT files, and OUT/list.txt for
 #                                     lisaput.py --list (a name found twice is taken from the first DIR), with
-#                                     the changes of each RULES file made (lisaedit.py)
+#                                     the changes of each RULES file made (lisaedit.py); --no-names starts each
+#                                     unit and program with {$D-}, so no procedure names go into the code
 #   lisasrc.py plan DIR...            "comp SOURCE OBJECT" and "assemb SOURCE OBJECT" lines, in build order
 #   lisasrc.py script PLAN OUT.lsc    a lisarun script that has the Workshop compile or assemble each line of
 #                                     PLAN with the release's BUILD/COMP and BUILD/ASSEMB exec files, saves the
@@ -62,8 +63,15 @@ def release_files(dirs):
                 yield name, os.path.join(d, f)
 
 
-def prepare(out, dirs, edits=None):
-    """The release's files as .TEXT files under their Lisa names, with our edit rules (lisaedit.py) made."""
+def compiled(lines):
+    """True for a Pascal file that starts a UNIT or a PROGRAM (one that plan() compiles)."""
+    code = strip_comments('\n'.join(lines))
+    return bool(re.search(r'^\s*(unit|program)\s+\w+\s*;', code, re.I | re.M))
+
+
+def prepare(out, dirs, edits=None, names=True):
+    """The release's files as .TEXT files under their Lisa names, with our edit rules (lisaedit.py) made; with
+    names False, each file compiled starts with the option that leaves procedure names out of the code."""
     edits = dict(edits or {})
     os.makedirs(os.path.join(out, 'files'), exist_ok=True)
     count = changed = 0
@@ -73,6 +81,8 @@ def prepare(out, dirs, edits=None):
             if name in edits:
                 lines = lisaedit.apply(name, lines, edits.pop(name))
                 changed += 1
+            if not names and name.endswith('.TEXT') and compiled(lines):
+                lines = ['{$D-}'] + lines
             target = os.path.join(out, 'files', name.replace('/', '_'))
             with open(target, 'wb') as f:
                 f.write(lisatext.to_lisa(lines))
@@ -145,13 +155,17 @@ def script(plan_lines):
 
 def main(argv):
     if len(argv) >= 4 and argv[1] == 'prepare':
-        args, edits = argv[3:], {}
+        args, edits, names = argv[3:], {}, True
         try:
-            while len(args) >= 2 and args[0] == '--edits':
+            while args and args[0] in ('--edits', '--no-names'):
+                if args[0] == '--no-names':
+                    names = False
+                    args = args[1:]
+                    continue
                 for name, rules in lisaedit.load(args[1]).items():
                     edits.setdefault(name, []).extend(rules)
                 args = args[2:]
-            prepare(argv[2], args, edits)
+            prepare(argv[2], args, edits, names)
         except lisaedit.EditError as e:
             print('lisasrc: %s' % e, file=sys.stderr)
             return 1
@@ -165,7 +179,7 @@ def main(argv):
         with open(argv[3], 'w') as f:
             f.write(script(lines))
         return 0
-    sys.stderr.write('usage: lisasrc.py prepare OUT [--edits RULES]... DIR... | plan DIR... | script PLAN OUT.lsc\n')
+    sys.stderr.write('usage: lisasrc.py prepare OUT [--edits RULES]... [--no-names] DIR... | plan DIR... | script PLAN OUT.lsc\n')
     return 2
 
 

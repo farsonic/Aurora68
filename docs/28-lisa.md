@@ -920,7 +920,8 @@ a 10 MB Workshop ProFile from `lisa-workshop.sh --size 10`:
 3. checks that every object of the kernel's link list is there;
 4. links with `tools/lisa/scripts/os-link.lsc` (`-O`, `+F`, the release's link list), copies the result over
    `SYSTEM.OS`, and checks it with `lisaobj.py check` and against the file on the ProFile (since section 20 it
-   links and installs the low-level drivers, `SYSTEM.LLD`, as well);
+   links and installs the low-level drivers, `SYSTEM.LLD`, as well; since section 22 it first gives each
+   assembled file its segment, and after the link says whether the kernel is laid out as Apple's);
 5. boots it with `tools/lisa/scripts/os-boot.lsc`, which waits for the Workshop and has the OS turn the Lisa off.
 
 It ends with status 0 only when the kernel built from source has booted and turned the Lisa off.
@@ -1006,8 +1007,9 @@ Each run used the kernel and drivers built by `lisa-osbuild.sh --years real` and
 
 ### 20.5 Still to do
 
-- The Office System's own checks (the desktop's and the Clock accessory's), once the Office System is built from
-  source.
+- The Office System's own checks: looked at later the same day, once the kernel built from source ran the Office
+  System (section 22.4). The desktop raises no objection to a year in 2021 to 2036; the Clock shows it, but its
+  year field takes only 81 to 95.
 
 ## 21. A Lisa OS kernel for the 68020 and 68030, built from source, 14 December 2026
 
@@ -1083,5 +1085,131 @@ object in the earlier build (`OBJECT/CDCHAR.OBJ`), now read correctly.
   no caches. Turning them on for speed would mean clearing them (MOVEC to CACR) after each code segment is loaded
   and after the A-line front is written.
 - The libraries and the Office System are still Apple's builds. They run because the kernel emulates MOVE from SR
-  for them. The 68030's MMU is not used; the Lisa's own MMU does the mapping.
+  for them (the Office System on a 68020: section 22.4). The 68030's MMU is not used; the Lisa's own MMU does the
+  mapping.
+- A real Pi: so far only QEMU's.
+
+## 22. The Office System on the kernel built from source, 14 December 2026
+
+The kernels of sections 19 to 21 were only ever booted to the Workshop. Put on an Office System ProFile (in the
+place of Apple's `SYSTEM.OS` and `SYSTEM.LLD`, with `lisaput.py --replace`, which that day learned to replace a
+file with one of another length), every one of them brought the desktop up with its icons but without its menu
+bar, and no click did anything. No alert was shown. Apple's own Workshop kernel, put on the same disk the same
+way, ran the Office System as its own does, so the emulator and the way of installing were not at fault: the
+difference was in how the kernel was built.
+
+### 22.1 What the desktop was doing
+
+Three things were compared between a run on Apple's kernel and a run on ours:
+
+- **The blocks read from the ProFile**, mapped back to files. Both runs read the same files up to the printing
+  library. Apple's went on to the Office System's shell, the drivers of two expansion cards and the printer's
+  files; ours read nothing more.
+- **The traps taken.** Ours took a `TRAP #4`, several times, at one address in the kernel's code. Nothing in the
+  source uses trap 4. The two bytes there were letters: part of a procedure's name, which Lisa Pascal stores
+  after each routine unless told not to.
+- **How it got there.** A few instructions in the shared segment (MMU segment 124, which the kernel fills for the
+  intrinsic units) jumped into the kernel at an address where Apple's kernel has the first instruction of a
+  routine, and ours had the tail of the routine before.
+
+So code outside the kernel was entering the kernel at places that are right for Apple's kernels and wrong for
+ours. A linked Lisa program starts with a jump table, one six-byte jump for each routine that is called from
+another segment, in segment order; the kernel's is loaded at a fixed address. Apple's Workshop kernel and its
+Office System kernel both have 502 entries. The first kernel built here had 539.
+
+### 22.2 Three differences from Apple's build
+
+The source release is the kernel's version 13.3.1; the kernels on Apple's 3.0 disks call themselves 13.3.3. That
+gap cannot be closed. Three others could be, each found by comparing the lengths of the 24 code segments with
+those of Apple's Workshop kernel:
+
+1. **Two build switches.** The release's two definition files (one for Pascal, one for the assembler) have the
+   performance measurements (`DEBUG1`) and the Twiggy drive's driver (`TWIGGYBUILD`) switched on. Apple's 3.0
+   kernels have neither: the Lisa 2 has no Twiggy drives. Each adds routines, and so entries to the table. The
+   rules in `tools/lisa/edits/release.edits` switch both off. A first guess that the debugger support (`DEBUG`)
+   was off too was wrong, and made the lengths fit worse.
+2. **The segment of each assembled file.** With the switches right, some 4.5 KB of code still sat in the unnamed
+   segment that Apple's kernel has in six named ones, and the debugger's segment came five places later in the
+   list than Apple's. All of it was assembly code. Only one of the release's assembly files names a segment. The
+   release's exec file for an assembly explains it: after the Assembler it runs the Workshop's ChangeSeg utility
+   on the object, with a segment name given as a parameter. The exec files that called it with those names are
+   not in the release. The names were recovered from Apple's kernel instead: each assembled file's code was
+   looked for in each of that kernel's segments (`CDCONFIGASM` in `fs4`, `DBGASM` in `debugRes`, `PROCASM`,
+   `INITRAP`, `EXCEPASM`, `MMASM` and `NMIHANDLER` in `kr_prims`, `MOVER` in `krgenio`, `STARASM2` in `init`,
+   `STARASM3` in `initcd`; the rest stay unnamed). The release's own link map, a listing of a link of 13.3.1
+   kept among its exec files, shows the same placing in its segment lengths.
+3. **Procedure names.** Apple's kernels have none; the source sets no option either way, and the compiler's
+   default is to put them in. `lisa-osbuild.sh --names off` starts every unit with the option that leaves them
+   out. This turned out not to matter to the Office System (below), and makes the kernel about 7 KB smaller.
+
+ChangeSeg is on a Workshop disk that the build's ProFile does not have installed, and all it does to an object
+file is write a segment name into each module's header where there is none. `tools/lisa/lisaobj.py chseg` does the
+same on the PC: `lisa-osbuild.sh` takes the ten objects out of the ProFile after the compile, names their
+segments and puts them back before the link.
+
+With all three, the kernel has 24 segments in Apple's order, 502 jump table entries, each into the same segment
+as Apple's, and 19 of the 24 segments are exactly as long as Apple's. Of the other five, one is longer by the 62
+bytes of the real-years rules (section 20), and four differ by 22, 118, 54 and 10 bytes, which is taken to be the
+two versions between the release and what Apple shipped.
+
+### 22.3 What the Office System needs
+
+Two more runs separated the causes:
+
+- The same objects linked **without** the segment names (525 entries) stalled the desktop as before; **with**
+  them (502) the menu bar came up.
+- A kernel with the names of its procedures left in, whose routines therefore all sit at other addresses than
+  Apple's, but with the same 502 entries, ran the Office System too.
+
+So it is the jump table's order that the Office System's files depend on, not the addresses behind it: they were
+built against Apple's kernel and reach its routines by their place in the table. `lisaobj.py jumps` prints the
+number of entries and a mark made from the segment each entry jumps into; `lisa-osbuild.sh` compares it with the
+mark of Apple's layout after each link and says which kind of kernel it has made. `--switches source` builds with
+the switches as the release has them, which gives a kernel for the Workshop only.
+
+### 22.4 What was checked
+
+On the host, with an Office System ProFile installed from the owner's disks (section 17) and its parameter
+memory, the kernel and drivers from `lisa-osbuild.sh --years real` put in with `lisaput.py --replace`, and
+`lisarun --years real --date now`:
+
+- The desktop came up with its menu bar. The disk's window opened (File/Print, Open), and showed its three icons.
+- The Clock opened and showed today's time and date, the year as 26. Preferences opened.
+- The Clock set the day and the time: typing a new day and a new hour and minute changed the Lisa's clock, and
+  the kernel took the date in 2026.
+- **The Clock's year field** takes only 81 to 95. That rule is in the Clock program, which is still Apple's
+  build. A year typed there reaches the clock chip as the same four bits it always did, and a real-years kernel
+  reads them as 2021 to 2036: 95 typed is 2027 read back, and 2026 has to be typed as 94. The date normally
+  comes from the Pi (docs/29, section 4), so the field is rarely needed. Changing the rule needs the Office
+  System's programs built from source.
+- **On a 68020.** The whole build with `--cpu 68020 --names off` made a kernel of the same layout (section 21's
+  rules change code inside routines, not the table), and booted the Workshop on the 68020. On the Office System
+  ProFile, with `lisarun --cpu 68020 --cpu-compat=loader`, the desktop, the disk's window, the Clock and
+  Preferences all came up as on the 68000. The Office System's own programs and libraries are Apple's builds for
+  the 68000; they run because the kernel does MOVE from SR for them (section 21.1).
+- **On the Pi kernel**, in QEMU's Raspberry Pi 3: a card with the ROMs, that ProFile (the 68000 kernel) and its
+  parameter memory, and `lisa.years=real lisa.date=2026-12-14 lisa.floppy=none lisa.speed=2` in the command line.
+  The Lisa booted from the ProFile to the Office System's desktop, with its menu bar.
+- The script's double click does not open an icon on the Office System's desktop, on Apple's kernel either; the
+  runs open icons from the File/Print menu.
+
+### 22.5 Using it
+
+The build leaves the kernel and the drivers in its output folder as `system.os.obj` and `system.lld.obj`. To run
+the Office System on them, they go over the two files of an Office System ProFile from `lisa-install.sh`:
+
+    python3 -I tools/lisa/lisaput.py lisa-profile.dc42 new-profile.dc42 \
+        --replace system.os=OUT/system.os.obj SYSTEM.LLD=OUT/system.lld.obj
+
+The parameter memory file made with that ProFile stays with it. A kernel built with `--years real` is run with
+`lisa.years=real` on the Pi (`lisarun --years real`), and one built with `--cpu 68020` with
+`lisa.cpu=68020-loader`. The new ProFile holds Apple's files and files built from Apple's source, and like both
+stays on the owner's computer.
+
+### 22.6 Not done
+
+- The Office System's programs and libraries, the boot loaders and the configuration program are still Apple's
+  builds. With the kernel's layout right they need no change to run; a change to any of them (the Clock's year
+  field is the first wanted) needs them built from source.
+- The four segments that differ in length from Apple's were not looked into further.
 - A real Pi: so far only QEMU's.

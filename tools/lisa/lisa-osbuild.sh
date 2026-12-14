@@ -14,7 +14,7 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--cpu 68020|68030] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--cpu 68020|68030] [--switches source] [--names off] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
 # and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi). Each
@@ -22,6 +22,15 @@
 # kernel for those chips only: the Workshop still compiles on the 68000, and the kernel is then booted on the chip
 # asked for, with Apple's boot loader given the 68000's frames (lisarun --cpu-compat=loader, lisa.cpu=68020-loader
 # on the Pi).
+#
+# The kernel is laid out as the ones Apple shipped with 3.0 (docs/28-lisa.md, section 22), which the Office
+# System needs: the kernel's jump table must hold the same entries in the same order. Two things give that. The
+# rules in tools/lisa/edits/release.edits switch off the performance measurements and the Twiggy driver, which
+# the source release has on; --switches source leaves them as the release has them (such a kernel runs the
+# Workshop only). And each assembled file's code is put in the segment Apple's build gave it (the table before
+# step 4), a step of Apple's build that the release's files do not record. The build says whether the table came
+# out in that order. --names off compiles every unit without the procedure names Lisa Pascal puts after each
+# routine by default, as Apple's kernels were; it makes the kernel about 7 KB smaller and changes nothing else.
 #
 # --src is the top of the release (the folder holding LISA_OS). FILE is a 10 MB Workshop ProFile from
 # tools/lisa/lisa-workshop.sh --size 10; it is copied, never written. The results are in DIR: os-profile.dc42
@@ -31,7 +40,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000
+roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -43,11 +52,13 @@ while [ $# -gt 0 ]; do
     --years) years=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
+    --names) names=$2; shift 2 ;;
+    --switches) switches=$2; shift 2 ;;
     *) echo "lisa-osbuild: unknown argument $1" >&2; exit 2 ;;
     esac
 done
 if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$out" ]; then
-    sed -n '16p' "$0" | sed 's/^# *//' >&2
+    sed -n '/^#   tools\/lisa\/lisa-osbuild.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
 case "$years" in
@@ -59,6 +70,16 @@ case "$cpu" in
 68000) bootcpu= ;;
 68020|68030) edits=" --edits $top/tools/lisa/edits/cpu020.edits$edits" bootcpu="--cpu $cpu --cpu-compat=loader" ;;
 *) echo "lisa-osbuild: --cpu is 68000, 68020 or 68030" >&2; exit 2 ;;
+esac
+case "$switches" in
+release) edits=" --edits $top/tools/lisa/edits/release.edits$edits" ;;
+source) ;;
+*) echo "lisa-osbuild: --switches is release or source" >&2; exit 2 ;;
+esac
+case "$names" in
+on) ;;
+off) edits="$edits --no-names" ;;
+*) echo "lisa-osbuild: --names is on or off" >&2; exit 2 ;;
 esac
 L=$src/LISA_OS
 for d in OS LIBS/LIBHW BUILD "OS exec files"; do
@@ -141,11 +162,36 @@ if [ -n "$lacking" ]; then
     exit 1
 fi
 
-# 4. link, install as SYSTEM.OS and SYSTEM.LLD
+# 4. the segment of each assembled file, then link, install as SYSTEM.OS and SYSTEM.LLD. Apple's exec file for
+#    an assembly ends by giving the object a segment with the Workshop's ChangeSeg; which segment each file got
+#    is not in the release. The table below was read from the kernel on Apple's Workshop 3.0 disk: each file's
+#    code was found in that kernel's segments, and the lengths then came out the same to the byte for every
+#    segment whose source has not changed. The release's own link map (OS exec files, LINKMAP) agrees. The
+#    assembly files not listed stay in the unnamed segment; FSASM names its segments itself.
+segments='CDCONFIGASM:fs4 DBGASM:debugRes PROCASM:kr_prims INITRAP:kr_prims EXCEPASM:kr_prims MMASM:kr_prims
+    NMIHANDLER:kr_prims MOVER:krgenio STARASM2:init STARASM3:initcd'
+mkdir -p "$out/seg"
+replace=
+for pair in $segments; do
+    obj=${pair%%:*}
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get "OBJECT/$obj.OBJ" "$out/seg/$obj.obj"
+    $py "$top/tools/lisa/lisaobj.py" chseg "$out/seg/$obj.obj" "$out/seg/$obj.new" "${pair##*:}"
+    replace="$replace OBJECT/$obj.OBJ=$out/seg/$obj.new"
+done
+# shellcheck disable=SC2086 # $replace holds NAME=FILE pairs (names without spaces)
+$py "$top/tools/lisa/lisaput.py" "$out/os-profile.dc42" "$out/os-profile.new" --replace $replace > /dev/null
+mv "$out/os-profile.new" "$out/os-profile.dc42"
 echo "lisa-osbuild: linking the kernel from $need objects and the low-level drivers (the log in $out/oslink.log)"
 run oslink "$top/tools/lisa/scripts/os-link.lsc"
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.OS.OBJ "$out/system.os.obj"
 $py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
+# 502 entries, each into the same segment as in Apple's 3.0 kernels (lisaobj.py jumps: the count and a hash of
+# the segment names in entry order, taken from the kernel on Apple's Workshop 3.0 disk)
+if [ "$($py "$top/tools/lisa/lisaobj.py" jumps "$out/system.os.obj")" = "502 3a5f6007ce3344d9" ]; then
+    echo "lisa-osbuild: the jump table is laid out as in Apple's 3.0 kernels: this kernel runs the Office System too"
+else
+    echo "lisa-osbuild: the jump table is not laid out as in Apple's 3.0 kernels: this kernel runs the Workshop only"
+fi
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.OS "$out/installed.os"
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.LLD.OBJ "$out/system.lld.obj"
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.LLD "$out/installed.lld"
