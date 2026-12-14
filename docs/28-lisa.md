@@ -2370,3 +2370,145 @@ went on reading from the old place; lisanet.py now follows a file that has been 
   ping's second is a real one and many of the Lisa's.
 - Nothing is saved: the card has no disk and starts from DHCP each time its program is loaded. An address
   set by hand lasts until the tool is closed.
+
+## 34. A hundred and twenty-eight megabytes, 14 December 2026
+
+The owner's list for the night had, as its second line, "Support for 128MB of RAM (020 and/or 030)". Section 27
+had stopped at 15 MB that same day and said why: Lisa OS's page numbers. This is the same machine with that wall
+taken down, by a second file of rules for the kernel and four more parts in the emulated hardware. It reaches
+128 MB on the 68000, the 68020 and the 68030 alike on a PC, and the Pi's kernel takes `lisa.ram=128` (34.4, the
+last item); no Pi has run it.
+
+### 34.1 What set the limit, and what was found on reading
+
+Section 27.1's three limits were confirmed in the source before anything was changed, and three more things
+were found that the design study written beforehand had not seen or had put differently.
+
+- **Page numbers in 16 signed bits**: so it is, in the record every segment and every free region has, in the
+  count of free pages and in some forty variables and parameters a page number passes through.
+- **The window**: 128 segments at `$01000000`, 16 MB. A free region's record lies in the free memory itself and
+  is reached through the window, segments are moved through it, and disk buffers are addressed in it.
+- **The size as a byte.**
+- **Lisa OS's table of segments keeps 16 bits of an origin**, and the routine that writes the MMU's registers
+  from it belongs to the boot loader, which is not rebuilt. So the bits above 16 cannot travel in the table.
+- **That routine writes a stack segment's origin as origin + length - 128 KB, summed in 16 bits.** The sum can
+  borrow from bits the routine does not have.
+- **A private data segment is 896 KB at most** (seven segment numbers; a megabyte is refused), which matters
+  only to the test: filling 128 MB takes 150 of them.
+
+A 68020 or 68030 is not needed for any of it. The top byte of an address already reaches the emulated MMU on
+every processor (section 24), and a program's own address space stays Lisa OS's 24 bits.
+
+### 34.2 The hardware
+
+In `emu68/src/lisa/lisa_mmu.c` and `lisa_board.c`, all inside the wide mode of section 24, and none of it seen
+by a kernel that does not ask:
+
+- **The size as a word** at `$FCE0E6`, in 128 KB segments (1,024 for 128 MB). The byte the latch gives stops at
+  120. Until a kernel *takes* a size, by writing the word back with the latch on, the split lets in 13 MB of
+  added memory and no more: a kernel built for 15 MB runs on a 128 MB machine exactly as on a 15 MB one.
+- **The origins' high bits**: 512 entries at `$FCE400`, one for each segment of each of the four contexts, in
+  the order of Lisa OS's own table. An origin written in the wide mode takes its bits 16 to 18 from its entry
+  at that moment. The entries stay as written; they are not a one-shot latch, as the study had them, because
+  the loader's routine rewrites whole runs of registers from the table and each must find its own.
+- **The stack correction**: where the 16 bits written, plus the first page the limit allows, carry out of 16
+  bits, the loader's sum borrowed, and the entry counts one less. The hardware does this, since the kernel
+  cannot reach into the routine.
+- **A window without registers**: once a size is taken, `$01000000` up to the size is, in context 0 and outside
+  setup mode, the memory itself by page number, the split applied. Elsewhere and past its end, addresses decode
+  as before.
+- `LISA_RAM_LIMIT` is 128 MiB; `lisarun --ram N` takes 2 to 128. Switching the latch off forgets the size
+  taken, the window and the entries.
+
+### 34.3 The rules
+
+`tools/lisa/edits/mem128.edits`: 50 rules in 13 of the kernel's files (the memory manager's eight, the data
+segment calls, the loader's unit in the kernel, start-up and two assembly files). They stand in the place of
+`mem.edits`, not beside it; as with every rules file, the lines replaced are known by their hash only and the
+new lines are ours. What they do:
+
+- a region's first page and its length are 32 bits in the record, which grows by 4 bytes (the assembler's
+  offsets into it move with it), and so are the count of free pages and every variable a page number passes
+  through;
+- wherever the kernel puts an origin in the table of segments it writes the bits above 16 to the machine's
+  entry as well, and where it looks a segment up by its page it compares both halves;
+- real memory is reached through the new window (one constant for Pascal, one for assembly);
+- start-up reads the size word, writes it back, sets the split and lays out memory with 32-bit sums;
+- the end stop of the chain of regions, which stood at 2 MB's page count, stands past any page of 128 MB;
+- **one flag is looked at later.** A free region keeps the links of the free chain where the other regions keep
+  their flags. Through the old window a link's top byte was always 0. Through the new one it is 1 to 8, and 2
+  is the flag "to be released": a free region whose neighbour lay past 16 MB was handed back to the kernel's
+  pool, and Lisa OS stopped with system error 11901. It showed only from 32 MB up and only after the compiler
+  and linker had run in the same session, well after the test program had read every page back correctly. The
+  one walk that read the flag before looking at the kind of region now looks at the kind first.
+
+**One kernel or two.** Two rules files, and so two kinds of kernel: `--ram 3` to `15` builds with `mem.edits`
+as before, which changes seven places where the new file changes fifty, and whose kernels are the ones already
+run on the Pi; `--ram 16` to `128` builds with `mem128.edits`. A kernel of the second kind reads the size at
+start-up, so one of them serves every size: the one built with `--ram 128` passed at 3, 8, 15, 16, 32, 64 and
+128 MB. It needs the hardware of 34.2, and so a `lisarun` or a Pi kernel from this day on.
+
+### 34.4 What was checked
+
+On a PC: `lisarun`, and at the end the Pi's kernel in QEMU.
+
+- **The hardware model** (`tools/lisa_mmu_test.sh`): machines of 64 and 128 MB were added, with the size word
+  read and taken, the 13 MB let in before, the entries and their read-back, an origin past 32 MB, the stack
+  correction with and without a borrow, the window's first and last word and what lies past it, the window
+  shut in other contexts and in setup mode, and the latch off; 2,723,347 checks, none failed. The floppy and
+  date tests pass as before.
+- **A kernel for 15 MB on more**: kernels built with `mem.edits` (68000 and 68020) on machines of 15, 64 and
+  128 MB: 15 MB taken, 28,672 pages written and read, none wrong.
+- **The memory test** (`tools/lisa/lisa-memtest.sh`, section 27.2), whose second part now asks for segments of
+  896 KB when more than 20 MB is free, up to 200 of them. One kernel for each processor, built with
+  `--ram 128`, run at each size. The three processors gave the same figures wherever they were run:
+
+  | Machine | Free at the start | Held at once | Pages written and read | Read back wrong | Added pages holding something | Highest | 68000 | 68020 | 68030 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 3 MB | 2,703,360 | 8 | 4,096 | 0 | 2,048 of 2,048 | 3.00 MB | passed | passed | passed |
+  | 8 MB | 7,946,240 | 28 | 14,336 | 0 | 12,288 of 12,288 | 8.00 MB | passed | passed | not run |
+  | 15 MB | 15,286,272 | 56 | 28,672 | 0 | 26,624 of 26,624 | 15.00 MB | passed | passed | not run |
+  | 16 MB | 16,334,848 | 60 | 30,720 | 0 | 28,672 of 28,672 | 16.00 MB | passed | passed | passed |
+  | 32 MB | 33,112,064 | 42 | 63,744 | 0 | 61,440 of 61,440 | 32.00 MB | passed | passed | passed |
+  | 64 MB | 66,666,496 | 80 | 129,280 | 0 | 126,972 of 126,976 | 64.00 MB | passed | passed | passed |
+  | 128 MB | 133,775,360 | 151 | 260,352 | 0 | 258,041 of 258,048 | 128.00 MB | passed | passed | passed |
+
+  "Passed" is the whole run: compile and link on the Lisa, the test, its file read back from the disk, and the
+  Lisa turned off from the Workshop. At 32 MB on the 68000 it was also run with 256 KB segments only
+  (`--big 1000`): 124 held at once, 63,488 pages, none wrong; that is the run that had ended in error 11901.
+  The handful of added pages that hold nothing at 64 and 128 MB are the last under 700 KB the test leaves free.
+- **The one command**, `build-lisa-os.sh --cpu 68020 --ram 128`: all six steps passed, the kernel (194,048
+  bytes, the jump table laid out as in Apple's) booted the Workshop on 128 MB, and the Office System reached
+  its desktop. Aurora68's tool (section 26), opened from its icon, says Motorola 68020, 128 megabytes, all of it
+  in use by Lisa OS, and 130,729 K for programs and their data.
+
+- **The Pi's kernel.** It reaches the Lisa's memory through the same model as lisarun does, so the hardware of
+  34.2 came with the merge; what it had of its own was the option's limit, which follows `LISA_RAM_LIMIT`, and
+  the map of the Lisa's memory that a native ARM image sees (section 28), which stopped at 16 MiB and is now
+  128. In QEMU's Pi 3, with the disk the one command built for `--cpu 68020 --ram 128` (after the merge, with
+  the four tools of section 33) and `lisa.cpu=68020-loader lisa.ram=128`: the kernel took 128 MiB for the
+  Lisa, the Office System reached its desktop, the Aurora68 tool said Motorola 68020, 128 megabytes, all of it
+  in use by Lisa OS, 130,729 K for programs and their data, and with it still open the network tool loaded
+  Riptide's ARM image, took an address, pinged the PC (4 of 4) and held a telnet session; the power switch,
+  and the Lisa turned itself off with everything on the card.
+
+### 34.5 Not done
+
+- **A Pi.** Nothing here has run on one. A Pi 3 has 1 GB, of which the Lisa then takes 128 MB.
+- **The parity error's page** is still 16 bits where the interrupt handler passes it on; the emulated memory
+  has no parity errors.
+- **The Office System with a great many tools open.** The test fills the memory from one program; the desktop
+  with one tool open is all that was run there.
+- **The 68000 and 68030 through the one command** at 128 MB (their kernels were built and tested by
+  `lisa-osbuild.sh` and the memory test), and the 68030 at 8 and 15 MB.
+- **More than 128 MB.** Origins are kept to 19 bits of pages, 256 MB, and the end stop allows for more; nothing
+  past 128 was tried.
+
+### 34.6 Using it
+
+    tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR --cpu 68020 --ram 128
+
+`--ram` takes 2 to 128 and `--cpu` may be left out, or be 68030. On a PC, `lisarun --ram 128` with the disk the
+command names. On the Pi it is `lisa.ram=128` in `cmdline.txt`, which the command prints at its end. To test a kernel by itself:
+
+    tools/lisa/lisa-memtest.sh --roms DIR --profile OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin --out DIR --cpu 68020 --ram 128
