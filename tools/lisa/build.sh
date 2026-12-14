@@ -31,4 +31,7 @@ $cc -o lisarun lisarun.o lisascript.o lisa_board.o lisa_mmu.o lisa_via.o lisa_co
     lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 $cc $flags -Wall -Wextra -Werror -o sonytest "$top/tools/lisa/sonytest.c" lisa_sony.o
 $cc $flags -Wall -Wextra -Werror -o datetest "$top/tools/lisa/datetest.c" lisa_date.o
+# the script mode's blink rule (scripttest); it links the whole board, since lisascript.c drives one
+$cc $flags -Wall -Wextra -Werror -I"$top/tools/lisa" -o scripttest "$top/tools/lisa/scripttest.c" lisascript.o lisa_board.o lisa_mmu.o \
+    lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 echo "lisarun: $out/lisarun"

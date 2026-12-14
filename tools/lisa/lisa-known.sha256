@@ -27,3 +27,16 @@ d3b85413672898aa86306a5bf1482920342fce4210708dc542e33ad0dd1622ff  Lisa Office Sy
 7538b79818469f0453b0e3f3d24f4d3e55e6d98b869bc8e2c19ba4f493ff94fc  Lisa Office System 3.0 disk 4 of 5 (another reading)
 7b8915d5c0a88d1c7c131516ce95bd952e9d97e62d1ba54ea5ae3c70ddc9ae6a  Lisa Office System 3.0 disk 5 of 5 (another reading)
 65d0e5342e42b17dd6fc48b7e05979e1d2e84e3136645b4190971819351749b6  the Lisa source release as one zip (2023)
+# Applications for the Office System (tools/lisa/lisa-software.sh), as read on 14 December 2026: each was
+# copied to the ProFile by the Office System on the emulated Lisa from the file with this sum.
+0826c014d49ad5e2e54f545148c2dc5507289ef418dce2697c278c4b32e7a142  LabeList for Office System 3 (7/7), another maker's application
+0f9950c2be26f197efcd9dc270e0e7fef7fc00d37d450a49ace3a4978394b9f5  LisaWrite 3.0 disk 1 of 2 (Office System 3 application disk)
+32162d7c394c70b726eca407c94cb1f9c5aa6803537020d3895c4d3379e7a93d  LisaDraw 3.0 (Office System 3 application disk)
+42568cfa3aa3d6a6454c43e6a65a2b77cdf2c3012420c4b06a672341ef3542b1  LisaGraph 3.0 (Office System 3 application disk)
+5b7113bdcb10ec768a0dc1a5dde7897efc1816988c913adfeb793aa2191069dd  Calendar for Office System 3 (7/7), another maker's application
+5f8b158673c10c1b743c849fed2a636152a51ca40ec70df7ea5cacc2df43ef84  LisaTerminal 3.0 (Office System 3 application disk)
+660ed4dfef305be86ce8371e3877d3e32ff006c54c0bc827a82894a672465b3f  LisaList 3.0 (Office System 3 application disk)
+8b3ad0bfa9114e2bc779bd1041a9c87eb3ed5d45ad8e5c6b57e7d9b2c0ddf61b  LisaProject 3.0 (Office System 3 application disk)
+bc8477a66e8aa32bf8796078fe8c46424e9e43b44b8ea71571eb8cf51b5f3845  LisaCalc 3.0 (Office System 3 application disk)
+bd4da988fc3d27263a3e94face5f880a4085165898f885b63f22975ecfe752dc  LisaWrite 3.0 disk 2 of 2 (the rest of the American Dictionary)
+da3793e7499a51c56ebda7b9bc3d8f55882d6795f5df96cee925f5b3adcb2e01  Phone Dialer for Office System 3 (7/7), another maker's application

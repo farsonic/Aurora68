@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""lisafetch.py LIST [--roms DIR] [--src DIR] [--workshop DIR] [--office DIR] [--only KINDS] [--known FILE]
+"""lisafetch.py LIST [--roms DIR] [--src DIR] [--workshop DIR] [--office DIR] [--software DIR] [--only KINDS]
+             [--known FILE]
 
 Fetches what the one-command build (build-lisa-os.sh) needs and the owner does not have yet, from the places
-the owner's own list names, into the four folders the build takes.
+the owner's own list names, into the four folders the build takes, and the applications the owner wants on
+the disk into a fifth.
 
 Backstory (14 December 2026). The owner ran the build's check on a Mac with four empty folders and asked that
 the tool fetch what is missing. What is missing is Apple's: the Lisa's ROMs, the Lisa OS source release, the
@@ -16,11 +18,19 @@ The list is text, one line for each file to fetch:
 
     KIND  ADDRESS
 
-KIND is roms, src, workshop or office; ADDRESS is an https address with no spaces (%20 for a space). Lines
-that are empty or begin with # are skipped. A .zip is opened and the files in it are put in the folder, each
-under its own name without the zip's folders; the source release's zip is kept whole (the build unpacks it).
-A file that is already in the folder is not fetched again. Names are kept to letters, digits, dot, dash and
-underscore, since the build's steps cannot take a space in a disk image's name.
+KIND is roms, src, workshop, office or software; ADDRESS is an https address with no spaces (%20 for a
+space). Lines that are empty or begin with # are skipped. A .zip is opened and the files in it are put in the
+folder, each under its own name without the zip's folders; the source release's zip is kept whole (the build
+unpacks it). A file that is already in the folder is not fetched again. Names are kept to letters, digits,
+dot, dash and underscore, since the build's steps cannot take a space in a disk image's name.
+
+software (the same day, later): the owner pointed at the Internet Archive's collection of Lisa software, one
+zip of 415 MB of which the build wants eleven disks of 400 KB, and asked for what makes sense of it on the
+disk image. The Archive hands out a single file from inside a zip it keeps: the zip's own address, a slash,
+and the file's path in the zip. Such an address is a file's address like any other, and the file is put in
+the folder under its own name, so the list names the disks wanted one a line and nothing else is fetched.
+What goes on the disk is every application's disk in the folder (tools/lisa/lisa-software.sh); the build
+runs without any.
 
 Needs curl. Run by build-lisa-os.sh --fetch LIST for the kinds its check finds missing.
 """
@@ -32,8 +42,8 @@ import sys
 import urllib.parse
 import zipfile
 
-KINDS = ("roms", "src", "workshop", "office")
-LARGEST = {"roms": 1 << 20, "workshop": 4 << 20, "office": 4 << 20, "src": 64 << 20}
+KINDS = ("roms", "src", "workshop", "office", "software")
+LARGEST = {"roms": 1 << 20, "workshop": 4 << 20, "office": 4 << 20, "software": 4 << 20, "src": 64 << 20}
 
 
 def safe_name(name):
@@ -74,8 +84,8 @@ def read_list(path):
                 continue
             parts = line.split()
             if len(parts) != 2 or parts[0] not in KINDS:
-                sys.exit("lisafetch: %s line %d: KIND ADDRESS, where KIND is roms, src, workshop or office"
-                         % (path, number))
+                sys.exit("lisafetch: %s line %d: KIND ADDRESS, where KIND is one of %s"
+                         % (path, number, ", ".join(KINDS)))
             if not parts[1].startswith("https://"):
                 sys.exit("lisafetch: %s line %d: the address must begin with https://" % (path, number))
             entries.append((parts[0], parts[1]))
@@ -139,7 +149,8 @@ def main():
     i = 1
     while i < len(arguments):
         option = arguments[i]
-        if option in ("--roms", "--src", "--workshop", "--office", "--only", "--known") and i + 1 < len(arguments):
+        if option in ("--roms", "--src", "--workshop", "--office", "--software", "--only",
+                      "--known") and i + 1 < len(arguments):
             value = arguments[i + 1]
             if option == "--only":
                 only = set(word for word in value.replace(",", " ").split() if word in KINDS)
@@ -187,7 +198,8 @@ def main():
                 f.write("%d files from this zip were put here\n" % count)
         else:
             say_known(target, known)
-    print("lisafetch: %d fetched, %d did not come" % (fetched, failed))
+    if fetched or failed:
+        print("lisafetch: %d fetched, %d did not come" % (fetched, failed))
     return 1 if failed else 0
 
 

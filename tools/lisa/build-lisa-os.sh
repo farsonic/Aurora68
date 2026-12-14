@@ -14,9 +14,12 @@
 # The same day the owner asked for a Lisa application of Aurora68's own, showing the processor and the memory
 # and setting the processor's speed, on the image: lisa-a68info.sh built it, and that became a step too. By
 # the evening there were three such tools (the Mandelbrot set drawn by the 68000 or by the Pi's ARM, and a
-# clock), and lisa-a68tools.sh builds them all in that step.
+# clock), and lisa-a68tools.sh builds them all in that step. That night the owner pointed at the Internet
+# Archive's collection of Lisa software and asked for what makes sense of it to be on the image: the Office
+# System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
+# step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -25,6 +28,14 @@
 #   --workshop DIR  Lisa Workshop 3.0 disks 1 to 6, DiskCopy 4.2 images, known by their volume names
 #   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
 #   --out DIR       where everything is made
+#   --software DIR  a folder of applications' disks for the Office System (DiskCopy 4.2 images, known by what
+#                   is on them): LisaWrite (two disks), LisaCalc, LisaDraw, LisaGraph, LisaList, LisaProject,
+#                   LisaTerminal, and any other application for Office System 3. Each is copied to the new
+#                   disk by the Office System itself, as a Lisa's owner did it, and Apple's protection ties
+#                   it to this Lisa as it would on any (lisa-software.sh says what that means). A disk the
+#                   Office System refuses is named and left out. Without the option, or with a folder that
+#                   holds no such disk, the step is skipped and the build is as it was; off leaves it out
+#                   whatever is there
 #   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
 #   --ram           a kernel for the emulated machine with N MB, 3 to 128, and for that machine only (the default
 #                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own). From 16 MB
@@ -36,25 +47,28 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock and Aurora68 Network (the terminal of the
 #                   network card, docs/28-lisa.md). A list of info, mand, clock and net builds those
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
-#   --home DIR      one folder for everything, in place of the five options above: DIR/roms, DIR/src,
-#                   DIR/workshop, DIR/office and DIR/out, each made if it is not there; and DIR/sources.txt,
-#                   if there is one, as --fetch's list
+#   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
+#                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
+#                   DIR/sources.txt, if there is one, as --fetch's list
 #   --fetch LIST    fetch what the check finds missing before anything else, from the addresses in the owner's
 #                   own list (lisafetch.py says how the list is written), into the four folders above, and
-#                   unpack the zips among them; a folder that is not there is made. No address is in this
+#                   unpack the zips among them; a folder that is not there is made. The list's software
+#                   lines are fetched into --software's folder, when there is one. No address is in this
 #                   repository
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
 #
 # The results are OUT/lisa-profile.dc42 and OUT/lisa-pm.bin, the two files the Pi's card takes, and the words
-# for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock and OUT/a68tools hold each step's own
-# files, logs and screens. Nothing of Apple's is in this repository, and nothing made here may be passed on: the ROMs, the
-# source and the disks are the owner's, and what is built from them stays on the owner's computer.
-# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk; --fetch needs curl.
+# for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock, OUT/a68tools and
+# OUT/software hold each step's own files, logs and screens. Nothing of Apple's is in this repository, and
+# nothing made here may be passed on: the ROMs, the source and the disks are the owner's, and what is built
+# from them stays on the owner's computer.
+# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk (15 MB more with applications);
+# --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -65,6 +79,7 @@ while [ $# -gt 0 ]; do
     --src) src=$2; shift 2 ;;
     --workshop) workshop=$2; shift 2 ;;
     --office) office=$2; shift 2 ;;
+    --software) software=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
@@ -78,7 +93,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
-    -h|--help) sed -n '3,52p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,66p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
@@ -90,6 +105,10 @@ if [ -n "$home" ]; then
     [ -n "$workshop" ] || workshop=$home/workshop
     [ -n "$office" ] || office=$home/office
     [ -n "$out" ] || out=$home/out
+    if [ -z "$software" ]; then
+        software=$home/software
+        mkdir -p "$software"
+    fi
     case "$src" in
     *.zip|*.ZIP) mkdir -p "$roms" "$workshop" "$office" ;;
     *) mkdir -p "$roms" "$src" "$workshop" "$office" ;;
@@ -119,10 +138,18 @@ if [ -n "$fetch" ]; then
     ! echo "$first" | grep -q -e 'does not hold Apple' -e 'source release is not whole' || kinds="$kinds src"
     ! echo "$first" | grep -q 'no Lisa Workshop' || kinds="$kinds workshop"
     ! echo "$first" | grep -q 'no Lisa Office System' || kinds="$kinds office"
+    [ -z "$kinds" ] || echo "build-lisa-os: missing:$kinds; fetching from the list $fetch"
+    # the applications' disks are no part of the check: those the list names and the folder lacks are fetched
+    softopt=
+    if [ -n "$software" ] && [ "$software" != off ] && grep -q '^[[:space:]]*software[[:space:]]' "$fetch"; then
+        mkdir -p "$software"
+        kinds="$kinds software"
+        softopt=$software
+    fi
     if [ -n "$kinds" ]; then
-        echo "build-lisa-os: missing:$kinds; fetching from the list $fetch"
         python3 -I "$top/tools/lisa/lisafetch.py" "$fetch" --roms "$roms" --src "$src" --workshop "$workshop" \
-            --office "$office" --only "$kinds" || echo "build-lisa-os: not everything came; the check below says what is still missing" >&2
+            --office "$office" ${softopt:+--software "$softopt"} --only "$kinds" ||
+            echo "build-lisa-os: not everything came; the check below says what is still missing" >&2
     fi
 fi
 
@@ -274,6 +301,23 @@ if [ "$missing" != 0 ]; then
     exit 2
 fi
 echo "build-lisa-os: the compiler, Python, the four ROMs, the source, Workshop disks 1 to 6 and Office System disks 1 to 5 are all there"
+# the applications: wanted when a folder is named and holds an application's disk; never needed
+softplan=
+if [ -z "$software" ]; then
+    softwhy="no folder of applications' disks was named (--software DIR, or DIR/software with --home)"
+elif [ "$software" = off ]; then
+    softwhy="left out (--software off)"
+elif [ ! -d "$software" ]; then
+    softwhy="$software is not a folder"
+else
+    softplan=$(sh "$top/tools/lisa/lisa-software.sh" --list "$software" 2> /dev/null | grep '^tool' || true)
+    softwhy="no application's disk for the Office System is in $software"
+fi
+if [ -n "$softplan" ]; then
+    echo "build-lisa-os: applications to copy onto the disk, from $software: $(echo "$softplan" | cut -f 4 | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+else
+    echo "build-lisa-os: no applications will be copied onto the disk: $softwhy"
+fi
 [ "$check" = 0 ] || exit 0
 
 mkdir -p "$out"
@@ -311,9 +355,9 @@ t=$top/tools/lisa
 # ---- 1. the Workshop on a 10 MB ProFile
 line="workshop $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
 if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
-    echo "build-lisa-os: 1 of 6: the Workshop's ProFile is already in $out/workshop"
+    echo "build-lisa-os: 1 of 7: the Workshop's ProFile is already in $out/workshop"
 else
-    echo "build-lisa-os: 1 of 6: installing the Lisa Workshop on a new ProFile"
+    echo "build-lisa-os: 1 of 7: installing the Lisa Workshop on a new ProFile"
     rm -f "$out/workshop/made.txt"
     sh "$top/tools/lisa/lisa-workshop.sh" --roms "$roms" --out "$out/workshop" --size 10 ${speed:+--speed "$speed"} \
         "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6"
@@ -327,9 +371,9 @@ line="kernel $cpu $ram $years $names $switches$edits $source $(cksum < "$out/wor
     "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
     "$t"/edits/mem128.edits "$t"/edits/release.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
-    echo "build-lisa-os: 2 of 6: the kernel built from source is already in $out/kernel"
+    echo "build-lisa-os: 2 of 7: the kernel built from source is already in $out/kernel"
 else
-    echo "build-lisa-os: 2 of 6: building the Lisa OS kernel from source on the Workshop (the longest step)"
+    echo "build-lisa-os: 2 of 7: building the Lisa OS kernel from source on the Workshop (the longest step)"
     mkdir -p "$out/kernel"
     rm -f "$out/kernel/made.txt"
     cpuopt=
@@ -351,9 +395,9 @@ fi
 # ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
 line="office $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
 if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
-    echo "build-lisa-os: 3 of 6: the Office System's ProFile is already in $out/office"
+    echo "build-lisa-os: 3 of 7: the Office System's ProFile is already in $out/office"
 else
-    echo "build-lisa-os: 3 of 6: installing the Lisa Office System on a new ProFile"
+    echo "build-lisa-os: 3 of 7: installing the Lisa Office System on a new ProFile"
     rm -f "$out/office/made.txt"
     sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" ${speed:+--speed "$speed"} \
         "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
@@ -366,9 +410,9 @@ if [ "$years" = real ]; then
     line="clock $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-clock.sh" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
     if done_already clock "$line" && [ -f "$out/clock/clock.obj" ] && [ -f "$out/clock/clock.phrase" ]; then
-        echo "build-lisa-os: 4 of 6: the Clock built from source is already in $out/clock"
+        echo "build-lisa-os: 4 of 7: the Clock built from source is already in $out/clock"
     else
-        echo "build-lisa-os: 4 of 6: building the Office System's Clock from source, for this century's years"
+        echo "build-lisa-os: 4 of 7: building the Office System's Clock from source, for this century's years"
         mkdir -p "$out/clock"
         rm -f "$out/clock/made.txt"
         sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
@@ -379,7 +423,7 @@ if [ "$years" = real ]; then
     fi
     clock="{T13}obj=$out/clock/clock.obj {T13}PHRASE=$out/clock/clock.phrase"
 else
-    echo "build-lisa-os: 4 of 6: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
+    echo "build-lisa-os: 4 of 7: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
 fi
 
 # ---- 5. Aurora68's own tool for the Office System, built by the Workshop on the kernel build's ProFile
@@ -390,9 +434,9 @@ if [ "$owntool" != off ]; then
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
-        echo "build-lisa-os: 5 of 6: Aurora68's tools are already in $out/a68tools"
+        echo "build-lisa-os: 5 of 7: Aurora68's tools are already in $out/a68tools"
     else
-        echo "build-lisa-os: 5 of 6: building Aurora68's tools for the Office System"
+        echo "build-lisa-os: 5 of 7: building Aurora68's tools for the Office System"
         mkdir -p "$out/a68tools"
         rm -f "$out/a68tools/made.txt"
         sh "$top/tools/lisa/lisa-a68tools.sh" --roms "$roms" --build "$out/kernel/os-profile.dc42" \
@@ -402,12 +446,12 @@ if [ "$owntool" != off ]; then
     fi
     a68tools=$out/a68tools/tools.txt
 else
-    echo "build-lisa-os: 5 of 6: Aurora68's tools are left out (--tool off)"
+    echo "build-lisa-os: 5 of 7: Aurora68's tools are left out (--tool off)"
 fi
 
-# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, Aurora68's
-#         tools beside them, and a start
-echo "build-lisa-os: 6 of 6: what was built onto the Office System's ProFile, and a start from it"
+# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and
+#         Aurora68's tools beside them
+echo "build-lisa-os: 6 of 7: what was built onto the Office System's ProFile"
 for f in lisa-profile.dc42 lisa-pm.bin; do
     [ ! -e "$out/$f" ] || mv "$out/$f" "$out/$f.old"
 done
@@ -432,6 +476,42 @@ if ! cmp -s "$out/check.os" "$out/kernel/system.os.obj"; then
     exit 1
 fi
 rm -f "$out/check.os"
+
+# ---- 7. the applications, copied from their disks by the Office System itself, running on the new kernel.
+#         The step's results are kept with what they were made from: the five steps before it (step 6 only
+#         puts their results together, the same way every time) and the disks
+softnames= softleft=
+if [ -n "$softplan" ]; then
+    made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" "$out/a68tools/made.txt" 2> /dev/null |
+        cksum | awk '{print $1}')
+    # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh passes over those that do)
+    line="software $cpu $ram $years $owntool $made $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
+        "$t/lisafs.py" "$t/lisascript.c" $(echo "$softplan" | cut -f 5,6 | tr '\t' '\n' | grep -v '^-$'))"
+    if done_already software "$line" && [ -f "$out/software/software-profile.dc42" ] &&
+            [ -f "$out/software/software-pm.bin" ] && [ -f "$out/software/software.txt" ]; then
+        echo "build-lisa-os: 7 of 7: the disk with the applications on it is already in $out/software"
+    else
+        echo "build-lisa-os: 7 of 7: the applications, copied from their disks by the Office System (a Lisa's run for each)"
+        mkdir -p "$out/software"
+        rm -f "$out/software/made.txt"
+        softcpu=
+        [ "$cpu" = 68000 ] || softcpu="--cpu $cpu"
+        [ "$ram" = 2 ] || softcpu="$softcpu --ram $ram"
+        # shellcheck disable=SC2086 # $softcpu holds option pairs
+        sh "$top/tools/lisa/lisa-software.sh" --roms "$roms" --profile "$out/lisa-profile.dc42" \
+            --pm "$out/lisa-pm.bin" --desktop "$out/office/installed-desktop.pbm" --software "$software" \
+            --out "$out/software" --years "$years" $softcpu ${speed:+--speed "$speed"}
+        echo "$line" > "$out/software/made.txt"
+    fi
+    cp "$out/software/software-profile.dc42" "$out/lisa-profile.dc42"
+    cp "$out/software/software-pm.bin" "$out/lisa-pm.bin"
+    softnames=$(grep -e '^copied' -e '^there' "$out/software/software.txt" | cut -f 3 | tr '\n' ',' | sed 's/,$//; s/,/, /g')
+    softleft=$(grep '^left' "$out/software/software.txt" | cut -f 2,3 | sed 's/\t/: /' || true)
+else
+    echo "build-lisa-os: 7 of 7: no applications are copied: $softwhy"
+fi
+
+# ---- a start from the finished disk
 rom() {
     echo "$roms/$(ls "$roms" | grep -i -E "$1" | sort | tail -1)"
 }
@@ -463,6 +543,16 @@ echo "build-lisa-os: done. The Office System started from the new disk on the ke
 echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
+if [ -n "$softnames" ]; then
+    echo "  The applications on it, copied by the Office System from their disks: $softnames."
+    echo "  Apple's own are tied by Apple's protection to this Lisa's serial number, which is the Pi's too as long"
+    echo "  as the card gives the Lisa no video state ROM of its own. The disks as the Lisa left them are in"
+    echo "  $out/software/disks; the files in $software were not written."
+fi
+if [ -n "$softleft" ]; then
+    echo "  NOT on it, though in $software:"
+    echo "$softleft" | sed 's/^/    /'
+fi
 echo
 echo "  THE DISK IMAGE:  $out/lisa-profile.dc42"
 echo "    (the Lisa's ProFile hard disk, $(wc -c < "$out/lisa-profile.dc42" | tr -d ' ') bytes), and beside it its settings,"
