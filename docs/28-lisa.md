@@ -1580,6 +1580,8 @@ Without it everything is as it was. The kernel's line for each floppy says which
 - **The same with an 800 KB disk**, found in the card's root by name and not through `lisa.floppy=`: 12 sectors
   again, one data byte of block 52, one byte of its tag and the checksums, and again byte for byte the PC's file.
 - **Without the word**: the same run; the file on the card is byte for byte the original.
+- **The kernel built from the committed tree** (`eb5f335`), both images in the card's root: the first, in the
+  drive, ended as before; the second, served for writing but never in the drive, is byte for byte the original.
 
 ### 25.4 Not done
 
