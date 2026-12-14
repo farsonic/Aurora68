@@ -14,12 +14,17 @@
 # Apple's Office System disks. The Office System then started on it. Nothing of Apple's is in this file.
 #
 #   tools/lisa/lisa-syslib.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--edits RULES]...
-#                             [--office FILE --office-pm FILE] [--years real|YYYY] [--speed N]
+#                             [--desktop] [--office FILE --office-pm FILE] [--years real|YYYY]
+#                             [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --src is the top of the release (the folder holding LISA_OS). --profile and --pm are a 10 MB Workshop ProFile
 # and its parameter memory from tools/lisa/lisa-workshop.sh --size 10 (the library's sources and objects do not
 # fit beside the Workshop on 5 MB); they are copied, never written. Each --edits adds a file of rules
-# (tools/lisa/lisaedit.py) that change the library's source on the way in.
+# (tools/lisa/lisaedit.py) that change the library's source on the way in. --desktop adds
+# tools/lisa/edits/desktop-lib.edits: a library that draws on the screen the drivers say there is, for a kernel
+# built with tools/lisa/lisa-osbuild.sh --desktop (with any other kernel it draws on 720 by 364 as Apple's
+# does). --cpu and --ram are for the start in step 4, when the Office System's disk has a kernel built for
+# that processor or that much memory.
 #
 # What it does, each step a run of the Lisa:
 #   1. the 88 source files the library is made of, and the release's two exec files that compile and assemble,
@@ -45,7 +50,7 @@
 # has started on it.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 edits= office= officepm= years=stand-in
+roms= src= profile= pm= out= speed=16 edits= office= officepm= years=stand-in startopts=
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -55,6 +60,9 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
+    --desktop) edits="$edits --edits $top/tools/lisa/edits/desktop-lib.edits"; shift ;;
+    --cpu) startopts="$startopts --cpu $2 --cpu-compat=loader"; shift 2 ;;
+    --ram) startopts="$startopts --ram $2"; shift 2 ;;
     --office) office=$2; shift 2 ;;
     --office-pm) officepm=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
@@ -222,7 +230,8 @@ off 300
 end
 EOF
 echo "lisa-syslib: starting the Office System on the library built from source (the log in $out/start.log)"
-run start "$out/start.lsc" "$out/office-profile.dc42" "$out/office-pm.bin" --years "$years"
+# shellcheck disable=SC2086 # $startopts holds options
+run start "$out/start.lsc" "$out/office-profile.dc42" "$out/office-pm.bin" --years "$years" $startopts
 # (the run ends when the Office System, asked by the power switch, has put its things away and turned the Lisa
 # off: a Lisa that stopped on the way to the desktop stays on, and the run fails above. Everything on that
 # desktop, the menu bar, the icons and the window, is drawn through this library.)

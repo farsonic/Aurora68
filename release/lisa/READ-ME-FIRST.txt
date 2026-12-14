@@ -111,9 +111,18 @@ System 3. Put their disk images (DiskCopy 4.2; LisaWrite has two) in one folder 
 
       --software DIR
 
-or, with --home DIR, put them in DIR/software. The Office System itself copies each from its disk
-on the emulated Lisa, as you would with the mouse, and each copy is then opened once. It adds about
-ten minutes. Without disks the build is as before; --software off leaves the step out.
+or, with --home DIR, put them in DIR/software. An archive of them can simply be unpacked there, or
+left as a zip: the build looks in the folder, in the folders inside it and in zips, and knows a disk
+by what is on it, whatever the file is called. A whole collection of Lisa software can lie there
+as it came, as one zip: where it holds several disks of one application (the other releases of the
+Office System have the same ones) the build takes the disk it was tried with, if that one is there,
+and it counts the disks that are no application's (other systems, the Workshop, tests) instead of
+naming each. Every application in the folder that Office System 3 takes ends up on the disk, other
+makers' too, with whatever their last owner left on the diskette; if you do not want one, take its
+diskette out of the folder or put the copy in the Lisa's Wastebasket afterwards. Near its start the build names the applications it found. The Office System
+itself copies each from its disk on the emulated Lisa, as you would with the mouse, and each copy
+is then opened once. It adds about ten minutes for Apple's seven. Without disks the build is as
+before; --software off leaves the step out.
 
 Apple's applications are protected: the Office System ties each to the Lisa that first copies it.
 Aurora68 does not touch that. The copies on the disk belong to Aurora68's Lisa, on the PC and on
@@ -121,8 +130,8 @@ the Pi alike, as long as lisa.vsrom=on is not used (the video state ROM would gi
 another serial number, and the applications would say they belong to another Lisa). A disk that another
 Lisa has copied from is tied to that Lisa: the build names it and LEAVES IT OUT, and so it does
 with an application that will not open or that stops the Lisa. Your disk images are not written;
-the disks as the Lisa marked them are in OUT/software/disks. docs/28-lisa.md, section 35, has
-the rest: which disks were tried, the two that were left out, and what is not done.
+the disks as the Lisa marked them are in OUT/software/disks. docs/28-lisa.md, sections 35 and
+42, have the rest: which disks were tried, the two that were left out, and what is not done.
 
 Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
 compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).
@@ -160,6 +169,13 @@ What you get that Apple's build does not have:
     lisa-profile.dc42 is as big as the disk (100 MB is 108,953,684 bytes) and the kernel8.img
     must be one that takes it (git:e99c810 or later; older ones stop at 21 MB). --bigdisk alone
     puts that driver on a smaller disk.
+  - with --desktop 1024x768 (or another size): a Lisa OS that takes a larger screen than the
+    Lisa's 720 by 364 when the machine offers one. The build then also builds the first system
+    library from source and installs it, and prints lisa.screen=1024x768 for cmdline.txt; the
+    size is the machine's to say, so the same disk shows any size, and 720 by 364 without
+    lisa.screen= (see "A larger screen"). It needs a kernel8.img with the larger screen in it
+    (see the release notes of the one you have; an older one shows 720 by 364). It can be
+    combined with --cpu, --ram and --disk.
   - with --vsrom FILE: FILE is a copy of your own Lisa's video state ROM, the small chip on its
     CPU board that holds its serial number. Every step of the build then runs as that Lisa, so
     the applications, which Apple's Office System ties to the serial number of the Lisa they are
@@ -295,9 +311,14 @@ Options (cmdline.txt, one line, words separated by spaces)
                             68000; the same when not given)
   lisa.diskspeed=max        the ProFile's speed: 1 (a ProFile's own seeks and turning), 2, 4, 8
                             or max (no waiting; the same when not given)
+  lisa.screen=1024x768      a larger screen, for a Lisa OS built from its source with --desktop
+                            (see "A larger screen"); add ,tall for pixels of the Lisa's shape:
+                            lisa.screen=1024x512,tall. Apple's own Lisa OS does not ask and
+                            keeps 720 by 364.
   lisa.profile=NAME         the ProFile's file in the card's root (lisa-profile.dc42 when not
-                            given; none: no ProFile). A 10 MB ProFile image should work too
-                            (not tried yet).
+                            given; none: no ProFile). The image may be up to 140 MB and is
+                            read into memory at start-up; a 100 MB one was started in QEMU's
+                            Raspberry Pi 3, not yet on a Pi.
   lisa.floppy=A,B,...       these disk images in this order, instead of every one in name order;
                             lisa.floppy=none: the drive stays empty
   lisa.floppywrite=card     what Lisa OS writes to a floppy goes back to its image on the card.
@@ -401,6 +422,28 @@ Files the kernel writes on the card
                       while cmdline.txt's lisa.speed= (lisa.ramspeed=, lisa.diskspeed=) stays as
                       it was (change the word in cmdline.txt and cmdline.txt wins)
   aurora68.log        the kernel's log, when asked for (the serial pins always have it, 115200 8N1)
+
+A larger screen
+---------------
+A Lisa shows 720 by 364 and Apple's Lisa OS knows no other size. A Lisa OS built from its source
+with --desktop asks the machine at start-up what screen it has, and with lisa.screen=WxH in
+cmdline.txt this one answers with a larger one: the desktop, the menu bar and the windows then
+use all of it, and windows can be made as big as the screen.
+
+  - The width is a multiple of 16 from 736 to 2048, the height 365 to 1536, and the two
+    multiplied no more than 1,040,384 pixels: 1024x768, 1152x870, 1280x800 and 1440x720 fit.
+  - A Lisa's pixels are half as tall again as they are wide, and its letters and icons are
+    drawn for that. lisa.screen=1024x768 has square pixels: the most room, and everything a
+    little wide and low. lisa.screen=1024x512,tall has the Lisa's pixels and is shown as 1024 by
+    768, with a Lisa's proportions; lisa.screen=1440x720,tall is shown as 1440 by 1080.
+  - The self-test and the boot ROM's own screens stay 720 by 364; the picture changes when Lisa
+    OS starts.
+  - Not for the Lisa Workshop, whose text screen is written for 720 across, and printing the
+    screen prints its top left corner. Applications open their windows at a Lisa's size; make
+    them bigger with the size box.
+  - Tried in the emulator on a PC (the Office System's desktop, the Calculator, LisaWrite), and
+    the Pi's kernel showed the desktop at 1440x720,tall once in QEMU's Raspberry Pi 3. Not yet
+    on a Pi, nor on a monitor.
 
 Known limits
 ------------

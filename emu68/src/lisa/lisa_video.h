@@ -57,6 +57,14 @@ struct LisaVideo {
     uint8_t serial[2][LISA_SERIAL_BITS];    /* the serial number's two blocks, one bit a byte */
     uint8_t serial_from_rom;    /* 1: the blocks are the VSROM's */
     uint32_t serial_reads;      /* MMU register reads since the last interrupt edge */
+    /* the larger screen (lisa_board.h, lisaSetDesktop), which is not the Lisa's: the size on offer, where in RAM
+       the kernel put it (32 KiB pages), whether the kernel has switched it on, the high byte of a word that
+       is being written, and whether its pixels are the Lisa's shape (half as tall again as wide) or square */
+    uint16_t big_width, big_height;
+    uint16_t big_page;
+    uint8_t big_on;
+    uint8_t big_high;
+    uint8_t big_tall;
 };
 
 /* vsrom: 256 bytes, or 0 for the built-in timing */

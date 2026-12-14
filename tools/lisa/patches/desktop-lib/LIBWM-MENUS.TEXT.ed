@@ -1,0 +1,10 @@
+809c
+          IF titleLeft+menuWidth+9 > screenBits.bounds.right       { Aurora68 }
+          THEN titleLeft := screenBits.bounds.right-menuWidth-9;
+.
+310c
+  MoveTo(0,15); LineTo(screenBits.bounds.right,15);              { Aurora68 }
+.
+307c
+  SetRectRgn(thePort^.clipRgn,0,0,screenBits.bounds.right,15);   { Aurora68: as wide as the screen }
+.

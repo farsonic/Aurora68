@@ -248,8 +248,33 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags);
  * RAM (nothing is copied otherwise). Neither changes the machine: no bus error, nothing paged in. */
 int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int write, uint32_t *offset);
 int lisaGuestCopy(struct LisaMachine *m, uint32_t logical, void *buf, uint32_t len, int to_lisa);
-/* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
+/* 14 December 2026: a larger screen than a Lisa had. The owner: "Let's try the larger desktop". The Lisa's
+ * video is its state ROM's 720 by 364 and nothing else, at one of 64 places 32 KiB apart; a larger screen is
+ * memory the video cannot count through, so it is Aurora68's alone, and a kernel built for it (the rules of
+ * tools/lisa/edits/desktop.edits) asks for it after the probe has said that this is Aurora68. Four words in I/O
+ * space beside the wide mode's:
+ *   $E0E8  read: the width on offer in pixels, 0 if no larger screen is offered
+ *   $E0EA  read: the height on offer
+ *   $E0EC  write: where the kernel has put the larger screen in RAM, in 32 KiB pages; read: the shape of the
+ *          pixels on offer, 1 the Lisa's own (half as tall again as wide), 0 square
+ *   $E0EE  write: 1 switches the larger screen on (if one is on offer and it lies in RAM), 0 off; read: 1 if on
+ * A word is taken when its low byte is written. While it is on, lisaScreen gives that memory at that size, a
+ * line being width / 8 bytes; the retrace, its interrupt and the base latch at $E800 go on as they were, and
+ * the latch is what the video shows again when the larger screen goes off. It goes off at reset and when the
+ * boot ROM comes back over low memory (a restart, or Lisa OS handing a failure to the ROM, which draws on the
+ * screen it knows). width is a multiple of 16 from 736 to 2048, height from 365 to 1536, and the two together
+ * no more than 130,048 bytes, what one MMU segment holds beside the 512 bytes Lisa OS keeps below its screen
+ * and the 512 mapped after it (LisaGraf reads a few bytes past a screen's end, and the Lisa's own 32,760 bytes
+ * have eight after them; 1024 by 768 is 98,304); 0, 0 withdraws the offer, which is how a machine starts. Not with `stock`. Not inside
+ * lisaRun; 0 for a size not offered. */
+int lisaSetDesktop(struct LisaMachine *m, unsigned width, unsigned height, int tall);
+#define LISA_DESKTOP_MAX_BYTES 130048u
+/* the screen as the video sees it now: 1 bit a pixel, 1 is black, width / 8 bytes a line (90 on the Lisa's
+ * own); width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
+/* and the shape of its pixels: 1 the Lisa's (three rows of a square-pixel display for two of its own), which
+ * the Lisa's own screen always has, 0 square */
+int lisaScreenTall(const struct LisaMachine *m);
 /* the 68000's registers for diagnostics */
 uint32_t lisaCpuPc(void);
 

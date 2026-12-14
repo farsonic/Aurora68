@@ -26,7 +26,7 @@ an ed script: line numbers and the new text. `ed`, `patch -e` and `ex` apply it.
 
 So each rule file is now also kept as ed scripts, in `tools/lisa/patches/NAME/`, one script for each source
 file it changes, with a list (`FILES`) giving for each the release's file, its line count and its SHA-256.
-There are 37 scripts in ten patches. `tools/lisa/patches/README.md` says how to apply them by hand and with
+There are 37 scripts in ten patches (48 in thirteen since `bigdisk`, `desktop` and `desktop-lib`). `tools/lisa/patches/README.md` says how to apply them by hand and with
 `tools/lisa/lisapatch.py`, which also merges several patches that touch one file (each script counts lines
 in the unchanged file, so two cannot simply be run one after the other) and makes an ordinary `diff -u`
 from the owner's own copy of the release, for the owner's own use.
@@ -59,6 +59,8 @@ one-command build was run from its first step with the scripts doing the changin
 | `mem` | LOAD1, MM4, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 8 | Aurora68's wide mode | no: stops with a system error |
 | `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
 | `bigdisk` | SOURCE/PROFILE | 1 | nothing (it matters with a drive that reports more than 30,000 blocks) | fit (section 8) |
+| `desktop` | STARASM2, STARTUP, LIBHW/DRIVERS, MACHINE, CURSOR, MOUSE | 25 | nothing; a larger screen only where Aurora68 offers one | fit: it does nothing there (section 9) |
+| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 11 | nothing | fit (section 9) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -67,7 +69,7 @@ Which ones a build takes: `release` unless `--switches source`; `years`, or `yea
 with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-years` for the Office System's
 Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
-which needs it.
+which needs it; `desktop` and `desktop-lib` with `--desktop`.
 
 ## 3. The small ones
 
@@ -253,14 +255,17 @@ the machine has. Only a kernel built with one of these patches takes more.
 ## 6. Combinations
 
 Several patches change the same file (`PASCALDEFS` is in `release`, `mem` and `mem128`; `STARTUP` in
-`osversion`, `mem` and `mem128`; `STARASM1` in `cpu020`, `mem` and `mem128`). The rules and the scripts
+`osversion`, `mem`, `mem128` and `desktop`; `STARASM1` in `cpu020`, `mem` and `mem128`). The rules and the scripts
 all count lines in the unchanged file, and the build puts every change for a file in place in one pass,
 from the bottom up, after checking that no two overlap. By hand: `lisapatch.py ed OUT PATCH...` writes one
 merged script for each file.
 
 The combinations the build has made and started that day: `release` with `years`; with `cpu020`; with
 `mem`; with `mem128` and `cpu020`; and `years-from` with `osversion`. `mem` and `mem128` are never taken
-together.
+together. Later that night: `release`, `years-from`, `osversion` and `bigdisk`; those with `desktop`; and
+all of them with `cpu020` and `mem128` as well. The first time `desktop` met `mem128` the build stopped
+before it began, with both wanting to add variables after the same line of `STARTUP`; `desktop`'s now go
+after the last of Apple's.
 
 ## 7. A real Lisa
 
@@ -434,7 +439,157 @@ on an expansion card; a Lisa 2/10, whose built-in disk has a driver of its own t
 The other way to a big disk, emulating the Priam card's drive, whose driver ships with 3.0, was not
 started: it would be Aurora68's alone.
 
-## 9. The Pascal compiler
+## 9. A larger screen (`desktop`, `desktop-lib`)
+
+In the message that asked for the bigger disk the owner also wrote "Let's try the larger desktop". The
+account of that night, with the machine's side and what was run, is docs/28, section 41. This is the
+reference for the two patches.
+
+### 9.1 What a Lisa OS has to know
+
+A Lisa's screen is 720 by 364 and Lisa OS 3 knows no other. docs/28, section 30, lists where the size is
+held. For the Office System it came down to four places:
+
+- the kernel's start-up, which maps the screen's memory from two numbers the boot loader hands it (where,
+  and how long), in one MMU segment;
+- the low-level drivers (`LIBHW`), whose cursor and mouse code has the numbers in its instructions, and
+  which have the one routine that tells the rest of the system the screen's size;
+- LisaGraf, which draws into a bitmap whose bounds and bytes a row it sets when it starts;
+- the Window Manager and the Alert Manager, which take their ports from LisaGraf and still have the
+  width or the height as a number here and there.
+
+So one patch is for the kernel and the drivers, which are linked together as `SYSTEM.OS` and
+`SYSTEM.LLD`, and the other for the first system library, `SYS1LIB`, where LisaGraf and the two managers
+live. Neither holds a size. A system built with both shows whatever the machine offers when it starts,
+and 720 by 364 when it offers nothing.
+
+### 9.2 The machine's part
+
+Four 16-bit words in the Lisa's I/O space, Aurora68's own (the hardware side of this patch, as the wide
+mode is of `mem`):
+
+| Address | Read | Written |
+|---|---|---|
+| `$FCE0E8` | the width offered, in pixels; 0 for none | nothing |
+| `$FCE0EA` | the height offered | nothing |
+| `$FCE0EC` | the shape of a pixel: 1 the Lisa's, half as tall again as wide; 0 square | the screen's place, in units of 32 KB from the start of memory |
+| `$FCE0EE` | 1 while the larger screen is shown | 1 to show it, 0 to go back |
+
+The screen is one bit a pixel, rows from the top, `width / 8` bytes a row, as a Lisa's. The machine
+offers only what start-up will take: a width that is a multiple of 16 from 736 to 2,048, a height from
+365 to 1,536, and 130,048 bytes at most. It goes back to the Lisa's own screen at reset and when the
+boot ROM returns.
+
+### 9.3 `desktop`: 25 changes in six files
+
+`SOURCE/STARASM2`, one addition before line 235: a routine `A68DESK` that start-up can call. It runs
+the probe of section 7.1 (an instruction every 68000 has, which changes nothing; Aurora68 answers it),
+and only for the answer reads the first two words. Anywhere else it returns 0 and 0.
+
+`SOURCE/STARTUP`, four additions, all in the routine that sets up free memory:
+
+- after line 104, the declaration of `A68DESK`; after line 336, seven variables;
+- before line 405, where the top of free memory is still the loader's figure: the call. For a size
+  within the bounds above, and only when there is no second screen for LisaBug, the screen's bytes are
+  counted, a place for them is found below the top of free memory on a 32 KB boundary, with 512 bytes
+  below it, and free memory is made to end there. Both must fit: the screen, the 512 bytes before it
+  and a 512-byte page after it in one 128 KB segment, and the place must leave the kernel its own
+  memory. The 512 bytes of console data that lie before the loader's screen are copied to lie before
+  the new one, the new screen is cleared, and the two numbers the loader gave are replaced by the new
+  ones. Apple's lines below then map the new screen with no further change;
+- before line 436, after those lines have mapped it: the two long words in low memory that say where
+  the screen is (`$160` and `$110`) are set to it, the drivers' seven words (below) are filled in, the
+  third machine word is written with the place and the fourth with 1.
+
+The page after the screen is there because LisaGraf reads a few bytes past the end of a bitmap: docs/28,
+section 41.3, has the fault that showed it.
+
+`LIBHW/DRIVERS`, two additions: after line 301, names for seven words at offset 2,040 of the drivers'
+data area (the area is 2,560 bytes and the drivers use 2,026 of them), which is at `$CC0000`:
+
+| Address | Word | On a Lisa |
+|---|---|---|
+| `$CC07F8` | pixels across | 720 |
+| `$CC07FA` | rows | 364 |
+| `$CC07FC` | bytes a row | 90 |
+| `$CC07FE` | the last column | 719 |
+| `$CC0800` | the last row | 363 |
+| `$CC0802` | the last column a 32-pixel cursor can start at | 688 |
+| `$CC0804` | pixels of the Lisa's shape (1) or square (0) | 1 |
+
+and after line 500, in the drivers' initialisation, the seven instructions that put the right-hand
+column there. Start-up overwrites them later if it takes a larger screen.
+
+`LIBHW/MACHINE`, lines 97 and 98: the routine that returns the screen's size returns the first two
+words.
+
+`LIBHW/CURSOR`, eleven lines (123, 125, 131, 133, 239, 365, 368, 372, 390, 395, 410): the limits the
+cursor's position is kept to, and the row length and edges its drawing and hiding count with, each a
+word in place of a number.
+
+`LIBHW/MOUSE`, six changes: the four limits of the mouse's position (291, 293, 299, 301), and the pace.
+Apple's code scales a movement for the Lisa's pixels, slow ones by five eighths down the screen, fast
+ones by one and a half across it. Line 257 now goes to an addition before line 263 that keeps that for
+pixels of the Lisa's shape, and for square ones leaves a slow movement as it is and adds a half to a
+fast one in both directions.
+
+### 9.4 `desktop-lib`: 11 changes in four files
+
+`LIBQD/GRAFASM`, line 64. LisaGraf's start-up fetches the screen's address from the drivers and then
+sets the size from two numbers. Beside them, behind a conditional-assembly switch set for another
+machine, is the call to the drivers' size routine, with a remark that the numbers were there until the
+drivers could answer. The patch makes the switch true. Everything LisaGraf derives from the size (the
+bytes in a row, the screen's rectangle, the port every program starts with) follows.
+
+`LIBWM/MENUS`, lines 307, 310 and 809: the menu bar's rectangle and the line under it, and the right
+edge a pulled-down menu is kept inside, from the screen's bounds.
+
+`LIBWM/FOLDERS`, lines 753, 755, 1354, 1356, 1396 and 1474: the largest a window can be dragged or
+grown to, the size of the folder that is the desktop itself, and the width a dialog box is centred in.
+
+`LIBAM/ALERTMGR`, line 931: the bar across the top that flashes with an alert.
+
+The library's interface does not change. `lisa-syslib.sh` links it, says that nine of its segments now
+hold code that is not Apple's, has the Workshop's IUManager install it, and starts the Office System
+from it; the Office System's own programs and the applications, which were linked against Apple's
+library, ran on it that night.
+
+### 9.5 Building and using them
+
+`lisa-osbuild.sh --desktop` and `lisa-syslib.sh --desktop` take the patches;
+`build-lisa-os.sh --desktop WxH[,tall]` does both and starts the result at that size. The library goes
+into the Office System's `INTRINSIC.LIB` as in section 38 of docs/28. By hand, the kernel's scripts are
+applied to the release's `OS` and `LIBS/LIBHW` files and the library's to `LIBS/LIBQD`, `LIBWM` and
+`LIBAM`, as section 1 says.
+
+To see a larger screen: `lisarun --desktop 1024x768` (square pixels) or `--desktop 1024x512,tall` (the
+Lisa's), and on the Pi `lisa.screen=1024x768` or `lisa.screen=1024x512,tall` in cmdline.txt.
+
+They go with every other patch. `STARTUP` is also changed by `osversion`, `mem` and `mem128`, at other
+lines. With the memory patches the screen still comes from the Lisa's own first 2 MB, which is where
+start-up's free memory is.
+
+### 9.6 A real Lisa
+
+Both are fit in the sense of section 2: on a real Lisa the probe finds no Aurora68, start-up takes none
+of the new path, and the drivers' words say 720 by 364. The cost is the seven words and a few
+instructions. Nothing here gives a real Lisa a larger screen; that would take video hardware that shows
+one, and a way for it to say so that start-up could ask. The words in the drivers' data and the two
+patches would serve such hardware as they are, with its own question in place of `A68DESK`.
+
+### 9.7 What they do not do
+
+- The Workshop's console writes its letters straight into the screen at ninety bytes a row
+  (`CONSOLEASM` and the Workshop's own code). On a larger screen its text is torn. A Workshop is started
+  without an offer.
+- The Window Manager's screen print sends 364 bytes for each of 720 columns.
+- With LisaBug's second screen start-up leaves everything alone.
+- Applications keep whatever they hold of their own. What was seen that night: the Desktop Manager's
+  windows, the Calculator and a LisaWrite document open and draw on a larger screen, and the Disk
+  window and the LisaWrite window were grown to nearly all of it (docs/28, section 41.6). A new
+  document's window opens at the size it would on a Lisa. The other applications were not opened.
+
+## 10. The Pascal compiler
 
 There is no source for it in the release. Read through by name and by content, the release holds the
 operating system, the libraries, the applications and the Pascal run-time library, and none of the
@@ -466,15 +621,21 @@ None was started. The first is the one to do if build time becomes the trouble; 
 few days' trial with a log of the system calls the tools really make, taken from lisarun, as its
 specification.
 
-## 10. What is not known
+## 11. What is not known
 
 - Nothing was run on a real Lisa, on a ProFile stand-in board or on a Raspberry Pi for this note; the
-  Pi's kernel was compiled with the change to the CPU and not started.
+  Pi's kernel was compiled with the change to the CPU, and started once in QEMU (below).
 - `ed` and `patch -e` themselves were not run on the scripts.
 - A build with a real video state ROM was not made.
-- The 15 MB disk and the 100 MB disk were built and started in lisarun on the 68000 with 2 MB; not
-  with the 68020 or the memory patches. The Pi's kernel was compiled with room for the bigger image.
+- The 15 MB disk and the 100 MB disk were built and started in lisarun on the 68000 with 2 MB. The
+  100 MB disk was later started with a kernel for the 68020 and 128 MB put on it (docs/28, section
+  41.6); the whole build was not run that way. The Pi's kernel, compiled with room for the bigger
+  image, started the 100 MB disk once in QEMU's Raspberry Pi 3 (the same section).
 - A drive bigger than 30,000 blocks on a real Lisa, on any stand-in board: section 8.3.
 - A whole build with `cpu020`, `mem` or `mem128` has not been run since the scripts took over; the
-  source the build prepares for them was compared with the old way's and was the same.
+  source the build prepares for them was compared with the old way's and was the same, and the kernel
+  step alone was run with `cpu020` and `mem128` (docs/28, section 41.6).
+- A larger screen on a Pi. In QEMU's Raspberry Pi 3 the kernel showed the desktop at 1440 by 720 of
+  the Lisa's shape once, untouched by mouse or keyboard (docs/28, section 41.6); no other size, and
+  nothing on a monitor. The Workshop and printing the screen on a larger one: section 9.7.
 - Whether a Lisa 2/10 or a Lisa 1 takes any of this.

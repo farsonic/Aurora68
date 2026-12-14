@@ -1,0 +1,22 @@
+500a
+
+               MOVE.W  #720,BigScrW        ; the Lisa's screen
+               MOVE.W  #364,BigScrH
+               MOVE.W  #90,BigScrB
+               MOVE.W  #719,BigMaxX
+               MOVE.W  #363,BigMaxY
+               MOVE.W  #688,BigLeft
+               MOVE.W  #1,BigTall
+.
+301a
+
+;   The screen's size (ours): the Lisa's own until the kernel's start-up is offered a larger one
+
+BigScrW         .EQU    Globals+2040        ; pixels across (word)
+BigScrH         .EQU    BigScrW+2           ; lines (word)
+BigScrB         .EQU    BigScrH+2           ; bytes in a line (word)
+BigMaxX         .EQU    BigScrB+2           ; the last column (word)
+BigMaxY         .EQU    BigMaxX+2           ; the last line (word)
+BigLeft         .EQU    BigMaxY+2           ; the last column a 32-pixel cursor may start at (word)
+BigTall         .EQU    BigLeft+2           ; pixels half as tall again as wide, as the Lisa's (word; 0 square)
+.

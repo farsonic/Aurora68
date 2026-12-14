@@ -14,7 +14,7 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--bigdisk] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--bigdisk] [--desktop] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
 # and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi).
@@ -34,7 +34,11 @@
 # 262,136 blocks (128 MB) at its word, where Apple's takes one above 30,000 for a 5 MB ProFile. The driver is
 # linked as the release links its other drivers (tools/lisa/scripts/os-link-profile.lsc), put in place of the
 # Workshop ProFile's SYSTEM.CD_PROFILE, so that the boot in step 5 is from it, and left in DIR as
-# system.cd_profile.obj. It asks nothing of the machine: it is as good on a Lisa with a ProFile.
+# system.cd_profile.obj. It asks nothing of the machine: it is as good on a Lisa with a ProFile. --desktop (that
+# night) builds with tools/lisa/edits/desktop.edits: a kernel and drivers that take a larger screen when the
+# machine offers one (lisarun --desktop WxH, lisa.screen=WxH on the Pi) and are as they were when it does not;
+# the Office System draws on such a screen only with the system library built for it as well
+# (tools/lisa/lisa-syslib.sh --desktop). The boot in step 5 is without the offer.
 #
 # The kernel is laid out as the ones Apple shipped with 3.0 (docs/28-lisa.md, section 22), which the Office
 # System needs: the kernel's jump table must hold the same entries in the same order. Two things give that. The
@@ -53,7 +57,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion= bigdisk=0
+roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion= bigdisk=0 desktop=0
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -66,6 +70,7 @@ while [ $# -gt 0 ]; do
     --osversion) osversion=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
     --bigdisk) bigdisk=1; shift ;;
+    --desktop) desktop=1; shift ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
@@ -121,6 +126,9 @@ case "$ram" in
 esac
 if [ "$bigdisk" = 1 ]; then
     edits=" --edits $top/tools/lisa/edits/bigdisk.edits$edits"
+fi
+if [ "$desktop" = 1 ]; then
+    edits=" --edits $top/tools/lisa/edits/desktop.edits$edits"
 fi
 case "$switches" in
 release) edits=" --edits $top/tools/lisa/edits/release.edits$edits" ;;
@@ -270,7 +278,9 @@ fi
 rm -f "$out/installed.os" "$out/installed.lld"
 if [ "$bigdisk" = 1 ]; then
     echo "lisa-osbuild: linking the ProFile driver (the log in $out/osdriver.log)"
-    run osdriver "$top/tools/lisa/scripts/os-link-profile.lsc"
+    # (this run starts from the kernel just linked, so on the machine that kernel is for)
+    # shellcheck disable=SC2086 # $bootcpu and $bootram hold lisarun options (words without spaces)
+    run osdriver "$top/tools/lisa/scripts/os-link-profile.lsc" $bootcpu $bootram
     $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/CDPROFILE.OBJ "$out/system.cd_profile.obj"
     $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.CD_PROFILE "$out/installed.cd"
     if ! cmp -s "$out/system.cd_profile.obj" "$out/installed.cd"; then

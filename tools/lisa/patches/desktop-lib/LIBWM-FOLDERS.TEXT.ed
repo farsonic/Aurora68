@@ -1,0 +1,18 @@
+1474c
+  PortSize(screenBits.bounds.right,dialogHt);                    { Aurora68 }
+.
+1396c
+  PortSize(screenBits.bounds.right,screenBits.bounds.bottom-16); { Aurora68 }
+.
+1356c
+  MoveTo(0,15); Line(screenBits.bounds.right-1,0);               { Aurora68 }
+.
+1354c
+  SetRectRgn(wmPort^.clipRgn,0,0,screenBits.bounds.right,16);    { Aurora68: as wide as the screen }
+.
+755c
+  IF height > screenBits.bounds.bottom THEN height := screenBits.bounds.bottom;    { Aurora68 }
+.
+753c
+  IF width > screenBits.bounds.right THEN width := screenBits.bounds.right;        { Aurora68 }
+.

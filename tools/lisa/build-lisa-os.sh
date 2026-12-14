@@ -19,7 +19,7 @@
 # System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
 # step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -29,7 +29,8 @@
 #   --office DIR    Lisa Office System 3.0 disks 1 to 5, the same way (it may be the same folder)
 #   --out DIR       where everything is made
 #   --software DIR  a folder of applications' disks for the Office System (DiskCopy 4.2 images, known by what
-#                   is on them): LisaWrite (two disks), LisaCalc, LisaDraw, LisaGraph, LisaList, LisaProject,
+#                   is on them, in the folder itself, in folders inside it or in zips, under any names):
+#                   LisaWrite (two disks), LisaCalc, LisaDraw, LisaGraph, LisaList, LisaProject,
 #                   LisaTerminal, and any other application for Office System 3. Each is copied to the new
 #                   disk by the Office System itself, as a Lisa's owner did it, and Apple's protection ties
 #                   it to this Lisa as it would on any (lisa-software.sh says what that means). A disk the
@@ -58,6 +59,17 @@
 #                   in a ProFile's place that says it has that many blocks
 #   --bigdisk       builds and installs that driver whatever the size of the disk made here: for a Lisa
 #                   that will have such a drive as a second disk
+#   --desktop       a system that takes a larger screen than the Lisa's 720 by 364 when the machine offers
+#                   one, and is as it was when it does not: the kernel and drivers are built with
+#                   tools/lisa/edits/desktop.edits and the first system library (LisaGraf, the windows, the
+#                   menus) from source with tools/lisa/edits/desktop-lib.edits, as one more step at the end.
+#                   WxH is the size the finished disk is started with once, for a picture, and the size in
+#                   the words for cmdline.txt (lisa.screen=); the system itself takes whatever is offered: W
+#                   a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 130,048 bytes.
+#                   1024x768 has square pixels, which the Lisa's letters and pictures were not drawn for
+#                   (they come out wide and low); 1024x512,tall says the pixels are the Lisa's shape, half
+#                   as tall again as wide, and the Pi shows it as 1024 by 768. No Lisa has such a screen:
+#                   it is Aurora68's. Not for the Workshop, whose console writes 90 bytes to the line
 #   --osversion     a version of one's own for the kernel, A.B.C (A from 1 to 327, B and C one digit), in
 #                   place of the release's 13.3.1; Aurora68's tool shows it
 #   --tool          off leaves Aurora68's own tools out; the default builds them on the Workshop and puts
@@ -93,7 +105,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -112,6 +124,7 @@ while [ $# -gt 0 ]; do
     --osversion) osversion=$2; shift 2 ;;
     --disk) disk=$2; shift 2 ;;
     --bigdisk) bigdisk=1; shift ;;
+    --desktop) desktop=$2; shift 2 ;;
     --vsrom) vsrom=$2; shift 2 ;;
     --tool) owntool=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
@@ -208,6 +221,14 @@ case "$disk" in
        miss "--disk is 5, 10, 15 or 16 to 127 (MB)"
    fi ;;
 esac
+if [ -n "$desktop" ]; then
+    deskw=$(echo "$desktop" | sed -n -E 's/^([0-9]{3,4})x([0-9]{3,4})(,tall|,square)?$/\1/p')
+    deskh=$(echo "$desktop" | sed -n -E 's/^([0-9]{3,4})x([0-9]{3,4})(,tall|,square)?$/\2/p')
+    if [ -z "$deskw" ] || [ "$deskw" -lt 736 ] || [ "$deskw" -gt 2048 ] || [ $((deskw % 16)) != 0 ] ||
+            [ "$deskh" -lt 365 ] || [ "$deskh" -gt 1536 ] || [ $((deskw / 8 * deskh)) -gt 130048 ]; then
+        miss "--desktop is WxH or WxH,tall: W a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 130048 (1024x768, or 1024x512,tall)"
+    fi
+fi
 if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12][0-9][0-9]|3[01][0-9]|32[0-7])\.[0-9]\.[0-9]'; then
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
@@ -359,7 +380,9 @@ elif [ "$software" = off ]; then
 elif [ ! -d "$software" ]; then
     softwhy="$software is not a folder"
 else
-    softplan=$(sh "$top/tools/lisa/lisa-software.sh" --list "$software" 2> /dev/null | grep '^tool' || true)
+    mkdir -p "$out/software"
+    softplan=$(sh "$top/tools/lisa/lisa-software.sh" --list "$software" --stage "$out/software/in" 2> /dev/null |
+        grep '^tool' || true)
     softwhy="no application's disk for the Office System is in $software"
 fi
 if [ -n "$softplan" ]; then
@@ -443,15 +466,16 @@ fi
 # ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
 source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
-bigopt= driver=
+bigopt= driver= deskopt=
 if [ "$bigdisk" = 1 ]; then
     bigopt=--bigdisk driver=$out/kernel/system.cd_profile.obj
 fi
-line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion}${bigopt:+ bigdisk} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
+[ -z "$desktop" ] || deskopt=--desktop
+line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion}${bigopt:+ bigdisk}${deskopt:+ desktop} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
     "$t/lisa-osbuild.sh" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisatext.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisaobj.py" \
     "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
     "$t"/edits/mem128.edits "$t"/edits/release.edits "$t"/edits/years-from.edits "$t"/edits/osversion.edits \
-    "$t"/edits/bigdisk.edits)"
+    "$t"/edits/bigdisk.edits "$t"/edits/desktop.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ] &&
         { [ -z "$driver" ] || [ -f "$driver" ]; }; then
     echo "build-lisa-os: 2 of 7: the kernel built from source is already in $out/kernel"
@@ -465,7 +489,7 @@ else
     # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
     sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
         --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
-        --switches "$switches" $cpuopt $edits $bigopt ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
+        --switches "$switches" $cpuopt $edits $bigopt $deskopt ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
         tee "$out/kernel/build.txt"
     echo "$line" > "$out/kernel/made.txt"
 fi
@@ -571,7 +595,7 @@ softnames= softleft=
 if [ -n "$softplan" ]; then
     made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" "$out/a68tools/made.txt" 2> /dev/null |
         cksum | awk '{print $1}')
-    # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh passes over those that do)
+    # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh copies those that do)
     line="software $cpu $ram $years $owntool $made $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
         "$t/lisafs.py" "$t/lisascript.c" $(echo "$softplan" | cut -f 5,6 | tr '\t' '\n' | grep -v '^-$'))"
     if done_already software "$line" && [ -f "$out/software/software-profile.dc42" ] &&
@@ -594,8 +618,36 @@ if [ -n "$softplan" ]; then
     cp "$out/software/software-pm.bin" "$out/lisa-pm.bin"
     softnames=$(grep -e '^copied' -e '^there' "$out/software/software.txt" | cut -f 3 | tr '\n' ',' | sed 's/,$//; s/,/, /g')
     softleft=$(grep '^left' "$out/software/software.txt" | cut -f 2,3 | sed 's/\t/: /' || true)
+    softaside=$(grep -c '^aside' "$out/software/software.txt" || true)
 else
     echo "build-lisa-os: 7 of 7: no applications are copied: $softwhy"
+fi
+
+# ---- --desktop: the first system library built from source for the larger screen, in place of Apple's on
+#      the finished disk (14 December 2026). After the applications, whose copying is told where it is by the
+#      Lisa's own screen; the Office System is started on the new library, at the Lisa's own size, by the step
+if [ -n "$desktop" ]; then
+    line="syslib $cpu $ram $years $(cksum < "$out/lisa-profile.dc42" | awk '{print $1}') $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-syslib.sh" "$t/lisalib.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t/lisaput.py" "$t"/edits/desktop-lib.edits)"
+    if done_already syslib "$line" && [ -f "$out/syslib/office-profile.dc42" ] && [ -f "$out/syslib/office-pm.bin" ]; then
+        echo "build-lisa-os: for --desktop: the system library built from source is already in $out/syslib"
+    else
+        echo "build-lisa-os: for --desktop: building the first system library from source on the Workshop"
+        mkdir -p "$out/syslib"
+        rm -f "$out/syslib/made.txt" "$out/syslib/office-profile.dc42"
+        libcpu=
+        [ "$cpu" = 68000 ] || libcpu="--cpu $cpu"
+        [ "$ram" = 2 ] || libcpu="$libcpu --ram $ram"
+        # shellcheck disable=SC2086 # $libcpu holds option pairs
+        sh "$top/tools/lisa/lisa-syslib.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
+            --pm "$out/workshop/workshop-pm.bin" --out "$out/syslib" --desktop --office "$out/lisa-profile.dc42" \
+            --office-pm "$out/lisa-pm.bin" --years "$years" $libcpu ${speed:+--speed "$speed"} > "$out/syslib/build.txt"
+        grep -e '^lisa-syslib: the library is' -e '^lisa-syslib: the Office System started' "$out/syslib/build.txt" |
+            sed 's/^lisa-syslib: /  /'
+        echo "$line" > "$out/syslib/made.txt"
+    fi
+    cp "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42"
+    cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
 fi
 
 # ---- a start from the finished disk
@@ -626,11 +678,37 @@ if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "
     exit 1
 fi
 grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
+# ---- and, with --desktop, once more with the larger screen on offer: the picture is of that size
+if [ -n "$desktop" ]; then
+    tokens="$tokens lisa.screen=$desktop"
+    {
+        echo 'busy 300'
+        echo 'wait 60'
+        echo 'idle 4 300'
+        echo 'shot ${OUT}/boot-larger-desktop.pbm'
+        echo 'power'
+        echo 'off 300'
+        echo 'end'
+    } > "$out/start/desktop.lsc"
+    rm -f "$out/start/boot-larger-desktop.pbm"
+    # shellcheck disable=SC2086 # $runopts holds options
+    if ! OUT="$out/start" "$top/build/lisa/lisarun" --hi "$(rom '341-?0175')" --lo "$(rom '341-?0176')" \
+            --io "$(rom '341-?0290')" --prom "$(rom '342-?0172')" --profile "$out/lisa-profile.dc42" \
+            --pm "$out/lisa-pm.bin" --date now --speed "${speed:-4}" $runopts --desktop "$desktop" \
+            --script "$out/start/desktop.lsc" --screen "$out/start/last-larger.pbm" > "$out/start/start-larger.log" 2>&1 ||
+            ! head -n 2 "$out/start/boot-larger-desktop.pbm" | grep -q -x "$deskw $deskh"; then
+        echo "build-lisa-os: the Office System did not come up on a screen of $desktop; the screen is" >&2
+        echo "  $out/start/last-larger.pbm and the log $out/start/start-larger.log" >&2
+        exit 1
+    fi
+    runopts="$runopts --desktop $desktop"
+fi
 echo "build-lisa-os: done. The Office System started from the new disk on the kernel built from source, for the"
 echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes $((yearsfrom % 100)) to $((yearsto % 100)), for $yearsfrom to $yearsto."
 [ "$yearsfrom" = 2021 ] || echo "  This system counts its time stamps from 1929 (to 2065): dates written by another Lisa OS read 28 years late."
 [ -z "$osversion" ] || echo "  The kernel calls itself Lisa OS $osversion."
+[ -z "$desktop" ] || echo "  It takes a larger screen when one is offered: started with $desktop, its desktop is $out/start/boot-larger-desktop.pbm."
 [ -z "$driver" ] || echo "  Its ProFile driver is built from source too, and takes a drive of up to 262,136 blocks (128 MB) at its word."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
 if [ -n "$softnames" ]; then
@@ -642,6 +720,10 @@ fi
 if [ -n "$softleft" ]; then
     echo "  NOT on it, though in $software:"
     echo "$softleft" | sed 's/^/    /'
+fi
+if [ "${softaside:-0}" -gt 0 ]; then
+    echo "  $softaside more disks in $software were not for copying (other copies of the same tools, disks"
+    echo "  a Lisa starts from, disks that are not the Office System's): $out/software/software.txt names each."
 fi
 echo
 echo "  THE DISK IMAGE:  $out/lisa-profile.dc42"

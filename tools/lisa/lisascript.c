@@ -5,7 +5,9 @@
  * Backstory (14 December 2026): written so that installing Lisa OS, and later building it with the Workshop,
  * can run unattended from one command (docs/29-lisa-source.md, section 3). One command a line; # starts a
  * comment. Times are the Lisa's own seconds (at --speed 4 they pass four times faster for the 68000, the
- * disks and the clock keep theirs). Screen positions are the Lisa's pixels, 720 by 364, from the top left.
+ * disks and the clock keep theirs). Screen positions are the Lisa's pixels, 720 by 364, from the top left
+ * (or those of the larger screen a Lisa OS built for one has switched on: move, click, menu, drag, still, idle
+ * and shot work there; until, expect, blink, mark and spot are for 720 by 364 and say so).
  *
  *   wait S                     let S seconds pass
  *   quiet S MAX                until neither disk has moved for S seconds (the ProFile read or written, the
@@ -387,8 +389,11 @@ static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
     s->held = 0;
     if (!s->known) {
         if (s->home_x == 0 && s->home_y == 0) {
-            s->home_x = 800;
-            s->home_y = 600;
+            int w = 720, h = 364;
+
+            lisaScreen(m, &w, &h);              /* further to the corner of a larger screen (--desktop) */
+            s->home_x = 800 + (w > 720 ? w - 720 : 0);
+            s->home_y = 600 + (h > 364 ? (h - 364) * 2 : 0);
         }
         dx = s->home_x > 4 ? 4 : s->home_x;
         dy = s->home_y > 4 ? 4 : s->home_y;
@@ -409,16 +414,23 @@ static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
     if (dx == 0 && dy == 0) {
         return 1;
     }
-    lisaCopsMouseMove(&m->cops, dx, dy == 2 ? 3 : dy == -2 ? -3 : dy);
+    if (lisaScreenTall(m)) {
+        lisaCopsMouseMove(&m->cops, dx, dy == 2 ? 3 : dy == -2 ? -3 : dy);
+    } else {
+        lisaCopsMouseMove(&m->cops, dx, dy);    /* a larger screen of square pixels: a count is a pixel down too */
+    }
     s->cx += dx;
     s->cy += dy;
     return 0;
 }
 
-static void aim(struct LisaScript *s, double x, double y)
+static void aim(struct LisaScript *s, const struct LisaMachine *m, double x, double y)
 {
-    s->tx = (int)x < 0 ? 0 : (int)x > 719 ? 719 : (int)x;
-    s->ty = (int)y < 0 ? 0 : (int)y > 363 ? 363 : (int)y;
+    int w = 720, h = 364;
+
+    lisaScreen(m, &w, &h);                      /* 720 by 364, or the larger screen Lisa OS has switched on */
+    s->tx = (int)x < 0 ? 0 : (int)x > w - 1 ? w - 1 : (int)x;
+    s->ty = (int)y < 0 ? 0 : (int)y > h - 1 ? h - 1 : (int)y;
 }
 
 /* ASCII to the Lisa's key codes (the Hardware Reference Manual's), with Shift where a US keyboard needs it */
@@ -596,7 +608,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         return since > line->num[5] ? fail(line, "the screen never matched", t) : 0;
     case MOVE:
         if (s->phase == 0) {
-            aim(s, line->num[0], line->num[1]);
+            aim(s, m, line->num[0], line->num[1]);
             s->phase = 1;
         }
         return pointerStep(s, m);
@@ -609,7 +621,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         switch (s->phase) {
         case 0:
             if (line->argc) {
-                aim(s, line->num[0], line->num[1]);
+                aim(s, m, line->num[0], line->num[1]);
             }
             s->phase = 1;
             return 0;
@@ -671,7 +683,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
 
                 lisaScriptBlinkSpot(s->blink_a, s->blink_b, &x, &y);
                 printf("lisarun: %.1f s: something blinks at %d,%d\n", t, x, y);
-                aim(s, x, y);
+                aim(s, m, x, y);
                 s->phase = 3;
             } else if (t - s->blink_t > 3) {
                 s->phase = 0;   /* it never came back: that first look was between two parts, or
@@ -707,7 +719,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
                 return fail(line, "nothing has changed since the mark", t);
             }
             printf("lisarun: %.1f s: something new at %d,%d\n", t, x, y);
-            aim(s, x, y);
+            aim(s, m, x, y);
             s->phase = 1;
         }
         return pointerStep(s, m);
@@ -716,7 +728,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
     case DRAG:
         switch (s->phase) {
         case 0:
-            aim(s, line->num[0], line->num[1]);
+            aim(s, m, line->num[0], line->num[1]);
             s->phase = 1;
             return 0;
         case 1:
@@ -728,7 +740,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
             return 0;
         case 2:
             if (t >= s->until) {
-                aim(s, line->num[2], line->num[3]);
+                aim(s, m, line->num[2], line->num[3]);
                 s->phase = 3;
             }
             return 0;

@@ -1,0 +1,23 @@
+234a
+       .def A68DESK
+      ;PROCEDURE A68DESK(var wide, high : integer)   (ours, for a larger screen)
+      ;wide and high are the screen the machine offers, in pixels; both 0 on a machine that is not
+      ;Aurora68, which is asked nothing more than an instruction every 68000 has
+A68DESK
+       move.l  #$4136383F,d0   ;'A68?'
+       .word   $C140           ;exg d0,d0: Aurora68 answers 'A68!'
+       clr.w   d1
+       move.l  4(sp),a0        ;high
+       clr.w   (a0)
+       cmp.l   #$41363821,d0
+       bne.s   deskdone
+       move.w  $FCE0E8,d1      ;the width on offer
+       move.w  $FCE0EA,(a0)    ;and the height
+deskdone
+       move.l  8(sp),a0        ;wide
+       move.w  d1,(a0)
+       move.l  (sp)+,a0        ;off with the two addresses, and back
+       addq    #8,sp
+       jmp     (a0)
+
+.

@@ -1,0 +1,3 @@
+931c
+            SetRect(r, 0,0,screenBits.bounds.right,15);            { Aurora68 }
+.

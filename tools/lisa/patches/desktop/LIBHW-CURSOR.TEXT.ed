@@ -1,0 +1,33 @@
+410c
+               MOVE.W  BigScrB,D5          ; the screen's bytes in a line
+.
+395c
+               MOVE.W  BigScrH,D4          ; the line after the last
+.
+390c
+@3              MOVE.W  BigScrH,D5          ; the screen's lines
+.
+372c
+@1              MOVE.W  BigLeft,D0          ; the last place a long may be taken from
+.
+368c
+               CMP.W   BigScrW,D0          ; wholly off the right edge ?
+.
+365c
+@0              CMP.W   BigLeft,D0          ; room for 32 pixels to the right ?
+.
+239c
+               MOVE.W  BigScrB,D1          ; the screen's bytes in a line
+.
+133c
+               MOVE.W  BigMaxY,D1          ; no: the last line
+.
+131c
+@3              CMP.W   BigMaxY,D1          ; new Y-coordinate on the screen ?
+.
+125c
+               MOVE.W  BigMaxX,D0          ; no: the last column
+.
+123c
+@1              CMP.W   BigMaxX,D0          ; new X-coordinate on the screen ?
+.

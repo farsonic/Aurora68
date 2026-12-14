@@ -48,6 +48,10 @@
 #                                            tied to)
 #                                          left  REASON  FILE                      a Lisa disk that is not one
 #                                        files that are no Lisa disks are passed over without a word
+#   lisasoft.py gather FOLDER STAGE      the files of FOLDER for look, a line each. A disk image that lies in
+#                                        a folder inside it, in a zip, or under a name or path with a space
+#                                        in it is first copied to STAGE under a name the scripts can take
+#                                        (a folder of ours, emptied first); the rest are named as they are
 #   lisasoft.py script PROFILE FILE [MORE]   the script that copies FILE's contents to the ProFile, to
 #                                        standard output; lisa-software.sh gives the names in it their meaning
 #   lisasoft.py try PROFILE FILE         the script that opens, on the ProFile, the tool copied from FILE
@@ -56,9 +60,12 @@
 #   lisasoft.py has PROFILE NUMBER       ends with 0 if tool NUMBER's program is on the ProFile
 #   lisasoft.py tied FILE NUMBER         tool NUMBER's TIE on a disk or a ProFile
 #   lisasoft.py free PROFILE             the pages (512 bytes) free on the ProFile
+import hashlib
 import os
+import re
 import struct
 import sys
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lisadesk  # noqa: E402
@@ -149,6 +156,18 @@ def tie(volume, files, number):
     return '-'
 
 
+def tried(path):
+    """Whether the file is one the build was tried with: its SHA-256 is in lisa-known.sha256."""
+    known = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lisa-known.sha256')
+    try:
+        with open(known, encoding='utf-8') as f:
+            sums = set(line.split(None, 1)[0].lower() for line in f if line.strip() and not line.startswith('#'))
+        with open(path, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest() in sums
+    except OSError:
+        return False
+
+
 def look(paths):
     disks = []
     for path in paths:
@@ -156,20 +175,28 @@ def look(paths):
             disks.append(Disk(path))
         except (OSError, ValueError, IndexError, struct.error, lisadesk.DeskError):
             continue
+    # A whole collection in the folder holds a tool several times over, from other releases of the Office
+    # System too, and a tool's number is the same in all of them. Of several disks of one tool the one the
+    # build was tried with (lisa-known.sha256) is taken, then one no Lisa has copied from, then by name; and
+    # a second disk is looked for among the tried ones first.
     apps = [d for d in disks if d.program() and not d.system()]
+    fits = {d: tried(d.path) for d in disks}
+    disks.sort(key=lambda d: (not fits[d], d.path))
     taken = set()
     seen = {}
     lines = []
+    aside = []
+    ties = {d: tie(d.volume, d.files, d.program().tool) for d in apps}
+    for d in sorted(apps, key=lambda d: (not fits[d], ties[d] not in ('-', 0), d.path)):
+        seen.setdefault(d.program().tool, d)
     # disks no Lisa has copied from first: the number this Lisa gives them is then known when one comes that
     # is tied already
-    ties = {d: tie(d.volume, d.files, d.program().tool) for d in apps}
     for d in sorted(apps, key=lambda d: (ties[d] not in ('-', 0), d.program().tool, d.path)):
         tool = d.program()
-        if tool.tool in seen:
-            lines.append('left\tanother disk of tool %d, %s (the first was taken)\t%s'
-                         % (tool.tool, tool.name, d.path))
+        if seen[tool.tool] is not d:
+            aside.append('another disk of tool %d, %s (%s was taken)\t%s'
+                         % (tool.tool, tool.name, os.path.basename(seen[tool.tool].path), d.path))
             continue
-        seen[tool.tool] = d
         # a disk without a tool that holds one of this disk's documents under the same number goes on from it
         more = None
         pages = d.pages
@@ -195,8 +222,91 @@ def look(paths):
             reason = 'no Office System disk ("%s")' % d.volume.name
         else:
             reason = 'no application on it ("%s")' % d.volume.name
-        lines.append('left\t%s\t%s' % (reason, d.path))
-    return lines
+        aside.append('%s\t%s' % (reason, d.path))
+    # A few disks that are no application's are named one by one, as a slip is; a collection's hundreds are
+    # counted, and named in the plan only.
+    kind = 'left' if len(aside) <= MANY_ASIDE else 'aside'
+    return lines + ['%s\t%s' % (kind, line) for line in aside]
+
+
+MANY_ASIDE = 12                     # more disks than this that are no application's: counted, not listed
+LARGEST_DISK = 2 * 1024 * 1024      # a floppy's image is under a megabyte; nothing larger is copied or unpacked
+
+
+def disk_image(head, size):
+    """A DiskCopy 4.2 image, by its first 84 bytes: a name's length, the two lengths, the mark $0100."""
+    if len(head) < 84 or head[0] > 63 or head[82:84] != b'\x01\x00':
+        return False
+    data, tags = struct.unpack('>2I', head[64:72])
+    return data > 0 and 84 + data + tags <= size
+
+
+def gather(folder, stage):
+    """The files look() is to be given (14 December 2026; the owner, with a zip of applications' disks: "how
+    do I place the applications into the lisa software folder? Just unzip it"). Until then only files lying
+    in the folder itself were looked at, and none with a space in its name, which is what an unpacked
+    archive seldom is. A file in the folder itself, with no white space in its path and no zip, is named as it
+    is; a disk image anywhere else below the folder, in a zip in it, or with white space in its path, is
+    copied to stage under a plain name, with its own date, so that the build can tell when it changes."""
+    folder = os.path.abspath(folder)
+    stage = os.path.abspath(stage)
+    os.makedirs(stage, exist_ok=True)
+    for name in os.listdir(stage):
+        if os.path.isfile(os.path.join(stage, name)):
+            os.remove(os.path.join(stage, name))
+    found = []
+    used = set()
+
+    def keep(name, data, when):
+        base = re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(name)).strip('._') or 'disk'
+        stem, dot, ext = base.rpartition('.')
+        if not dot:
+            stem, ext = base, 'dc42'
+        plain, n = '%s.%s' % (stem, ext), 1
+        while plain.lower() in used:
+            n += 1
+            plain = '%s_%d.%s' % (stem, n, ext)
+        used.add(plain.lower())
+        path = os.path.join(stage, plain)
+        with open(path, 'wb') as f:
+            f.write(data)
+        os.utime(path, (when, when))
+        found.append(path)
+
+    for where, folders, files in os.walk(folder):
+        folders[:] = sorted(d for d in folders if not d.startswith('.') and d != '__MACOSX' and
+                            os.path.abspath(os.path.join(where, d)) != stage)
+        for name in sorted(files):
+            path = os.path.join(where, name)
+            if name.startswith('.') or not os.path.isfile(path):
+                continue
+            try:
+                when = os.path.getmtime(path)
+                if name.lower().endswith('.zip') and zipfile.is_zipfile(path):
+                    with zipfile.ZipFile(path) as z:
+                        for member in z.infolist():
+                            parts = member.filename.split('/')
+                            if (member.is_dir() or parts[-1].startswith('.') or '__MACOSX' in parts or
+                                    member.file_size > LARGEST_DISK):
+                                continue
+                            try:
+                                with z.open(member) as f:
+                                    data = f.read(LARGEST_DISK + 1)
+                            except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError,
+                                    ValueError):
+                                continue        # one member that cannot be unpacked: the rest still are
+                            if disk_image(data[:84], len(data)):
+                                keep(parts[-1], data, when)
+                elif where == folder and not any(c.isspace() for c in path):
+                    found.append(path)
+                elif os.path.getsize(path) <= LARGEST_DISK:
+                    with open(path, 'rb') as f:
+                        data = f.read()
+                    if disk_image(data[:84], len(data)):
+                        keep(name, data, when)
+            except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, ValueError):
+                continue
+    return found
 
 
 def places(disk):
@@ -409,6 +519,10 @@ def main(argv):
             for line in look(argv[2:]):
                 print(line)
             return 0
+        if len(argv) == 4 and argv[1] == 'gather':
+            for path in gather(argv[2], argv[3]):
+                print(path)
+            return 0
         if len(argv) in (4, 5) and argv[1] == 'script':
             print('\n'.join(script(argv[2], argv[3], argv[4] if len(argv) == 5 else None)))
             return 0
@@ -430,7 +544,7 @@ def main(argv):
     except (OSError, ValueError, IndexError, struct.error, lisadesk.DeskError) as error:
         print('lisasoft: %s' % error, file=sys.stderr)
         return 1
-    sys.stderr.write('usage: lisasoft.py look FILE... | script PROFILE FILE [MORE] | try PROFILE FILE |'
+    sys.stderr.write('usage: lisasoft.py look FILE... | gather FOLDER STAGE | script PROFILE FILE [MORE] | try PROFILE FILE |'
                      ' opened DESKTOP SCREEN | has PROFILE NUMBER | tied FILE NUMBER | free PROFILE\n')
     return 2
 

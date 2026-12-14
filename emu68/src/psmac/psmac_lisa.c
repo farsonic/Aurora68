@@ -69,10 +69,19 @@
 #define OUT_H 546
 #define ROW_BYTES (LISA_W / 8)
 
+/* The larger screen (14 December 2026; emu68/src/lisa/lisa_board.h, lisaSetDesktop): lisa.screen=WxH in
+ * cmdline.txt offers the Lisa a screen of that size, and a Lisa OS built to ask (tools/lisa/edits/desktop.edits)
+ * switches to it when it starts. Its pixels are shown square, one row each, or with WxH,tall in the Lisa's
+ * shape, three rows for two as the Lisa's own screen is shown. The HDMI buffer is made large
+ * enough for either picture at the start, and the one the Lisa is showing sits in its middle: the Lisa's own
+ * until Lisa OS switches, and again whenever the boot ROM has the screen. */
+#define VIEW_ROWS_MAX 1536
+#define VIEW_BYTES_MAX LISA_DESKTOP_MAX_BYTES
+
 /* The speed panel, in the picture's pixels */
 #define PANEL_W 432
 #define PANEL_H 112
-#define PANEL_X ((LISA_W - PANEL_W) / 2)
+#define PANEL_X ((view_w - PANEL_W) / 2)
 #define PANEL_Y 160
 
 enum LisaEvent {
@@ -164,8 +173,17 @@ static uint32_t frame_depth;
 static uint32_t frame_x;
 static uint32_t frame_y;
 static int frame_swap;
-static uint8_t shown[LISA_H][ROW_BYTES];
-static uint8_t row_valid[LISA_H];
+static uint32_t frame_w;                    /* the buffer */
+static uint32_t frame_h;
+static uint32_t desk_w;                     /* lisa.screen=: the larger screen on offer, 0 for none */
+static uint32_t desk_h;
+static int desk_tall;                       /* its pixels the Lisa's shape, not square */
+static uint32_t view_w = LISA_W;            /* what the Lisa shows now */
+static uint32_t view_h = LISA_H;
+static uint32_t view_bytes = ROW_BYTES;     /* a line of it */
+static int view_tall = 1;                   /* the Lisa's own tall pixels: three rows for two */
+static uint8_t shown[VIEW_BYTES_MAX];
+static uint8_t row_valid[VIEW_ROWS_MAX];
 static uint32_t panel_drawn = ~0u;
 static uint64_t next_frame;
 static uint32_t frames;
@@ -1765,8 +1783,8 @@ static volatile uint32_t pointer_walking;
 /* a step nearer the point (x, y) of the Lisa's screen: 1 once the pointer is there */
 static int pointerStep(int x, int y)
 {
-    int target_x = x < 0 ? 0 : x >= LISA_W ? LISA_W - 1 : x;
-    int target_y = y < 0 ? 0 : y >= LISA_H ? LISA_H - 1 : y;
+    int target_x = x < 0 ? 0 : x >= (int)view_w ? (int)view_w - 1 : x;
+    int target_y = y < 0 ? 0 : y >= (int)view_h ? (int)view_h - 1 : y;
     int dx;
     int dy;
 
@@ -1781,8 +1799,8 @@ static int pointerStep(int x, int y)
     pointer_due = machine->cycles + POINTER_STEP_CYCLES;
     if (!pointer_known) {
         if (pointer_home_x == 0 && pointer_home_y == 0) {
-            pointer_home_x = POINTER_HOME_X;
-            pointer_home_y = POINTER_HOME_Y;
+            pointer_home_x = POINTER_HOME_X + (int)(view_w - LISA_W);
+            pointer_home_y = POINTER_HOME_Y + (int)(view_h - LISA_H);
         }
         dx = pointer_home_x > 4 ? 4 : pointer_home_x;
         dy = pointer_home_y > 4 ? 4 : pointer_home_y;
@@ -1803,7 +1821,7 @@ static int pointerStep(int x, int y)
     if (dx == 0 && dy == 0) {
         return 1;
     }
-    lisaCopsMouseMove(&machine->cops, dx, dy == 2 ? 3 : dy == -2 ? -3 : dy);
+    lisaCopsMouseMove(&machine->cops, dx, view_tall ? (dy == 2 ? 3 : dy == -2 ? -3 : dy) : dy);
     pointer_x += dx;
     pointer_y += dy;
     return 0;
@@ -2006,8 +2024,9 @@ static void run(void)
 
 static int makeFrame(void)
 {
-    uint32_t width = LISA_W;
-    uint32_t height = OUT_H;
+    uint32_t desk_out_h = desk_tall ? (desk_h * 3 + 1) / 2 : desk_h;
+    uint32_t width = desk_w > LISA_W ? desk_w : LISA_W;
+    uint32_t height = desk_out_h > OUT_H ? desk_out_h : OUT_H;
     void *base = 0;
     uint32_t pitch = 0;
     uint32_t depth;
@@ -2031,6 +2050,8 @@ static int makeFrame(void)
     frame = (uint8_t *)(KERNEL_ALIAS + ((uintptr_t)base & 0x3fffffffull));
     frame_pitch = pitch;
     frame_depth = depth;
+    frame_w = width;
+    frame_h = height;
     frame_x = (width - LISA_W) / 2;
     frame_y = (height - OUT_H) / 2;
     frame_swap = psmac_vc_pixel_order == 1;
@@ -2039,7 +2060,33 @@ static int makeFrame(void)
     psmac_display_recovery();
     kprintf("[LISA] display: the Lisa's 720x364 on HDMI as 720x546 in a buffer of %ux%u, %u bits\n", width, height,
             depth);
+    if (desk_w != 0) {
+        kprintf("[LISA] display: and %ux%u in its middle when Lisa OS takes the larger screen (lisa.screen=)\n",
+                desk_w, desk_h);
+    }
     return 1;
+}
+
+/* The Lisa shows another screen than a moment ago (the larger one switched on or off): the buffer is cleared
+ * and every row drawn again where the new picture sits */
+static void viewChange(uint32_t width, uint32_t height, int tall)
+{
+    uint32_t out_h = tall ? (height * 3 + 1) / 2 : height;
+
+    if (width > frame_w || out_h > frame_h || height > VIEW_ROWS_MAX ||
+        (uint64_t)(width / 8) * height > VIEW_BYTES_MAX) {
+        return;                     /* not a size the buffer was made for: the last picture stays */
+    }
+    view_w = width;
+    view_h = height;
+    view_bytes = width / 8;
+    view_tall = tall;
+    frame_x = (frame_w - width) / 2;
+    frame_y = (frame_h - out_h) / 2;
+    memset(frame, 0, (size_t)frame_pitch * frame_h);
+    arm_flush_cache((uintptr_t)frame, frame_pitch * frame_h);
+    memset(row_valid, 0, sizeof(row_valid));
+    pointer_known = 0;              /* the remote's pointer starts from the corner of the new screen */
 }
 
 static void panelText(uint8_t *pixels, int x, int y, const char *text, int inverse)
@@ -2152,8 +2199,8 @@ static void drawPanel(void)
 /* One of the Lisa's rows into the buffer's one or two rows, the panel over it where it is open */
 static void convertRow(const uint8_t *bits, uint32_t y)
 {
-    uint32_t first = y * 3 / 2;
-    uint32_t end = (y + 1) * 3 / 2;
+    uint32_t first = view_tall ? y * 3 / 2 : y;
+    uint32_t end = view_tall ? (y + 1) * 3 / 2 : y + 1;
     int in_panel = panel_open && y >= PANEL_Y && y < PANEL_Y + PANEL_H;
     uint32_t black = 0;
     uint32_t white = 0x00ffffffu;
@@ -2161,7 +2208,7 @@ static void convertRow(const uint8_t *bits, uint32_t y)
     for (uint32_t out_y = first; out_y < end; out_y++) {
         uint8_t *row = frame + (size_t)(out_y + frame_y) * frame_pitch + (size_t)frame_x * (frame_depth / 8);
 
-        for (uint32_t x = 0; x < LISA_W; x++) {
+        for (uint32_t x = 0; x < view_w; x++) {
             int on = (bits[x >> 3] >> (7 - (x & 7))) & 1;
             if (in_panel && x >= PANEL_X && x < PANEL_X + PANEL_W) {
                 on = panel_pixels[(y - PANEL_Y) * PANEL_W + x - PANEL_X];
@@ -2172,7 +2219,7 @@ static void convertRow(const uint8_t *bits, uint32_t y)
                 ((uint16_t *)row)[x] = LE16(on ? 0x0000 : 0xffff);
             }
         }
-        arm_flush_cache((uintptr_t)row, LISA_W * (frame_depth / 8));
+        arm_flush_cache((uintptr_t)row, view_w * (frame_depth / 8));
     }
     (void)frame_swap;
 }
@@ -2183,11 +2230,20 @@ static void displayService(void)
     uint64_t frequency = counterFrequency();
     const uint8_t *screen;
     uint32_t sequence = panel_sequence;
+    int width = 0;
+    int height = 0;
 
     if (frame == 0 || now < next_frame) {
         return;
     }
     next_frame = now + frequency / 30;
+    screen = lisaScreen(machine, &width, &height);
+    if ((uint32_t)width != view_w || (uint32_t)height != view_h) {
+        viewChange((uint32_t)width, (uint32_t)height, lisaScreenTall(machine));
+        if ((uint32_t)width != view_w || (uint32_t)height != view_h) {
+            return;
+        }
+    }
     if (sequence != panel_drawn) {
         drawPanel();
         for (uint32_t y = PANEL_Y; y < PANEL_Y + PANEL_H; y++) {
@@ -2195,13 +2251,14 @@ static void displayService(void)
         }
         panel_drawn = sequence;
     }
-    screen = lisaScreen(machine, 0, 0);
-    for (uint32_t y = 0; y < LISA_H; y++) {
-        const uint8_t *bits = screen + (size_t)y * ROW_BYTES;
-        if (row_valid[y] && memcmp(bits, shown[y], ROW_BYTES) == 0) {
+    for (uint32_t y = 0; y < view_h; y++) {
+        const uint8_t *bits = screen + (size_t)y * view_bytes;
+        uint8_t *kept = shown + (size_t)y * view_bytes;
+
+        if (row_valid[y] && memcmp(bits, kept, view_bytes) == 0) {
             continue;
         }
-        memcpy(shown[y], bits, ROW_BYTES);
+        memcpy(kept, bits, view_bytes);
         row_valid[y] = 1;
         convertRow(bits, y);
         if (psmac_counter() - now > frequency / 3000) {     /* a third of a millisecond, then USB's turn */
@@ -2239,7 +2296,9 @@ void psmac_power_poll(void);
 static int remote_choice = -1;
 static uint8_t *profile_staging;        /* an uploaded ProFile image until it is whole and judged */
 static uint8_t *floppy_staging;
-static uint8_t shot_rows[LISA_H][ROW_BYTES];
+static uint8_t shot_rows[VIEW_BYTES_MAX];
+static uint32_t shot_w = LISA_W;
+static uint32_t shot_h = LISA_H;
 static int shot_as_shown;
 
 struct TextOut {
@@ -2279,19 +2338,30 @@ static int remoteWanted(void)
     return remote_choice > 0;
 }
 
-/* The picture: the Lisa's 720 by 364 pixels as they are, or (want_shown) as HDMI shows them, 546 rows.
- * With keep the rows are copied for psmac_lisa_shot_row, which is called over many turns. */
+/* The picture: the Lisa's 720 by 364 pixels as they are, or (want_shown) as HDMI shows them, 546 rows; the
+ * larger screen's pixels are the same either way. With keep the rows are copied for psmac_lisa_shot_row, which
+ * is called over many turns. */
 int psmac_lisa_shot(uint32_t *width, uint32_t *height, uint32_t *depth, int want_shown, int keep)
 {
     if (machine == 0 || !__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
         return 0;
     }
-    *width = LISA_W;
-    *height = want_shown ? OUT_H : LISA_H;
+    int screen_w = 0;
+    int screen_h = 0;
+    const uint8_t *screen = lisaScreen(machine, &screen_w, &screen_h);
+    int tall = lisaScreenTall(machine);
+
+    if (screen_w <= 0 || screen_h <= 0 || (uint64_t)(screen_w / 8) * (uint32_t)screen_h > sizeof(shot_rows)) {
+        return 0;
+    }
+    *width = (uint32_t)screen_w;
+    *height = want_shown && tall ? ((uint32_t)screen_h * 3 + 1) / 2 : (uint32_t)screen_h;
     *depth = 1;
     if (keep) {
-        memcpy(shot_rows, lisaScreen(machine, 0, 0), sizeof(shot_rows));
-        shot_as_shown = want_shown;
+        memcpy(shot_rows, screen, (size_t)(screen_w / 8) * (uint32_t)screen_h);
+        shot_w = (uint32_t)screen_w;
+        shot_h = (uint32_t)screen_h;
+        shot_as_shown = want_shown && tall;
     }
     return 1;
 }
@@ -2299,9 +2369,9 @@ int psmac_lisa_shot(uint32_t *width, uint32_t *height, uint32_t *depth, int want
 void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t max_width)
 {
     uint32_t row = shot_as_shown ? (2 * y + 1) / 3 : y;     /* convertRow's rows, the other way */
-    const uint8_t *bits = shot_rows[row < LISA_H ? row : LISA_H - 1];
+    const uint8_t *bits = shot_rows + (size_t)(row < shot_h ? row : shot_h - 1) * (shot_w / 8);
 
-    for (uint32_t x = 0; x < LISA_W && x < max_width; x++) {
+    for (uint32_t x = 0; x < shot_w && x < max_width; x++) {
         uint8_t level = (bits[x >> 3] >> (7 - (x & 7))) & 1 ? 0x00 : 0xff;
 
         rgb[3 * x] = level;
@@ -3192,6 +3262,37 @@ int psmac_lisa_boot(void *image, uint32_t size)
                 "lisa.diskspeed= or lisa-speed.txt)\n", speedWord(ram_wanted), speedWord(disk_wanted));
     }
     describeHost(machine);
+    /* lisa.screen=WxH (14 December 2026): a larger screen on offer, for a Lisa OS built to take one
+     * (tools/lisa/edits/desktop.edits and desktop-lib.edits; docs/28-lisa.md section 41). Apple's own Lisa OS
+     * never asks and keeps its 720 by 364. */
+    const char *screen_option = psmac_option("lisa.screen");
+    if (screen_option != 0) {
+        unsigned wide = 0;
+        unsigned high = 0;
+        const char *c = screen_option;
+
+        for (; *c >= '0' && *c <= '9' && wide < 10000; c++) {
+            wide = wide * 10 + (unsigned)(*c - '0');
+        }
+        if (*c == 'x' || *c == 'X') {
+            for (c++; *c >= '0' && *c <= '9' && high < 10000; c++) {
+                high = high * 10 + (unsigned)(*c - '0');
+            }
+        }
+        int tall = c[0] == ',' && c[1] == 't' && c[2] == 'a' && c[3] == 'l' && c[4] == 'l';
+
+        if (lisaSetDesktop(machine, wide, high, tall) && wide != 0) {
+            desk_w = wide;
+            desk_h = high;
+            desk_tall = tall;
+            kprintf("[LISA] lisa.screen=%ux%u, %s pixels: on offer to a Lisa OS built for a larger screen; any "
+                    "other keeps 720x364\n", wide, high, tall ? "the Lisa's tall" : "square");
+        } else {
+            kprintf("[LISA] lisa.screen=%s is not a size on offer (WxH or WxH,tall: W a multiple of 16 from 736 to "
+                    "2048, H from 365 to 1536, W/8 x H at most %u, as 1024x768 or 1024x512,tall): 720x364\n",
+                    screen_option, LISA_DESKTOP_MAX_BYTES);
+        }
+    }
     nativeStart(machine, base, ram_bytes);
     machine->speed_wanted = speed_wanted;
     lisaReset(machine);

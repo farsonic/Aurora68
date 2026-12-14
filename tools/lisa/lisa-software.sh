@@ -18,7 +18,7 @@
 #
 #   tools/lisa/lisa-software.sh --roms DIR --profile FILE --pm FILE --desktop FILE --software DIR --out DIR
 #                               [--cpu 68020|68030] [--ram N] [--years stand-in] [--speed N]
-#   tools/lisa/lisa-software.sh --list DIR
+#   tools/lisa/lisa-software.sh --list DIR [--stage DIR]
 #
 # --profile and --pm are the Office System's ProFile and its parameter memory (the one-command build's
 # lisa-profile.dc42 and lisa-pm.bin); both are copied, never written. --desktop is the picture of the desktop's
@@ -26,7 +26,10 @@
 # knows the desktop is up. --software is the folder of disk images (DiskCopy 4.2, as tools/lisa/lisafetch.py
 # leaves them under the kind "software"); what each is is read from the disk itself, whatever the file is
 # called, and --list prints just that. --cpu, --ram and --years are what the kernel on the ProFile was built
-# for.
+# for. The disks may lie in the folder itself, in folders inside it or in zips in it, and their names may have
+# spaces (the same day, when the owner asked whether unzipping an archive of applications into the folder was
+# enough: it was not, and now it is). Those the scripts cannot name as they are, are copied first, to OUT/in,
+# or for --list to --stage's folder, or to one that is taken away again (lisasoft.py gather).
 #
 # The results, in OUT: software-profile.dc42 and software-pm.bin, the ProFile with the applications on it and
 # its parameter memory; software.txt, a line for each disk (copied, there already, or left out and why);
@@ -55,10 +58,11 @@
 # Nothing of Apple's or anyone else's is in this repository, and nothing made here may be passed on.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list=
+roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list= stage=
 while [ $# -gt 0 ]; do
     case "$1" in
     --list) list=$2; shift 2 ;;
+    --stage) stage=$2; shift 2 ;;
     --roms) roms=$2; shift 2 ;;
     --profile) profile=$2; shift 2 ;;
     --pm) pm=$2; shift 2 ;;
@@ -74,18 +78,25 @@ while [ $# -gt 0 ]; do
 done
 py="python3 -I"
 t=$top/tools/lisa
-look() {    # look DIR: what the disks in it are
-    found=
-    for f in "$1"/*; do
-        [ -f "$f" ] || continue
-        case "$f" in *" "*) echo "lisa-software: $f has a space in its name and is passed over" >&2; continue ;; esac
-        found="$found $f"
-    done
+look() {    # look DIR STAGE: what the disks in DIR are (STAGE: where those are copied that cannot be named)
+    case "$2" in
+    *" "*) echo "lisa-software: $2 has a space in its path, which the scripts cannot take" >&2; return 2 ;;
+    esac
+    found=$($py "$t/lisasoft.py" gather "$1" "$2") || return 1
+    # shellcheck disable=SC2086 # gather's names have no spaces
     [ -z "$found" ] || $py "$t/lisasoft.py" look $found
 }
 if [ -n "$list" ]; then
-    look "$list"
-    exit 0
+    if [ -n "$stage" ]; then
+        look "$list" "$stage"
+        exit 0
+    fi
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/lisa-software.XXXXXX")
+    status=0
+    look "$list" "$stage" || status=$?
+    find "$stage" -type f -exec rm -f {} +
+    rmdir "$stage"
+    exit $status
 fi
 if [ -z "$roms" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$desktop" ] || [ -z "$software" ] ||
         [ -z "$out" ]; then
@@ -138,7 +149,7 @@ esac
 for f in software-profile.dc42 software-pm.bin software.txt plan.txt; do
     rm -f "$out/$f"
 done
-look "$software" > "$out/plan.txt"
+look "$software" "$out/in" > "$out/plan.txt"
 if ! grep -q '^tool' "$out/plan.txt"; then
     echo "lisa-software: no application's disk for the Office System in $software" >&2
     exit 3
@@ -147,7 +158,7 @@ cp "$profile" "$out/work.dc42"
 cp "$pm" "$out/work-pm.bin"
 cp "$desktop" "$out/installed-desktop.pbm"
 tab=$(printf '\t')
-copied=0 left=0
+copied=0 left=0 aside=0
 ours=
 # the number the Office System wrote into the ProFile's copy of a tool whose disk no Lisa had copied from:
 # this Lisa's
@@ -160,6 +171,11 @@ learn() {
     fi
 }
 while IFS="$tab" read -r kind a b c d e tie; do
+    if [ "$kind" = aside ]; then      # one of a collection's many disks that are no application's to copy
+        printf 'aside\t%s\t%s\n' "$(basename "$b")" "$a" >> "$out/software.txt"
+        aside=$((aside + 1))
+        continue
+    fi
     if [ "$kind" = left ]; then
         echo "lisa-software: $(basename "$b") is left out: $a"
         printf 'left\t%s\t%s\n' "$(basename "$b")" "$a" >> "$out/software.txt"
@@ -286,4 +302,6 @@ mv "$out/work.dc42" "$out/software-profile.dc42"
 mv "$out/work-pm.bin" "$out/software-pm.bin"
 names=$(grep -e '^copied' -e '^there' "$out/software.txt" | cut -f 3 | tr '\n' ',' | sed 's/,$//; s/,/, /g')
 echo "lisa-software: $copied copied, $left left out; on the ProFile now: ${names:-none}"
+[ "$aside" = 0 ] || echo "  $aside more disks in the folder were not for copying: other copies of the same tools, disks the Lisa
+  starts from, and disks that are not the Office System's. Each is named, with the reason, in $out/software.txt."
 echo "  ($($py "$t/lisasoft.py" free "$out/software-profile.dc42") pages of 512 bytes are free on it)"

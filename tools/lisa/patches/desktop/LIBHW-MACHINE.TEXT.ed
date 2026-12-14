@@ -1,0 +1,4 @@
+97,98c
+ScreenSize      MOVE.W  BigScrW,D0          ; pixels across
+               MOVE.W  BigScrH,D1          ; lines
+.

@@ -1,0 +1,33 @@
+301c
+               MOVE.W  BigMaxY,D1          ; no: the last line
+.
+299c
+@7              CMP.W   BigMaxY,D1          ; new Y-coordinate on the screen ?
+.
+293c
+               MOVE.W  BigMaxX,D0          ; no: the last column
+.
+291c
+@5              CMP.W   BigMaxX,D0          ; new X-coordinate on the screen ?
+.
+262a
+BigScale        TST.W   BigTall             ; pixels of the Lisa's shape ?
+               BNE.S   Scale               ; yes: as ever
+               CMP.W   MousThresh,D4       ; square pixels. A slow movement ?
+               BLE.S   NoScale             ; yes: a count is a pixel
+               MOVE.W  D2,D4               ; fast: half of Dx,
+               BGE.S   @91
+               ADDQ.W  #1,D4               ;   rounded toward nothing leftward as rightward,
+@91             ASR.W   #1,D4
+               ADD.W   D4,D2               ;   added to it
+               MOVE.W  D3,D4               ; and the same for Dy
+               BGE.S   @92
+               ADDQ.W  #1,D4
+@92             ASR.W   #1,D4
+               ADD.W   D4,D3
+               BRA.S   NoScale
+
+.
+257c
+               BNE.S   BigScale            ; scaling enabled: by the screen's pixels
+.

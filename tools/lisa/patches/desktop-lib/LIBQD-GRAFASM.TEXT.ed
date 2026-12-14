@@ -1,0 +1,3 @@
+64c
+        .IF 1                                   ; Aurora68: the drivers know the size now
+.

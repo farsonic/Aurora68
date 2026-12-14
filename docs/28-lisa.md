@@ -2133,7 +2133,7 @@ searched for it. The kit, with its own ROM, was for MacWorks.
 
 Nothing of this is started. The first item is the one to do first, and the second waits for the owner's word.
 (The library the second item needs has since been built from source, unchanged and equal to Apple's: section
-38. The rules that would change it are still not started.)
+38. The rules that change it, and the larger desktop itself, came the night after that: section 41.)
 
 ## 31. The 68030 as a choice of its own, 14 December 2026
 
@@ -3248,3 +3248,269 @@ Not done: the 100 MB image under the Pi's kernel or in QEMU (the kernel was comp
 bound and not started); the build with the 68020 or the memory rules on a disk this size; the boot
 loader reading a kernel that itself lies past block 65,535 (its reading routine takes a 32-bit block,
 by the source; on the disks made here the kernel lies low); anything on a real Lisa or a stand-in board.
+(Done since, the same night: the 100 MB disk under the Pi's kernel in QEMU, and a kernel for the 68020
+with 128 MB on a disk this size; section 41.6.)
+
+## 41. A larger desktop, 14 December 2026
+
+The other half of the owner's message (section 40): "Let's try the larger desktop". Section 30 had read
+Lisa OS for every place that holds 720 by 364 and called a larger desktop several days' work with the risk
+in the system library. Since then the library has been built from source (section 38), which was the part
+missing. This section is what was built that night, and it came out smaller than the reading feared: one
+Lisa OS that asks the machine what screen it has, and a machine that can say.
+
+### 41.1 The machine's side
+
+A Lisa's video shows 720 by 364 from wherever a latch points, and nothing else. A larger screen is
+therefore Aurora68's own, as the wide memory mode is: four words in I/O space, beside the wide mode's
+(`emu68/src/lisa/lisa_board.h`).
+
+| Word | Read | Written |
+|---|---|---|
+| `$E0E8` | the width on offer, in pixels; 0 for none | |
+| `$E0EA` | the height on offer | |
+| `$E0EC` | 1 if the pixels offered are the Lisa's shape, 0 if square | where the screen is, in units of 32 KB from the start of memory (taken only while the screen is off) |
+| `$E0EE` | 1 while the larger screen is shown | 1 shows it, 0 goes back |
+
+The host makes the offer (`lisaSetDesktop`): `lisarun --desktop WxH[,tall]`, and on the Pi `lisa.screen=WxH[,tall]`
+in cmdline.txt. Without one the words read 0 and a write does nothing, and a Lisa with `--stock` has no
+such words at all. The larger screen is off at reset, and goes off by itself when the boot ROM is put
+back over low memory, so the ROM's own screens and Apple's own Lisa OS never see it. Switching on is
+refused if the screen named would not lie inside the Lisa's memory. The screen's place is counted in the
+Lisa's own first 2 MB whatever the wide mode does, which is where the kernel's free memory is.
+
+What may be offered: a width that is a multiple of 16 from 736 to 2,048, a height from 365 to 1,536, and
+no more than 130,048 bytes in all (section 41.3 says where that number comes from). 1024 by 768 is 98,304
+bytes; 1152 by 870, 1280 by 800 and 1440 by 720 fit; 1920 by 1080 does not, by a factor of two.
+
+`lisarun` writes its picture at the size the Lisa is showing. Of the script commands those that point
+(`move`, `click`, `dclick`, `drag`, `menu`) and those that wait for the picture to stand still work at
+any size; those that read letters off the screen (`until`, `expect` and the like) know the Workshop's
+720 by 364 only. `tools/lisa/desktest.c` is the host test of the four words: what is offered and
+refused, what they read, the place not moving while the screen is on, and the three ways it goes off.
+
+On the Pi the HDMI buffer is made for the larger of the two pictures at start-up, and the kernel's
+display code changes over when the Lisa does, to the centre of the buffer, and back (the boot ROM's
+self-test and its error screens are the old size). Square pixels are shown one for one; pixels of the
+Lisa's shape are shown as the Lisa's own are, each row once and twice in turn, so 1024 by 512 comes out
+as 1024 by 768. The remote control's screenshot is the size shown.
+
+### 41.2 The pixels' shape
+
+A Lisa's pixels are half as tall again as they are wide, and every font and icon of the Office System is
+drawn for that. On a screen of square pixels they come out wide and low: readable, and the most room,
+but not how a Lisa looks. So the offer says which shape the pixels are, and both work:
+
+- `1024x768`: square pixels. The most desktop for a monitor.
+- `1024x512,tall`: the Lisa's pixels, shown as 1024 by 768. A Lisa's proportions, with twice the area of
+  the Lisa's screen. `1440x720,tall` is shown as 1440 by 1080 and is the Lisa's screen exactly doubled
+  each way, less eight rows.
+
+The drivers need to know, for the mouse. Apple's mouse code evens the two directions out: a slow
+movement goes five eighths as far down as across, and a fast one goes half as far again across. With
+square pixels that is wrong both ways, so there a count is a pixel in each direction, and a fast movement
+goes half as far again in both.
+
+### 41.3 The changes to Lisa OS
+
+Two patches, `desktop` for the kernel and the low-level drivers and `desktop-lib` for the first system
+library (docs/30-lisa-patches.md, section 9, has them change by change). In short:
+
+- **Start-up** (`STARTUP`, with a short routine added to `STARASM2`) asks whether the machine is Aurora68,
+  with the probe that changes nothing on a real 68000 (section 39), and what screen it offers. For an offer
+  it takes the screen from the top of free memory, on a 32 KB boundary since that is how the word counts,
+  with the 512 bytes of console data that belong below a Lisa screen; copies those bytes from the
+  loader's; clears the screen; and hands the new place to the lines of Apple's that map the screen's MMU
+  segment a little further down. After they have run it moves the two pointers in low memory that say
+  where the screen is, gives the drivers the size and the shape, tells the machine the place and switches
+  over. The loader's screen at the top of memory stays mapped out and unused.
+- **The drivers** (`LIBHW`: `DRIVERS`, `MACHINE`, `CURSOR`, `MOUSE`) get seven words at the end of their
+  data area, which is 2,560 bytes of which they used 2,026: width, height, bytes a row, the last column,
+  the last row, the cursor's last whole word, and the shape. They are set to the Lisa's own numbers when
+  the drivers start. The call that tells everyone else the screen's size returns two of them, and the
+  fifteen instructions of the cursor and the mouse that had 720, 364, 90 or a number made from them read
+  a word instead.
+- **LisaGraf** (`LIBQD`, `GRAFASM`): one line. Its start-up has the call that asks the drivers for the
+  size written out beside the two numbers, and assembled out by a switch; the patch turns the switch.
+- **The Window Manager and the Alert Manager** (`LIBWM` `MENUS` and `FOLDERS`, `LIBAM` `ALERTMGR`): ten
+  places where the width or height stood as a number now take it from LisaGraf's screen: the menu bar,
+  the edge a pulled-down menu stops at, the most a window can grow to, the desktop's own folder, the
+  dialog box and the bar an alert flashes.
+
+That is 36 changes in ten files, and nothing in the Desktop Manager or in any application.
+
+Nothing happens on a machine that makes no offer. A real Lisa, lisarun without `--desktop` and an older
+Aurora68 kernel all read as "no screen offered" (the first by the probe, the others by a 0), start-up
+takes none of the new path, and the drivers' words hold 720 by 364. A library with `desktop-lib` on a
+kernel without `desktop` draws as Apple's, because Apple's drivers answer 720 by 364.
+
+**The limit, and the fault that set it.** The kernel maps the screen in one MMU segment, 128 KB, with
+the 512 bytes of console data first. The first version let a screen fill what was left, 130,560 bytes.
+At 1024 by 768 that kernel started the Office System, which reset the Lisa before the desktop was drawn,
+twice running, while the same disk started well on 720 by 364. A list of the bus errors showed two reads
+just past the last byte of the screen, and then the supervisor's stack running out as the fault was
+handled. LisaGraf reads a little past the end of a bitmap it is copying; on a Lisa that does no harm,
+because the 32,768 bytes the loader maps for the 32,760 of the screen leave eight to spare. The larger
+screen now has a page of 512 bytes mapped after it too, which is why the most that can be offered is
+130,048 bytes, and why `lisaSetDesktop` refuses 1280 by 813.
+
+### 41.4 The build
+
+- `lisa-osbuild.sh --desktop` builds the kernel and the drivers with the `desktop` rules;
+  `lisa-syslib.sh --desktop` builds the library with `desktop-lib`. Both are the same files for every
+  size: the size is the machine's to say.
+- `build-lisa-os.sh --desktop WxH[,tall]` does both, installs the library in the image (the step of
+  section 38, which the ordinary build does not take), starts the result once on 720 by 364 and once on
+  the size given, keeps the second picture as `start/boot-larger-desktop.pbm`, and adds `lisa.screen=` to
+  the line it prints for cmdline.txt. The size in the command is only what that start and that line use.
+- `lisa-osbuild.sh --bigdisk` with `--cpu` or `--ram` started the Workshop for its driver link on a
+  68000 with 2 MB, from the kernel it had just linked for another machine, and stopped there. It now
+  starts that run on the machine the kernel is for. This was in section 40's "not done", and was found
+  by doing it.
+
+### 41.5 What is not changed
+
+- **The Workshop.** Its console writes its letters into the screen ninety bytes to the line, from code
+  of its own. Start a Workshop without `--desktop`.
+- **Printing the screen** from the Window Manager sends 364 bytes for each of 720 columns; on a larger
+  screen it would print the top left corner.
+- **LisaBug's second screen.** Start-up leaves the screens alone when there is one.
+- **What applications assume.** Section 30 listed numbers of their own in the Desktop Manager, LisaWrite,
+  LisaCalc and LisaList. None of them is changed. What was seen of them is in the next section.
+- **The boot ROM, the loader, Apple's own Lisa OS**: 720 by 364, as ever.
+
+### 41.6 What was run
+
+In `lisarun` on a PC, and once under the Pi's kernel in QEMU's Raspberry Pi 3. Nothing on a Pi.
+
+- **The four words by themselves**: `desktest`, 69 checks. The other host tests were run again (the MMU
+  test, the date, ProFile, script and floppy tests), and the patch check: 48 scripts in thirteen patches,
+  each giving what the build gets.
+- **The pieces, by hand.** The kernel and drivers built with `--desktop` (25 changes) and the library
+  with it (11 changes; nine of the library's segments then differ in their code from Apple's, as they
+  must, and the library installs and starts). On the 5 MB Office System disk of the 68000: with no offer
+  the desktop is the Lisa's 720 by 364, as before; with 1024 by 768 it fills the screen with the menu
+  bar across the whole width, the disk's window was grown by its size box to nearly all of it and drawn
+  there, and the Calculator opened over it with its window, its menus and its first note; with 1024 by
+  512 of the Lisa's shape the same window was grown the same way, in a Lisa's proportions. Each run
+  ended at the power switch with the disk in order.
+- **An application on it.** At 1440 by 720 of the Lisa's shape a sheet was torn off LisaWrite's pad and
+  opened: LisaWrite's menus across the bar, its window at the size it has on a Lisa. The window was then
+  grown by its size box to nearly the whole screen, and LisaWrite drew its empty page, its caret and its
+  scroll bars across all of it. Nothing was typed into it.
+- **The fault that set the limit** (41.3) was met on the way: the first starts at a larger size ended
+  with the processor halted and the Lisa reset, twice by `lisarun`'s count; with the page mapped after
+  the screen there was none.
+- **With the other rules.** The kernel step with `--cpu 68020 --ram 128 --bigdisk --desktop` built and
+  started the Workshop once the driver link ran on the right machine (41.4), and that kernel with the
+  library on the 100 MB disk of section 40 came up at 1024 by 768 with 128 MB taken, the wide mode on,
+  and turned itself off in order.
+- **The one command**: `build-lisa-os.sh --disk 100 --years 2037 --osversion 13.4.0 --desktop
+  1440x720,tall` with the folder of seven applications, on the output of section 40's run (the Workshop
+  step was not repeated). The kernel was built again with the rules, the Office System installed again,
+  the tools put on, the seven applications copied and opened at the Lisa's own size, the library built
+  and installed, and the result started twice: on 720 by 364, and on 1440 by 720, where the picture
+  shows the disk's window with every tool, pad and folder of examples in it.
+- **The Pi's kernel**, compiled with the display's changes, in QEMU's Raspberry Pi 3: a card holding the
+  ROMs and the 100 MB disk that command had made, and `lisa.screen=1440x720,tall` in the command line.
+  The kernel made its HDMI buffer 1,440 by 1,080, showed the boot ROM's screens at the Lisa's size in
+  it, and when Lisa OS took the larger screen showed 1,440 by 720 with each row once and twice in turn:
+  the same desktop as `lisarun`'s picture, the disk's window with every tool. This was also the first
+  start of a 100 MB disk under the Pi's kernel (section 40 had left it undone). QEMU's card took some
+  ten minutes to hand over the 103 MB before the Lisa's first instruction, where a 5 MB disk takes one;
+  that is QEMU's card and says nothing of a real one, which was not timed. The mouse and the keyboard
+  were not used in that run, and it was ended from outside, not at the Lisa's power switch.
+
+Found on the way and left: with the 68020 and `--speed max`, `lisarun` stays in the low-level driver's
+wait for the keyboard controller during start-up, on a Lisa OS built for the 68020; at a set speed (the
+build's scripts use 16) and on the 68000 at any it does not. It has nothing to do with the screen, and
+was only met because the first try of the 128 MB disk was made at full speed.
+
+### 41.7 Not done
+
+- Nothing on a Pi, on a monitor: what a monitor makes of a buffer of 1,440 by 1,080 or 1,024 by 768, and
+  how long a real card takes to hand over 100 MB at start-up. In QEMU only the one size was started,
+  with pixels of the Lisa's shape; square pixels on the HDMI side, the pointer, typing, an application
+  and the way back to the card at power-off were not tried there on a larger screen.
+- Of the applications, LisaWrite was opened and its window grown; LisaCalc, LisaDraw, LisaGraph, LisaList,
+  LisaProject and LisaTerminal were not opened on a larger screen. The numbers of their own that section
+  30 found in LisaCalc, LisaList and the Desktop Manager have not been looked for on the screen.
+- The applications are copied and opened by the build at 720 by 364 (the step reads the Lisa's screen to
+  know where things are), before the library goes in; they were not copied on a larger screen.
+- The Workshop, the screen's print-out and LisaBug's second screen (41.5).
+- Sizes other than the four named; the largest the words allow; a width of 2,048.
+- The whole one-command build with `--desktop` for the 68020 or 68030, or from its first step.
+- A real Lisa has no such words: there the patched system reads no offer and stays at 720 by 364. That
+  path is the one every run without `--desktop` on the command line took, but no real Lisa was at hand.
+
+## 42. A whole collection in the software folder, 14 December 2026
+
+### 42.1 What was asked
+
+While the larger desktop was being tried the owner asked two things about the folder of applications
+(section 35). First: "how do I place the "applications" into the lisa software folder? Just unzip it".
+The honest answer that evening was no: the build looked only at files lying in the folder itself, and
+passed over every file with a space in its name, and an unpacked archive is folders inside folders with
+spaces in most of the names. Then: "assume that "Lisa Software.zip" is there in that folder and the
+script will process them". That zip is the whole collection of section 35.2: 415 MB, 220 diskettes, of
+which eleven are applications for the Office System the build installs and the rest are other releases,
+other systems, the Workshop and tests.
+
+### 42.2 What the build does now
+
+- **It looks everywhere in the folder** (`lisasoft.py gather`): in the folder, in the folders inside it,
+  and in every zip among them. A file is taken for a diskette by its first 84 bytes, not by its name: a
+  DiskCopy 4.2 image of at most 2 MB. Everything else is passed over without a word: flux recordings,
+  photographs, texts, ROM contents, the entries a Macintosh adds to a zip. A zip inside a zip is not
+  opened, and a member that cannot be unpacked is passed over by itself.
+- **Diskettes the scripts cannot name as they lie** (in a folder below, in a zip, or with a space in the
+  path) are copied to `OUT/software/in` under plain names, with the date of the file they came from, so
+  that a second run of the build still sees that nothing has changed. A diskette lying in the folder
+  itself under a plain name is used where it is, as before. The folder is only read.
+- **Several diskettes of one tool.** A tool has the same number in every release of the Office System,
+  and the collection holds four releases. Of several the one the build was tried with is
+  taken (by its SHA-256 in `tools/lisa/lisa-known.sha256`: the 3.0 diskettes), then one no Lisa has
+  copied from, then the first by name. A second diskette (LisaWrite's dictionary) is looked for among
+  the tried ones first, for the same reason.
+- **The rest is counted.** A few diskettes that are no application's are named one by one, as before,
+  since a single one is likely a slip. More than twelve are counted in one line, and each is named
+  with its reason in `OUT/software/software.txt` (lines that begin `aside`): another diskette of a tool
+  already taken, a diskette the Lisa starts from, a diskette that is not the Office System's.
+- **Nothing else is different.** Each tool is still copied by the Office System itself and opened once;
+  a diskette tied to another Lisa, a tool the Office System refuses and a tool that stops the Lisa are
+  left out and named (35.5). Apple's protection is not touched.
+
+One thing follows that the owner should know: with the whole collection in the folder, every application
+in it that Office System 3.0 takes ends up on the disk, the three by other makers too (35.2), and a
+diskette brings what its last owner left on it. Section 35.7 kept those three out of the owner's images
+for that reason. Whoever does not want one takes it out of the folder, or puts the copy in the Lisa's
+Wastebasket.
+
+### 42.3 What was run
+
+The collection's own zip was not in hand (the eleven diskettes were fetched from inside it one by one,
+35.3), so zips were made up from the eight diskettes of Apple's seven tools:
+
+- A zip named with a space, holding the eight under names with spaces in folders with spaces, changed
+  copies of four of them under names and in folders that sort before the real ones, a text, a picture,
+  a file of 3 MB, a Macintosh's extra entry, and blank images that are no Lisa volume. Seven tools were
+  planned, each from the diskette the build was tried with, LisaWrite with its tried second diskette.
+- The same with fourteen more changed copies: the others came out as `aside` lines, the plan the same.
+- The folder itself under a path with a space, with a zip and a loose diskette with a space in its name:
+  listed, and the folder the copies were made in taken away again.
+- The step itself, on the 100 MB Office System disk of section 40, from a folder holding one zip (LisaCalc
+  and LisaWrite's two diskettes, changed copies of each, fourteen more copies and fourteen blanks):
+  LisaWrite and LisaCalc were copied from the tried diskettes and opened, and "17 more disks in the
+  folder were not for copying".
+- The plain folder of eight gives the plan it gave before, and nothing is copied for it.
+
+### 42.4 Not done
+
+- The build has not been run on the collection's own zip. What that will meet and the made-up zips did
+  not hold: the three other makers' tools together with Apple's seven on one disk in one run (each was
+  tried alone or with Apple's, section 35); diskettes of tools that exist only in another release, which
+  are tried like any other and left out if Office System 3.0 does not take them; and two hundred
+  diskettes to read, some hundred megabytes of copies in `OUT/software/in`.
+- A diskette is chosen by the build's own list or by its name. Nothing reads which release a diskette
+  is from, so where the tried diskette of a tool is missing, an older release's may be the one taken.
+- Zips inside zips, and archives of other kinds.

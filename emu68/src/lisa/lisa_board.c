@@ -180,6 +180,50 @@ static uint16_t statusRegister(struct LisaMachine *m)
                       ((s & LISA_VS_CSYNC) ? 0x20 : 0) | 0x80 | 0x01 | (m->hard_error ? 0x00 : 0x02));
 }
 
+/* the larger screen's four words at $E0E8 (lisa_board.h, lisaSetDesktop) */
+static uint8_t desktopRead(const struct LisaMachine *m, uint32_t a)
+{
+    uint16_t w = 0;
+
+    switch (a & 6) {
+    case 0:
+        w = m->video.big_width;
+        break;
+    case 2:
+        w = m->video.big_height;
+        break;
+    case 4:
+        w = m->video.big_tall;
+        break;
+    default:
+        w = m->video.big_on;
+        break;
+    }
+    return (a & 1) ? (uint8_t)w : (uint8_t)(w >> 8);
+}
+
+static void desktopWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
+{
+    struct LisaVideo *video = &m->video;
+    uint16_t w;
+
+    if (!(a & 1)) {
+        video->big_high = v;
+        return;
+    }
+    w = (uint16_t)(video->big_high << 8 | v);
+    video->big_high = 0;
+    if ((a & 6) == 4) {
+        if (!video->big_on) {           /* where it is, is said before it is switched on */
+            video->big_page = w;
+        }
+    } else if ((a & 6) == 6) {
+        uint64_t bytes = (uint64_t)video->big_width / 8 * video->big_height;
+
+        video->big_on = w == 1 && video->big_width != 0 && ((uint64_t)video->big_page << 15) + bytes <= m->ram_size;
+    }
+}
+
 static void cpuLatch(struct LisaMachine *m, uint32_t a)
 {
     switch (a & 0x1e) {
@@ -301,6 +345,9 @@ static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
         lisaMmuControlAccess(&m->mmu, a);
         return lisaMmuSizeByte(&m->mmu);
     }
+    if (a >= 0xe0e8 && a < 0xe0f0 && !m->stock) {
+        return desktopRead(m, a);
+    }
     if ((a & 0xfc00) == 0xe400 && m->ram_size > LISA_RAM_MAX) {
         return lisaMmuHighRead(&m->mmu, a - 0xe400);    /* the wide origins' high bits */
     }
@@ -355,6 +402,8 @@ static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
         lisaMmuSplitWrite(&m->mmu, a & 1, v);
     } else if (a >= 0xe0e6 && a < 0xe0e8 && m->ram_size > LISA_RAM_MAX) {
         lisaMmuSizeWrite(&m->mmu, a & 1, v);
+    } else if (a >= 0xe0e8 && a < 0xe0f0 && !m->stock) {
+        desktopWrite(m, a, v);
     } else if ((a & 0xfc00) == 0xe400 && m->ram_size > LISA_RAM_MAX) {
         lisaMmuHighWrite(&m->mmu, a - 0xe400, v);
     } else if ((a & 0xf800) == 0xe800) {
@@ -435,6 +484,9 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
         if (m->mmu.wide && m->mmu.setup && !(logical & 0x4000)) {
             /* the ROM over low memory is the boot ROM starting again: it writes 12-bit origins */
             lisaMmuSetWide(&m->mmu, 0);
+        }
+        if (m->video.big_on && m->mmu.setup && !(logical & 0x4000)) {
+            m->video.big_on = 0;        /* and it draws on the Lisa's own screen */
         }
         if (write) {
             return 0;
@@ -1056,6 +1108,9 @@ static void resetLine(struct LisaMachine *m)
     }
     lisaMmuReset(&m->mmu);
     m->video.base = 0x3f;
+    m->video.big_on = 0;
+    m->video.big_page = 0;
+    m->video.big_high = 0;
     m->video.vtmsk = 0;
     m->video.pending = 0;
     m->hard_error = 0;
@@ -1158,9 +1213,55 @@ void lisaSetRamSpeed(struct LisaMachine *m, uint32_t ram16)
     ramPace(m);
 }
 
+int lisaSetDesktop(struct LisaMachine *m, unsigned width, unsigned height, int tall)
+{
+    if (width == 0 && height == 0) {
+        m->video.big_width = 0;
+        m->video.big_height = 0;
+        m->video.big_on = 0;
+        m->video.big_tall = 0;
+        return 1;
+    }
+    if (m->stock || width < 736 || width > 2048 || (width & 15) || height < 365 || height > 1536 ||
+        width / 8 * height > LISA_DESKTOP_MAX_BYTES) {
+        return 0;
+    }
+    m->video.big_width = (uint16_t)width;
+    m->video.big_height = (uint16_t)height;
+    m->video.big_on = 0;
+    m->video.big_tall = tall != 0;
+    return 1;
+}
+
+int lisaScreenTall(const struct LisaMachine *m)
+{
+    int width = 0;
+    int height = 0;
+
+    lisaScreen(m, &width, &height);
+    return width == 720 || m->video.big_tall;
+}
+
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height)
 {
     uint32_t base = lisaVideoBase(&m->video);
+
+    if (m->video.big_on) {
+        /* the larger screen. It was inside RAM when it was switched on; asked again here, because on the Pi
+         * another core draws the picture while the 68000 may be switching the screen off and moving it */
+        uint32_t base = (uint32_t)m->video.big_page << 15;
+        uint32_t bytes = (uint32_t)m->video.big_width / 8 * m->video.big_height;
+
+        if (bytes != 0 && (uint64_t)base + bytes <= m->ram_size) {
+            if (width) {
+                *width = m->video.big_width;
+            }
+            if (height) {
+                *height = m->video.big_height;
+            }
+            return m->ram + base;
+        }
+    }
 
     if (width) {
         *width = m->video.width;

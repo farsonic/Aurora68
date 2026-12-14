@@ -281,8 +281,10 @@ it does since 13 December). Three loops are pure CPU time:
    a build option (section 4; docs/28, section 37).
 9. A version number of one's own for the kernel, `--osversion A.B.C` (docs/28, section 37.2).
 10. The first system library, `SYS1LIB`, from source: done unchanged, its code Apple's byte for byte (section 9;
-    docs/28, section 38). Next: the rules for another screen size (docs/28, section 30), on the owner's word; the
-    other libraries; a packer.
+    docs/28, section 38). Next: the other libraries; a packer.
+11. A larger screen: done for the kernel, the drivers and the first system library, for whatever size the
+    emulated machine offers (docs/28, section 41; docs/30, section 9). Next: a run on a Pi; the Workshop's
+    console; the applications' own numbers, where they turn out to matter.
 
 ## 9. The first system library
 
@@ -305,11 +307,12 @@ It wants a 10 MB Workshop disk (`lisa-workshop.sh --size 10`, or the one `build-
 `OUT/workshop`). It leaves `sys1lib.obj` and the Linker's listing, and says whether the segments are Apple's sizes.
 With `--office` it compares the code with that disk's library, has the Workshop's IUManager make a library
 directory (`INTRINSIC.LIB`) that knows the new file, puts both on a copy of the disk and starts the Office System
-from it. `--edits` is for what this was built for, rules that change the library; none exist yet.
+from it. `--edits` is for what this was built for, rules that change the library; the first came the same
+night, for a larger screen (`--desktop`, docs/30, section 9).
 
 Not done: the library is not packed as Apple's is on the Office System's disks (it takes about 290 pages more);
-the one-command build does not use it; the Pascal library it takes in and the other system libraries are Apple's
-objects still.
+the one-command build uses it only with `--desktop`; the Pascal library it takes in and the other system
+libraries are Apple's objects still.
 
 ## 10. The patches as a reference
 
@@ -319,4 +322,5 @@ two memory kernels work, what each asks of the machine, and whether the Workshop
 (they do not): docs/30-lisa-patches.md.
 
 The same night one more rule joined them, `bigdisk`, for ProFile drives of up to 128 MB, and with it the
-build learnt to link a configurable driver, `SYSTEM.CD_PROFILE`, from source (docs/30, section 8).
+build learnt to link a configurable driver, `SYSTEM.CD_PROFILE`, from source (docs/30, section 8). And two
+more after it, `desktop` and `desktop-lib`, for a screen larger than the Lisa's (docs/30, section 9).

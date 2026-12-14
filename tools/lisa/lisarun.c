@@ -55,6 +55,11 @@
  * would find on a real one. It goes with a 68000 and 2 MB only. And without --vsrom, the file named by the
  * environment's LISA_VSROM is the video state ROM: tools/lisa/build-lisa-os.sh --vsrom sets it for every run
  * of a build, so that what Apple's Office System ties to a serial number is tied to the owner's Lisa's.
+ * That night, for the owner's "Let's try the larger desktop": --desktop WxH offers a screen of that size
+ * (lisa_board.h, lisaSetDesktop) to a Lisa OS built to take one; any other system leaves the offer alone and
+ * has the Lisa's 720 by 364. The pictures lisarun writes are then of that size, a pixel of the Lisa's a pixel
+ * of the picture; WxH,tall says that the pixels are the Lisa's shape, half as tall again as wide (which is how
+ * a screen should then show them, and how fast the Lisa's drivers move the pointer down them).
  */
 #include <fcntl.h>
 #include <poll.h>
@@ -691,6 +696,8 @@ int main(int argc, char **argv)
     struct LisaScript *script = 0;
     const char *net_base = 0;
     int seconds_given = 0, status = 0, native_on = 0, stock = 0;
+    unsigned desk_w = 0, desk_h = 0;
+    int desk_tall = 0;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--hi") && i + 1 < argc) {
@@ -805,6 +812,16 @@ int main(int argc, char **argv)
             log_on = 1;
         } else if (!strcmp(argv[i], "--stock")) {
             stock = 1;
+        } else if (!strcmp(argv[i], "--desktop") && i + 1 < argc) {
+            const char *shape = strchr(argv[i + 1], ',');
+
+            if (sscanf(argv[++i], "%ux%u", &desk_w, &desk_h) != 2 || (shape && strcmp(shape, ",tall") &&
+                strcmp(shape, ",square"))) {
+                fprintf(stderr, "lisarun: --desktop takes WIDTHxHEIGHT, as in 1024x768, or WIDTHxHEIGHT,tall for "
+                        "pixels of the Lisa's shape, as in 1024x512,tall\n");
+                return 2;
+            }
+            desk_tall = shape && !strcmp(shape, ",tall");
         } else if (!strcmp(argv[i], "--native")) {
             native_on = 1;
         } else if (!strcmp(argv[i], "--card") && i + 1 < argc) {
@@ -855,6 +872,12 @@ int main(int argc, char **argv)
     }
     lisaInit(&m, ram, rom, io_path ? io : 0, vs_path ? vs : 0);
     m.stock = (uint8_t)stock;
+    if (desk_w != 0 && !lisaSetDesktop(&m, desk_w, desk_h, desk_tall)) {
+        fprintf(stderr, "lisarun: --desktop %ux%u: the width is a multiple of 16 from 736 to 2048, the height 365 to "
+                "1536, the two no more than %u bytes of screen (1024x768 is 98304), and not with --stock\n",
+                desk_w, desk_h, LISA_DESKTOP_MAX_BYTES);
+        return 2;
+    }
     if (ram_mb != LISA_RAM_MAX >> 20) {
         lisaSetRamSize(&m, ram_mb);
         fprintf(stderr, "lisarun: %u MB of memory; the boot ROM and Apple's Lisa OS see 2 MB of it\n", ram_mb);

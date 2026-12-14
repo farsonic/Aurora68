@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# desktop.edits - a Lisa OS kernel and low-level drivers that take a larger screen when the machine offers one
+# (docs/28-lisa.md, section 41): rules for tools/lisa/lisaedit.py. The lines replaced are known only by their
+# line numbers and hashes; the new lines are ours.
+#
+# Backstory (14 December 2026). The owner: "Let's try the larger desktop". A Lisa's video shows 720 by 364 and
+# nothing else, so a larger screen is Aurora68's alone (emu68/src/lisa/lisa_board.h, lisaSetDesktop): four words
+# in I/O space that say what size is on offer and take the place of the screen in memory. Reading Lisa OS for
+# what knows the screen's size found less than feared. The boot loader gives the screen 32 KB at the top of
+# memory and maps it, with 512 bytes of the console's data below it, in one MMU segment; the kernel's start-up
+# maps that segment again from two numbers the loader hands it. The drivers' cursor and mouse code has the
+# numbers 720, 364 and 90 written out in about a dozen instructions, and one routine that tells everyone else
+# the size. QuickDraw and the Window Manager are in the system library and have rules of their own
+# (desktop-lib.edits). So these rules do three things:
+#
+#  - start-up asks, through a new routine in its assembly half, whether this is Aurora68 (the probe that changes
+#    nothing on a real 68000) and what screen it offers. For an offer it takes the screen's bytes from the top of
+#    free memory, on a 32 KB boundary as the video counts, with the 512 bytes below; copies those 512 bytes;
+#    clears the new screen; and lets the mapping Apple's lines make a little further down use the new place.
+#    Then it tells the drivers the size, moves the two pointers in low memory that say where the screen is, and
+#    switches the larger screen on. The loader's own screen stays where it was, unused: it is where the boot
+#    ROM draws if Lisa OS ever hands it a failure, and the machine goes back to showing it by itself.
+#  - the drivers keep the size in six words of their data area that nothing used (it is 2,560 bytes long, and
+#    they filled 2,026), set to the Lisa's own 720 by 364 when the drivers start, and every instruction that
+#    had a number reads its word instead. A seventh word says whether the pixels are the Lisa's shape, half as
+#    tall again as wide, or square: the mouse's counts are turned into pixels by it.
+#  - nothing at all on a machine that makes no offer: a real Lisa, lisarun without --desktop, an older Aurora68.
+#
+# Not for a system with LisaBug's second screen (start-up leaves the screen alone then), and not for the
+# Workshop: its console draws its letters ninety bytes to the line.
+
+file SOURCE/STARASM2.TEXT
+
+# the question, at the end of start-up's assembly
+before 235 1 afc883782f3e881d
+|        .def A68DESK
+|       ;PROCEDURE A68DESK(var wide, high : integer)   (ours, for a larger screen)
+|       ;wide and high are the screen the machine offers, in pixels; both 0 on a machine that is not
+|       ;Aurora68, which is asked nothing more than an instruction every 68000 has
+|A68DESK
+|        move.l  #$4136383F,d0   ;'A68?'
+|        .word   $C140           ;exg d0,d0: Aurora68 answers 'A68!'
+|        clr.w   d1
+|        move.l  4(sp),a0        ;high
+|        clr.w   (a0)
+|        cmp.l   #$41363821,d0
+|        bne.s   deskdone
+|        move.w  $FCE0E8,d1      ;the width on offer
+|        move.w  $FCE0EA,(a0)    ;and the height
+|deskdone
+|        move.l  8(sp),a0        ;wide
+|        move.w  d1,(a0)
+|        move.l  (sp)+,a0        ;off with the two addresses, and back
+|        addq    #8,sp
+|        jmp     (a0)
+|
+
+file SOURCE/STARTUP.TEXT
+
+after 104 1 c04a53814dc61a08
+|   procedure A68DESK(var wide, high : integer); external;   {the larger screen on offer, if any}
+
+# AVAIL_INIT's variables (after the last of Apple's: the memory rules put theirs higher up)
+after 336 1 d5c05dd04f30cec7
+|    deskwide, deskhigh : integer;        {a larger screen: its pixels, }
+|    deskword : ^integer;                 {  a word of the machine's or of the drivers', }
+|    desklen, deskbase, deskat, deskkeep : int4; {  its bytes, its place in memory, a counter and a long}
+
+# before the free memory is counted: the larger screen comes off its top
+before 405 1 bd1e6b4636fd9f37
+|   deskbase := 0;
+|   A68DESK(deskwide, deskhigh);
+|   if (deskwide >= 736) and (deskwide <= 2048) and (deskwide mod 16 = 0) and
+|      (deskhigh >= 365) and (deskhigh <= 1536) and (b_db_screen = b_screen) then
+|   begin
+|      desklen := ord4(deskwide div 8) * deskhigh;
+|      deskat := ((himem - desklen - 512) div 32768) * 32768;   {the video's place is counted in 32 KB}
+|      if (desklen <= maxmmusize - 1024) and (deskat - 512 >= lomem + 4*maxmmusize) then
+|      begin
+|         deskbase := deskat;
+|         himem := deskbase - 512;
+|         deskat := 0;
+|         while deskat < 512 do                            {the console's data, as the loader left it}
+|         begin
+|            poker := pointer(ord4(screenmmu)*maxmmusize + deskat);
+|            deskkeep := poker^;
+|            poker := pointer(ord4(realmemmmu)*maxmmusize + himem + deskat);
+|            poker^ := deskkeep;
+|            deskat := deskat + 4;
+|         end;
+|         deskat := 0;
+|         while deskat + 4 <= desklen do                   {a white screen}
+|         begin
+|            poker := pointer(ord4(realmemmmu)*maxmmusize + deskbase + deskat);
+|            poker^ := 0;
+|            deskat := deskat + 4;
+|         end;
+|         b_scrdata := himem;                              {what the screen's segment maps, below}
+|         l_scrdata := 512 + desklen + 512;                {and a page after it: LisaGraf reads past the end}
+|      end;
+|   end;
+
+# after the screen's segment is mapped: the pointers, the drivers' numbers, and the machine's switch
+before 436 1 e6cf343b6a344f3a
+|   if deskbase <> 0 then
+|   begin
+|      poker := pointer($160);                             {where the screen is, }
+|      poker^ := ord4(screenmmu)*maxmmusize + 512;
+|      poker := pointer($110);                             {  and the other screen, which is the same one}
+|      poker^ := ord4(screenmmu)*maxmmusize + 512;
+|      deskword := pointer($CC07F8);  deskword^ := deskwide;         {the drivers' seven words}
+|      deskword := pointer($CC07FA);  deskword^ := deskhigh;
+|      deskword := pointer($CC07FC);  deskword^ := deskwide div 8;
+|      deskword := pointer($CC07FE);  deskword^ := deskwide - 1;
+|      deskword := pointer($CC0800);  deskword^ := deskhigh - 1;
+|      deskword := pointer($CC0802);  deskword^ := deskwide - 32;
+|      deskword := pointer($FCE0EC);  deskhigh := deskword^;         {its pixels: 1 the Lisa's shape, 0 square}
+|      deskword := pointer($CC0804);  deskword^ := deskhigh;
+|      deskword := pointer($FCE0EC);  deskword^ := deskbase div 32768; {the machine: where it is, }
+|      deskword := pointer($FCE0EE);  deskword^ := 1;                {  and on}
+|   end;
+|
+
+file LIBHW/DRIVERS.TEXT
+
+# seven words past the end of the drivers' data, for the screen's size and its pixels' shape
+after 301 1 0713f3bedd875660
+|
+|;   The screen's size (ours): the Lisa's own until the kernel's start-up is offered a larger one
+|
+|BigScrW         .EQU    Globals+2040        ; pixels across (word)
+|BigScrH         .EQU    BigScrW+2           ; lines (word)
+|BigScrB         .EQU    BigScrH+2           ; bytes in a line (word)
+|BigMaxX         .EQU    BigScrB+2           ; the last column (word)
+|BigMaxY         .EQU    BigMaxX+2           ; the last line (word)
+|BigLeft         .EQU    BigMaxY+2           ; the last column a 32-pixel cursor may start at (word)
+|BigTall         .EQU    BigLeft+2           ; pixels half as tall again as wide, as the Lisa's (word; 0 square)
+
+# DriverInit, after the data is cleared
+after 500 1 ff2e6c5e0f23d1e9
+|
+|                MOVE.W  #720,BigScrW        ; the Lisa's screen
+|                MOVE.W  #364,BigScrH
+|                MOVE.W  #90,BigScrB
+|                MOVE.W  #719,BigMaxX
+|                MOVE.W  #363,BigMaxY
+|                MOVE.W  #688,BigLeft
+|                MOVE.W  #1,BigTall
+
+file LIBHW/MACHINE.TEXT
+
+# ScreenSize
+at 97 2 eca8b214cc43110e
+|ScreenSize      MOVE.W  BigScrW,D0          ; pixels across
+|                MOVE.W  BigScrH,D1          ; lines
+
+file LIBHW/CURSOR.TEXT
+
+# CursorLocation's limits
+at 123 1 6a04cfc50ecc2f84
+|@1              CMP.W   BigMaxX,D0          ; new X-coordinate on the screen ?
+at 125 1 f3bb4903dc08720c
+|                MOVE.W  BigMaxX,D0          ; no: the last column
+at 131 1 079b6056fa1c416b
+|@3              CMP.W   BigMaxY,D1          ; new Y-coordinate on the screen ?
+at 133 1 28f5cd1d26530163
+|                MOVE.W  BigMaxY,D1          ; no: the last line
+
+# CursorHide
+at 239 1 0fdb4366e399b699
+|                MOVE.W  BigScrB,D1          ; the screen's bytes in a line
+
+# CursorDisplay
+at 365 1 763bdb9814c04abb
+|@0              CMP.W   BigLeft,D0          ; room for 32 pixels to the right ?
+at 368 1 2dcee9e7e6698b05
+|                CMP.W   BigScrW,D0          ; wholly off the right edge ?
+at 372 1 469936aad705ca21
+|@1              MOVE.W  BigLeft,D0          ; the last place a long may be taken from
+at 390 1 1296f5fed3962f9c
+|@3              MOVE.W  BigScrH,D5          ; the screen's lines
+at 395 1 73b34397d81c24b9
+|                MOVE.W  BigScrH,D4          ; the line after the last
+at 410 1 0199afd2041c00ce
+|                MOVE.W  BigScrB,D5          ; the screen's bytes in a line
+
+file LIBHW/MOUSE.TEXT
+
+# the pointer's pace. The Lisa's pixels are half as tall again as they are wide, and the drivers even that out:
+# a slow movement goes five eighths as far down as across, a fast one half as far again across. A larger
+# screen may have square pixels (the machine says which), and there a count is a pixel both ways, and a fast
+# movement half as far again both ways.
+at 257 1 409210bcef7ac03b
+|                BNE.S   BigScale            ; scaling enabled: by the screen's pixels
+before 263 1 95b5e34355b95887
+|BigScale        TST.W   BigTall             ; pixels of the Lisa's shape ?
+|                BNE.S   Scale               ; yes: as ever
+|                CMP.W   MousThresh,D4       ; square pixels. A slow movement ?
+|                BLE.S   NoScale             ; yes: a count is a pixel
+|                MOVE.W  D2,D4               ; fast: half of Dx,
+|                BGE.S   @91
+|                ADDQ.W  #1,D4               ;   rounded toward nothing leftward as rightward,
+|@91             ASR.W   #1,D4
+|                ADD.W   D4,D2               ;   added to it
+|                MOVE.W  D3,D4               ; and the same for Dy
+|                BGE.S   @92
+|                ADDQ.W  #1,D4
+|@92             ASR.W   #1,D4
+|                ADD.W   D4,D3
+|                BRA.S   NoScale
+|
+
+# the mouse's limits
+at 291 1 980dd4bb690c68de
+|@5              CMP.W   BigMaxX,D0          ; new X-coordinate on the screen ?
+at 293 1 f3bb4903dc08720c
+|                MOVE.W  BigMaxX,D0          ; no: the last column
+at 299 1 c31b7ba72e10f181
+|@7              CMP.W   BigMaxY,D1          ; new Y-coordinate on the screen ?
+at 301 1 28f5cd1d26530163
+|                MOVE.W  BigMaxY,D1          ; no: the last line

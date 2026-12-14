@@ -61,12 +61,18 @@ python3 tools/lisa/lisapatch.py list
 | `mem` | 8 | 3 to 15 MB of memory, on Aurora68's emulated Lisa only |
 | `mem128` | 50 | 16 to 128 MB, on Aurora68's emulated Lisa only (in `mem`'s place) |
 | `bigdisk` | 1 | The ProFile driver takes a drive of up to 262,136 blocks (128 MB) at its word |
+| `desktop` | 25 | The kernel and low-level drivers take a screen larger than 720 by 364 when the machine offers one |
+| `desktop-lib` | 11 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
 driver, a file of its own beside the kernel: the reference says how it is linked and how a
 disk comes to be initialised by it.) `cpu020`, `mem` and `mem128` are for hardware no
-Lisa of 1983 to 1985 had: the reference says what each needs.
+Lisa of 1983 to 1985 had: the reference says what each needs. `desktop` and `desktop-lib`
+change nothing on a machine that offers no larger screen, and only Aurora68's emulated
+Lisa offers one. `desktop-lib` is for the system library, which is built and installed
+apart from the kernel (`tools/lisa/lisa-syslib.sh`); its scripts are for files under
+`LIBS/LIBQD`, `LIBS/LIBWM` and `LIBS/LIBAM`, and `desktop`'s for `OS` and `LIBS/LIBHW`.
 
 ## Applying them
 
@@ -125,8 +131,8 @@ differ, and the build runs it before anything else. With `--src TOP` the check a
 every script on the release and compares the result, byte for byte, with what the build
 makes.
 
-What was tried, on 14 December 2026: all 37 scripts through lisapatch.py's own reader and
-through `ex` (vim), each giving the file the build gets. The machine they were made on
+What was tried, on 14 December 2026: all 37 scripts (48 by the end of the day) through
+lisapatch.py's own reader and through `ex` (vim), each giving the file the build gets. The machine they were made on
 had no `ed`, so `ed` itself and `patch -e` were not run there; the scripts use only the
 `a`, `c` and `d` commands with line numbers, which every ed has had since the first.
 

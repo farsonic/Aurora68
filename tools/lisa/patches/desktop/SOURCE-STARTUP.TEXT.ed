@@ -1,0 +1,61 @@
+435a
+  if deskbase <> 0 then
+  begin
+     poker := pointer($160);                             {where the screen is, }
+     poker^ := ord4(screenmmu)*maxmmusize + 512;
+     poker := pointer($110);                             {  and the other screen, which is the same one}
+     poker^ := ord4(screenmmu)*maxmmusize + 512;
+     deskword := pointer($CC07F8);  deskword^ := deskwide;         {the drivers' seven words}
+     deskword := pointer($CC07FA);  deskword^ := deskhigh;
+     deskword := pointer($CC07FC);  deskword^ := deskwide div 8;
+     deskword := pointer($CC07FE);  deskword^ := deskwide - 1;
+     deskword := pointer($CC0800);  deskword^ := deskhigh - 1;
+     deskword := pointer($CC0802);  deskword^ := deskwide - 32;
+     deskword := pointer($FCE0EC);  deskhigh := deskword^;         {its pixels: 1 the Lisa's shape, 0 square}
+     deskword := pointer($CC0804);  deskword^ := deskhigh;
+     deskword := pointer($FCE0EC);  deskword^ := deskbase div 32768; {the machine: where it is, }
+     deskword := pointer($FCE0EE);  deskword^ := 1;                {  and on}
+  end;
+
+.
+404a
+  deskbase := 0;
+  A68DESK(deskwide, deskhigh);
+  if (deskwide >= 736) and (deskwide <= 2048) and (deskwide mod 16 = 0) and
+     (deskhigh >= 365) and (deskhigh <= 1536) and (b_db_screen = b_screen) then
+  begin
+     desklen := ord4(deskwide div 8) * deskhigh;
+     deskat := ((himem - desklen - 512) div 32768) * 32768;   {the video's place is counted in 32 KB}
+     if (desklen <= maxmmusize - 1024) and (deskat - 512 >= lomem + 4*maxmmusize) then
+     begin
+        deskbase := deskat;
+        himem := deskbase - 512;
+        deskat := 0;
+        while deskat < 512 do                            {the console's data, as the loader left it}
+        begin
+           poker := pointer(ord4(screenmmu)*maxmmusize + deskat);
+           deskkeep := poker^;
+           poker := pointer(ord4(realmemmmu)*maxmmusize + himem + deskat);
+           poker^ := deskkeep;
+           deskat := deskat + 4;
+        end;
+        deskat := 0;
+        while deskat + 4 <= desklen do                   {a white screen}
+        begin
+           poker := pointer(ord4(realmemmmu)*maxmmusize + deskbase + deskat);
+           poker^ := 0;
+           deskat := deskat + 4;
+        end;
+        b_scrdata := himem;                              {what the screen's segment maps, below}
+        l_scrdata := 512 + desklen + 512;                {and a page after it: LisaGraf reads past the end}
+     end;
+  end;
+.
+336a
+   deskwide, deskhigh : integer;        {a larger screen: its pixels, }
+   deskword : ^integer;                 {  a word of the machine's or of the drivers', }
+   desklen, deskbase, deskat, deskkeep : int4; {  its bytes, its place in memory, a counter and a long}
+.
+104a
+  procedure A68DESK(var wide, high : integer); external;   {the larger screen on offer, if any}
+.

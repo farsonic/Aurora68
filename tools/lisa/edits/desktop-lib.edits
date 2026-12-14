@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# desktop-lib.edits - a first system library (SYS1LIB) that draws on the screen the drivers say there is, not on
+# 720 by 364 whatever they say (docs/28-lisa.md, section 41): rules for tools/lisa/lisaedit.py, taken by
+# tools/lisa/lisa-syslib.sh --edits. The lines replaced are known only by their line numbers and hashes; the new
+# lines are ours.
+#
+# Backstory (14 December 2026). The kernel and drivers with desktop.edits took a screen of 1024 by 768 at the
+# first try, and the Office System ran on it and shut down when asked; its picture was a third of a screen of
+# torn lines, because LisaGraf had drawn its 90 bytes to the line into lines of 128. LisaGraf asks the drivers
+# where the screen is, and has the call that asks its size written beside it, but assembled out: the size is
+# set by hand, with a remark that this was to last until the drivers could answer. They can. The Window
+# Manager and the Alert Manager take their ports from LisaGraf's screen, and write the width or the height out
+# as a number in nine places: the menu bar's clip and line, the edge a pulled-down menu may not cross, the most
+# a window may grow to, the desktop's own folder, the dialog box's width, the bar the alert flashes.
+#
+# With the drivers of an unchanged Lisa OS this library draws as Apple's does: they answer 720 by 364.
+#
+# Not changed: the Window Manager's screen print (it sends 364 bytes for each of 720 columns to the printer and
+# would print the top left of a larger screen, wrongly spaced), and the test code that moves the pointer at
+# random.
+
+file LIBQD/GRAFASM.TEXT
+
+# ask the drivers for the screen's size: the lines that follow this one push the two addresses and call
+at 64 1 49faaccd789421f9
+|         .IF 1                                   ; Aurora68: the drivers know the size now
+
+file LIBWM/MENUS.TEXT
+
+# the menu bar's clip and its line
+at 307 1 9998af98cba6c412
+|   SetRectRgn(thePort^.clipRgn,0,0,screenBits.bounds.right,15);   { Aurora68: as wide as the screen }
+at 310 1 ad2af6a57f4b5e03
+|   MoveTo(0,15); LineTo(screenBits.bounds.right,15);              { Aurora68 }
+
+# a pulled-down menu stays left of the screen's right edge
+at 809 1 148f73991bc7db02
+|           IF titleLeft+menuWidth+9 > screenBits.bounds.right       { Aurora68 }
+|           THEN titleLeft := screenBits.bounds.right-menuWidth-9;
+
+file LIBWM/FOLDERS.TEXT
+
+# the most a window may be made
+at 753 1 e582c7b299f512e4
+|   IF width > screenBits.bounds.right THEN width := screenBits.bounds.right;        { Aurora68 }
+at 755 1 3305e4a6ffde8785
+|   IF height > screenBits.bounds.bottom THEN height := screenBits.bounds.bottom;    { Aurora68 }
+
+# the first painting of the menu bar
+at 1354 1 7790a2bb5bf091a3
+|   SetRectRgn(wmPort^.clipRgn,0,0,screenBits.bounds.right,16);    { Aurora68: as wide as the screen }
+at 1356 1 b63d1e735e001221
+|   MoveTo(0,15); Line(screenBits.bounds.right-1,0);               { Aurora68 }
+
+# the desktop's folder: the screen below the menu bar
+at 1396 1 4391b6f069dc4ca1
+|   PortSize(screenBits.bounds.right,screenBits.bounds.bottom-16); { Aurora68 }
+
+# the dialog box
+at 1474 1 4bd401f5e40de163
+|   PortSize(screenBits.bounds.right,dialogHt);                    { Aurora68 }
+
+file LIBAM/ALERTMGR.TEXT
+
+# the bar an alert flashes
+at 931 1 66ee1f00a5fa9bf6
+|             SetRect(r, 0,0,screenBits.bounds.right,15);            { Aurora68 }
