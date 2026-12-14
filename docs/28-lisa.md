@@ -751,3 +751,85 @@ and `expect` now read their picture when the line runs, not when the script is l
 The whole test took 32 s. The 68020 and 68030 finish sooner at the same clock because Musashi gives them their own,
 shorter cycle counts. The strict 68020 (no switch) never reached the desktop: it halted and restarted 129 times in
 600 s of Lisa time, as section 15.2 explains.
+
+## 18. The Workshop, and a program from the PC built on the Lisa, 14 December 2026
+
+Lisa OS can only be built on a Lisa, with the Lisa Workshop (docs/29, section 2). This section records the first
+three steps toward doing that unattended on a PC: installing the Workshop, putting text files into a Lisa volume
+from outside, and having the Workshop compile, link and run one of them.
+
+### 18.1 Installing the Workshop
+
+The Workshop 3.0 came on nine disks. Its installer is on the first: the same program as the Office System's, with
+its own buttons. It took disks 1 to 6 and then disk 1 again, said a minimal Workshop was installed, and offered to
+start it from the ProFile. Disks 7 to 9 hold more tools and the examples, copied later if wanted. Three things
+differed from the Office System:
+
+- with an empty ProFile and nothing in parameter memory saying to start from the floppy, the boot ROM went to the
+  ProFile and stopped with an error. Holding Apple-3 and then Apple-2 during the self-test (keys $7F with $72 and
+  $71) makes it start from the floppy whatever parameter memory says;
+- after the installation the disk stays in the drive until the Workshop has started;
+- the Workshop's shell ignores the power switch (section 17.1). It is left by its own menu instead: Quit, Yes,
+  then Power_off, after which the Lisa turns itself off as Lisa OS does.
+
+`tools/lisa/lisa-workshop.sh --roms DIR --out DIR --disks DIR` does it with `tools/lisa/scripts/install-workshop.lsc`.
+The disks are known by the volume names `lisafs.py` reads from them, so the user's files may be called anything.
+`lisarun`'s script mode now keeps a `${NAME}` value with spaces in it as one word, for disk images called "disk image
+1.img". At 8× the installation took 574 s of Lisa time and left 63 files and 5,907 free pages on a 5 MB ProFile.
+
+### 18.2 Text files
+
+The Workshop's source files are `.TEXT` files, as in UCSD Pascal: a 1,024-byte header, then 1,024-byte pages of whole
+lines ending in a carriage return and padded with NULs, with leading spaces packed as DLE and a count.
+`tools/lisa/lisatext.py` converts both ways. Its `check` command read and rewrote the 26 `.TEXT` files on the
+Workshop's ninth disk: all gave the same lines, and 23 the same bytes. The other three differ only where the
+Workshop's editor had left room at the end of a page.
+
+### 18.3 Writing files into a volume
+
+`tools/lisa/lisaput.py IMAGE OUT NAME=FILE ...` adds files to a ProFile volume. It was written from volumes Lisa OS
+made itself and from `lisafs.py`'s reading of them; its header describes each structure. It:
+
+- takes pages from the allocation bitmap;
+- gives the file a free number in the s-list (searching up from the volume's hint, which Lisa OS leaves low);
+- writes a hint page with the file's name, dates and a map of its pages;
+- writes the data pages with their tags and check bytes;
+- inserts the file's record into the catalog's B-tree, splitting a full node and adding a level when the root
+  splits;
+- writes the result as a new DiskCopy 4.2 image with its checksums.
+
+Two tests:
+
+1. Three text files were written into the installed Workshop's ProFile and read back the same by `lisafs.py`. The
+   Workshop's file manager listed them, and the Pascal compiler, the linker and the program built from one of them
+   ran on the Lisa.
+2. 250 files were written in shuffled order. The catalog grew to two levels and 13 leaves, a check of every key's
+   order and every link found nothing wrong, and the Lisa compiled the first, middle and last of them. After Lisa OS
+   had added three object files of its own to the same tree, the check still found nothing wrong.
+
+### 18.4 A program from the PC, built and run on the Lisa
+
+`tools/lisa/lisa-buildtest.sh --roms DIR --profile FILE --pm FILE --out DIR` puts the whole chain together:
+
+1. A short Pascal program, written on the PC, sums the numbers 1 to 100 and writes the answer to a new text file.
+2. `lisatext.py` makes it a `.TEXT` file, and `lisaput.py` puts it on a copy of the installed ProFile.
+3. `tools/lisa/scripts/build-test.lsc` has the Workshop compile it (Pascal, which runs the code generator after it),
+   link it with the Pascal library (Linker), run it (Run), and turn the Lisa off.
+4. `lisafs.py` copies the program's output file off the ProFile, `lisatext.py` turns it back into host text, and
+   the test looks for the sum, 5050.
+
+At 8× the program was compiled by 21.9 s of Lisa time, linked by 39.7 s and run by 70.2 s, and the Lisa was off at
+86.9 s. Both commands together, installing the Workshop and then building and running the program, took 56 s on the
+PC. The answer came back as 5050: Lisa OS, the Workshop and every tool in the chain ran from files that the PC had put
+there, and what the Lisa wrote could be read on the PC.
+
+### 18.5 What comes next
+
+- The source of Lisa OS and its libraries is about 13 MB as host text, more than a 5 MB ProFile has free.
+  `lisarun --profile-size 10` now makes a new ProFile of 10 MB, which the ProFile model reports as the 10 MB
+  drive, and `lisa-workshop.sh --size 10` installs onto one. Lisa OS formatted it whole: after the Workshop it had
+  15,616 pages free (about 7.6 MB), against 5,907 on the 5 MB drive, and the build test of section 18.4 passed on
+  it. Even so, the source will go in a library at a time (docs/29, section 8).
+- Copying the source in: Lisa names for the release's files, and the converter for each.
+- The OS's own exec files, run by the Workshop.
+- Writing floppies (12-byte tags), for the disks that come out of the build.

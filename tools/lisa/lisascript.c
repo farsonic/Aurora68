@@ -139,7 +139,9 @@ static uint8_t *loadPicture(const char *path)
     return p;
 }
 
+#define KEEP '\x1f'
 static int expand(const char *in, char *out, size_t size, const char *path, int number);
+static char *unkeep(char *text);
 
 struct LisaScript *lisaScriptLoad(const char *path)
 {
@@ -188,7 +190,7 @@ struct LisaScript *lisaScriptLoad(const char *path)
             return 0;
         }
         line.verb = (enum Verb)v;
-        line.rest = strdup(text);
+        line.rest = unkeep(strdup(text));
         if (line.verb != TYPE && line.verb != LOG) {
             char *save = 0, *token;
 
@@ -196,7 +198,7 @@ struct LisaScript *lisaScriptLoad(const char *path)
                 if (line.argc == MAX_ARGS) {
                     break;
                 }
-                line.argv[line.argc++] = strdup(token);
+                line.argv[line.argc++] = unkeep(strdup(token));
             }
             if (line.argc < VERBS[v].min_args || line.argc > VERBS[v].max_args ||
                 (line.verb == INSERT && line.argc != 1 && (line.argc != 3 || strcmp(line.argv[1], "save")))) {
@@ -215,7 +217,8 @@ struct LisaScript *lisaScriptLoad(const char *path)
     return s;
 }
 
-/* ${NAME} from the environment, into out; 0 if a name is not set or the line gets too long */
+/* ${NAME} from the environment, into out; 0 if a name is not set or the line gets too long. Spaces and tabs in a
+   value become KEEP so a path with spaces stays one argument; unkeep() turns them back after the line is split. */
 static int expand(const char *in, char *out, size_t size, const char *path, int number)
 {
     size_t n = 0;
@@ -238,7 +241,8 @@ static int expand(const char *in, char *out, size_t size, const char *path, int 
                 return 0;
             }
             while (*value && n + 1 < size) {
-                out[n++] = *value++;
+                out[n++] = (*value == ' ' || *value == '\t') ? KEEP : *value;
+                value++;
             }
             in = close + 1;
         } else if (n + 1 < size) {
@@ -249,6 +253,16 @@ static int expand(const char *in, char *out, size_t size, const char *path, int 
     }
     out[n] = 0;
     return n + 1 < size;
+}
+
+static char *unkeep(char *text)
+{
+    for (char *p = text; *p; p++) {
+        if (*p == KEEP) {
+            *p = ' ';
+        }
+    }
+    return text;
 }
 
 static uint32_t screenHash(const struct LisaMachine *m)

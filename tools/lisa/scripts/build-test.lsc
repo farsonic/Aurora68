@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# build-test.lsc - compiles, links and runs one Pascal program with the Workshop installed on the ProFile, then
+# turns the Lisa off (tools/lisa/lisa-buildtest.sh runs it).
+#
+# Backstory (14 December 2026): the first proof that files the host writes (tools/lisa/lisatext.py and
+# lisaput.py) build on the Lisa. PROG is the program's name on the ProFile, without .TEXT; the program itself
+# leaves its proof in a file the host reads back afterwards, so nothing here depends on the screen.
+
+busy 300
+idle 5 900
+log Pascal ${PROG}
+type P
+idle 3 300
+type ${PROG}\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 4 900
+shot ${OUT}/build-1-compiled.pbm
+log Linker ${PROG} + IOSPASLIB
+type R
+idle 3 300
+type Linker\n
+idle 3 300
+type ${PROG}\n
+idle 3 300
+type IOSPASLIB\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 3 300
+type ${PROG}\n
+idle 4 900
+shot ${OUT}/build-2-linked.pbm
+log Run ${PROG}
+type R
+idle 3 300
+type ${PROG}\n
+idle 4 900
+shot ${OUT}/build-3-ran.pbm
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end

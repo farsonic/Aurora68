@@ -158,9 +158,15 @@ it does since 13 December). Three loops are pure CPU time:
      out, learning the ProFile's block interleave from the tags' links;
    - `lisarun`'s script mode (`tools/lisa/lisascript.c`);
    - its first use, `tools/lisa/lisa-install.sh`, which installs the Office System from the owner's disks onto a
-     new ProFile unattended and checks it (docs/28, section 17). The Workshop's installation will be a script of
-     the same kind.
+     new ProFile unattended and checks it (docs/28, section 17);
+   - the Workshop's installation from the owner's disks (`tools/lisa/lisa-workshop.sh`), the text converter
+     (`tools/lisa/lisatext.py`) and the writer for ProFile volumes (`tools/lisa/lisaput.py`);
+   - a program written on the PC, compiled, linked and run by the Workshop, its output read back on the PC
+     (`tools/lisa/lisa-buildtest.sh`; docs/28, section 18).
 
-   Next: the writer and the rest (section 3).
+   Next: a 10 MB ProFile, the source copied in under its Lisa names, the OS's exec files run by the Workshop, and
+   a writer for floppies. The source does not fit on one 5 MB ProFile with the Workshop, and the writer cannot
+   delete files yet, so the build will go a library at a time: each step starts from a fresh copy of the installed
+   Workshop with that library's source and the objects it needs, and its results are copied off.
 5. Real years in the source, once the build works.
 6. A RAM disk, and a 68020 port of the OS, only after that and as research.

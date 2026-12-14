@@ -15,8 +15,9 @@
  * Later the same day: --prom gives the floppy state machine its PROM and --floppy puts a disk (DiskCopy 4.2 or
  * a bare 400 KB image, read only here) in the drive; --every writes the screen every S seconds as well.
  * Then the ProFile: --profile FILE puts a DiskCopy 4.2 hard disk image on the parallel port (a new, empty 5 MB
- * one if FILE does not exist), written back to FILE at the end if Lisa OS wrote to it; --click S:X,Y moves the
- * mouse to screen pixel X,Y (to the top left corner first, then a few pixels at a time) and clicks there.
+ * one if FILE does not exist, or 10 MB with --profile-size 10), written back to FILE at the end if Lisa OS wrote
+ * to it; --click S:X,Y moves the mouse to screen pixel X,Y (to the top left corner first, then a few pixels at a
+ * time) and clicks there.
  * --floppy may be given up to eight times: the disks go in one after another, each 2 s after Lisa OS ejects the
  * one before (--save writes the first; a disk named twice is the same disk).
  * --pm FILE keeps the 64 bytes of parameter memory (the floppy controller's battery-backed RAM, $FCC181) in FILE
@@ -311,6 +312,7 @@ int main(int argc, char **argv)
     static struct Click clicks[16];
     int nkeys = 0, nclicks = 0;
     const char *profile_path = 0;
+    uint32_t profile_blocks = LISA_PROFILE_BLOCKS_5MB;
     const char *pm_path = 0;
     const char *date = 0;
     unsigned cpu = 68000;
@@ -375,6 +377,8 @@ int main(int argc, char **argv)
             }
         } else if (!strcmp(argv[i], "--profile") && i + 1 < argc) {
             profile_path = argv[++i];
+        } else if (!strcmp(argv[i], "--profile-size") && i + 1 < argc) {
+            profile_blocks = atoi(argv[++i]) == 10 ? LISA_PROFILE_BLOCKS_10MB : LISA_PROFILE_BLOCKS_5MB;
         } else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) {
             cpu = (unsigned)atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--date") && i + 1 < argc) {
@@ -489,12 +493,12 @@ int main(int argc, char **argv)
             }
             fclose(f);
         } else {
-            profile_size = 84 + (size_t)LISA_PROFILE_BLOCKS_5MB * (512 + LISA_PROFILE_TAG);
+            profile_size = 84 + (size_t)profile_blocks * (512 + LISA_PROFILE_TAG);
             profile_file = calloc(1, profile_size);
             if (!profile_file) {
                 return 1;
             }
-            lisaProfileHeader(profile_file, LISA_PROFILE_BLOCKS_5MB);
+            lisaProfileHeader(profile_file, profile_blocks);
         }
         if (!lisaProfileImage(profile_file, (uint32_t)profile_size, &data, &tags, &blocks)) {
             fprintf(stderr, "lisarun: %s is not a ProFile image (DiskCopy 4.2, 532-byte blocks)\n", profile_path);

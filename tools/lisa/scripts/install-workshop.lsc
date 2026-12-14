@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# install-workshop.lsc - the Lisa Workshop 3.0 (the Pascal Workshop) from its first six disks onto an empty
+# ProFile, unattended (tools/lisa/lisa-workshop.sh runs it; the commands are in tools/lisa/lisascript.c).
+#
+# Backstory (14 December 2026): the same installer as the Office System's, with its own buttons. It takes disks
+# 1 to 6 and then disk 1 again, says the minimal Workshop is installed, and starts the Workshop's shell from the
+# ProFile. Disks 7 to 9 hold tools and examples copied later if wanted. The Workshop's shell ignores the power
+# switch, so the script leaves it as its menus do: Quit, Y(es), P(ower_off). WS1 to WS6 are the user's disks;
+# OUT is a folder for the pictures.
+
+insert ${WS1}
+# the boot ROM's self-test: Apple-3 and Apple-2 start from the floppy whatever parameter memory says
+wait 20
+key 7f+72
+wait 3.6
+key 7f+71
+busy 120
+idle 4 300
+shot ${OUT}/workshop-1-menu.pbm
+log Install
+click 600 208
+idle 4 300
+log OK: the disk on the parallel connector
+click 606 120
+idle 4 300
+log Continue: erase and initialise it
+click 600 173
+idle 4 600
+log Don't Share (no part for MacWorks)
+click 588 70
+ejected 1200
+insert ${WS2}
+ejected 1200
+insert ${WS3}
+ejected 1200
+insert ${WS4}
+ejected 1200
+insert ${WS5}
+ejected 1200
+insert ${WS6}
+ejected 1200
+log disk 1 again, to finish
+insert ${WS1}
+idle 4 1200
+shot ${OUT}/workshop-2-installed.pbm
+log OK
+click 606 117
+idle 4 600
+log Finished
+click 601 70
+idle 4 300
+log Start Up from the ProFile
+click 601 117
+busy 300
+idle 5 900
+shot ${OUT}/workshop-3-shell.pbm
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end
