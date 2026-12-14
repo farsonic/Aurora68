@@ -2680,8 +2680,8 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
 
 - Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
   which the Pi's kernel shares without a video state ROM (seen in QEMU with LisaCalc on the 68020 disk and
-  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; LisaCalc on the 68000 disk was, later
-  the same evening: section 36.6).
+  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; LisaCalc on
+  the 68000 disk was, later the same evening: section 36.6).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
 - Why Lisa Calendar brings the kernel built from source down.
