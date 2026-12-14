@@ -11,14 +11,17 @@
 # in LF, with an $FF after the last; lisatext.py --bytes makes .TEXT files of them.
 #
 # The plan is worked out from the source the way a reader would, not from Apple's lists: a Pascal file that starts
-# a UNIT or a PROGRAM is compiled (the programs after every unit), an assembler file with .PROC, .FUNC or .DEF lines is assembled, and the rest are included by
+# a UNIT or a PROGRAM is compiled (the programs after every unit), an assembler file with .PROC, .FUNC or .DEF
+# lines is assembled, and the rest are included by
 # those. The units are put in the order their USES clauses need (Lisa Pascal reads the first eight characters of
 # a name). Each object is named OBJECT/ and the source's name, which is what the sources' own $U lines ask for;
 # the one exception found is SOURCE/VOLCHK, whose object the others call OBJECT/VOLCHECK. Nothing from Apple is
 # kept in this repository, and nothing here quotes it.
 #
-#   lisasrc.py prepare OUT DIR...     each DIR's files to OUT/files/ as .TEXT files, and OUT/list.txt for
-#                                     lisaput.py --list (a name found twice is taken from the first DIR)
+#   lisasrc.py prepare OUT [--edits RULES]... DIR...
+#                                     each DIR's files to OUT/files/ as .TEXT files, and OUT/list.txt for
+#                                     lisaput.py --list (a name found twice is taken from the first DIR), with
+#                                     the changes of each RULES file made (lisaedit.py)
 #   lisasrc.py plan DIR...            "comp SOURCE OBJECT" and "assemb SOURCE OBJECT" lines, in build order
 #   lisasrc.py script PLAN OUT.lsc    a lisarun script that has the Workshop compile or assemble each line of
 #                                     PLAN with the release's BUILD/COMP and BUILD/ASSEMB exec files, saves the
@@ -29,6 +32,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lisaedit  # noqa: E402
 import lisatext  # noqa: E402
 
 SUFFIX = '.unix.txt'
@@ -58,21 +62,25 @@ def release_files(dirs):
                 yield name, os.path.join(d, f)
 
 
-def prepare(out, dirs):
+def prepare(out, dirs, edits=None):
+    """The release's files as .TEXT files under their Lisa names, with our edit rules (lisaedit.py) made."""
+    edits = dict(edits or {})
     os.makedirs(os.path.join(out, 'files'), exist_ok=True)
-    count = 0
+    count = changed = 0
     with open(os.path.join(out, 'list.txt'), 'w') as listing:
         for name, path in release_files(dirs):
-            with open(path, 'rb') as f:
-                data = f.read()
-            if data.endswith(b'\xff'):
-                data = data[:-1]
+            lines = lisaedit.release_lines(path)
+            if name in edits:
+                lines = lisaedit.apply(name, lines, edits.pop(name))
+                changed += 1
             target = os.path.join(out, 'files', name.replace('/', '_'))
             with open(target, 'wb') as f:
-                f.write(lisatext.to_lisa(lisatext.host_lines(data.decode('mac_roman'))))
+                f.write(lisatext.to_lisa(lines))
             listing.write('%s\t%s\n' % (name, target))
             count += 1
-    print('lisasrc: %d files prepared in %s' % (count, out))
+    if edits:
+        raise lisaedit.EditError('no file for the rules for %s' % ', '.join(sorted(edits)))
+    print('lisasrc: %d files prepared in %s%s' % (count, out, ', %d changed by our rules' % changed if changed else ''))
 
 
 def strip_comments(text):
@@ -137,7 +145,16 @@ def script(plan_lines):
 
 def main(argv):
     if len(argv) >= 4 and argv[1] == 'prepare':
-        prepare(argv[2], argv[3:])
+        args, edits = argv[3:], {}
+        try:
+            while len(args) >= 2 and args[0] == '--edits':
+                for name, rules in lisaedit.load(args[1]).items():
+                    edits.setdefault(name, []).extend(rules)
+                args = args[2:]
+            prepare(argv[2], args, edits)
+        except lisaedit.EditError as e:
+            print('lisasrc: %s' % e, file=sys.stderr)
+            return 1
         return 0
     if len(argv) >= 3 and argv[1] == 'plan':
         print('\n'.join(plan(argv[2:])))
@@ -148,7 +165,7 @@ def main(argv):
         with open(argv[3], 'w') as f:
             f.write(script(lines))
         return 0
-    sys.stderr.write('usage: lisasrc.py prepare OUT DIR... | plan DIR... | script PLAN OUT.lsc\n')
+    sys.stderr.write('usage: lisasrc.py prepare OUT [--edits RULES]... DIR... | plan DIR... | script PLAN OUT.lsc\n')
     return 2
 
 

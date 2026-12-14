@@ -1,16 +1,23 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 #
-# tools/lisa/lisa-osbuild.sh - builds the Lisa OS kernel (SYSTEM.OS) from the owner's copy of Apple's source
-# release on the Lisa Workshop in lisarun, installs it on a copy of the Workshop ProFile and boots it: the fourth
-# step of the one-command build (docs/29-lisa-source.md, section 3; docs/28-lisa.md, section 19).
+# tools/lisa/lisa-osbuild.sh - builds the Lisa OS kernel (SYSTEM.OS) and its low-level drivers (SYSTEM.LLD) from
+# the owner's copy of Apple's source release on the Lisa Workshop in lisarun, installs them on a copy of the
+# Workshop ProFile and boots them: the fourth step of the one-command build (docs/29-lisa-source.md, section 3;
+# docs/28-lisa.md, sections 19 and 20).
 #
 # Backstory (14 December 2026): written when the Workshop first compiled the release's units copied onto its
 # ProFile, and finished the same day when the kernel linked from them booted. The plan (tools/lisa/lisasrc.py)
 # comes from the sources themselves; the exec files that compile and assemble each unit and the link list are the
-# release's own (LISA_OS/BUILD, "OS exec files").
+# release's own (LISA_OS/BUILD, "OS exec files"). Later that day the build learned to change the source on the way
+# in (tools/lisa/lisaedit.py rules, --edits) and to build SYSTEM.LLD too, for the first change: real years
+# (--years real, tools/lisa/edits/years.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N]
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real] [--edits RULES]...
+#
+# --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
+# and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi). Each
+# --edits adds a file of rules of one's own.
 #
 # --src is the top of the release (the folder holding LISA_OS). FILE is a 10 MB Workshop ProFile from
 # tools/lisa/lisa-workshop.sh --size 10; it is copied, never written. The results are in DIR: os-profile.dc42
@@ -20,7 +27,7 @@
 # from source has booted the Workshop and turned the Lisa off.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16
+roms= src= profile= pm= out= speed=16 years=stand-in edits=
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -29,13 +36,20 @@ while [ $# -gt 0 ]; do
     --pm) pm=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
+    --years) years=$2; shift 2 ;;
+    --edits) edits="$edits --edits $2"; shift 2 ;;
     *) echo "lisa-osbuild: unknown argument $1" >&2; exit 2 ;;
     esac
 done
 if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$out" ]; then
-    sed -n '13p' "$0" | sed 's/^# *//' >&2
+    sed -n '16p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
+case "$years" in
+real) edits="--edits $top/tools/lisa/edits/years.edits$edits" ;;
+stand-in) ;;
+*) echo "lisa-osbuild: --years is real or stand-in" >&2; exit 2 ;;
+esac
 L=$src/LISA_OS
 for d in OS LIBS/LIBHW BUILD "OS exec files"; do
     if [ ! -d "$L/$d" ]; then
@@ -71,7 +85,7 @@ mkdir -p "$out/shots"
 # one run of the Lisa on the build's ProFile: run NAME SCRIPT
 run() {
     if ! OUT="$out/shots" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
-            --profile "$out/os-profile.dc42" --pm "$out/os-pm.bin" --date now --speed "$speed" \
+            --profile "$out/os-profile.dc42" --pm "$out/os-pm.bin" --date now --years "$years" --speed "$speed" \
             --script "$2" --screen "$out/$1.pbm" > "$out/$1.log" 2>&1; then
         tail -n 3 "$out/$1.log" >&2
         echo "lisa-osbuild: the $1 run did not finish; the screens are in $out/shots and $out/$1.pbm" >&2
@@ -81,7 +95,8 @@ run() {
 
 # 1. the release's files under their Lisa names on a copy of the Workshop ProFile; the exec files of
 #    LISA_OS/BUILD are the Workshop 3.0 ones and come first, the OS's link list from "OS exec files" after them
-$py "$top/tools/lisa/lisasrc.py" prepare "$out/src" "$L/BUILD" "$L/OS exec files" "$L/OS" "$L/LIBS/LIBHW"
+# shellcheck disable=SC2086 # $edits holds --edits FILE pairs (file names without spaces)
+$py "$top/tools/lisa/lisasrc.py" prepare "$out/src" $edits "$L/BUILD" "$L/OS exec files" "$L/OS" "$L/LIBS/LIBHW"
 $py "$top/tools/lisa/lisasrc.py" plan "$L/OS" "$L/LIBS/LIBHW" > "$out/plan.txt"
 $py "$top/tools/lisa/lisasrc.py" script "$out/plan.txt" "$out/oscompile.lsc"
 $py "$top/tools/lisa/lisaput.py" "$profile" "$out/os-profile.dc42" --list "$out/src/list.txt" | tail -1
@@ -114,20 +129,22 @@ if [ -n "$lacking" ]; then
     exit 1
 fi
 
-# 4. link, install as SYSTEM.OS
-echo "lisa-osbuild: linking the kernel from $need objects (the log in $out/oslink.log)"
+# 4. link, install as SYSTEM.OS and SYSTEM.LLD
+echo "lisa-osbuild: linking the kernel from $need objects and the low-level drivers (the log in $out/oslink.log)"
 run oslink "$top/tools/lisa/scripts/os-link.lsc"
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.OS.OBJ "$out/system.os.obj"
 $py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
 $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.OS "$out/installed.os"
-if ! cmp -s "$out/system.os.obj" "$out/installed.os"; then
-    echo "lisa-osbuild: SYSTEM.OS on the ProFile is not the kernel just linked" >&2
+$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.LLD.OBJ "$out/system.lld.obj"
+$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.LLD "$out/installed.lld"
+if ! cmp -s "$out/system.os.obj" "$out/installed.os" || ! cmp -s "$out/system.lld.obj" "$out/installed.lld"; then
+    echo "lisa-osbuild: SYSTEM.OS or SYSTEM.LLD on the ProFile is not the one just linked" >&2
     exit 1
 fi
-rm -f "$out/installed.os"
+rm -f "$out/installed.os" "$out/installed.lld"
 
 # 5. boot it
 echo "lisa-osbuild: booting the kernel built from source (the log in $out/osboot.log)"
 run osboot "$top/tools/lisa/scripts/os-boot.lsc"
-echo "lisa-osbuild: the kernel built from source booted the Workshop and turned the Lisa off;"
+echo "lisa-osbuild: the kernel and drivers built from source booted the Workshop and turned the Lisa off;"
 echo "  the ProFile is $out/os-profile.dc42 (the screen at boot: $out/shots/boot-1-workshop.pbm)"

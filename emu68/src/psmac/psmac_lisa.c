@@ -713,7 +713,8 @@ static void cardService(void)
  * The Pi has no clock of its own, so the real time comes from, in order: lisa.date= (and lisa.time=) in
  * cmdline.txt; otherwise the later of lisa-clock.txt, which this kernel rewrites every few minutes while the
  * Lisa runs, and the newest file on the card (a PC sets its date when it copies one there); otherwise
- * nothing, and the Lisa says its clock is not set. The COPS is given today as lisa_date.h's stand-in year.
+ * nothing, and the Lisa says its clock is not set. The COPS is given today as lisa_date.h's stand-in year,
+ * or, with lisa.years=real (for a Lisa OS built with tools/lisa/edits/years.edits), as the real year.
  * The kernel keeps the real time (clock_base at counter clock_counter) and puts the COPS right when it has
  * drifted; when the Lisa sets its own clock, the real time moves by what the Lisa changed. */
 
@@ -755,6 +756,8 @@ static void cardClock(struct LisaMachine *m)
     const char *from = 0;
     char text[32];
 
+    lisaDateRealYears(optionIs("lisa.years", "real"));
+
     if (date != 0) {
         t = lisaDateParse(date, psmac_option("lisa.time"));
         from = "lisa.date=";
@@ -787,6 +790,9 @@ static void cardClock(struct LisaMachine *m)
         }
     }
     unsigned nibble, day, hour, minute, second;
+    if (t > 0 && lisaDateRealYearsOn() && !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
+        kprintf("[LISA] clock: lisa.years=real takes %u-%u only\n", LISA_YEARS_FIRST, LISA_YEARS_FIRST + 15);
+    }
     if (t <= 0 || !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
         kprintf("[LISA] clock: no date (lisa.date=YYYY-MM-DD in cmdline.txt, or set it in the Lisa): the Lisa will say its clock is not set\n");
         return;
@@ -797,8 +803,12 @@ static void cardClock(struct LisaMachine *m)
     clockGive(&m->cops, t);
     lisaDateFormat(t, text);
     text[19] = 0;
-    kprintf("[LISA] clock: %s from %s; the Lisa is told %u, day %u, which has the same calendar\n", text, from,
-            1980 + nibble, day);
+    if (lisaDateRealYearsOn()) {
+        kprintf("[LISA] clock: %s from %s, the real year (lisa.years=real)\n", text, from);
+    } else {
+        kprintf("[LISA] clock: %s from %s; the Lisa is told %u, day %u, which has the same calendar\n", text,
+                from, 1980 + nibble, day);
+    }
 }
 
 /* Core 0, between slices */

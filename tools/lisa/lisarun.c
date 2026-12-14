@@ -23,7 +23,9 @@
  * --pm FILE keeps the 64 bytes of parameter memory (the floppy controller's battery-backed RAM, $FCC181) in FILE
  * from one run to the next, as the Lisa's battery does: Lisa OS finds its boot disk's driver there.
  * 14 December 2026: --date YYYY-MM-DD[THH:MM] (or --date now, the host's local time) sets the COPS clock to
- * that date's stand-in in 1981-1995 (lisa_date.h); without it the clock starts at 1980, as with a flat battery.
+ * that date's stand-in in 1981-1995 (lisa_date.h); without it the clock reads as never set, as with a flat
+ * battery. --years real gives the COPS the real year instead, for a Lisa OS built with real years
+ * (tools/lisa/edits/years.edits; 2021-2036).
  * --cpu 68010|68020|68030 puts that CPU in the 68000's place, a test (lisa_board.h, lisaSetCpu); --cpu-compat
  * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N
  * reports where the first N halts came from.
@@ -383,6 +385,13 @@ int main(int argc, char **argv)
             cpu = (unsigned)atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--date") && i + 1 < argc) {
             date = argv[++i];
+        } else if (!strcmp(argv[i], "--years") && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "real") && strcmp(argv[i], "stand-in")) {
+                fprintf(stderr, "lisarun: --years real or --years stand-in\n");
+                return 2;
+            }
+            lisaDateRealYears(!strcmp(argv[i], "real"));
         } else if (!strcmp(argv[i], "--pm") && i + 1 < argc) {
             pm_path = argv[++i];
         } else if (!strcmp(argv[i], "--rom-watch") && i + 1 < argc) {
@@ -540,12 +549,22 @@ int main(int argc, char **argv)
             t = lisaDateParse(date, 0);
         }
         if (t <= 0 || !lisaDateToClock(t, &nibble, &day, &hour, &minute, &second)) {
-            fprintf(stderr, "lisarun: --date %s: give YYYY-MM-DD or YYYY-MM-DDTHH:MM, 1981 or later\n", date);
+            if (lisaDateRealYearsOn()) {
+                fprintf(stderr, "lisarun: --date %s: with --years real, a date in %d-%d\n", date, LISA_YEARS_FIRST,
+                        LISA_YEARS_FIRST + 15);
+            } else {
+                fprintf(stderr, "lisarun: --date %s: give YYYY-MM-DD or YYYY-MM-DDTHH:MM, 1981 or later\n", date);
+            }
             return 2;
         }
         lisaCopsSetClock(&m.cops, nibble, day, hour, minute, second);
-        fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (the stand-in for %s)\n", 1980 + nibble, day,
-                hour, minute, second, date);
+        if (lisaDateRealYearsOn()) {
+            fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (--years real)\n",
+                    LISA_YEARS_FIRST + (nibble + 16 - (LISA_YEARS_FIRST - 1980) % 16) % 16, day, hour, minute, second);
+        } else {
+            fprintf(stderr, "lisarun: the clock at %u, day %u, %02u:%02u:%02u (the stand-in for %s)\n", 1980 + nibble,
+                    day, hour, minute, second, date);
+        }
     }
     lisaReset(&m);
     lisaSetSpeed(&m, (uint32_t)(speed * 16));
@@ -664,6 +683,12 @@ int main(int argc, char **argv)
     printf("lisarun: %.2f s emulated, PC %06x, SETUP %d, bus errors %u (last %06x), halt resets %u, 6504 cycles %llu, COPS commands %u\n",
            (double)m.cycles / LISA_CPU_HZ, lisaCpuPc(), m.mmu.setup, m.bus_errors, m.last_bus_error_address, m.halt_resets,
            (unsigned long long)m.fdc.cycles, m.cops.commands);
+    if (m.cops.clock_unset) {
+        printf("lisarun: COPS clock: never set\n");
+    } else {
+        printf("lisarun: COPS clock: year bits %u, day %u, %02u:%02u:%02u; set by the Lisa %u times\n", m.cops.year,
+               m.cops.day, m.cops.hour, m.cops.minute, m.cops.second, m.cops.clock_sets);
+    }
     printf("lisarun: floppy: track %d, motor %d, sense reads", m.fdc.drive.track, m.fdc.drive.motor);
     for (i = 0; i < 16; i++) {
         printf(" %x:%u", i, m.fdc.sense_reads[i]);

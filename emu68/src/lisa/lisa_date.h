@@ -14,11 +14,24 @@
  * The kernel and lisarun keep the real time themselves and set the COPS from it (lisaDateToClock); when
  * the Lisa sets its clock, the difference between what it set and what it was given moves the real time
  * by as much (lisaDateFromClock gives the stand-in time back in seconds).
+ *
+ * Later the same day, once Lisa OS could be built from its source with real years (tools/lisa/edits/
+ * years.edits): such a kernel reads the four bits as a year from LISA_YEARS_FIRST to 15 years after it, so the
+ * COPS must hold the real year's bits, (year - 1980) mod 16, and no stand-in. lisaDateRealYears(1) switches
+ * both conversions to that; a date outside those sixteen years cannot be set. Apple's own Lisa OS, given the
+ * real year's bits, would show a year in 1980-1995 on the wrong weekday, so the switch is for the rebuilt OS.
  */
 #ifndef LISA_DATE_H
 #define LISA_DATE_H
 
 #include <stdint.h>
+
+/* the first of the sixteen years a Lisa OS built with tools/lisa/edits/years.edits reads (2021-2036) */
+#define LISA_YEARS_FIRST 2021
+
+/* 1: real years in LISA_YEARS_FIRST and the 15 after it; 0 (the default): stand-ins in 1981-1995 */
+void lisaDateRealYears(int on);
+int lisaDateRealYearsOn(void);
 
 /* days from 1 January 1970 to the given date (proleptic Gregorian), and back */
 int32_t lisaDaysFromCivil(int32_t year, unsigned month, unsigned day);
@@ -29,11 +42,13 @@ int64_t lisaDateSeconds(int32_t year, unsigned month, unsigned day, unsigned hou
                         unsigned second);
 
 /* the COPS clock for a real time in seconds from 1970: the stand-in year as the COPS's nibble (year - 1980),
- * the day of that year (1-366), hour, minute, second. 0 for a time before 1981 (nothing to set). */
+ * the day of that year (1-366), hour, minute, second. 0 for a time before 1981 (nothing to set). With real
+ * years: the real year's nibble, and 0 for a time outside the sixteen years. */
 int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsigned *hour,
                     unsigned *minute, unsigned *second);
 
-/* the COPS clock's fields as seconds from 1970, the stand-in year taken as it is */
+/* the COPS clock's fields as seconds from 1970, the stand-in year taken as it is (with real years: the year of
+ * the sixteen whose nibble it is) */
 int64_t lisaDateFromClock(unsigned year_nibble, unsigned day, unsigned hour, unsigned minute,
                           unsigned second);
 

@@ -94,9 +94,16 @@ the card's root (a PC dates a file it copies there); else nowhere, and Lisa OS s
 Lisa's own clock is set from Preferences, the kernel moves its real time by as much as the Lisa's changed, and saves
 it. `lisarun --date YYYY-MM-DD[THH:MM]` (or `--date now`) does the same on the host.
 
-**Later, in the source**, after the build works: a new base year in the clock conversions (`LIBHW` `TIMERS`
-`DateToClock`/`ClockToDate`), new limits in the OS clock calls and in the desktop's and the Clock accessory's
-checks, so that real years show. 3 to 5 days.
+**In the source, 14 December 2026** (docs/28, section 20): `lisa-osbuild.sh --years real` builds a kernel and
+low-level drivers that read the four bits as 2021 to 2036, the sixteen years that hold today and end where the time
+stamps do (32-bit seconds from 1901 run out in February 2037). The year is made in one place, the drivers'
+`ClockToDate`, which both the kernel's clock calls and the file system's time stamps go through; the kernel's own
+limits move from 1995 to 2036 for intervals and to 2021–2036 for setting the clock. A clock never set still reads
+as 1980, which the kernel takes for a dead battery; the emulator gives it the pattern of a real COPS whose battery
+was lost, as the bits 0 are now 2028. The changes are rules (`tools/lisa/edits/years.edits`) applied as the source
+is copied in, which name the lines they replace only by a hash. The Lisa then runs with real years
+(`lisa.years=real`, `lisarun --years real`). Still to do: the desktop's and the Clock accessory's own checks, in the
+Office System, which is not yet built from source.
 
 ## 5. More memory
 
@@ -170,6 +177,9 @@ it does since 13 December). Three loops are pure CPU time:
      release's link list and the Linker options `-O` and `+F`, checks it (`tools/lisa/lisaobj.py`), installs it
      as `SYSTEM.OS` and boots it to the Workshop (docs/28, section 19).
 
-   Next: the boot loaders and `SYSTEM.LLD`, the libraries and the Office System, and a writer for floppies.
-5. Real years in the source: next, now that the kernel builds and boots.
+   - the low-level drivers, `SYSTEM.LLD`, from the release's `LIBHW/BUILDLLD` inputs with `-O`; and changes to
+     the source on the way in, as rules that keep none of Apple's text (`tools/lisa/lisaedit.py`, `--edits`).
+
+   Next: the boot loaders, the libraries and the Office System, and a writer for floppies.
+5. Real years in the source: done for the kernel and the drivers (section 4); the Office System's own checks remain.
 6. A RAM disk, and a 68020 port of the OS, only after that and as research.

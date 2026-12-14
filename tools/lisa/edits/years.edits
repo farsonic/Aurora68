@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# years.edits - real years in the Lisa OS kernel's clock calls (docs/29-lisa-source.md, section 4), as rules for
+# tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines are ours.
+#
+# Backstory (14 December 2026): the first change made to Lisa OS through the one-command build. The COPS keeps the
+# year as four bits, (year - 1980) mod 16, and Lisa OS read them as 1980 to 1995. These rules keep the four bits as
+# they are and read them as a year from 2021 to 2036 instead, the sixteen years that hold today and end where the
+# time stamps do (seconds since 1901 as an unsigned 32-bit number, good to February 2037). The four bits are turned
+# into a year in one place, the low-level driver's ClockToDate (SYSTEM.LLD), which the file system's time stamps and
+# the kernel's clock calls both go through; a first try that changed only the kernel's clock calls showed the right
+# year in the Pascal compiler's banner but still dated new files 1994. The four bits for 2021 are 9, so a year is
+# 2021 + (bits + 7) mod 16. Setting the clock keeps the four low bits of year - 1980, so the kernel only has to take
+# the new years, and 1921-1936 for them, as the Workshop asks for a two-digit year. It still takes the old years, as
+# the shells set one when they find the clock unset; such a date reads back as the year in 2021-2036 with the same
+# four bits (the Workshop's 1983 as 2031) until the date is set. A clock never set still reads as 1980, day 1,
+# 00:00:00, which the kernel takes for a dead battery. The emulator shows the COPS this way with lisarun --years
+# real or lisa.years=real (emu68/src/lisa/lisa_date.h, LISA_YEARS_FIRST).
+
+file LIBHW/TIMERS.TEXT
+
+# ClockToDate: the four bits of the year as 2021-2036
+at 713 1 12ff30889c871619
+|                ADDQ.W  #7,D0               ; the bits for 2021 are 9
+|                AND.W   D7,D0               ; years since 2021
+|                ADD.W   #2021,D0            ; year 2021..2036
+
+file SOURCE/CLOCK.TEXT
+
+# ADD_INTERVAL: dates to the end of 2036, the time stamps' own limit
+at 106 1 07d9f95041291ae0
+|    if (time1.year < 1900) or (time1.year > 2036) then
+
+# SET_TIME: the years that can be set: 2021-2036; 1921-1936, the century a two-digit year gets from the Workshop's
+# date prompt; and the old range, 1981-1995, for the default date a shell sets on finding the clock unset (the
+# Workshop's is 1983, day 1), which the Workshop needs to have been taken before it asks for the date
+at 262 1 37da4665d7e0b4b4
+|        if ((year > 2036) or (year < 2021)) and ((year > 1936) or (year < 1921)) and
+|        ((year > 1995) or (year <= 1980)) then
+
+# SET_TIME: 1921-1936 as 2021-2036 (100 years are not a multiple of 16, so their four bits differ)
+at 267 1 c9ca408de8c9e3ad
+|          if year < 1980 then date.year := year + 100 else date.year := year;

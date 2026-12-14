@@ -11,6 +11,24 @@
 #define LAST_YEAR 1995
 #define DAY_SECONDS 86400
 
+static int real_years;
+
+void lisaDateRealYears(int on)
+{
+    real_years = on != 0;
+}
+
+int lisaDateRealYearsOn(void)
+{
+    return real_years;
+}
+
+/* the year of LISA_YEARS_FIRST .. LISA_YEARS_FIRST + 15 whose COPS nibble is n */
+static int32_t realYear(unsigned n)
+{
+    return LISA_YEARS_FIRST + (int32_t)((n + 16 - (unsigned)(LISA_YEARS_FIRST - 1980) % 16) % 16);
+}
+
 static int isLeap(int32_t year)
 {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
@@ -98,7 +116,11 @@ int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsig
     unsigned yday = (unsigned)(days - lisaDaysFromCivil(year, 1, 1)) + 1;
     int32_t stand_in = year;
 
-    if (year > LAST_YEAR) {
+    if (real_years) {
+        if (year < LISA_YEARS_FIRST || year > LISA_YEARS_FIRST + 15) {
+            return 0;
+        }
+    } else if (year > LAST_YEAR) {
         int leap = isLeap(year);
         unsigned jan1 = weekday(lisaDaysFromCivil(year, 1, 1));
 
@@ -119,7 +141,7 @@ int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsig
             return 0;                           /* cannot happen: every weekday has a common year in range */
         }
     }
-    *year_nibble = (unsigned)(stand_in - 1980);
+    *year_nibble = (unsigned)(stand_in - 1980) & 15;
     *day = yday;
     *hour = in_day / 3600;
     *minute = in_day / 60 % 60;
@@ -130,7 +152,8 @@ int lisaDateToClock(int64_t seconds, unsigned *year_nibble, unsigned *day, unsig
 int64_t lisaDateFromClock(unsigned year_nibble, unsigned day, unsigned hour, unsigned minute,
                           unsigned second)
 {
-    int32_t days = lisaDaysFromCivil(1980 + (int32_t)(year_nibble & 15), 1, 1) + (int32_t)day - 1;
+    int32_t year = real_years ? realYear(year_nibble & 15) : 1980 + (int32_t)(year_nibble & 15);
+    int32_t days = lisaDaysFromCivil(year, 1, 1) + (int32_t)day - 1;
 
     return (int64_t)days * DAY_SECONDS + hour * 3600 + minute * 60 + second;
 }

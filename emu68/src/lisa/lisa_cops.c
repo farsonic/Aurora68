@@ -35,6 +35,7 @@ void lisaCopsInit(struct LisaCops *cops, struct LisaVia *via, uint32_t cpu_hz)
     cops->power = 1;
     cops->day = 1;
     cops->clock_mode = 1;               /* clock running, timer disabled */
+    cops->clock_unset = 1;
 }
 
 void lisaCopsSetClock(struct LisaCops *cops, unsigned year_nibble, unsigned day, unsigned hour,
@@ -46,6 +47,7 @@ void lisaCopsSetClock(struct LisaCops *cops, unsigned year_nibble, unsigned day,
     cops->minute = (uint8_t)minute;
     cops->second = (uint8_t)second;
     cops->tenth = 0;
+    cops->clock_unset = 0;
 }
 
 void lisaCopsPowerButton(struct LisaCops *cops)
@@ -75,6 +77,12 @@ static void sendClock(struct LisaCops *cops)
     unsigned d = cops->day;
 
     push(cops, 0x80);
+    if (cops->clock_unset) {
+        for (unsigned i = 0; i < 6; i++) {
+            push(cops, i == 0 ? 0xef : 0xff);   /* year nibble $F, then all ones: $0FFF FFFF FFFF */
+        }
+        return;
+    }
     push(cops, (uint8_t)(0xe0 | (cops->year & 15)));
     push(cops, (uint8_t)(((d / 100) % 10) << 4 | ((d / 10) % 10)));
     push(cops, (uint8_t)((d % 10) << 4 | (cops->hour / 10)));
@@ -143,6 +151,7 @@ static void command(struct LisaCops *cops, uint8_t c)
         } else {
             if (cops->setting > 1) {
                 cops->clock_sets++;     /* the 68000 set the clock (lisa_date.h: the real time moves with it) */
+                cops->clock_unset = 0;
             }
             cops->setting = 0;
         }

@@ -49,6 +49,8 @@ struct LisaCops {
     uint8_t clock_mode;             /* mm bits */
     uint8_t setting;                /* clock set mode: nibbles taken so far, 1-based; 0 when not setting */
     uint32_t clock_sets;            /* times the 68000 has set the clock, counted as it leaves set mode */
+    uint8_t clock_unset;            /* 1 until the clock is set: it then reads $0FFF FFFF FFFF, as after the
+                                       battery has run down (the hardware manual; Lisa OS reads it as 1980) */
     uint64_t next_tenth;
     uint64_t reset_at;              /* when the keyboard's reset code is due (0: none) */
     uint64_t now;

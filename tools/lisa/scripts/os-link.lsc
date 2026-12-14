@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# os-link.lsc - links the Lisa OS kernel from the objects the Workshop compiled (tools/lisa/lisa-osbuild.sh runs
-# it), copies it over the ProFile's SYSTEM.OS and turns the Lisa off.
+# os-link.lsc - links the Lisa OS kernel and its low-level drivers from the objects the Workshop compiled
+# (tools/lisa/lisa-osbuild.sh runs it), copies them over the ProFile's SYSTEM.OS and SYSTEM.LLD and turns the Lisa
+# off.
 #
 # Backstory (14 December 2026): the link list is the release's own (BUILD/LINKLIST). The options are the two the
 # kernel needs and a plain link lacks: -O leaves out the OS data record that stops the boot loader, +F links for
 # domain 0, which puts the code in MMU segments 17 and up where the loader maps the kernel
-# (tools/lisa/lisaobj.py check). The Linker asks for options while each answer is not blank.
+# (tools/lisa/lisaobj.py check). The Linker asks for options while each answer is not blank. The low-level drivers
+# were added the same day, when real years needed a change in them: their inputs are those of the release's
+# LIBHW/BUILDLLD exec file, linked with -O alone, as the boot loader maps them wherever it puts them.
 
 busy 300
 idle 5 900
@@ -41,6 +44,42 @@ idle 3 300
 type Y
 idle 4 600
 shot ${OUT}/link-3-copied.pbm
+type Q
+idle 3 300
+log Linker -O LIBHW drivers, DrvrMain, IOSPASLIB
+type L
+idle 3 300
+type ?\n
+idle 3 300
+type -O\n
+idle 3 300
+type \n
+idle 3 300
+type OBJECT/DRIVERS\n
+idle 3 300
+type OBJECT/DRVRMAIN\n
+idle 3 300
+type IOSPASLIB\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 3 300
+type OBJECT/SYSTEM.LLD\n
+idle 8 3600
+shot ${OUT}/link-4-lld.pbm
+key 20
+idle 3 300
+log FILE-MGR copy OBJECT/SYSTEM.LLD.OBJ over SYSTEM.LLD
+type F
+idle 3 300
+type C
+idle 3 300
+type OBJECT/SYSTEM.LLD.OBJ,SYSTEM.LLD\n
+idle 3 300
+type Y
+idle 4 600
+shot ${OUT}/link-5-lld-copied.pbm
 type Q
 idle 3 300
 log Quit, Yes, Power_off

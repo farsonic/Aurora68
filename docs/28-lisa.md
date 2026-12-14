@@ -541,6 +541,13 @@ takes 1981 to 1995 only. The Pi has no clock of its own either.
   time. When the Lisa sets its own clock (Preferences), the kernel moves its real time by the same amount, and
   `lisa-clock.txt` is written at once.
 - `lisarun --date YYYY-MM-DD[THH:MM]|now` does the same on the host.
+- **Real years** (`lisa.years=real`, `lisarun --years real`), added the same day, for a Lisa OS built from source
+  with the years rules (section 20). The COPS is told the real year's four bits instead of a stand-in. Only 2021
+  to 2036 can be told; any other date leaves the clock unset. Apple's own Lisa OS reads real years as 1980–1995
+  (2026 as 1994), so it keeps the default.
+- **A clock never set** now reads as a real COPS's does after its battery is lost, `$0FFF FFFF FFFF`, rather than
+  as 1980, day 1, 00:00:00. Lisa OS turns that pattern into the same 1980 date, so the default changes nothing
+  there. A Lisa OS with real years needs the pattern: to it, the old answer's year bits of 0 mean 2028.
 
 ### 14.4 Installing in QEMU
 
@@ -912,7 +919,8 @@ a 10 MB Workshop ProFile from `lisa-workshop.sh --size 10`:
 2. runs the compile script, then lists what was made and what was not;
 3. checks that every object of the kernel's link list is there;
 4. links with `tools/lisa/scripts/os-link.lsc` (`-O`, `+F`, the release's link list), copies the result over
-   `SYSTEM.OS`, and checks it with `lisaobj.py check` and against the file on the ProFile;
+   `SYSTEM.OS`, and checks it with `lisaobj.py check` and against the file on the ProFile (since section 20 it
+   links and installs the low-level drivers, `SYSTEM.LLD`, as well);
 5. boots it with `tools/lisa/scripts/os-boot.lsc`, which waits for the Workshop and has the OS turn the Lisa off.
 
 It ends with status 0 only when the kernel built from source has booted and turned the Lisa off.
@@ -927,5 +935,76 @@ character the compiler does not accept near its end, still to be looked at.
 ### 19.5 What comes next
 
 - Real years in the kernel's clock calls (docs/29, section 4), now that a changed source can be built and booted.
-- The boot loaders and the low-level drivers (`SYSTEM.LLD`), each linked with its own options.
+  Done the same day (section 20).
+- The boot loaders and the low-level drivers (`SYSTEM.LLD`), each linked with its own options. The drivers were
+  done the same day (section 20).
 - Floppies, for the disks that come out of the build.
+
+## 20. Real years, built from source, 14 December 2026
+
+The first change to Lisa OS made through the build: the clock reads today's year instead of a stand-in. It is
+opt-in, `lisa-osbuild.sh --years real`, and the Lisa then runs with `lisa.years=real` on the Pi or
+`lisarun --years real` (section 14.3).
+
+### 20.1 Where the year is made
+
+The COPS keeps the year as four bits, (year − 1980) mod 16. One routine of the low-level drivers, `ClockToDate` in
+`LIBHW` `TIMERS`, turns them into a year, and everything goes through it: the kernel's clock calls and the file
+system's time stamps alike. A first try changed only the kernel's clock calls (`SOURCE/CLOCK`). The Pascal
+compiler's banner then showed 14-Dec-26, but a file made that day was still dated 1994, so the year had to change
+in the drivers too.
+
+The drivers now read the four bits as 2021 to 2036. That window holds today, and it ends where the time stamps do:
+they count seconds from 1901 as an unsigned 32-bit number, which runs out in February 2037. The bits for 2021 are 9,
+so the year is 2021 + (bits + 7) mod 16. Setting the clock needs no change in the drivers, which keep the four low
+bits of year − 1980. The kernel's own limits move (`SOURCE/CLOCK`):
+
+- intervals may run to the end of 2036;
+- the clock can be set to 2021–2036;
+- it can also be set to 1921–1936, the century the Workshop gives a two-digit year typed at its date prompt. These
+  are stored 100 years on, since 100 is not a multiple of 16 and the bits would differ;
+- it still takes the old 1981–1995. A shell that finds the clock unset sets a default date of its own (the
+  Workshop's is 1983, day 1), and the Workshop reads the clock back before it asks for the real date. Such a date
+  reads as the year in 2021–2036 with the same four bits until the date is set.
+
+A clock never set still reads as 1980, which the kernel takes for a dead battery. The emulator gives it the pattern
+of a real COPS whose battery was lost (section 14.3), because to these drivers the old answer's bits of 0 mean 2028.
+
+### 20.2 The rules
+
+The changes live in `tools/lisa/edits/years.edits`, as rules for `tools/lisa/lisaedit.py`: a file, a line, how many
+lines and a hash of them, then the new lines. The rules keep none of Apple's text, so they can be published while
+the source cannot. `lisasrc.py prepare --edits` applies them as it copies the owner's source in. A rule whose lines
+are not found once and once only stops the build, so a different copy of the source cannot be changed in the wrong
+place.
+
+There are four rules, one in `LIBHW/TIMERS` and three in `SOURCE/CLOCK`.
+
+### 20.3 The drivers, linked
+
+The drivers are now built too. The inputs are those of the release's `LIBHW/BUILDLLD` exec file: the assembled
+drivers, the small Pascal main program and `IOSPASLIB`. A plain link adds the OS data block that the boot loader
+rejects (section 19.3), so the link uses `-O`. With `+P` (physical) the result's header differed from Apple's, and
+it was not needed. The loader maps the drivers to a segment of its own choosing, so they need no `+F`. Built from
+the release, they differ a little in size from the Workshop's (an older or newer source).
+
+Installed over `SYSTEM.LLD` with the kernel, they booted the Workshop. `lisa-osbuild.sh` now links both in
+`scripts/os-link.lsc`, copies both into place, and checks both against the ProFile.
+
+### 20.4 What was checked
+
+Each run used the kernel and drivers built by `lisa-osbuild.sh --years real` and `lisarun --years real`:
+
+- **Dates set from the host** (`--date`): today, 2021-01-01 00:05 and 2036-12-31 23:50. The Pascal compiler's
+  banner showed each date, and a new object file was dated with it in the catalog (as `lisafs.py` reads it).
+- **The clock never set.** The Workshop asked for the date, as it does with Apple's own system. Entering 12/14/26
+  and 10:30 set the clock to 2026-12-14 10:30: the banner showed 14-Dec-26, and a new file was dated 2026-12-14
+  10:30.
+- **The Workshop's file manager** lists those dates with a five-digit year (`12/14/02026`). It also gets 31 December
+  of any leap year wrong: 2024 shows as 2386 and 2036 as 2398, though the catalog holds the right date. The fault is
+  in that program's own conversion. It is not in the release's source, so it stays.
+
+### 20.5 Still to do
+
+- The Office System's own checks (the desktop's and the Clock accessory's), once the Office System is built from
+  source.
