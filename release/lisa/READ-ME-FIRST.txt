@@ -174,8 +174,8 @@ What you get that Apple's build does not have:
     library from source and installs it, and prints lisa.screen=1024x768 for cmdline.txt; the
     size is the machine's to say, so the same disk shows any size, and 720 by 364 without
     lisa.screen= (see "A larger screen"). It needs a kernel8.img with the larger screen in it
-    (see the release notes of the one you have; an older one shows 720 by 364). It can be
-    combined with --cpu, --ram and --disk.
+    (git:7b31d62 or later; an older one shows 720 by 364). It can be combined with --cpu,
+    --ram and --disk.
   - with --vsrom FILE: FILE is a copy of your own Lisa's video state ROM, the small chip on its
     CPU board that holds its serial number. Every step of the build then runs as that Lisa, so
     the applications, which Apple's Office System ties to the serial number of the Lisa they are
