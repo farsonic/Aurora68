@@ -2182,8 +2182,9 @@ the remote control beside its other work. The kernel takes its address by DHCP f
   switch and F12 the speed panel. A Lisa's mouse says how far it moved and never where it is, so a click at
   a point is done as the script mode does it on the PC (section 17): the pointer is first sent into the top
   left corner, then walked to the point in small steps, and the click waits until it is there. Across the
-  whole screen that takes about six seconds of Lisa time the first time, less afterwards, because the place
-  is remembered until a real mouse moves.
+  whole screen that takes a few seconds of Lisa time the first time, less afterwards, because the place
+  is remembered until a real mouse moves. Since the evening of 14 December 2026 a step is sent only when
+  the Lisa has taken the one before (section 36.8).
 - **The log** and the restart of the Pi, unchanged.
 
 The Macintosh's file requests are refused in words. In their place:
@@ -2679,7 +2680,8 @@ On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3;
 
 - Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
   which the Pi's kernel shares without a video state ROM (seen in QEMU with LisaCalc on the 68020 disk and
-  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there).
+  LisaWrite on the 68030 disk; the other five tools and the 68000 disk were not opened there; LisaCalc on the 68000 disk was, later
+  the same evening: section 36.6).
 - The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
   own number was not made and tried.
 - Why Lisa Calendar brings the kernel built from source down.
@@ -2824,6 +2826,18 @@ A choice made in the tool, the panel or by the remote control is taken at once a
   command line: the processor came from the file, the memory from `cmdline.txt`, the disk from the file.
 - `aurora68.py lisa speed` through the testbed's file channel: shown, `--json`, `--ram 2x --disk 4`
   (changed; the same again: as it was), `original`, `fastest --cpu 8`, and a wrong word refused.
+- The kernel of the commit itself (`e30e825`) in QEMU's Pi 3 with the 68000 disk that has the seven
+  applications and the rebuilt tool, at 8×, 1×, 1×: the desktop, the Disk's window, the tool (which named
+  that commit and the three choices), and a clean end with F10. This is where the remote control's pointer
+  was seen to miss (section 36.8).
+- The kernel with the pointer put right (`7effe1b`), the same disk and words: a click sent while the Lisa
+  was still reading its disk landed on the pixel asked for and opened the Disk's window; the tool opened
+  at its icon's own place; clicks on Memory 2×, ProFile 4× and "An original Lisa" each did what the box
+  says (the log: "a Lisa program: the memory at 2x", "the ProFile at 4x", then the 68000, the memory and
+  the ProFile at a Lisa's own). Then, with all three at a Lisa's own pace, a sheet was torn off LisaCalc
+  Paper and opened as a spreadsheet, and F10 switched the Lisa off with everything on the card;
+  `lisa-speed.txt` held `1x`, `ram=1x`, `disk=1x`. This is the first time an application of the 68000
+  disk was opened under the Pi's kernel.
 
 ### 36.7 Not done
 
@@ -2836,3 +2850,26 @@ A choice made in the tool, the panel or by the remote control is taken at once a
   when in a line the processor is shut out.
 - How long anything of Apple's takes at each setting was not written down here: the Lisa OS source's
   licence does not allow benchmarks of it to be published.
+
+### 36.8 What the slow disk showed: the remote control's pointer
+
+The first run of the finished kernel in QEMU had the ProFile at its own pace, and the remote control's
+second click missed: asked for the Aurora68 icon, the pointer stood nine pixels lower, on the window's
+scroll bar. On a Lisa with nothing to do the same click was right to a pixel or two.
+
+The reason is how Lisa OS reads its mouse (section 35's script work had met it on the PC already). The
+keyboard controller hands the mouse's counts over in lots, and Lisa OS turns each lot into pixels by
+itself: a count across is a pixel, a lot of n counts down is (5n + 5) / 8 pixels, and a lot of more than
+eight counts is taken for a sweep of the arm and stretched. The kernel's remote control still did what the
+script player had done before that work: two counts every hundredth of a second, whether or not the last
+ones had been taken, reckoning three counts for two pixels. While the Lisa reads a block from a disk that
+now takes a real drive's time it takes nothing from the controller, the counts pile up, the lots grow, and
+the pointer goes further than was reckoned. With the disk at "no limit" the Lisa was never away long
+enough for it to show.
+
+`pointerStep` in `psmac_lisa.c` is now the script player's: a lot goes out only when the controller has
+passed the one before on, and is made of counts whose pixels are certain (up to four across; one, a
+pixel, or three, two pixels, down). After 400 looks without the lot being taken it is added to, so a Lisa
+that reads no mouse does not hold the remote control for ever. Checked as section 36.6 says. One thing
+that looked like a second miss was not: opening an icon half hidden at the window's lower edge makes the
+Office System scroll the window to show it, so what is clicked next has moved.
