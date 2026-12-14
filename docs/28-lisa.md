@@ -1485,11 +1485,13 @@ unless it says QEMU.
   code is longer by. At the end of the 4 MB run 2,476 of the 4,096 added pages held something, and at the end of
   the 3 MB run all 2,048. (The run before the last rule also had the 68000 with 8 MB: 7,948,800 free, 8
   segments, none wrong.)
-- **The Pi's kernel, in QEMU's Raspberry Pi 3**, twice. With `lisa.ram=4` and a card holding the ROMs and the
-  ProFile from the 4 MB build (the rules' first form): the log says `RAM 4 MiB`, the Lisa read 1,279 blocks from
-  the ProFile and wrote 109, and the Office System's desktop was on the screen. With `lisa.cpu=68020-loader
-  lisa.ram=8` and the ProFile from the final 68020 build with 8 MB: `RAM 8 MiB`, 1,280 blocks read and 109
-  written, and the desktop again.
+- **The Pi's kernel, in QEMU's Raspberry Pi 3.** With `lisa.ram=4` and a card holding the ROMs and the ProFile
+  from the 4 MB build: the log says `RAM 4 MiB`, the Lisa read 1,279 blocks from the ProFile and wrote 109, and
+  the Office System's desktop was on the screen; that was run for each of the three forms of the rules, the last
+  time with the kernel as committed after the system error's mending (it reports `git:23a1ab4`). With
+  `lisa.cpu=68020-loader lisa.ram=8` and the 68020 build's ProFile (the second form): `RAM 8 MiB`, 1,280 blocks
+  read and 109 written, and the desktop. With `lisa.ram=3` and the kernel that raises an error on purpose
+  (below): the boot ROM's error screen with 10799.
 - **Apple's own Lisa OS on a machine with 4 MB** reaches the same desktop as on 2 MB, byte for byte, and the
   latch stays off: none of the added pages was touched.
 - **A system error with the wide mode on**, the last thing tried and the one that found a fault. A kernel built
@@ -1503,13 +1505,13 @@ unless it says QEMU.
   hardware, when the mode goes off, puts a wide origin of the top part back on the page it showed, since that
   jump's own code and stack are there; without that a kernel for 3 MB, whose added page count is not a multiple
   of 4,096, would have lost them. After both, with 3, 4 and 8 MB, the ROM's error screen shows the Lisa with a
-  cross and 10799 as it does on a real one, the mode is off and no added page was touched.
+  cross and 10799 as it does on a real one, the mode is off and no added page was touched. Restart on that
+  screen (Apple-1), tried with 3 MB, starts the Lisa from the ProFile again and ends at the same screen.
 
 ### 24.7 Not done
 
 - **A system error late in a session.** The one provoked came at start-up; the way to the ROM is the same
   routine whenever it is taken, but one with programs running and data in the added memory was not provoked.
-  Nor was Restart pressed on the error screen.
 - **Lisa OS's debugger** was seen to come up and take keys on such a kernel; none of its commands was tried.
 - **One program's reach.** A program's address space is as it was: its data segments have sixteen numbers of
   128 KB. The added memory lets more programs, and more of each, stay in memory; it does not let one program hold
