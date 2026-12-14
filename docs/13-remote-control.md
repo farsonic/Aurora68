@@ -253,6 +253,12 @@ BASE.out must exist when QEMU starts; `tools/aurora68.py --semihost BASE state`)
 `http://127.0.0.1:PORT/` from the host, through the file bridge (pinet's DHCP gives the kernel
 192.168.68.3 and the Mac 192.168.68.2).
 
+## The Lisa mode (14 December 2026)
+
+With `mac.cpu=lisa` the same server runs for the Lisa (docs/28-lisa.md, section 32): `/screen.png`, `/state`,
+`/input`, `/log` and `/restart` as here, the Lisa's disk images under `/lisa/...` in place of `/files/...`, and
+`aurora68.py lisa ...` for them. The Pi answers as `aurora68-lisa.local`.
+
 ## Windows: the list, and a picture of one (21 November 2026)
 
 The user shows results by photographing the Mac's screens, and asked for the Mac's windows as a list

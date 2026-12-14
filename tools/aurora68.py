@@ -66,6 +66,28 @@ is the one on the Mac's screen (--pin or $AURORA68_PIN; --url defaults to http:/
   aurora68.py recovery --pin N display rotate N | include   the rotation alone; the include line into config.txt
   aurora68.py restart recovery                   (the remote control) the Pi restarts into recovery
 
+The Lisa mode (mac.cpu=lisa; docs/28-lisa.md, "The remote control"; the Pi answers as aurora68-lisa.local). state,
+screenshot (--hdmi: stretched to the screen's shape, as HDMI shows it), click, move, drag, type, key (f10 is the
+power switch, f12 the speed panel), log and restart work as above, with points in the Lisa's 720 by 364 pixels.
+A Lisa takes files inside its disk images, so those are what moves:
+  aurora68.py lisa disks [--json]                the ProFile, the floppies, the drive, the power
+  aurora68.py lisa pull profile|pm [OUT]         the ProFile's image, or the 64 bytes of parameter memory
+  aurora68.py lisa pull floppy N|NAME [OUT]      a floppy's image
+  aurora68.py lisa push profile IMAGE [--on]     another image in the ProFile's place: the same size, and the Lisa
+                                                 off (lisa power off first; --on switches it on afterwards)
+  aurora68.py lisa push floppy IMAGE [--name NAME] [--insert]
+                                                 a floppy image into the list (and into the drive when it is empty)
+  aurora68.py lisa push pm FILE                  parameter memory (which disk the Lisa starts from), the Lisa off
+  aurora68.py lisa insert N|NAME                 that floppy into the drive (a Lisa ejects its disks itself)
+  aurora68.py lisa power [on|off] [--wait]       the power switch; --wait: until it is so and the card is written
+  aurora68.py lisa ls | get NAME [OUT]           the files on the ProFile's volume (the image is pulled and read
+                                                 here with tools/lisa/lisafs.py)
+  aurora68.py lisa put FILE [NAME] [--replace] [--stay-off]
+                                                 a file onto the ProFile's volume: the Lisa is switched off, the
+                                                 image pulled, the file added with tools/lisa/lisaput.py, the image
+                                                 pushed back and the Lisa switched on. For the Workshop's files; a
+                                                 tool of the Office System needs more (tools/lisa/lisadesk.py)
+
 Where: --url (default $AURORA68_URL, else http://aurora68-pi.local), --token (default
 $AURORA68_TOKEN). In the QEMU testbed, --semihost BASE talks to the kernel through the files of
 mac.remotefile=BASE instead of the network.
@@ -1241,6 +1263,201 @@ def add_recovery(sub):
     q.add_argument('--json', action='store_true', help='show: the answer as it came')
 
 
+# ---- the Lisa mode (mac.cpu=lisa): its disk images out and in (14 December 2026) ----
+# The owner asked that the script "move files/disk images back and forward" for the Lisa as it does for the Macintosh.
+# A Lisa has no agent to take a file, so a file travels inside a disk image: the kernel serves the images it holds
+# in memory (psmac_lisa.c, /lisa/...), and this end reads and writes the Lisa's file system in a pulled image with
+# the build's own tools (tools/lisa/lisafs.py, lisaput.py), which are looked for beside this script.
+
+def lisa_tool(name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for d in (os.path.join(here, 'lisa'), here):
+        if os.path.exists(os.path.join(d, name)):
+            return os.path.join(d, name)
+    raise RuntimeError(f'{name} is not beside this script (tools/lisa/): it reads and writes the Lisa\'s file system')
+
+
+def lisa_disks(r):
+    return r._json('GET', '/lisa/disks')
+
+
+def lisa_transfer(r, method, path, local, quiet, label):
+    """An image out (GET, into local) or in (PUT, from local): the answer's headers, or the JSON of an upload"""
+    pr = Progress(label, quiet=quiet)
+    try:
+        if method == 'GET':
+            tmp = local + '.part'
+            with open(tmp, 'wb') as f:
+                status, h, data = r.stream('GET', path, sink=f, on_received=lambda n, total, hl: pr.update(n, total, what='received'))
+            if status != 200:
+                os.remove(tmp)
+                text = (data or b'').decode('latin-1').strip()
+                try:
+                    text = json.loads(text).get('error', text)
+                except ValueError:
+                    pass
+                raise RuntimeError(f'{status}: {text}')
+            h = {k.lower(): v for k, v in h.items()}
+            got, want = os.path.getsize(tmp), int(h.get('content-length', -1))
+            if want >= 0 and got != want:
+                raise RuntimeError(f'the transfer was cut short at {got} of {want} bytes ({tmp} kept)')
+            os.replace(tmp, local)
+            return h
+        size = os.path.getsize(local)
+        with open(local, 'rb') as f:
+            status, h, data = r.stream('PUT', path, upload=f, size=size, on_sent=lambda n: pr.update(n, size, what='sent'))
+        text = (data or b'').decode('latin-1').strip()
+        if status != 200:
+            try:
+                text = json.loads(text).get('error', text)
+            except ValueError:
+                pass
+            raise RuntimeError(f'{status}: {text}')
+        return json.loads(text or '{}')
+    finally:
+        pr.finish()
+
+
+def lisa_power(r, to, wait, quiet=False, limit=300):
+    """The switch pressed if the Lisa is not already as asked; with wait, until it is and nothing waits for the card"""
+    res = r._json('POST', '/lisa/power' + (f'?to={to}' if to else ''))
+    if not wait:
+        return res
+    want = to or ('off' if res.get('power_was') == 'on' else 'on')
+    t0, said = time.time(), 0.0
+    while True:
+        d = lisa_disks(r)
+        waiting = (d.get('profile') or {}).get('sectors_waiting', 0) + sum(f.get('sectors_waiting', 0) for f in d.get('floppies', []))
+        if d.get('power') == want and (want == 'on' or waiting == 0):
+            return d
+        if time.time() - t0 > limit:
+            raise RuntimeError(f'after {limit} s the Lisa is {d.get("power")} with {waiting} sectors still to go to the card: '
+                               'look at its screen (aurora68.py screenshot), Lisa OS may be asking something')
+        if not quiet and time.time() - said > 10:
+            said = time.time()
+            print(f'  the Lisa is {d.get("power")}, {waiting} sectors to the card ...', file=sys.stderr)
+        time.sleep(1.0)
+
+
+def lisa_main(a, r):
+    import subprocess, tempfile
+    if a.lcmd == 'disks':
+        d = lisa_disks(r)
+        if a.json:
+            print(json.dumps(d, indent=2)); return 0
+        print(f'the Lisa is {d.get("power")}; the card is {d.get("card")}')
+        p = d.get('profile')
+        print('ProFile: ' + (f'{p["name"]}, {p["blocks"]} blocks ({p["bytes"]} bytes), {p["reads"]} read, {p["writes"]} written, '
+                             f'{p["sectors_waiting"]} sectors waiting for the card' if p else 'none'))
+        for f in d.get('floppies', []):
+            print(f'floppy {f["n"]}: {f["name"]}, {f["kb"]} KB, changes {f["changes"]}' + (', in the drive' if f.get('in_drive') else ''))
+        if not d.get('floppies'):
+            print('no floppies')
+        print(f'the drive is filled by {d.get("drive_filled_by")}' + (f'; floppy {d["asked_for"]} is asked for' if d.get('asked_for') else ''))
+        return 0
+    if a.lcmd == 'power':
+        res = lisa_power(r, a.to, a.wait, a.quiet)
+        print(json.dumps(res) if not a.wait else f'the Lisa is {res.get("power")}')
+        return 0
+    if a.lcmd == 'insert':
+        key = 'n' if a.which.isdigit() else 'name'
+        print(json.dumps(r._json('POST', f'/lisa/insert?{key}=' + urllib.parse.quote(a.which, safe=''))))
+        return 0
+    if a.lcmd == 'pull':
+        if a.what == 'floppy':
+            if not a.arg:
+                raise SystemExit('lisa pull floppy N|NAME [OUT]')
+            key = 'n' if a.arg.isdigit() else 'name'
+            path, out, label = f'/lisa/floppy?{key}=' + urllib.parse.quote(a.arg, safe=''), a.out, 'floppy ' + a.arg
+        else:
+            path, out, label = '/lisa/' + a.what, a.arg, a.what
+        local = out
+        if not local or os.path.isdir(local):
+            # the name the kernel has it under is in the answer; asked for first so that the file can be named
+            names = lisa_disks(r)
+            if a.what == 'profile':
+                name = (names.get('profile') or {}).get('name') or 'lisa-profile.dc42'
+            elif a.what == 'pm':
+                name = 'lisa-pm.bin'
+            else:
+                name = next((f['name'] for f in names.get('floppies', []) if str(f['n']) == a.arg or f['name'].lower() == a.arg.lower()), 'floppy.dc42')
+            local = os.path.join(local or '.', os.path.basename(name.replace('\\', '/')))
+        t0 = time.time()
+        h = lisa_transfer(r, 'GET', path, local, a.quiet, 'pull ' + label)
+        note = '; the Lisa is on, so the image may be caught between two of its writes' if h.get('x-lisa-power') == 'on' and a.what != 'pm' else ''
+        print(f'{local}: {os.path.getsize(local)} bytes in {time.time() - t0:.2f} s{note}')
+        return 0
+    if a.lcmd == 'push':
+        if a.what == 'floppy':
+            name = a.name or os.path.basename(a.file)
+            path = '/lisa/floppy?name=' + urllib.parse.quote(name, safe='') + ('&insert=1' if a.insert else '')
+        else:
+            path = '/lisa/' + a.what + ('?force=1' if a.force else '')
+        t0 = time.time()
+        res = lisa_transfer(r, 'PUT', path, a.file, a.quiet, 'push ' + os.path.basename(a.file))
+        print(f'{a.file}: {os.path.getsize(a.file)} bytes in {time.time() - t0:.2f} s: {json.dumps(res)}')
+        if a.on and a.what != 'floppy':
+            print(json.dumps(lisa_power(r, 'on', False)))
+        return 0
+    # the files on the ProFile's volume: through a pulled image
+    with tempfile.TemporaryDirectory(prefix='aurora68-lisa-') as tmp:
+        image = os.path.join(tmp, 'profile.dc42')
+        if a.lcmd in ('ls', 'get'):
+            h = lisa_transfer(r, 'GET', '/lisa/profile', image, True, 'pull')
+            if h.get('x-lisa-power') == 'on':
+                print('aurora68.py: the Lisa is on: the image was read between its writes, and what Lisa OS has not yet '
+                      'written is not in it', file=sys.stderr)
+            if a.lcmd == 'ls':
+                return subprocess.call([sys.executable, lisa_tool('lisafs.py'), image])
+            out = a.out or ''.join(c if c.isalnum() or c in '.-_' else '_' for c in a.name)
+            code = subprocess.call([sys.executable, lisa_tool('lisafs.py'), image, 'get', a.name, out])
+            if code == 0:
+                print(f'{out}: {os.path.getsize(out)} bytes')
+            return code
+        if a.lcmd == 'put':
+            name = a.name or os.path.basename(a.file)
+            tool = lisa_tool('lisaput.py')
+            was = lisa_disks(r).get('power')
+            if was == 'on':
+                print('the Lisa is on: its power switch is pressed, and Lisa OS puts everything away', file=sys.stderr)
+            lisa_power(r, 'off', True, a.quiet)
+            lisa_transfer(r, 'GET', '/lisa/profile', image, a.quiet, 'pull profile')
+            new = os.path.join(tmp, 'new.dc42')
+            code = subprocess.call([sys.executable, tool, image, new] + (['--replace'] if a.replace else []) + [f'{name}={a.file}'])
+            if code != 0:
+                print('aurora68.py: the file was not added; the Lisa\'s disk is unchanged' +
+                      (' (the Lisa is off: lisa power on)' if was == 'on' else ''), file=sys.stderr)
+                return code
+            res = lisa_transfer(r, 'PUT', '/lisa/profile', new, a.quiet, 'push profile')
+            print(f'{name}: on the ProFile ({json.dumps(res)})')
+            if was == 'on' and not a.stay_off:
+                lisa_power(r, 'on', False)
+                print('the Lisa is switched on again')
+            return 0
+    return 2
+
+
+def add_lisa(sub):
+    p = sub.add_parser('lisa', help='the Lisa mode (mac.cpu=lisa): its disk images and the files in them')
+    ls = p.add_subparsers(dest='lcmd', required=True, metavar='ACTION')
+    q = ls.add_parser('disks', help='the ProFile, the floppies, the drive, the power'); q.add_argument('--json', action='store_true')
+    q = ls.add_parser('power', help='the power switch: on, off, or pressed as it is'); q.add_argument('to', nargs='?', choices=('on', 'off'))
+    q.add_argument('--wait', action='store_true', help='until the Lisa is so and everything is on the card')
+    q = ls.add_parser('insert', help='a floppy of the list into the drive'); q.add_argument('which', metavar='N|NAME')
+    q = ls.add_parser('pull', help='an image to this computer: profile [OUT], pm [OUT], floppy N|NAME [OUT]')
+    q.add_argument('what', choices=('profile', 'floppy', 'pm')); q.add_argument('arg', nargs='?'); q.add_argument('out', nargs='?')
+    q = ls.add_parser('push', help='an image to the Lisa: profile IMAGE, pm FILE, floppy IMAGE')
+    q.add_argument('what', choices=('profile', 'floppy', 'pm')); q.add_argument('file')
+    q.add_argument('--name', help='floppy: its name in the list (default: the file\'s)'); q.add_argument('--insert', action='store_true', help='floppy: into the drive when it is empty')
+    q.add_argument('--force', action='store_true', help='profile, pm: even while the Lisa is on (it will not expect the change)')
+    q.add_argument('--on', action='store_true', help='profile, pm: switch the Lisa on afterwards')
+    ls.add_parser('ls', help='the files on the ProFile\'s volume')
+    q = ls.add_parser('get', help='a file from the ProFile\'s volume'); q.add_argument('name'); q.add_argument('out', nargs='?')
+    q = ls.add_parser('put', help='a file onto the ProFile\'s volume (the Lisa is switched off and on again)')
+    q.add_argument('file'); q.add_argument('name', nargs='?'); q.add_argument('--replace', action='store_true', help='new contents for a file already there')
+    q.add_argument('--stay-off', action='store_true', help='leave the Lisa off afterwards')
+
+
 def main():
     ap = argparse.ArgumentParser(description='The Pi\'s remote control of the Mac (docs/13).')
     ap.add_argument('--url'); ap.add_argument('--token'); ap.add_argument('--semihost', metavar='BASE')
@@ -1289,6 +1506,7 @@ def main():
     p = sub.add_parser('apps', help='the programs that run on the Mac'); p.add_argument('--json', action='store_true')
     p = sub.add_parser('quit', help='ask a program on the Mac to quit (System 7)'); p.add_argument('name', nargs='?'); p.add_argument('--creator')
     add_recovery(sub)
+    add_lisa(sub)
     argv, edits = sys.argv[1:], []
     if 'recovery' in argv and 'opt' in argv[argv.index('recovery'):]:   # the edits may begin with '-' (-KEY): taken before argparse
         i = argv.index('opt', argv.index('recovery'))
@@ -1299,6 +1517,8 @@ def main():
         return recovery_main(a)
     r = Remote(a.url, a.token, a.semihost)
     on = {} if a.display is None else {'display': a.display}       # a point of that screen, not of the desktop
+    if a.cmd == 'lisa':
+        return lisa_main(a, r)
     if a.cmd == 'state':
         print(json.dumps(r.state(), indent=2))
     elif a.cmd == 'windows':

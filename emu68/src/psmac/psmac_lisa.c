@@ -28,6 +28,12 @@
  * card too, the way the ProFile's blocks do (the drive names each block a decoded track changed; core 3 writes
  * those sectors of the file and then a DiskCopy 4.2 header's checksums). It is asked for, not the rule, because
  * Lisa OS writes to every disk it mounts and the images on a card are often the only copies of master disks.
+ *
+ * The same day: the remote control (psmac_remote.c, tools/aurora68.py, docs/13-remote-control.md), asked for by the
+ * owner so that a disk image built on a PC reaches the Lisa without the card leaving the Pi, as files reach the
+ * Macintosh. With remote=on core 3 runs Aurora68's network and the remote control beside its other work; the
+ * Lisa's picture, its state and its disk images are served from here (the section "the remote control" below),
+ * and the remote's clicks and keys go in through the COPS like a person's.
  */
 #include <stdint.h>
 
@@ -68,6 +74,8 @@
 enum LisaEvent {
     EVENT_KEY = 1,          /* alice_psmac.h: a HID usage (0: the modifiers in c), b 1 down 0 up 2 repeat */
     EVENT_MOUSE = 2,        /* a, b movement, c buttons or -1 */
+    EVENT_POINT = 4,        /* the remote control: a, b a point of the Lisa's screen, c buttons or -1 */
+    EVENT_MACKEY = 5,       /* the remote control: a Macintosh virtual key code, b 1 down 0 up, c the modifiers */
 };
 
 struct InputEvent {
@@ -367,6 +375,9 @@ static uint32_t floppy_count;
 static uint32_t floppy_next;            /* the disk that goes in after the next eject */
 static volatile int32_t floppy_in = -1; /* the disk in the drive, -1 none */
 static uint64_t floppy_out_at;          /* the counter at the last eject, 0 none waiting */
+static volatile int floppy_manual;      /* the remote control has asked about floppies: a disk goes in only when asked */
+static volatile int32_t floppy_asked = -1;  /* the disk the remote control asked for, -1 none */
+static volatile int32_t floppy_held = -1;   /* the disk whose image the remote control is replacing, -1 none */
 static int floppy_save;                 /* lisa.floppywrite=card: what Lisa OS writes to a disk goes to its image */
 static uint32_t floppy_written_back;
 static uint32_t floppy_failed;
@@ -681,7 +692,7 @@ static void floppyService(void)
 {
     struct LisaSony *drive = &machine->fdc.drive;
 
-    if (floppy_count == 0 || !machine->fdc.have_prom) {
+    if (__atomic_load_n(&floppy_count, __ATOMIC_ACQUIRE) == 0 || !machine->fdc.have_prom) {
         return;
     }
     if (drive->inserted) {
@@ -695,6 +706,15 @@ static void floppyService(void)
     }
     if (floppy_out_at != 0 && psmac_counter() - floppy_out_at < counterFrequency() * FLOPPY_GAP_MS / 1000) {
         return;
+    }
+    if (floppy_manual) {
+        int32_t asked = floppy_asked;
+
+        if (asked < 0 || asked == floppy_held || (uint32_t)asked >= floppy_count) {
+            return;
+        }
+        floppy_next = (uint32_t)asked;
+        floppy_asked = -1;
     }
     struct Floppy *f = &floppies[floppy_next];
     lisaSonyInsert(drive, f->data, f->tags, f->sides, 1);
@@ -1337,6 +1357,117 @@ static void panelKey(uint32_t usage)
     panel_sequence++;
 }
 
+/* a key by its USB usage, from a keyboard or from the remote control */
+static void keyUsage(uint32_t usage, int down)
+{
+    if (usage == HID_F12 && down && !panel_open) {
+        panel_open = 1;
+        panel_sequence++;
+    } else if (panel_open) {
+        if (down) {
+            panelKey(usage);
+        }
+    } else if (usage == HID_CAPS_LOCK) {
+        if (down) {
+            alpha_lock = !alpha_lock;      /* a locking key on the Lisa: down while locked */
+            lisaCopsKey(&machine->cops, LISA_ALPHA_LOCK, alpha_lock);
+            keys_given++;
+        }
+    } else if (usage == HID_F10) {
+        if (down) {
+            power_pressed = 1;              /* the power switch on the Lisa's front */
+        }
+    } else if (usage == HID_F11) {
+        lisaCopsKey(&machine->cops, LISA_ENTER, down);  /* the Lisa's Enter beside its Return */
+        keys_given++;
+    } else if (usage < sizeof(HID_TO_LISA) && HID_TO_LISA[usage] != 0) {
+        lisaCopsKey(&machine->cops, HID_TO_LISA[usage], down);
+        keys_given++;
+    }
+}
+
+/* The remote control names keys by the Macintosh's virtual key codes (psmac_remote.c's char_key and key_names):
+ * their USB usages, 0 for none (the inverse of psmac_adb.c's hid_to_adb, the arrows by their virtual codes) */
+static const uint8_t MACKEY_TO_HID[128] = {
+    0x04, 0x16, 0x07, 0x09, 0x0b, 0x0a, 0x1d, 0x1b, 0x06, 0x19, 0x00, 0x05, 0x14, 0x1a, 0x08, 0x15,
+    0x1c, 0x17, 0x1e, 0x1f, 0x20, 0x21, 0x23, 0x22, 0x2e, 0x26, 0x24, 0x2d, 0x25, 0x27, 0x30, 0x12,
+    0x18, 0x2f, 0x0c, 0x13, 0x28, 0x0f, 0x0d, 0x34, 0x0e, 0x33, 0x31, 0x36, 0x38, 0x11, 0x10, 0x37,
+    0x2b, 0x2c, 0x35, 0x2a, 0x00, 0x29, 0x00, 0x00, 0x00, 0x39, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x63, 0x00, 0x55, 0x00, 0x57, 0x00, 0x53, 0x00, 0x00, 0x00, 0x54, 0x58, 0x00, 0x56, 0x00,
+    0x00, 0x67, 0x62, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x00, 0x60, 0x61, 0x00, 0x00, 0x00,
+    0x3e, 0x3f, 0x40, 0x3c, 0x41, 0x42, 0x00, 0x44, 0x00, 0x46, 0x00, 0x47, 0x00, 0x43, 0x65, 0x45,
+    0x00, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x3d, 0x4d, 0x3b, 0x4e, 0x3a, 0x50, 0x4f, 0x51, 0x52, 0x00,
+};
+
+/* The remote control's pointer. A Lisa's mouse says how far it moved, never where it is, so a point is reached
+ * the way tools/lisa/lisascript.c reaches one on the PC: first into the top left corner (more counts than the
+ * screen is wide and high), then to the point in steps of two counts, a step every hundredth of a Lisa second,
+ * slowly enough that Lisa OS moves its pointer a pixel for each count across and two pixels for three counts
+ * down. Whatever a real mouse does in between makes the place unknown again. */
+#define POINTER_STEP_CYCLES (LISA_CPU_HZ / 100)
+#define POINTER_HOME_X 800
+#define POINTER_HOME_Y 600
+
+static int pointer_known;
+static int pointer_x;               /* in counts */
+static int pointer_y;
+static int pointer_home_x;
+static int pointer_home_y;
+static uint64_t pointer_due;        /* machine cycles */
+static volatile uint32_t pointer_walking;
+
+/* a step nearer the point (x, y) of the Lisa's screen: 1 once the pointer is there */
+static int pointerStep(int x, int y)
+{
+    int target_x = x < 0 ? 0 : x >= LISA_W ? LISA_W - 1 : x;
+    int target_y = (y < 0 ? 0 : y >= LISA_H ? LISA_H - 1 : y) * 3 / 2;
+    int dx;
+    int dy;
+
+    if (machine->cycles < pointer_due) {
+        return 0;
+    }
+    pointer_due = machine->cycles + POINTER_STEP_CYCLES;
+    if (!pointer_known) {
+        if (pointer_home_x == 0 && pointer_home_y == 0) {
+            pointer_home_x = POINTER_HOME_X;
+            pointer_home_y = POINTER_HOME_Y;
+        }
+        dx = pointer_home_x > 4 ? 4 : pointer_home_x;
+        dy = pointer_home_y > 4 ? 4 : pointer_home_y;
+        lisaCopsMouseMove(&machine->cops, -dx, -dy);
+        pointer_home_x -= dx;
+        pointer_home_y -= dy;
+        if (pointer_home_x == 0 && pointer_home_y == 0) {
+            pointer_known = 1;
+            pointer_x = 0;
+            pointer_y = 0;
+        }
+        return 0;
+    }
+    dx = target_x - pointer_x;
+    dy = target_y - pointer_y;
+    dx = dx > 2 ? 2 : dx < -2 ? -2 : dx;
+    dy = dy > 2 ? 2 : dy < -2 ? -2 : dy;
+    if (dx == 0 && dy == 0) {
+        return 1;
+    }
+    lisaCopsMouseMove(&machine->cops, dx, dy);
+    pointer_x += dx;
+    pointer_y += dy;
+    return 0;
+}
+
+static void mouseButton(int32_t buttons)
+{
+    static int button;
+
+    if (buttons != -1 && ((buttons & 7) != 0) != button) {
+        button = (buttons & 7) != 0;
+        lisaCopsMouseButton(&machine->cops, button);
+    }
+}
+
 static void inputDrain(void)
 {
     uint32_t tail = ring_tail;
@@ -1345,46 +1476,34 @@ static void inputDrain(void)
         struct InputEvent *event = &ring[tail % RING_SLOTS];
 
         if (event->type == EVENT_KEY && event->b != 2) {
-            uint32_t usage = (uint32_t)event->a;
-            int down = event->b != 0;
-
-            if (usage == 0) {
+            if (event->a == 0) {
                 syncModifiers((uint8_t)event->c);
-            } else if (usage == HID_F12 && down && !panel_open) {
-                panel_open = 1;
-                panel_sequence++;
-            } else if (panel_open) {
-                if (down) {
-                    panelKey(usage);
-                }
-            } else if (usage == HID_CAPS_LOCK) {
-                if (down) {
-                    alpha_lock = !alpha_lock;      /* a locking key on the Lisa: down while locked */
-                    lisaCopsKey(&machine->cops, LISA_ALPHA_LOCK, alpha_lock);
-                    keys_given++;
-                }
-            } else if (usage == HID_F10) {
-                if (down) {
-                    power_pressed = 1;              /* the power switch on the Lisa's front */
-                }
-            } else if (usage == HID_F11) {
-                lisaCopsKey(&machine->cops, LISA_ENTER, down);  /* the Lisa's Enter beside its Return */
-                keys_given++;
-            } else if (usage < sizeof(HID_TO_LISA) && HID_TO_LISA[usage] != 0) {
-                lisaCopsKey(&machine->cops, HID_TO_LISA[usage], down);
-                keys_given++;
+            } else {
+                keyUsage((uint32_t)event->a, event->b != 0);
+            }
+        } else if (event->type == EVENT_MACKEY) {
+            syncModifiers((uint8_t)event->c);
+            if ((uint32_t)event->a < sizeof(MACKEY_TO_HID) && MACKEY_TO_HID[event->a] != 0) {
+                keyUsage(MACKEY_TO_HID[event->a], event->b != 0);
             }
         } else if (event->type == EVENT_MOUSE) {
-            static int button;
-
             if (event->a != 0 || event->b != 0) {
                 lisaCopsMouseMove(&machine->cops, event->a, event->b);
                 mouse_given++;
+                pointer_known = 0;          /* a hand moved the mouse: the remote's pointer starts from the corner again */
+                pointer_home_x = 0;
+                pointer_home_y = 0;
             }
-            if (event->c != -1 && ((event->c & 7) != 0) != button) {
-                button = (event->c & 7) != 0;
-                lisaCopsMouseButton(&machine->cops, button);
+            mouseButton(event->c);
+        } else if (event->type == EVENT_POINT && machine->cops.power) {
+            /* the event stays at the ring's tail until the pointer is at its point: a click must not come early */
+            if (!pointerStep(event->a, event->b)) {
+                pointer_walking = 1;
+                return;
             }
+            pointer_walking = 0;
+            mouseButton(event->c);
+            mouse_given++;
         }
         tail++;
         __atomic_store_n(&ring_tail, tail, __ATOMIC_RELEASE);
@@ -1444,6 +1563,9 @@ static void run(void)
                 kprintf("[LISA] the power switch (F10): Lisa OS puts everything away and turns itself off\n");
             } else {
                 lisaReset(machine);
+                pointer_known = 0;
+                pointer_home_x = 0;
+                pointer_home_y = 0;
                 off_told = 0;
                 epoch_counter = psmac_counter();
                 epoch_cycles = machine->cycles;
@@ -1714,6 +1836,689 @@ static void displayService(void)
     frames++;
 }
 
+/* ---------------- the remote control ----------------
+ * psmac_remote.c serves HTTP (and the QEMU testbed's file channel) and asks here for what is the Lisa's: the
+ * picture, the state, where its input goes, and the disk images, which it hands on as /lisa/... requests:
+ *
+ *   GET  /lisa/disks                      the ProFile, the floppies, what is in the drive, the power
+ *   GET  /lisa/profile                    the ProFile's image as it is in memory (and so on the card soon after)
+ *   PUT  /lisa/profile[?force=1]          another image of the same size in its place, while the Lisa is off
+ *   GET  /lisa/floppy?n=N | name=NAME     a floppy's image
+ *   PUT  /lisa/floppy?name=NAME[&insert=1]   a floppy image into the list (memory; to the card where its file is there)
+ *   POST /lisa/insert?n=N | name=NAME     that disk into the drive once the drive is empty
+ *   POST /lisa/power[?to=on|off]          the power switch (F10)
+ *   GET, PUT /lisa/pm                     the 64 bytes of parameter memory (PUT while the Lisa is off)
+ *
+ * A Lisa ejects its disks itself, so there is no eject here; and from the first request about a floppy the
+ * remote decides what goes into the drive, not the installation's turn-taking (floppy_manual).
+ * All of this runs on core 3, as the card's writing does; core 0 runs the Lisa meanwhile. */
+
+void psmac_remote_init(uint8_t *window);
+void psmac_remote_poll(void);
+void alice_net_poll(void);
+void psmac_power_poll(void);
+
+static int remote_choice = -1;
+static uint8_t *profile_staging;        /* an uploaded ProFile image until it is whole and judged */
+static uint8_t *floppy_staging;
+static uint8_t shot_rows[LISA_H][ROW_BYTES];
+static int shot_as_shown;
+
+struct TextOut {
+    char *text;
+    uint32_t length;
+    uint32_t capacity;
+};
+
+static void textPut(void *data, char character)
+{
+    struct TextOut *out = data;
+
+    if (out->length + 1 < out->capacity) {
+        out->text[out->length++] = character;
+        out->text[out->length] = 0;
+    }
+}
+
+/* a file name inside a JSON string */
+static void textName(struct TextOut *out, const char *name)
+{
+    for (; *name != 0; name++) {
+        if (*name == '"' || *name == '\\') {
+            textPut(out, '\\');
+        }
+        textPut(out, (uint8_t)*name < 0x20 ? '?' : *name);
+    }
+}
+
+static int remoteWanted(void)
+{
+    if (remote_choice < 0) {
+        const char *choice = psmac_option("remote");
+
+        remote_choice = choice != 0 && ((choice[0] == 'o' && choice[1] == 'n') || choice[0] == '1');
+    }
+    return remote_choice > 0;
+}
+
+/* The picture: the Lisa's 720 by 364 pixels as they are, or (want_shown) as HDMI shows them, 546 rows.
+ * With keep the rows are copied for psmac_lisa_shot_row, which is called over many turns. */
+int psmac_lisa_shot(uint32_t *width, uint32_t *height, uint32_t *depth, int want_shown, int keep)
+{
+    if (machine == 0 || !__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
+        return 0;
+    }
+    *width = LISA_W;
+    *height = want_shown ? OUT_H : LISA_H;
+    *depth = 1;
+    if (keep) {
+        memcpy(shot_rows, lisaScreen(machine, 0, 0), sizeof(shot_rows));
+        shot_as_shown = want_shown;
+    }
+    return 1;
+}
+
+void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t max_width)
+{
+    uint32_t row = shot_as_shown ? (2 * y + 1) / 3 : y;     /* convertRow's rows, the other way */
+    const uint8_t *bits = shot_rows[row < LISA_H ? row : LISA_H - 1];
+
+    for (uint32_t x = 0; x < LISA_W && x < max_width; x++) {
+        uint8_t level = (bits[x >> 3] >> (7 - (x & 7))) & 1 ? 0x00 : 0xff;
+
+        rgb[3 * x] = level;
+        rgb[3 * x + 1] = level;
+        rgb[3 * x + 2] = level;
+    }
+}
+
+static uint32_t markedSectors(const uint32_t *dirty, uint32_t bytes)
+{
+    uint32_t words = ((bytes + 511) / 512 + 31) / 32;
+    uint32_t count = 0;
+
+    for (uint32_t n = 0; n < words; n++) {
+        count += (uint32_t)__builtin_popcount(__atomic_load_n(&dirty[n], __ATOMIC_ACQUIRE));
+    }
+    return count;
+}
+
+static const char *speedWord(uint32_t speed16)
+{
+    return speed16 == 0 ? "max" : speed16 == 16 ? "1x" : speed16 == 32 ? "2x" : speed16 == 64 ? "4x" :
+           speed16 == 128 ? "8x" : "between";
+}
+
+/* /state's "mac" object: what the heartbeat says */
+uint32_t psmac_lisa_state_json(char *text, uint32_t capacity)
+{
+    struct TextOut out = {text, 0, capacity};
+    int32_t in = floppy_in;
+
+    text[0] = 0;
+    if (machine == 0 || !__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
+        const char *why = park_reason;
+
+        kprintf_pc(textPut, &out, "{\"machine\": \"Apple Lisa 2/5\", \"state\": \"%s\", \"why\": \"%s\"}",
+                   why != 0 ? "cannot start" : "starting", why != 0 ? why : "");
+        return out.length;
+    }
+    kprintf_pc(textPut, &out,
+               "{\"machine\": \"Apple Lisa 2/5\", \"state\": \"%s\", \"cpu\": %u, \"ram_mb\": %u, \"speed\": \"%s\", "
+               "\"speed_running_16\": %u, \"busy_percent\": %u, \"lisa_seconds\": %u, \"pc\": \"0x%06x\", "
+               "\"speed_panel\": %s,\n    \"input\": {\"keys\": %u, \"mouse\": %u, \"dropped\": %u, \"waiting\": %u, "
+               "\"pointer\": %s},\n    \"profile\": ",
+               machine->cops.power ? "running" : "off", machine->cpu_model != 0 ? machine->cpu_model : 68000u,
+               machine->ram_size >> 20, speedWord(speed_wanted), speed_running, busy_percent,
+               (uint32_t)(machine->cycles / LISA_CPU_HZ), lisaCpuPc(), panel_open ? "true" : "false", keys_given,
+               mouse_given, dropped, ring_head - ring_tail, pointer_known ? "\"placed\"" : "\"not placed\"");
+    if (profile_handle >= 0) {
+        kprintf_pc(textPut, &out, "{\"name\": \"");
+        textName(&out, profile_name);
+        kprintf_pc(textPut, &out, "\", \"blocks\": %u, \"reads\": %u, \"writes\": %u, \"sectors_to_card\": %u, "
+                   "\"sectors_waiting\": %u}", machine->profile.blocks, machine->profile.reads,
+                   machine->profile.writes, profile_written_back, markedSectors(profile_dirty, profile_bytes));
+    } else {
+        kprintf_pc(textPut, &out, "null");
+    }
+    kprintf_pc(textPut, &out, ", \"floppy\": ");
+    if (in >= 0) {
+        kprintf_pc(textPut, &out, "\"");
+        textName(&out, floppies[in].name);
+        kprintf_pc(textPut, &out, "\"");
+    } else {
+        kprintf_pc(textPut, &out, "null");
+    }
+    kprintf_pc(textPut, &out, "}");
+    return out.length;
+}
+
+/* whether the remote's keys and clicks have somewhere to go, and how many still wait */
+int psmac_lisa_input_ready(void)
+{
+    return machine != 0 && __atomic_load_n(&services_ready, __ATOMIC_ACQUIRE) && machine->cops.power;
+}
+
+uint32_t psmac_lisa_input_backlog(void)
+{
+    return __atomic_load_n(&ring_head, __ATOMIC_ACQUIRE) - __atomic_load_n(&ring_tail, __ATOMIC_ACQUIRE);
+}
+
+/* one transfer at a time: an image going out, or one coming in */
+enum JobKind {
+    JOB_NONE,
+    JOB_SEND,           /* the head, then length bytes at data */
+    JOB_PROFILE_IN,
+    JOB_FLOPPY_IN,
+    JOB_PM_IN,
+};
+
+static struct {
+    enum JobKind kind;
+    int connection;
+    char head[1024];
+    uint32_t head_length;
+    uint32_t head_position;
+    const uint8_t *data;
+    uint32_t length;
+    uint32_t position;
+    uint8_t *into;
+    uint32_t expected;
+    uint32_t got;
+    char name[64];
+    int insert;
+    int force;
+    uint8_t pm[LISA_PM_SIZE];
+} job;
+
+/* key=value in a request's query: the value (with %XX undone) into out; 0 when the key is not there */
+static int queryValue(const char *query, const char *key, char *out, uint32_t max)
+{
+    uint32_t key_length = 0;
+
+    while (key[key_length] != 0) {
+        key_length++;
+    }
+    for (const char *p = query; p != 0 && *p != 0;) {
+        const char *end = p;
+
+        while (*end != 0 && *end != '&') {
+            end++;
+        }
+        if ((uint32_t)(end - p) > key_length && memcmp(p, key, key_length) == 0 && p[key_length] == '=') {
+            uint32_t n = 0;
+
+            for (const char *c = p + key_length + 1; c < end && n + 1 < max; c++) {
+                int high = -1;
+                int low = -1;
+
+                if (*c == '%' && c + 2 < end) {
+                    char a = c[1] | 0x20;
+                    char b = c[2] | 0x20;
+
+                    high = c[1] >= '0' && c[1] <= '9' ? c[1] - '0' : a >= 'a' && a <= 'f' ? a - 'a' + 10 : -1;
+                    low = c[2] >= '0' && c[2] <= '9' ? c[2] - '0' : b >= 'a' && b <= 'f' ? b - 'a' + 10 : -1;
+                }
+                if (high >= 0 && low >= 0 && c + 2 < end) {
+                    out[n++] = (char)(high << 4 | low);
+                    c += 2;
+                } else {
+                    out[n++] = *c == '+' ? ' ' : *c;
+                }
+            }
+            out[n] = 0;
+            return 1;
+        }
+        p = *end != 0 ? end + 1 : end;
+    }
+    return 0;
+}
+
+/* the floppy a request names by n=N (from 1) or name=NAME: its index, or -1 */
+static int32_t floppyNamed(const char *query)
+{
+    char value[64];
+
+    if (queryValue(query, "n", value, sizeof(value))) {
+        uint32_t n = 0;
+
+        for (const char *c = value; *c >= '0' && *c <= '9' && n < 1000; c++) {
+            n = n * 10 + (uint32_t)(*c - '0');
+        }
+        return n >= 1 && n <= floppy_count ? (int32_t)n - 1 : -1;
+    }
+    if (queryValue(query, "name", value, sizeof(value))) {
+        for (uint32_t i = 0; i < floppy_count; i++) {
+            if (sameName(floppies[i].name, value)) {
+                return (int32_t)i;
+            }
+        }
+    }
+    return -1;
+}
+
+static void disksJson(struct TextOut *out)
+{
+    int32_t in = floppy_in;
+
+    kprintf_pc(textPut, out, "{\"power\": \"%s\", \"card\": \"%s\",\n \"profile\": ", machine->cops.power ? "on" : "off",
+               card_file_count == 0 ? "none" : psmac_card_writable() ? "writable" : "read only");
+    if (profile_handle >= 0) {
+        kprintf_pc(textPut, out, "{\"name\": \"");
+        textName(out, profile_name);
+        kprintf_pc(textPut, out, "\", \"bytes\": %u, \"blocks\": %u, \"reads\": %u, \"writes\": %u, "
+                   "\"sectors_to_card\": %u, \"sectors_waiting\": %u}", profile_bytes, machine->profile.blocks,
+                   machine->profile.reads, machine->profile.writes, profile_written_back,
+                   markedSectors(profile_dirty, profile_bytes));
+    } else {
+        kprintf_pc(textPut, out, "null");
+    }
+    kprintf_pc(textPut, out, ",\n \"floppies\": [");
+    for (uint32_t i = 0; i < floppy_count; i++) {
+        const struct Floppy *f = &floppies[i];
+
+        kprintf_pc(textPut, out, "%s\n  {\"n\": %u, \"name\": \"", i != 0 ? "," : "", i + 1);
+        textName(out, f->name);
+        kprintf_pc(textPut, out, "\", \"bytes\": %u, \"kb\": %u, \"in_drive\": %s, \"changes\": \"%s\", "
+                   "\"sectors_waiting\": %u}", f->bytes, f->sides == 2 ? 800 : 400, in == (int32_t)i ? "true" : "false",
+                   f->handle >= 0 ? "to the card" : "in memory", f->handle >= 0 ? markedSectors(f->dirty, f->bytes) : 0);
+    }
+    kprintf_pc(textPut, out, "%s],\n \"drive\": ", floppy_count != 0 ? "\n " : "");
+    if (in >= 0) {
+        kprintf_pc(textPut, out, "%u", (uint32_t)in + 1);
+    } else {
+        kprintf_pc(textPut, out, "null");
+    }
+    kprintf_pc(textPut, out, ", \"asked_for\": ");
+    if (floppy_asked >= 0) {
+        kprintf_pc(textPut, out, "%u", (uint32_t)floppy_asked + 1);
+    } else {
+        kprintf_pc(textPut, out, "null");
+    }
+    kprintf_pc(textPut, out, ", \"drive_filled_by\": \"%s\", \"parameter_memory_saves\": %u}\n",
+               floppy_manual ? "the remote control" : "the list, in turn", pm_saves);
+}
+
+/* the job's answer is the text in its head from now on */
+static void jobAnswer(int code, const char *status, const char *json)
+{
+    struct TextOut out = {job.head, 0, sizeof(job.head)};
+    uint32_t length = 0;
+
+    while (json[length] != 0) {
+        length++;
+    }
+    kprintf_pc(textPut, &out, "HTTP/1.0 %d %s\r\nServer: Aurora68\r\nConnection: close\r\nCache-Control: no-store\r\n"
+               "Content-Type: application/json\r\nContent-Length: %u\r\n\r\n%s", code, status, length, json);
+    job.kind = JOB_SEND;
+    job.head_length = out.length;
+    job.head_position = 0;
+    job.length = 0;
+    job.position = 0;
+}
+
+static void jobSend(const uint8_t *data, uint32_t length, const char *name)
+{
+    struct TextOut out = {job.head, 0, sizeof(job.head)};
+
+    kprintf_pc(textPut, &out, "HTTP/1.0 200 OK\r\nServer: Aurora68\r\nConnection: close\r\nCache-Control: no-store\r\n"
+               "Content-Type: application/octet-stream\r\nContent-Length: %u\r\nX-Lisa-Power: %s\r\nX-Lisa-Name: ",
+               length, machine->cops.power ? "on" : "off");
+    for (; *name != 0; name++) {
+        textPut(&out, *name >= 0x20 && *name < 0x7f ? *name : '?');
+    }
+    kprintf_pc(textPut, &out, "\r\n\r\n");
+    job.kind = JOB_SEND;
+    job.head_length = out.length;
+    job.head_position = 0;
+    job.data = data;
+    job.length = length;
+    job.position = 0;
+}
+
+/* an uploaded ProFile image is whole: judged, and put in the old one's place */
+static void profileArrived(void)
+{
+    uint8_t *data;
+    uint8_t *tags;
+    uint32_t blocks;
+    char text[200];
+    struct TextOut out = {text, 0, sizeof(text)};
+
+    if (!lisaProfileImage(profile_staging, job.expected, &data, &tags, &blocks) ||
+        blocks != machine->profile.blocks || (uint32_t)(data - profile_staging) != (uint32_t)(machine->profile.data - profile_file) ||
+        (uint32_t)(tags - profile_staging) != (uint32_t)(machine->profile.tags - profile_file)) {
+        jobAnswer(400, "Bad Request", "{\"error\": \"not a ProFile image laid out like the one in use (DiskCopy 4.2, the same "
+                  "number of 532-byte blocks): nothing changed\"}\n");
+        return;
+    }
+    if (machine->cops.power && !job.force) {
+        jobAnswer(409, "Conflict", "{\"error\": \"the Lisa was switched on while the image came: nothing changed\"}\n");
+        return;
+    }
+    memcpy(profile_file, profile_staging, profile_bytes);
+    markSectors(profile_dirty, 0, profile_bytes);
+    kprintf("[LISA] remote: another ProFile image in %s's place (%u blocks); it goes to the card now\n", profile_name,
+            blocks);
+    kprintf_pc(textPut, &out, "{\"profile\": \"replaced\", \"blocks\": %u, \"sectors_waiting\": %u}\n", blocks,
+               markedSectors(profile_dirty, profile_bytes));
+    jobAnswer(200, "OK", text);
+}
+
+/* an uploaded floppy image is whole: into the list under its name, a new disk or in an old one's place */
+static void floppyArrived(void)
+{
+    uint8_t *data;
+    uint8_t *tags;
+    int32_t slot = -1;
+    char text[240];
+    struct TextOut out = {text, 0, sizeof(text)};
+    struct Floppy *f;
+    int sides = lisaSonyImage(floppy_staging, job.expected, &data, &tags);
+
+    if (sides == 0) {
+        jobAnswer(400, "Bad Request", "{\"error\": \"not a 400 KB or 800 KB disk image (DiskCopy 4.2 or raw): nothing changed\"}\n");
+        return;
+    }
+    for (uint32_t i = 0; i < floppy_count; i++) {
+        if (sameName(floppies[i].name, job.name)) {
+            slot = (int32_t)i;
+        }
+    }
+    if (slot < 0 && floppy_count >= MAX_FLOPPIES) {
+        jobAnswer(409, "Conflict", "{\"error\": \"the list of floppies is full: send it under a name already there\"}\n");
+        return;
+    }
+    if (slot >= 0) {
+        floppy_held = slot;                 /* core 0 does not put it in the drive from here on */
+        if (floppy_in == slot || floppy_asked == slot) {
+            floppy_held = -1;
+            jobAnswer(409, "Conflict", "{\"error\": \"that disk is in the drive (or on its way in): Lisa OS must eject it first\"}\n");
+            return;
+        }
+        f = &floppies[slot];
+    } else {
+        uintptr_t base = carve(FLOPPY_BYTES);
+
+        if (base == 0) {
+            jobAnswer(507, "Insufficient Storage", "{\"error\": \"no memory for another disk\"}\n");
+            return;
+        }
+        f = &floppies[floppy_count];
+        memset(f, 0, sizeof(*f));
+        f->file = (uint8_t *)(KERNEL_ALIAS + base);
+        f->handle = -1;
+        copyName(f->name, job.name, sizeof(f->name));
+    }
+    memcpy(f->file, floppy_staging, job.expected);
+    f->sides = lisaSonyImage(f->file, job.expected, &f->data, &f->tags);
+    if (f->handle >= 0 && f->bytes == job.expected) {
+        markSectors(f->dirty, 0, f->bytes);         /* its file on the card is as long: the new image goes there */
+    } else {
+        f->handle = -1;
+    }
+    f->bytes = job.expected;
+    if (slot < 0) {
+        slot = (int32_t)floppy_count;
+        __atomic_store_n(&floppy_count, floppy_count + 1, __ATOMIC_RELEASE);
+    }
+    floppy_manual = 1;
+    if (job.insert) {
+        floppy_asked = slot;
+    }
+    floppy_held = -1;
+    kprintf("[LISA] remote: floppy %u is %s (%s), %s%s\n", (uint32_t)slot + 1, f->name, f->sides == 2 ? "800 KB" : "400 KB",
+            f->handle >= 0 ? "and goes to its file on the card" : "in memory only",
+            job.insert ? "; it goes into the drive when the drive is empty" : "");
+    kprintf_pc(textPut, &out, "{\"floppy\": %u, \"kb\": %u, \"changes\": \"%s\", \"insert\": %s}\n", (uint32_t)slot + 1,
+               f->sides == 2 ? 800 : 400, f->handle >= 0 ? "to the card" : "in memory", job.insert ? "true" : "false");
+    jobAnswer(200, "OK", text);
+}
+
+static void pmArrived(void)
+{
+    if (machine->cops.power && !job.force) {
+        jobAnswer(409, "Conflict", "{\"error\": \"the Lisa is on: parameter memory is its own (switch it off first)\"}\n");
+        return;
+    }
+    memcpy(&machine->fdc.ram[LISA_PM_OFFSET], job.pm, LISA_PM_SIZE);
+    kprintf("[LISA] remote: parameter memory replaced (the boot device %u); it is saved in lisa-pm.bin\n", job.pm[4] >> 4);
+    jobAnswer(200, "OK", "{\"parameter_memory\": \"replaced\"}\n");
+}
+
+void psmac_lisa_body(int connection, const uint8_t *data, uint32_t length)
+{
+    if (job.connection != connection || job.into == 0 || job.kind == JOB_NONE || job.kind == JOB_SEND) {
+        return;
+    }
+    if (length > job.expected - job.got) {
+        length = job.expected - job.got;
+    }
+    memcpy(job.into + job.got, data, length);
+    job.got += length;
+    if (job.got == job.expected) {
+        enum JobKind kind = job.kind;
+
+        job.into = 0;
+        if (kind == JOB_PROFILE_IN) {
+            profileArrived();
+        } else if (kind == JOB_FLOPPY_IN) {
+            floppyArrived();
+        } else {
+            pmArrived();
+        }
+    }
+}
+
+uint32_t psmac_lisa_room(int connection)
+{
+    uint32_t room;
+
+    if (job.connection != connection || job.into == 0) {
+        return 0;
+    }
+    room = job.expected - job.got;
+    return room > 65535 ? 65535 : room;
+}
+
+uint32_t psmac_lisa_produce(int connection, uint8_t *buffer, uint32_t room, int *finished)
+{
+    uint32_t n = 0;
+
+    *finished = 0;
+    if (job.connection != connection || job.kind != JOB_SEND) {
+        return 0;                           /* an upload still coming */
+    }
+    if (job.head_position < job.head_length) {
+        n = job.head_length - job.head_position;
+        n = n > room ? room : n;
+        memcpy(buffer, job.head + job.head_position, n);
+        job.head_position += n;
+    }
+    if (n < room && job.position < job.length) {
+        uint32_t k = job.length - job.position;
+
+        k = k > room - n ? room - n : k;
+        memcpy(buffer + n, job.data + job.position, k);
+        job.position += k;
+        n += k;
+    }
+    if (job.head_position == job.head_length && job.position == job.length) {
+        *finished = 1;
+        job.kind = JOB_NONE;
+        job.connection = -1;
+    }
+    return n;
+}
+
+void psmac_lisa_gone(int connection)
+{
+    if (job.kind != JOB_NONE && job.connection == connection) {
+        if (job.into != 0) {
+            kprintf("[LISA] remote: an upload stopped at %u of %u bytes: nothing changed\n", job.got, job.expected);
+        }
+        job.kind = JOB_NONE;
+        job.into = 0;
+        job.connection = -1;
+    }
+}
+
+/* A /lisa/... request. 0: refused, *code and why say how. 1: a transfer has begun, its answer comes from
+ * psmac_lisa_produce (and an upload's body goes to psmac_lisa_body). 2: answered, the JSON is in answer. */
+int psmac_lisa_request(int connection, const char *method, const char *path, const char *query, const uint8_t *body,
+                       uint32_t have, int32_t length, int *code, char *why, uint32_t why_max, char *answer,
+                       uint32_t answer_max)
+{
+    struct TextOut reason = {why, 0, why_max};
+    struct TextOut out = {answer, 0, answer_max};
+    int get = method[0] == 'G';
+    int put = method[0] == 'P' && method[1] == 'U';
+    int post = method[0] == 'P' && method[1] == 'O';
+    char value[64];
+
+    why[0] = 0;
+    answer[0] = 0;
+    *code = 400;
+    if (machine == 0 || !__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
+        *code = 503;
+        kprintf_pc(textPut, &reason, "the Lisa has not started (GET /state says why)");
+        return 0;
+    }
+    if (get && textEqual(path, "/lisa/disks")) {
+        disksJson(&out);
+        return 2;
+    }
+    if (post && textEqual(path, "/lisa/power")) {
+        int on = machine->cops.power != 0;
+        int want = !on;
+
+        if (queryValue(query, "to", value, sizeof(value))) {
+            want = value[0] == 'o' && value[1] == 'n';
+        }
+        if (want != on) {
+            power_pressed = 1;
+        }
+        kprintf_pc(textPut, &out, "{\"power_was\": \"%s\", \"switch\": \"%s\"}\n", on ? "on" : "off",
+                   want == on ? "left alone" : on ? "pressed: Lisa OS puts everything away and turns itself off" :
+                   "pressed: the Lisa starts");
+        return 2;
+    }
+    if (post && textEqual(path, "/lisa/insert")) {
+        int32_t slot = floppyNamed(query);
+
+        if (slot < 0) {
+            *code = 404;
+            kprintf_pc(textPut, &reason, "no such floppy: n=N or name=NAME as GET /lisa/disks lists them");
+            return 0;
+        }
+        if (!machine->fdc.have_prom) {
+            *code = 409;
+            kprintf_pc(textPut, &reason, "this Lisa has no floppy drive (no state machine PROM 342-0172)");
+            return 0;
+        }
+        floppy_manual = 1;
+        floppy_asked = slot;
+        kprintf_pc(textPut, &out, "{\"asked_for\": %u, \"drive\": \"%s\"}\n", (uint32_t)slot + 1,
+                   floppy_in >= 0 ? "holds a disk: this one goes in after Lisa OS ejects that" : "empty: it goes in now");
+        return 2;
+    }
+    if (job.kind != JOB_NONE) {
+        *code = 503;
+        kprintf_pc(textPut, &reason, "another disk image is being moved: try again");
+        return 0;
+    }
+    if (get && textEqual(path, "/lisa/profile")) {
+        if (profile_handle < 0) {
+            *code = 404;
+            kprintf_pc(textPut, &reason, "this Lisa has no ProFile");
+            return 0;
+        }
+        job.connection = connection;
+        jobSend(profile_file, profile_bytes, profile_name);
+        return 1;
+    }
+    if (get && textEqual(path, "/lisa/floppy")) {
+        int32_t slot = floppyNamed(query);
+
+        if (slot < 0) {
+            *code = 404;
+            kprintf_pc(textPut, &reason, "no such floppy: n=N or name=NAME as GET /lisa/disks lists them");
+            return 0;
+        }
+        job.connection = connection;
+        jobSend(floppies[slot].file, floppies[slot].bytes, floppies[slot].name);
+        return 1;
+    }
+    if (get && textEqual(path, "/lisa/pm")) {
+        memcpy(job.pm, &machine->fdc.ram[LISA_PM_OFFSET], LISA_PM_SIZE);
+        job.connection = connection;
+        jobSend(job.pm, LISA_PM_SIZE, "lisa-pm.bin");
+        return 1;
+    }
+    if (put && (textEqual(path, "/lisa/profile") || textEqual(path, "/lisa/floppy") || textEqual(path, "/lisa/pm"))) {
+        int force = queryValue(query, "force", value, sizeof(value)) && value[0] == '1';
+        enum JobKind kind = path[6] == 'p' && path[7] == 'r' ? JOB_PROFILE_IN : path[6] == 'f' ? JOB_FLOPPY_IN : JOB_PM_IN;
+
+        if (length < 0) {
+            *code = 411;
+            kprintf_pc(textPut, &reason, "an upload needs Content-Length");
+            return 0;
+        }
+        if (kind == JOB_PROFILE_IN) {
+            if (profile_handle < 0 || profile_staging == 0) {
+                *code = 404;
+                kprintf_pc(textPut, &reason, "this Lisa has no ProFile to replace (or no memory was kept for one coming in)");
+                return 0;
+            }
+            if ((uint32_t)length != profile_bytes) {
+                kprintf_pc(textPut, &reason, "the ProFile in use is %u bytes and this image %u: only an image of the same "
+                           "size can take its place (copy another size to the card by hand)", profile_bytes, (uint32_t)length);
+                return 0;
+            }
+            if (machine->cops.power && !force) {
+                *code = 409;
+                kprintf_pc(textPut, &reason, "the Lisa is on and using its ProFile: POST /lisa/power?to=off first");
+                return 0;
+            }
+            job.into = profile_staging;
+        } else if (kind == JOB_FLOPPY_IN) {
+            if (floppy_staging == 0 || !queryValue(query, "name", job.name, sizeof(job.name)) || job.name[0] == 0) {
+                kprintf_pc(textPut, &reason, "name=NAME, the disk's name in the list");
+                return 0;
+            }
+            if ((uint32_t)length < 409600 || (uint32_t)length > FLOPPY_BYTES) {
+                kprintf_pc(textPut, &reason, "a 400 KB or 800 KB disk image is between 409600 and %u bytes", FLOPPY_BYTES);
+                return 0;
+            }
+            job.into = floppy_staging;
+            job.insert = queryValue(query, "insert", value, sizeof(value)) && value[0] == '1';
+        } else {
+            if (length != LISA_PM_SIZE) {
+                kprintf_pc(textPut, &reason, "parameter memory is %u bytes", LISA_PM_SIZE);
+                return 0;
+            }
+            job.into = job.pm;
+        }
+        job.kind = kind;
+        job.connection = connection;
+        job.expected = (uint32_t)length;
+        job.got = 0;
+        job.force = force;
+        job.head_length = 0;
+        job.head_position = 0;
+        job.length = 0;
+        job.position = 0;
+        if (have != 0) {
+            psmac_lisa_body(connection, body, have);
+        }
+        return 1;
+    }
+    *code = 404;
+    kprintf_pc(textPut, &reason, "GET /lisa/disks, /lisa/profile, /lisa/floppy, /lisa/pm; PUT /lisa/profile, /lisa/floppy, "
+               "/lisa/pm; POST /lisa/insert, /lisa/power");
+    return 0;
+}
+
 /* ---------------- the kernel's entry points ---------------- */
 
 int psmac_lisa_active(void)
@@ -1757,7 +2562,7 @@ void psmac_lisa_core2(void)
         return;
     }
     uint64_t cycles = machine->cycles;
-    kprintf("[LISA] heartbeat: %u s of Lisa time (+%u ms a second), PC %06x, the 68000 at %u/16, busy %u %%, "
+    kprintf("[LISA] heartbeat: %u s of Lisa time (+%u ms a second), PC %06x, the processor at %u/16, busy %u %%, "
             "%u ms lost | %u keys, %u mouse moves, %u dropped | %u frames\n",
             (uint32_t)(cycles / LISA_CPU_HZ), (uint32_t)((cycles - last_cycles) * 1000 / LISA_CPU_HZ / HEARTBEAT_SECONDS),
             lisaCpuPc(), speed_running, busy_percent, (uint32_t)lost_ms, keys_given, mouse_given, dropped, frames);
@@ -1783,9 +2588,15 @@ void psmac_lisa_core3(void)
     while (!__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
         __asm__ volatile("yield");
     }
-    kprintf("[LISA] core 3: Bluetooth, USB input and the HDMI picture\n");
+    int remote_wanted = remoteWanted();
+
+    kprintf("[LISA] core 3: Bluetooth, USB input and the HDMI picture%s\n",
+            remote_wanted ? ", the network and the remote control (remote=on)" : "");
     if (!optionIs("mac.display", "off")) {
         makeFrame();
+    }
+    if (card_window != 0) {
+        psmac_remote_init(card_window);     /* Aurora68's: it stays off without remote=on and a token */
     }
     for (;;) {
         psmac_card_poll();
@@ -1796,11 +2607,20 @@ void psmac_lisa_core3(void)
             offService();
         }
         bt_pi_uart_pump();
-        bt_pi_poll();
+        if (remote_wanted) {
+            /* Aurora68's network turn: the status page, Bluetooth (bt_pi_poll), the wired port, the WiFi's
+             * coroutine; then the Pi's power state */
+            alice_net_poll();
+            bt_pi_uart_pump();
+            psmac_power_poll();
+        } else {
+            bt_pi_poll();
+        }
         bt_pi_uart_pump();
         psmac_usb_poll();
         bt_pi_uart_pump();
         displayService();
+        psmac_remote_poll();                /* its IP stack, HTTP and input queue; one test when it is off */
         __asm__ volatile("yield");
     }
 }
@@ -1893,6 +2713,15 @@ int psmac_lisa_boot(void *image, uint32_t size)
         cardProfile(machine);
         cardFloppies();
         cardParameterMemory(machine);
+    }
+    if (remoteWanted() || psmac_option("mac.remotefile") != 0) {
+        /* room for a disk image that comes in through the remote control, until it is whole and judged */
+        uintptr_t staging = carve(((profile_bytes + 511) & ~511u) + FLOPPY_BYTES);
+
+        if (staging != 0) {
+            floppy_staging = (uint8_t *)(KERNEL_ALIAS + staging);
+            profile_staging = profile_bytes != 0 ? floppy_staging + FLOPPY_BYTES : 0;
+        }
     }
     cardClock(machine);
     const char *cpu_option = psmac_option("lisa.cpu");

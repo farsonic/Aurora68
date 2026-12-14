@@ -253,7 +253,27 @@ Options (cmdline.txt, one line, words separated by spaces)
                             lisa.cpu=68020-strict is the chip as it is (Lisa OS stops).
   lisa.vsrom=on             use the video state ROM (341-0229) if it is on the card: see Known
                             limits
-  bt=off wifi=off           Bluetooth and WiFi are not used by the Lisa mode yet
+  bt=off wifi=off           Bluetooth and WiFi are not used by the Lisa mode unless the remote
+                            control is on (next)
+  remote=on remote.token=WORD   the remote control (see "From another computer"): WORD is a
+                            password of your own, eight characters or more. It needs the Pi on
+                            your network: the WiFi set up as for Aurora68 on the Macintosh
+                            (docs/13-remote-control.md in the source), without wifi=off
+
+From another computer (the remote control)
+------------------------------------------
+New on 14 December 2026, and so far tested only on QEMU's model of the Pi, through a test
+channel, not over a network. With remote=on the Pi answers on your network as aurora68-lisa.local,
+and tools/aurora68.py from the Aurora68 source (Python 3, nothing else) can, from another computer:
+  - take the Lisa's screen as a picture (screenshot out.png), click, type and press keys;
+  - list and fetch the Lisa's disk images (lisa disks, lisa pull profile, lisa pull floppy 1);
+  - put a floppy image in the drive (lisa push floppy IMAGE --insert);
+  - replace the ProFile's image with another of the same size, such as one just built on the PC
+    (lisa power off --wait, then lisa push profile IMAGE --on);
+  - list the files on the ProFile's volume and copy one out or in (lisa ls, lisa get NAME,
+    lisa put FILE NAME: for a put the Lisa is switched off and on again, by itself).
+Set AURORA68_URL=http://aurora68-lisa.local and AURORA68_TOKEN=WORD first. Without the token
+nothing is served, and only computers on your own network are answered.
 
 Files the kernel writes on the card
 -----------------------------------

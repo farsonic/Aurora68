@@ -2127,3 +2127,119 @@ searched for it. The kit, with its own ROM, was for MacWorks.
   screens; grey or colour.
 
 Nothing of this is started. The first item is the one to do first, and the second waits for the owner's word.
+
+## 31. The 68030 as a choice of its own, 14 December 2026
+
+The owner's list for the night began with "68030 support". Sections 15 and 21 had put a 68030 in the
+68000's place and built a kernel for it, and the Workshop ran on it; what had not been done was the whole
+of what the 68000 has: the one-command build for it, the Office System, fifteen megabytes, the tools, and
+the kernel on a Pi.
+
+### 31.1 What was checked
+
+- **The one-command build** (section 29) with `--cpu 68030 --ram 15`, from the fetched folder, all six
+  steps, ended with the Office System at its desktop on a 68030 with 15 MB, and printed the Pi's options
+  for it: `lisa.cpu=68030-loader lisa.ram=15 lisa.years=real lisa.floppy=none`. The rules changed sixteen
+  files of Lisa OS for it; they are the 68020's (the 68030 takes the same exception frames).
+- **On the PC emulator** (`lisarun --cpu 68030 --cpu-compat=loader --native --speed 16`) the information
+  tool said "Motorola 68030", 15 megabytes, 15,017 K free. The Mandelbrot drew its first picture with the
+  68030 at sixteen times a Lisa's speed in 3.745 s and with the stand-in ARM in 0.005 s.
+- **The kernel in QEMU's Pi 3** with the same disk and `lisa.cpu=68030-loader lisa.ram=15 lisa.speed=4`
+  started the Office System, and the information tool, opened with the mouse, said "Motorola 68030",
+  "4 times a Lisa's, 20.3 MHz", "15 megabytes, all of it in use by Lisa OS", "Raspberry Pi 3 Model B".
+
+### 31.2 Not done
+
+- The Mandelbrot's ARM half was not run on the 68030 in QEMU (it was on the PC emulator, and on the
+  68000 in QEMU: section 28.5); the call does not depend on the chip.
+- The 68030's own additions are unused: its caches stay off (section 21), its MMU is not what the Lisa's
+  memory goes through, and Lisa OS has no code that would know either. A 68030 here is a faster 68020.
+- Nothing on a real Pi.
+
+## 32. The remote control, 14 December 2026
+
+The same list asked that `aurora68.py` "move files/disk images back and forward" for the Lisa, as it does
+for the Macintosh (docs/13-remote-control.md). The Macintosh takes files through a small program of
+Aurora68's that runs on it. A Lisa has none, and Lisa OS has no network; but the kernel holds the Lisa's
+disks in memory, so the disk images are what moves, and a file travels inside one.
+
+### 32.1 What the kernel does
+
+With `remote=on remote.token=...` in cmdline.txt (as for the Macintosh), core 3 runs Aurora68's network and
+the remote control beside its other work. The kernel takes its address by DHCP for itself and answers as
+`aurora68-lisa.local`. What the remote control served for the Macintosh it serves for the Lisa:
+
+- **The picture** (`GET /screen.png`): the Lisa's 720 by 364 pixels, or with `src=hdmi` the 546 rows HDMI
+  shows, which has the screen's shape.
+- **The state** (`GET /state`): on or off, the processor, memory, speed, the program counter, the ProFile's
+  counts, the floppy in the drive.
+- **Keys and the pointer** (`POST /input`). Keys go in through the COPS as a keyboard's do; F10 is the power
+  switch and F12 the speed panel. A Lisa's mouse says how far it moved and never where it is, so a click at
+  a point is done as the script mode does it on the PC (section 17): the pointer is first sent into the top
+  left corner, then walked to the point in small steps, and the click waits until it is there. Across the
+  whole screen that takes about six seconds of Lisa time the first time, less afterwards, because the place
+  is remembered until a real mouse moves.
+- **The log** and the restart of the Pi, unchanged.
+
+The Macintosh's file requests are refused in words. In their place:
+
+| Request | What it does |
+|---|---|
+| `GET /lisa/disks` | the ProFile, the floppies, what is in the drive, the power, sectors still to go to the card |
+| `GET /lisa/profile` | the ProFile's image as it is in memory |
+| `PUT /lisa/profile` | another image in its place: the same size and layout, and the Lisa off (`force=1` otherwise) |
+| `GET /lisa/floppy?n=N` | a floppy's image (`name=NAME` too) |
+| `PUT /lisa/floppy?name=NAME` | a floppy image into the list; `insert=1` also puts it in the drive |
+| `POST /lisa/insert?n=N` | that floppy into the drive once the drive is empty |
+| `POST /lisa/power` | the power switch; `to=on` or `to=off` presses it only if the Lisa is not so already |
+| `GET`, `PUT /lisa/pm` | the 64 bytes of parameter memory |
+
+An image coming in is kept apart until it is whole and has been judged; a bad or broken upload changes
+nothing. A ProFile image that replaces the old one goes to the card sector by sector, as Lisa OS's own
+writes do. A pushed floppy lives in memory unless a file of its name and size is on the card and
+`lisa.floppywrite=card` is set. There is no eject: a Lisa ejects its disks itself. From the first request
+about a floppy, the remote control decides what goes into the drive, and the turn-taking that serves an
+installation stops.
+
+### 32.2 What the script does
+
+`tools/aurora68.py` has a `lisa` group: `disks`, `pull profile|pm|floppy`, `push profile|pm|floppy`,
+`insert`, `power [on|off] [--wait]`, and three that work on files: `ls`, `get NAME` and `put FILE [NAME]`.
+Those pull the ProFile's image and read or write Lisa OS's file system in it on the PC, with the build's own
+`lisafs.py` and `lisaput.py` (docs/29-lisa-source.md, section 3). `put` does the whole round: it presses the power switch,
+waits until Lisa OS has put everything away and the card is written, pulls the image, adds the file, pushes
+the image back and switches the Lisa on. `screenshot`, `click`, `type`, `key`, `state` and `log` are the
+Macintosh's commands and work as they are.
+
+A file put this way is a file on the volume: the Workshop sees it. The Office System's desktop shows only
+what it has a record of, so a document or a tool needs more than the file (`lisadesk.py` for a tool).
+
+### 32.3 What was checked
+
+In QEMU's Pi 3, through the testbed's file channel (`mac.remotefile=`, which carries the same requests as
+the network does), with the built Office System disk:
+
+- `state` and `lisa disks` answered while the Lisa started; `lisa pull profile` before Lisa OS had read a
+  block gave the card's image byte for byte, and `lisa pull pm` the card's parameter memory.
+- `lisa push profile` while the Lisa was on was refused, with the reason.
+- `screenshot` gave 720 by 364 and, with `--hdmi`, 720 by 546.
+- `click 660 335 --double` opened the Disk window: the pointer went to the corner and then to the icon.
+- `key f12` opened the speed panel and `key escape` closed it.
+- `lisa put` of a 40-byte text file took 11 s: Lisa OS turned itself off, the image came and went back, the
+  Lisa started again and reached its desktop, and `lisa get` returned the same 40 bytes. After the run the
+  ProFile image on the test card held the file.
+- `lisa push floppy ... --insert` put a Workshop disk in the drive and the Office System asked what to do
+  with a disk that is not its own; `click` on Cancel made it eject the disk. `lisa pull floppy 1` returned
+  an image of the pushed size.
+- `lisa power off --wait` returned when the Lisa was off and nothing waited for the card.
+
+### 32.4 Not done
+
+- **The network path.** QEMU's Pi has no WiFi, so only the file channel was used. The HTTP server, the IP
+  stack and the WiFi are the ones the Macintosh and the Power Macintosh modes use on a Pi; in the Lisa mode
+  they have not run on one.
+- A ProFile image of another size (a 10 MB one in a 5 MB one's place) is refused: the card's file cannot
+  be made longer from here. It is copied to the card by hand.
+- A new floppy image is not written to the card as a new file, for the same reason.
+- The web page at `/` is the Macintosh's and names the Macintosh.
+- Typing text into a Lisa program was not tried (the keys' path was, with F12 and Escape).

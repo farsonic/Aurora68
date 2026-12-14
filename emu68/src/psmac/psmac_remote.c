@@ -91,6 +91,25 @@ uint32_t psmac_ppc_input_backlog(void);                                     /* e
 int psmac_card_idle(void);                                                  /* psmac_card.c */
 void psmac_card_flush_soon(const char *why);
 static int ppc;                                                             /* psmac_ppc_active(), asked once (psmac_remote_init) */
+/* The Lisa mode (mac.cpu=lisa, psmac_lisa.c; 14 December 2026): a third machine the kernel runs itself, served the same
+   way. Its picture, state and input come from the functions below, and so do its disk images, which have requests of
+   their own under /lisa/ (psmac_lisa_request: the ProFile and the floppies out and in, the drive, the power switch).
+   "own" is either of the two machines without a card of Aurora68's in them. */
+int psmac_lisa_active(void);
+int psmac_lisa_shot(uint32_t *w, uint32_t *h, uint32_t *depth, int want_shown, int keep);
+void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t maxw);
+uint32_t psmac_lisa_state_json(char *out, uint32_t cap);
+int psmac_lisa_input_ready(void);
+uint32_t psmac_lisa_input_backlog(void);
+int psmac_lisa_request(int conn, const char *method, const char *path, const char *query, const uint8_t *body, uint32_t have,
+                       int32_t length, int *code, char *why, uint32_t why_max, char *answer, uint32_t answer_max);
+uint32_t psmac_lisa_produce(int conn, uint8_t *buf, uint32_t room, int *finished);
+uint32_t psmac_lisa_room(int conn);
+void psmac_lisa_body(int conn, const uint8_t *data, uint32_t len);
+void psmac_lisa_gone(int conn);
+static int lisa, own;                                                       /* psmac_lisa_active(); ppc || lisa */
+static int own_shot(uint32_t *w, uint32_t *h, uint32_t *d, int hdmi, int keep) { return lisa ? psmac_lisa_shot(w, h, d, hdmi, keep) : psmac_ppc_shot(w, h, d, hdmi, keep); }
+static uint32_t own_backlog(void) { return lisa ? psmac_lisa_input_backlog() : psmac_ppc_input_backlog(); }
 
 static inline uint64_t now_ticks(void) { extern uint64_t psmac_counter(void); return psmac_counter(); }
 static inline uint64_t tick_hz(void) { uint64_t v; __asm__ volatile("mrs %0, CNTFRQ_EL0" : "=r"(v)); return v; }
@@ -144,9 +163,9 @@ static void input_poll(void)
     static uint32_t busy_since;
     /* the Power Macintosh's pointer walks to a point through its ADB mouse (psmac_ppc_input.cpp): across a whole screen
        that takes a few seconds, and the click must not come before it is there */
-    if (ppc ? psmac_ppc_input_backlog() != 0 : (psmac_input_backlog() || mac_events_queued() >= 8)) {
+    if (own ? own_backlog() != 0 : (psmac_input_backlog() || mac_events_queued() >= 8)) {
         if (!busy_since) busy_since = t;
-        if (t - busy_since < (ppc ? 8000u : 2000u)) { iq_due = t + 10; return; }
+        if (t - busy_since < (lisa ? 20000u : ppc ? 8000u : 2000u)) { iq_due = t + 10; return; }   /* the Lisa's pointer goes by way of a corner */
     }
     busy_since = 0;
     uint32_t k = iq_tail % IQ;
@@ -437,7 +456,7 @@ static int png_begin(int conn, int scale, int display, int hdmi)
 {
     uint32_t w, h, d;
     if (P.active) return -1;
-    if (!(ppc ? psmac_ppc_shot(&w, &h, &d, hdmi, 1) : psmac_display_shot(&w, &h, &d, display, hdmi))) return 0;
+    if (!(own ? own_shot(&w, &h, &d, hdmi, 1) : psmac_display_shot(&w, &h, &d, display, hdmi))) return 0;
     if (scale < 1) scale = 1;
     if (scale > 8) scale = 8;
     if (w > PNG_MAXW) w = PNG_MAXW;
@@ -498,7 +517,7 @@ static void comp_row(uint8_t *dst)
             o[0] = row[3 * x]; o[1] = row[3 * x + 1]; o[2] = row[3 * x + 2];
         }
 }
-static void shot_row(uint32_t y, uint8_t *rgb) { if (ppc) psmac_ppc_shot_row(y, rgb, PNG_MAXW); else psmac_display_shot_row(y, rgb, PNG_MAXW); }
+static void shot_row(uint32_t y, uint8_t *rgb) { if (lisa) psmac_lisa_shot_row(y, rgb, PNG_MAXW); else if (ppc) psmac_ppc_shot_row(y, rgb, PNG_MAXW); else psmac_display_shot_row(y, rgb, PNG_MAXW); }
 /* the next output row into P.rows[y % 3], box-averaged over scale x scale source pixels */
 static void png_source_row(uint8_t *dst)
 {
@@ -574,7 +593,7 @@ static void png_band(void)
 #define NCONN (IPK_CONNS + 1)                     /* the last one is the semihosting channel */
 #define REQ_MAX 8192
 #define OUT_MAX 12288
-enum { R_NONE, R_BUF, R_PNG, R_LOG, R_RECORDS, R_INPUT_WAIT, R_WINDOWS, R_FILES, R_FRONT };
+enum { R_NONE, R_BUF, R_PNG, R_LOG, R_RECORDS, R_INPUT_WAIT, R_WINDOWS, R_FILES, R_FRONT, R_LISA };
 struct hconn {
     int used, local; uint8_t peer[4];
     char req[REQ_MAX + 1]; uint32_t req_len; int handled;
@@ -880,13 +899,13 @@ static void state_json(struct hconn *h)
     h->kind = R_BUF; h->out_len = h->out_pos = 0;
     head(h, 200, "OK", "application/json", -1);
     uint32_t w = 0, hh = 0, d = 0;
-    int src = ppc ? psmac_ppc_shot(&w, &hh, &d, 0, 0) : psmac_display_probe(&w, &hh, &d, 0);
-    OUTF(h, "{\n  \"board\": \"%s\",\n%s  \"uptime_s\": %u,\n", psmac_board_solo ? "solo" : psmac_board_se ? "se" : "iici", ppc ? "  \"cpu\": \"ppc\",\n" : "", t / 1000);
-    OUTF(h, "  \"screen\": {\"width\": %u, \"height\": %u, \"depth\": %u, \"source\": \"%s\"},\n", w, hh, d, src == 1 ? "mac" : src == 2 ? "console" : "none");
-    if (ppc) {                                                   /* the Power Macintosh says for itself (psmac_ppc.cpp) */
-        static char m[1024];
-        psmac_ppc_state_json(m, sizeof m);
-        out_str(h, "  \"mac\": "); out_str(h, m); out_str(h, ",\n");
+    int src = own ? own_shot(&w, &hh, &d, 0, 0) : psmac_display_probe(&w, &hh, &d, 0);
+    OUTF(h, "{\n  \"board\": \"%s\",\n%s  \"uptime_s\": %u,\n", psmac_board_solo ? "solo" : psmac_board_se ? "se" : "iici", lisa ? "  \"cpu\": \"lisa\",\n" : ppc ? "  \"cpu\": \"ppc\",\n" : "", t / 1000);
+    OUTF(h, "  \"screen\": {\"width\": %u, \"height\": %u, \"depth\": %u, \"source\": \"%s\"},\n", w, hh, d, src == 1 ? (lisa ? "lisa" : "mac") : src == 2 ? "console" : "none");
+    if (own) {                                                   /* the Power Macintosh or the Lisa says for itself (psmac_ppc.cpp, psmac_lisa.c) */
+        static char m[1536];
+        if (lisa) psmac_lisa_state_json(m, sizeof m); else psmac_ppc_state_json(m, sizeof m);
+        out_str(h, lisa ? "  \"lisa\": " : "  \"mac\": "); out_str(h, m); out_str(h, ",\n");
     } else {
     int ok; uint32_t ticks = psmac_mac_rd32(0x16a, &ok);
     int16_t dserr = (int16_t)(psmac_mac_rd32(0xaf0, &ok) >> 16);
@@ -911,7 +930,7 @@ static void state_json(struct hconn *h)
     OUTF(h, "  \"remote\": {\"link\": \"%s\", \"phase\": \"%s\", \"ip\": \"%s\", \"mac\": \"%s\", \"name\": \"%s.local\", \"shares_mac\": %s, \"shares_ip\": %s, \"requests\": %u, \"refused\": %u, \"input_events\": %u, \"png_band_us_max\": %u},\n",
          in.unit == 1 ? "wired" : in.unit == 0 ? "wifi" : "none", in.phase, a, b, psmac_ip_name(), in.shared ? "true" : "false", in.shared == 2 ? "true" : "false",
          requests, refused, input_events, P.busy_us_max);
-    if (!ppc) screens_json(h);
+    if (!own) screens_json(h);
     power_json(h);
     pi_json(h);
     out_str(h, "  \"network\": [");
@@ -923,7 +942,7 @@ static void state_json(struct hconn *h)
              u ? "," : "", u, x->kind == AN_KIND_WIFI ? "wifi" : x->kind == AN_KIND_ETHER ? "wired" : "none", x->link ? "true" : "false", x->state, b, c,
              x->rx_on ? "true" : "false", x->rx_pkts, x->rx_drop, x->tx_pkts);
     }
-    if (ppc) {                                                   /* no PiDisk, no File Manager to read, no agent */
+    if (own) {                                                   /* no PiDisk, no File Manager to read, no agent (the Lisa's disks: GET /lisa/disks) */
         OUTF(h, "\n  ],\n  \"disks\": [],\n  \"open_files\": [],\n  \"agent\": null,\n  \"log_head\": %u\n}\n", log_head());
         return;
     }
@@ -1348,7 +1367,7 @@ static uint32_t pi_reset_at;
 static void pi_reset_poll(void)
 {
     if (!pi_reset_at || (int32_t)(now_ms() - pi_reset_at) < 0) return;
-    if (ppc && !psmac_card_idle() && (int32_t)(now_ms() - pi_reset_at) < 10000) return;   /* the Power Macintosh's disk and settings reach the card first */
+    if (own && !psmac_card_idle() && (int32_t)(now_ms() - pi_reset_at) < 10000) return;   /* the Power Macintosh's disk and settings reach the card first */
     wr32le(PM_WDOG, 0x5a000000u | 10u);                         /* ten of the watchdog's 16 us ticks */
     wr32le(PM_RSTC, 0x5a000020u);                               /* a full reset when it runs out */
     pi_reset_at = 0;
@@ -1360,10 +1379,10 @@ uint32_t psmac_restart_pc(void)                               /* ExecutionLoop.c
 }
 static void control(struct hconn *h, const char *how)
 {
-    if (ppc) {
-        /* The Power Macintosh: a restart is the whole Pi's, whatever was asked for (there is no 68k to send to its ROM's
+    if (own) {
+        /* The Power Macintosh (and the Lisa): a restart is the whole Pi's, whatever was asked for (there is no 68k to send to its ROM's
            reset entry, no programmer's switch, and Setup and Recovery does not know this machine) */
-        if (how && how[0] && !starts(how, "mac") && !starts(how, "pi")) { respond_json_error(h, 400, "Bad Request", "with mac.cpu=ppc a restart is the whole Pi's: how is pi (or mac, or nothing)"); return; }
+        if (how && how[0] && !starts(how, "mac") && !starts(how, "pi")) { respond_json_error(h, 400, "Bad Request", "with mac.cpu=ppc or lisa a restart is the whole Pi's: how is pi (or mac, or nothing)"); return; }
         kprintf("[REMOTE] restart asked for: the whole Pi restarts (watchdog) once this answer is out and the card is quiet\n");
         iq_tail = iq_head; buttons = 0; mods_now = 0;
         psmac_card_flush_soon("the remote control restarts the Pi");
@@ -1419,6 +1438,7 @@ static int token_ok(const char *got, unsigned n)
     for (unsigned i = 0; i < token_len; i++) diff |= (unsigned)(uint8_t)(i < n ? got[i] : 0) ^ (uint8_t)token[i];
     return token_len && !diff;
 }
+static int upload_refused;                                /* handle(): an upload was refused in words of its own, which the testbed's channel keeps */
 static void handle(int c)
 {
     struct hconn *h = &hc[c];
@@ -1439,7 +1459,7 @@ static void handle(int c)
     /* An upload to /files/data streams: its body goes to the file job as it comes (psmac_files.c), with
        the TCP window as wide as the job has room, so its length has no limit here. Every other body must
        fit the request buffer. */
-    int upload = starts(r, "PUT /files/data") || starts(r, "POST /files/data");
+    int upload = starts(r, "PUT /files/data") || starts(r, "POST /files/data") || starts(r, "PUT /lisa/");
     if (!upload && (uint32_t)(eoh - r) + clen > REQ_MAX) { h->handled = 1; respond_json_error(h, 413, "Request Entity Too Large", "the request is too long"); return; }
     if (!upload && (uint32_t)(eoh - r) + clen > h->req_len) return;          /* the body is still coming */
     h->handled = 1; requests++;
@@ -1479,12 +1499,24 @@ static void handle(int c)
         return;
     }
     if (get && !__builtin_strcmp(path, "/state")) { state_json(h); return; }
-    if (ppc && get && (!__builtin_strcmp(path, "/windows") || !__builtin_strcmp(path, "/screenshot"))) {
-        respond_json_error(h, 501, "Not Implemented", "with mac.cpu=ppc the kernel does not read the Macintosh's windows: GET /screen.png is the whole screen");
+    if (own && get && (!__builtin_strcmp(path, "/windows") || !__builtin_strcmp(path, "/screenshot"))) {
+        respond_json_error(h, 501, "Not Implemented", lisa ? "the kernel does not read Lisa OS's windows: GET /screen.png is the whole screen"
+                           : "with mac.cpu=ppc the kernel does not read the Macintosh's windows: GET /screen.png is the whole screen");
         return;
     }
-    if (ppc && (starts(path, "/files/") || !__builtin_strcmp(path, "/apps") || starts(path, "/apps/"))) {
-        respond_json_error(h, 501, "Not Implemented", "files and programs go through the Aurora68 Agent, a 68k extension: not with mac.cpu=ppc");
+    if (own && (starts(path, "/files/") || !__builtin_strcmp(path, "/apps") || starts(path, "/apps/"))) {
+        respond_json_error(h, 501, "Not Implemented", lisa ? "files go to a Lisa inside its disk images: GET /lisa/disks, GET and PUT /lisa/profile and /lisa/floppy (tools/aurora68.py lisa ...)"
+                           : "files and programs go through the Aurora68 Agent, a 68k extension: not with mac.cpu=ppc");
+        return;
+    }
+    if (starts(path, "/lisa/")) {
+        int code; char msg[300]; static char ans[4096];
+        if (!lisa) { respond_json_error(h, 404, "Not Found", "/lisa/... is the Lisa mode's (mac.cpu=lisa)"); upload_refused = 1; return; }
+        int k = psmac_lisa_request(c, method, path, q, (const uint8_t *)body, have, has_clen ? (int32_t)clen : -1, &code, msg, sizeof msg, ans, sizeof ans);
+        if (k == 1) { h->kind = R_LISA; h->out_len = h->out_pos = 0; return; }
+        if (k == 2) { respond(h, 200, "OK", "application/json", ans); return; }
+        upload_refused = 1;
+        respond_json_error(h, code, code == 404 ? "Not Found" : code == 409 ? "Conflict" : code == 411 ? "Length Required" : code == 503 ? "Service Unavailable" : "Bad Request", msg);
         return;
     }
     if (get && !__builtin_strcmp(path, "/windows")) {
@@ -1517,7 +1549,8 @@ static void handle(int c)
     }
     if (post && !__builtin_strcmp(path, "/input")) {
         if (ppc && !psmac_ppc_input_ready()) { respond_json_error(h, 503, "Service Unavailable", "the Power Macintosh is not running (GET /state says why)"); return; }
-        if (!ppc && !psmac_input_attached()) { respond_json_error(h, 503, "Service Unavailable", ".PiInput is not open on the Mac (yet)"); return; }
+        if (lisa && !psmac_lisa_input_ready()) { respond_json_error(h, 503, "Service Unavailable", "the Lisa is off or has not started (GET /state says; POST /lisa/power switches it on)"); return; }
+        if (!own && !psmac_input_attached()) { respond_json_error(h, 503, "Service Unavailable", ".PiInput is not open on the Mac (yet)"); return; }
         static struct jfield f[JF];
         const char *p = body, *e = body + clen;
         p = jskip(p, e);
@@ -1590,8 +1623,8 @@ static void handle(int c)
         respond_json_error(h, code, code == 404 ? "Not Found" : code == 411 ? "Length Required" : code == 503 ? "Service Unavailable" : "Bad Request", msg);
         return;
     }
-    if (get || post) { respond_json_error(h, 404, "Not Found", "GET /, /screen.png, /screenshot, /windows, /state, /log, /files/..., /apps, /scsi; POST /input, /restart, /scsi/cd"); return; }
-    respond_json_error(h, 405, "Method Not Allowed", "GET, POST, or PUT /files/data");
+    if (get || post) { respond_json_error(h, 404, "Not Found", "GET /, /screen.png, /screenshot, /windows, /state, /log, /files/..., /apps, /scsi, /lisa/...; POST /input, /restart, /scsi/cd"); return; }
+    respond_json_error(h, 405, "Method Not Allowed", "GET, POST, or PUT /files/data (the Lisa mode: PUT /lisa/...)");
 }
 
 /* the bytes of the answer, as room allows; *finished once it is all out */
@@ -1601,9 +1634,10 @@ static uint32_t produce(int c, uint8_t *buf, uint32_t room, int *finished)
     *finished = 0;
     if (!h->handled) return 0;
     if (h->kind == R_FILES) return psmac_files_produce(c, buf, room, finished);
+    if (h->kind == R_LISA) return psmac_lisa_produce(c, buf, room, finished);
     if (h->kind == R_FRONT) return 0;                              /* the window is being brought to the front */
     if (h->kind == R_INPUT_WAIT) {
-        if (((int32_t)(iq_tail - h->wait_head) < 0 || (ppc && psmac_ppc_input_backlog())) && (int32_t)(now_ms() - h->wait_until) < 0) return 0;   /* still being played (the Power Macintosh's pointer: still walking) */
+        if (((int32_t)(iq_tail - h->wait_head) < 0 || (own && own_backlog())) && (int32_t)(now_ms() - h->wait_until) < 0) return 0;   /* still being played (the Power Macintosh's pointer: still walking) */
         char b[96]; uint32_t left = (int32_t)(iq_tail - h->wait_head) < 0 ? h->wait_head - iq_tail : 0;
         if (left) sprintf(b, "{\"events\": %s, \"done\": false, \"still_queued\": %u}\n", h->out, left);
         else sprintf(b, "{\"events\": %s, \"done\": true}\n", h->out);
@@ -1653,7 +1687,7 @@ static uint32_t produce(int c, uint8_t *buf, uint32_t room, int *finished)
 }
 
 /* ---- the TCP side (psmac_ip.c) ---- */
-static void conn_reset(int c) { struct hconn *h = &hc[c]; if (h->kind == R_FILES) psmac_files_gone(c); if (P.active && P.conn == c) P.active = 0; if (wtext_conn == c) wtext_conn = -1; h->used = 0; h->req_len = 0; h->handled = 0; h->kind = R_NONE; h->out_len = h->out_pos = 0; h->done = 0; }
+static void conn_reset(int c) { struct hconn *h = &hc[c]; if (h->kind == R_FILES) psmac_files_gone(c); if (h->kind == R_LISA) psmac_lisa_gone(c); if (P.active && P.conn == c) P.active = 0; if (wtext_conn == c) wtext_conn = -1; h->used = 0; h->req_len = 0; h->handled = 0; h->kind = R_NONE; h->out_len = h->out_pos = 0; h->done = 0; }
 /* In a recovery start psmac_ip.c's one application is Aurora68 Setup and Recovery's page (psmac_recovery.c): the
    calls go there, and nothing of the remote runs */
 int remote_tcp_accept(int c, uint16_t port, const uint8_t peer[4])
@@ -1671,6 +1705,7 @@ void remote_tcp_recv(int c, const uint8_t *data, uint32_t len)
     struct hconn *h = &hc[c];
     if (h->handled) {                                              /* one request per connection */
         if (h->kind == R_FILES) psmac_files_body(c, data, len);    /* an upload's body */
+        else if (h->kind == R_LISA) psmac_lisa_body(c, data, len);
         return;
     }
     if (len > REQ_MAX - h->req_len) len = REQ_MAX - h->req_len;
@@ -1686,6 +1721,7 @@ uint32_t remote_tcp_room(int c)
     struct hconn *h = &hc[c];
     if (!h->handled) return REQ_MAX - h->req_len;
     if (h->kind == R_FILES) return psmac_files_room(c);
+    if (h->kind == R_LISA) return psmac_lisa_room(c);
     return 65535;
 }
 uint32_t remote_tcp_produce(int c, uint8_t *buf, uint32_t room)
@@ -1724,17 +1760,18 @@ static void semihost_poll(void)
         sh_body_pos = sh_off + 4 + first; sh_body_left = n - first;
         sh_off += 4 + n;
         h->req_len = first; h->req[first] = 0;
+        upload_refused = 0;
         handle(c);
         if (!h->handled) { respond_json_error(h, 400, "Bad Request", "an incomplete request"); h->handled = 1; }
-        if (sh_body_left && h->kind != R_FILES) { respond_json_error(h, 413, "Request Entity Too Large", "the request is too long"); sh_body_left = 0; }
+        if (sh_body_left && h->kind != R_FILES && h->kind != R_LISA) { if (!upload_refused) respond_json_error(h, 413, "Request Entity Too Large", "the request is too long"); sh_body_left = 0; }
         return;
     }
-    if (sh_body_left && h->kind == R_FILES) {                      /* the upload's next piece, as far as the job has room */
-        uint32_t k = psmac_files_room(c);
+    if (sh_body_left && (h->kind == R_FILES || h->kind == R_LISA)) {   /* the upload's next piece, as far as the job has room */
+        uint32_t k = h->kind == R_LISA ? psmac_lisa_room(c) : psmac_files_room(c);
         if (k > sh_body_left) k = sh_body_left;
         if (k > sizeof sh_buf) k = sizeof sh_buf;
         if (k && psmac_sh_seek(sh_in, sh_body_pos) >= 0 && psmac_sh_read(sh_in, sh_buf, k)) {
-            psmac_files_body(c, sh_buf, k);
+            if (h->kind == R_LISA) psmac_lisa_body(c, sh_buf, k); else psmac_files_body(c, sh_buf, k);
             sh_body_pos += k; sh_body_left -= k;
         }
     }
@@ -1750,6 +1787,8 @@ void psmac_remote_init(uint8_t *window)
 {
     win = window;
     ppc = psmac_ppc_active();
+    lisa = psmac_lisa_active();
+    own = ppc || lisa;
     crc_init();
     psmac_files_init(window);                                       /* the Aurora68 Agent's block, remote on or off (psmac_files.c) */
     rec_pos = log_head() > PSMB_LOG_SIZE ? log_head() - PSMB_LOG_SIZE : 0;
@@ -1777,7 +1816,8 @@ void psmac_remote_init(uint8_t *window)
     enabled = 1;
     /* The Power Macintosh has no network card of Aurora68's: nothing shares the WiFi's one address with the kernel, so
        the kernel takes it by DHCP for itself, as in a recovery start (and a link-local one where no DHCP answers) */
-    if (ppc) psmac_ip_init_recovery("aurorappc-pi");
+    if (lisa) psmac_ip_init_recovery("aurora68-lisa");
+    else if (ppc) psmac_ip_init_recovery("aurorappc-pi");
     else psmac_ip_init();
     kprintf("[REMOTE] on: HTTP on ports 80 and 8068 with the token from cmdline.txt, %s (docs/13)\n",
             any_source ? "from any address (remote.any=1)" : "from the local network only");
@@ -1800,7 +1840,7 @@ void psmac_remote_poll(void)
     records_scan();
     input_poll();
     pi_reset_poll();
-    if (!ppc) mac_sample();
+    if (!own) mac_sample();
     psmac_files_poll();
     front_poll();
     if (enabled) psmac_ip_poll();
