@@ -35,9 +35,10 @@
  *    (32 MiB). An origin written with the latch off stays a 12-bit one wrapping at 2 MiB while the latch is on:
  *    the boot ROM's and the boot loader's segments go on working after the kernel switches the latch on.
  *    Lisa OS's own routine writes the whole 16-bit word and does its sums in 16 bits, so it needs no change.
- *  - an address whose top byte is exactly $01 is decoded: $01000000-$01FFFFFF are segments 128 to 255, with their
- *    own registers in every context ($01xx8000 and $01xx8008 in setup mode). Any other top byte is ignored as the
- *    68000's 24 address lines ignore it (Lisa programs run at $A0xxxxxx).
+ *  - an address whose top byte is exactly $01 is decoded in context 0, the kernel's: $01000000-$01FFFFFF are
+ *    segments 128 to 255, with their own registers ($01xx8000 and $01xx8008 in setup mode). Any other top byte
+ *    is ignored as the 68000's 24 address lines ignore it (Lisa programs run at $A0xxxxxx), and so is every top
+ *    byte of an access in a program's context, $01 too (lisaMmuAddressFor has why).
  *  - the split, a page number written at $E0E4 (two bytes, high first; 4096 when the latch goes on) says where a
  *    wide origin's page numbers let the added memory in. Lisa OS wants its free memory in one piece between what
  *    the boot loader put at the bottom of memory and what it put at the top (the kernel's resident code, the
@@ -172,7 +173,23 @@ static inline uint32_t lisaMmuAddress(const struct LisaMmu *mmu, uint32_t logica
     return logical - LISA_WINDOW < mmu->window ? logical : lisaMmuFold(mmu, logical);
 }
 
-/* translates one access (any 32-bit address: lisaMmuAddress is applied); *out gets the address for the target (see
+/* the context an access uses: 0 for the supervisor, else the one the SEG bits select */
+static inline int lisaMmuContext(const struct LisaMmu *mmu, int supervisor)
+{
+    return supervisor ? 0 : mmu->seg_bits;
+}
+
+/* the address of one access as the MMU decodes it. The top byte counts in context 0 only, where the kernel has its
+ * window: a program in a context of its own gets the 68000's 24 address lines whatever it has put in the top byte,
+ * as on any Lisa. (14 December 2026: the Pascal class library keeps a number in the top byte of the pointers in a
+ * class's table, 1 among them; a program written with the Toolkit, Lisa Calendar, followed one to $01F7D100, the
+ * wide mode took it for segment 251, and the bus error ended in system error 10201.) */
+static inline uint32_t lisaMmuAddressFor(const struct LisaMmu *mmu, uint32_t logical, int supervisor)
+{
+    return lisaMmuContext(mmu, supervisor) != 0 ? (logical & 0xffffff) : lisaMmuAddress(mmu, logical);
+}
+
+/* translates one access (any 32-bit address: lisaMmuAddressFor is applied); *out gets the address for the target (see
    enum LisaTarget), which for LISA_TO_MMU_REGISTER and LISA_TO_NOTHING is the address as decoded */
 enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, int write, int supervisor,
                                  uint32_t *out);
@@ -182,11 +199,5 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
    mask selects ($FF00, $00FF or $FFFF) */
 uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int serial_bit);
 void lisaMmuRegisterWrite(struct LisaMmu *mmu, uint32_t logical, uint16_t value, uint16_t mask);
-
-/* for diagnostics and tests: the context an access uses */
-static inline int lisaMmuContext(const struct LisaMmu *mmu, int supervisor)
-{
-    return supervisor ? 0 : mmu->seg_bits;
-}
 
 #endif

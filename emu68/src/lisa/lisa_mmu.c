@@ -234,7 +234,7 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
     const struct LisaSegment *s;
     uint8_t page;
 
-    logical = lisaMmuAddress(mmu, logical);
+    logical = lisaMmuAddressFor(mmu, logical, supervisor);
     if (logical - LISA_WINDOW < mmu->window) {
         /* the window on all of memory: context 0 outside setup mode, and no registers */
         if (!mmu->setup && lisaMmuContext(mmu, supervisor) == 0) {

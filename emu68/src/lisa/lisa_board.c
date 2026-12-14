@@ -401,7 +401,7 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
     int supervisor = (m->fc & 4) != 0;
     enum LisaTarget t;
 
-    logical = lisaMmuAddress(&m->mmu, logical);
+    logical = lisaMmuAddressFor(&m->mmu, logical, supervisor);
     t = lisaMmuTranslate(&m->mmu, logical, write, supervisor, &out);
     switch (t) {
     case LISA_TO_RAM:
@@ -683,7 +683,7 @@ int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int wri
     }
     /* a page at a time: a segment's pages follow one another, two segments' need not */
     for (uint32_t done = 0; done < len;) {
-        uint32_t at = lisaMmuAddress(&m->mmu, logical + done);
+        uint32_t at = lisaMmuAddressFor(&m->mmu, logical + done, supervisor);
         uint32_t out;
 
         if (lisaMmuTranslate(&m->mmu, at, write, supervisor, &out) != LISA_TO_RAM || out >= m->ram_size) {

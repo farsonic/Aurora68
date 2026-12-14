@@ -13,7 +13,8 @@
  * segments behind the top byte $01, and all of it gone again at the latch's off and at a reset; and from later
  * that day what a kernel with 32-bit page numbers needs past 15 MiB: the size as a word, the origins' high bits
  * as Lisa OS's own routine leaves them to be found, a stack's 16-bit sum that borrowed, and the window on all of
- * memory, with a 15 MiB kernel's use of a larger machine unchanged.
+ * memory, with a 15 MiB kernel's use of a larger machine unchanged; and that the top byte counts in the kernel's
+ * context only, never in a program's.
  * Run by tools/lisa_mmu_test.sh (and `make -C mac check`).
  */
 #include "lisa_mmu.h"
@@ -291,6 +292,19 @@ static void wide(void)
     expect(&mmu, window + (split << 9) + extra, 0, 1, LISA_TO_RAM, split << 9, "window: then the top part");
     expect(&mmu, window + 0x3ffffe, 0, 1, LISA_TO_RAM, 0x1ffffe, "window: its last word is the 2 MiB's last");
     expect(&mmu, window + 0x400000, 0, 1, LISA_BUS_ERROR, 0, "window: segment 160 not present");
+
+    /* a program's context: the top byte is not decoded there, whatever it holds. (Later on 14 December 2026: the
+       Pascal class library keeps a number in the top byte of the pointers in a class's table, 1 among them, and
+       Lisa Calendar followed one into the window's segments: system error 10201.) */
+    lisaMmuControlAccess(&mmu, 0xe00a);
+    set_segment(&mmu, 5, 0x300, 0x700);
+    expect(&mmu, window + (5u << 17) + 0x20, 0, 0, LISA_TO_RAM, (0x300u << 9) + 0x20,
+           "a program: the top byte $01 is ignored as any other");
+    expect(&mmu, 0xa0000000 + (5u << 17) + 0x20, 1, 0, LISA_TO_RAM, (0x300u << 9) + 0x20,
+           "a program: its own segment at any top byte");
+    expect(&mmu, window + (5u << 17) + 0x20, 0, 1, LISA_TO_RAM, (5u * 256u << 9) + 0x20,
+           "the supervisor meanwhile: the window's segment 133");
+    lisaMmuControlAccess(&mmu, 0xe008);
 
     /* a wide origin in one of the Lisa's segments, and a stack whose pages straddle the split */
     set_segment(&mmu, 20, 4196, 0x700);
