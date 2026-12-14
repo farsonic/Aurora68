@@ -162,11 +162,14 @@ it does since 13 December). Three loops are pure CPU time:
    - the Workshop's installation from the owner's disks (`tools/lisa/lisa-workshop.sh`), the text converter
      (`tools/lisa/lisatext.py`) and the writer for ProFile volumes (`tools/lisa/lisaput.py`);
    - a program written on the PC, compiled, linked and run by the Workshop, its output read back on the PC
-     (`tools/lisa/lisa-buildtest.sh`; docs/28, section 18).
+     (`tools/lisa/lisa-buildtest.sh`; docs/28, section 18);
+   - a 10 MB ProFile (`lisarun --profile-size 10`, `lisa-workshop.sh --size 10`), which holds the Workshop and
+     all the source the kernel needs, so the kernel did not have to go a library at a time;
+   - the kernel itself: `tools/lisa/lisa-osbuild.sh` copies the source in under its Lisa names, compiles and
+     assembles the units in the order their sources give (`tools/lisa/lisasrc.py`), links the kernel with the
+     release's link list and the Linker options `-O` and `+F`, checks it (`tools/lisa/lisaobj.py`), installs it
+     as `SYSTEM.OS` and boots it to the Workshop (docs/28, section 19).
 
-   Next: a 10 MB ProFile, the source copied in under its Lisa names, the OS's exec files run by the Workshop, and
-   a writer for floppies. The source does not fit on one 5 MB ProFile with the Workshop, and the writer cannot
-   delete files yet, so the build will go a library at a time: each step starts from a fresh copy of the installed
-   Workshop with that library's source and the objects it needs, and its results are copied off.
-5. Real years in the source, once the build works.
+   Next: the boot loaders and `SYSTEM.LLD`, the libraries and the Office System, and a writer for floppies.
+5. Real years in the source: next, now that the kernel builds and boots.
 6. A RAM disk, and a 68020 port of the OS, only after that and as research.

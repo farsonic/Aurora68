@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# os-boot.lsc - boots the ProFile whose SYSTEM.OS was built from source, waits for the Workshop's command line,
+# then quits and has the OS turn the Lisa off (tools/lisa/lisa-osbuild.sh runs it).
+#
+# Backstory (14 December 2026): written when the first kernel built from the release booted. Turning itself off
+# takes the OS's own shutdown path through the COPS, so a run that ends with the Lisa off is the proof that the new
+# kernel started, loaded the Workshop shell and ran it; the screen is kept for a person to look at.
+
+busy 300
+idle 5 900
+shot ${OUT}/boot-1-workshop.pbm
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end

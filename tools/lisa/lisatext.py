@@ -16,6 +16,8 @@
 # the same way. A tab is kept as a tab.
 #
 #   lisatext.py to-lisa IN OUT          a host text file to a .TEXT file
+#   lisatext.py to-lisa --bytes IN OUT  the same for a file already in the Lisa's own characters, one byte each,
+#                                       as the Lisa OS source release has them (its last byte, $FF, is dropped)
 #   lisatext.py from-lisa IN OUT        a .TEXT file to a host text file
 #   lisatext.py check FILE...           each .TEXT file read and written again: the same lines, and how many
 #                                       came out byte for byte the same
@@ -97,6 +99,14 @@ def host_lines(text):
 
 
 def main(argv):
+    if len(argv) == 5 and argv[1] == 'to-lisa' and argv[2] == '--bytes':
+        with open(argv[3], 'rb') as f:
+            data = f.read()
+        if data.endswith(b'\xff'):
+            data = data[:-1]
+        with open(argv[4], 'wb') as f:
+            f.write(to_lisa(host_lines(data.decode('mac_roman'))))
+        return 0
     if len(argv) == 4 and argv[1] == 'to-lisa':
         with open(argv[2], encoding='utf-8') as f:
             lines = host_lines(f.read())

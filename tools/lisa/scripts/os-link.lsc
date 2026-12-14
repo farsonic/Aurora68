@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# os-link.lsc - links the Lisa OS kernel from the objects the Workshop compiled (tools/lisa/lisa-osbuild.sh runs
+# it), copies it over the ProFile's SYSTEM.OS and turns the Lisa off.
+#
+# Backstory (14 December 2026): the link list is the release's own (BUILD/LINKLIST). The options are the two the
+# kernel needs and a plain link lacks: -O leaves out the OS data record that stops the boot loader, +F links for
+# domain 0, which puts the code in MMU segments 17 and up where the loader maps the kernel
+# (tools/lisa/lisaobj.py check). The Linker asks for options while each answer is not blank.
+
+busy 300
+idle 5 900
+log Linker -O +F <BUILD/LINKLIST
+type L
+idle 3 300
+type ?\n
+idle 3 300
+type -O\n
+idle 3 300
+type +F\n
+idle 3 300
+type \n
+idle 3 300
+type <BUILD/LINKLIST\n
+idle 8 3600
+shot ${OUT}/link-1-inputs.pbm
+type \n
+idle 3 300
+type OBJECT/SYSTEM.OS\n
+idle 8 3600
+shot ${OUT}/link-2-linked.pbm
+key 20
+idle 3 300
+log FILE-MGR copy OBJECT/SYSTEM.OS.OBJ over SYSTEM.OS
+type F
+idle 3 300
+type C
+idle 3 300
+type OBJECT/SYSTEM.OS.OBJ,SYSTEM.OS\n
+idle 3 300
+type Y
+idle 4 600
+shot ${OUT}/link-3-copied.pbm
+type Q
+idle 3 300
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end

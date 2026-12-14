@@ -833,3 +833,99 @@ there, and what the Lisa wrote could be read on the PC.
 - Copying the source in: Lisa names for the release's files, and the converter for each.
 - The OS's own exec files, run by the Workshop.
 - Writing floppies (12-byte tags), for the disks that come out of the build.
+
+## 19. The Lisa OS kernel built from its source, 14 December 2026
+
+Section 18 ended with the Workshop building a program that came from the PC. This section records the next step:
+the Workshop compiling, assembling and linking the kernel of Lisa OS (`SYSTEM.OS`) from the owner's copy of
+Apple's source release, and that kernel booting. Nothing built from Apple's source leaves the owner's computer,
+and nothing of it is in the repository (docs/29, section 1).
+
+### 19.1 The source on the ProFile
+
+The release keeps each Lisa file as a host file whose name is the Lisa name with the first `/` written as `-`,
+plus `.unix.txt` (for example `source-CD.TEXT.unix.txt` for `SOURCE/CD.TEXT`), in the Lisa's own character set
+with host line ends. `tools/lisa/lisasrc.py prepare` turns each into a `.TEXT` file under its Lisa name in upper
+case; where two folders hold the same name, the folder named first wins. The 1,090 files of the folders the
+kernel needs come to 1,009 names, none longer than the 32 characters Lisa OS allows. `lisatext.py to-lisa --bytes`
+does one file the same way, and gives the same lines as the release's own Lisa-format copies where it has them.
+
+All of it, with the Workshop, fits on the 10 MB ProFile, so the kernel did not have to go a library at a time as
+section 18.5 expected. `lisaput.py --list` writes the lot in one pass; `lisaput.py --replace NAME=FILE` rewrites
+a file of the same length in place.
+
+### 19.2 The plan
+
+The release has two generations of exec files. Those in `LISA_OS/BUILD` match the Workshop 3.0: their compile
+file takes the source, the object and the intrinsic library, and the compiler runs its code generator itself. The
+older ones in `LISA_OS/OS exec files` answer prompts the 3.0 compiler no longer asks and fall out of step, so
+they are used only for the kernel's link list.
+
+`lisasrc.py plan` reads the sources to decide the order. Units are compiled after the units they use (Lisa
+Pascal compares names by their first eight characters); then the programs; then every file with assembler
+procedures. An object is named `OBJECT/` and the source's name, because the units' `uses` clauses look for their
+objects there (the one exception, `SOURCE/VOLCHK` making `OBJECT/VOLCHECK`, is the name the link list wants).
+`lisasrc.py script` turns the plan into a `lisarun` script. When the compiler cannot open a unit it needs it stops
+and waits for a key; the keypad's Clear key ends that compile and the script goes on, so one failure costs one
+object and shows in the list of what is missing.
+
+Of the first 84 units, 83 compiled or assembled. The one that did not is a boot loader's file system, which
+wants the object of the boot device's driver and is built per device with the loader, not with the kernel.
+
+### 19.3 Linking, and why the first kernel did not boot
+
+The release's link exec file hands the link list to the Linker in a form the 3.0 Linker does not accept, so the
+script drives the Linker itself: the list by indirection (`<BUILD/LINKLIST`, 46 objects), no listing, and the
+output name. The first link reported no errors and made a program of 24 code segments. Copied over `SYSTEM.OS`
+(by the Workshop's own file manager, so the volume stayed Lisa OS's work), it did not boot, for two reasons found
+one after the other:
+
+1. The boot ROM's loader stopped with its error 10730, which the loader's source names as a bad OS file. The
+   loader skips an anonymous linker record, a version block and a pack table, and wants the jump table next; the
+   3.0 Linker had put an "OS data" block before it. Relabelling that block as an anonymous record (so that no
+   other block moved) got past the loader.
+2. The machine then restarted again and again. Each code block names the logical address its segment was linked
+   for, and the loader maps the segment through the MMU segment that address falls in. The loader's constants put
+   the kernel's code at MMU segment 17 and up; the new kernel's started at 1, where the loader maps real memory.
+   Apple's own `SYSTEM.OS` starts at 17.
+
+The Linker lists its options when asked, and two of them answer both: `-O` leaves out the OS data record, and `+F`
+links for domain 0, which numbers the segments from 17. A community build of the release links the kernel with the
+same two. Given each on its own line at the Linker's options prompt (on one line only the first took effect), the
+kernel came out with its 24 segments in MMU segments 17 to 40, the same segment names in the same roles as Apple's,
+and no OS data block. It booted the Workshop, and Quit, Yes, Power_off turned the Lisa off through the new
+kernel's own shutdown path.
+
+The new kernel is 208,896 bytes against 185,344 for the one on the Workshop disks: the compiler left each
+procedure's name in the code for the debugger, which Apple's shipped kernel does not have.
+
+`tools/lisa/lisaobj.py` describes a linked program: `blocks` lists its blocks, `segments` each code segment's
+name, MMU segment and length, and `check` says whether the boot loader will take it as `SYSTEM.OS`, and if not,
+which option is missing. It took Apple's kernel and the final one, and refused the first for the OS data block.
+
+### 19.4 One command
+
+`tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR` does all of this on a copy of
+a 10 MB Workshop ProFile from `lisa-workshop.sh --size 10`:
+
+1. prepares the release's files and the plan, and writes both onto the copy;
+2. runs the compile script, then lists what was made and what was not;
+3. checks that every object of the kernel's link list is there;
+4. links with `tools/lisa/scripts/os-link.lsc` (`-O`, `+F`, the release's link list), copies the result over
+   `SYSTEM.OS`, and checks it with `lisaobj.py check` and against the file on the ProFile;
+5. boots it with `tools/lisa/scripts/os-boot.lsc`, which waits for the Workshop and has the OS turn the Lisa off.
+
+It ends with status 0 only when the kernel built from source has booted and turned the Lisa off.
+
+Its first run, from a fresh copy of the Workshop ProFile, put 199 files on it (7,863 pages left free), built 92 of
+the 96 units in the plan, linked the kernel from the 46 objects of its link list, checked it, and booted it to the
+Workshop's command line; the Lisa then turned itself off. The four that did not build are not part of the kernel:
+the boot loader and its file system want the boot device's driver object, which is built with the loader for each
+device; a keyboard test program asks for a unit by another file name; and the configuration program stops at a
+character the compiler does not accept near its end, still to be looked at.
+
+### 19.5 What comes next
+
+- Real years in the kernel's clock calls (docs/29, section 4), now that a changed source can be built and booted.
+- The boot loaders and the low-level drivers (`SYSTEM.LLD`), each linked with its own options.
+- Floppies, for the disks that come out of the build.

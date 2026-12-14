@@ -1,0 +1,133 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+#
+# tools/lisa/lisa-osbuild.sh - builds the Lisa OS kernel (SYSTEM.OS) from the owner's copy of Apple's source
+# release on the Lisa Workshop in lisarun, installs it on a copy of the Workshop ProFile and boots it: the fourth
+# step of the one-command build (docs/29-lisa-source.md, section 3; docs/28-lisa.md, section 19).
+#
+# Backstory (14 December 2026): written when the Workshop first compiled the release's units copied onto its
+# ProFile, and finished the same day when the kernel linked from them booted. The plan (tools/lisa/lisasrc.py)
+# comes from the sources themselves; the exec files that compile and assemble each unit and the link list are the
+# release's own (LISA_OS/BUILD, "OS exec files").
+#
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N]
+#
+# --src is the top of the release (the folder holding LISA_OS). FILE is a 10 MB Workshop ProFile from
+# tools/lisa/lisa-workshop.sh --size 10; it is copied, never written. The results are in DIR: os-profile.dc42
+# (the copy, with the source, every object the Workshop made and the new SYSTEM.OS installed), system.os.obj (the
+# linked kernel), plan.txt, missing.txt, the logs and the screens. The source and everything built from it stay
+# on the owner's computer: Apple's licence allows neither to be passed on. Exit status 0 when the kernel built
+# from source has booted the Workshop and turned the Lisa off.
+set -e
+top=$(cd "$(dirname "$0")/../.." && pwd)
+roms= src= profile= pm= out= speed=16
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --roms) roms=$2; shift 2 ;;
+    --src) src=$2; shift 2 ;;
+    --profile) profile=$2; shift 2 ;;
+    --pm) pm=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    --speed) speed=$2; shift 2 ;;
+    *) echo "lisa-osbuild: unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$out" ]; then
+    sed -n '13p' "$0" | sed 's/^# *//' >&2
+    exit 2
+fi
+L=$src/LISA_OS
+for d in OS LIBS/LIBHW BUILD "OS exec files"; do
+    if [ ! -d "$L/$d" ]; then
+        echo "lisa-osbuild: $L/$d is missing: --src is the folder that holds LISA_OS" >&2
+        exit 2
+    fi
+done
+linklist="$L/OS exec files/BUILD-LINKLIST.TEXT.unix.txt"
+if [ ! -f "$linklist" ]; then
+    echo "lisa-osbuild: the kernel's link list is missing: $linklist" >&2
+    exit 2
+fi
+rom() {
+    found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
+    [ -n "$found" ] && echo "$roms/$found"
+}
+hi=$(rom '341-?0175') || true
+lo=$(rom '341-?0176') || true
+io=$(rom '341-?0290') || true
+prom=$(rom '342-?0172') || true
+if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
+    echo "lisa-osbuild: the ROMs 341-0175, 341-0176, 341-0290 and 342-0172 are needed in $roms" >&2
+    exit 2
+fi
+lisarun=$top/build/lisa/lisarun
+if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
+        [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
+    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
+fi
+py="python3 -I"
+mkdir -p "$out/shots"
+
+# one run of the Lisa on the build's ProFile: run NAME SCRIPT
+run() {
+    if ! OUT="$out/shots" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
+            --profile "$out/os-profile.dc42" --pm "$out/os-pm.bin" --date now --speed "$speed" \
+            --script "$2" --screen "$out/$1.pbm" > "$out/$1.log" 2>&1; then
+        tail -n 3 "$out/$1.log" >&2
+        echo "lisa-osbuild: the $1 run did not finish; the screens are in $out/shots and $out/$1.pbm" >&2
+        exit 1
+    fi
+}
+
+# 1. the release's files under their Lisa names on a copy of the Workshop ProFile; the exec files of
+#    LISA_OS/BUILD are the Workshop 3.0 ones and come first, the OS's link list from "OS exec files" after them
+$py "$top/tools/lisa/lisasrc.py" prepare "$out/src" "$L/BUILD" "$L/OS exec files" "$L/OS" "$L/LIBS/LIBHW"
+$py "$top/tools/lisa/lisasrc.py" plan "$L/OS" "$L/LIBS/LIBHW" > "$out/plan.txt"
+$py "$top/tools/lisa/lisasrc.py" script "$out/plan.txt" "$out/oscompile.lsc"
+$py "$top/tools/lisa/lisaput.py" "$profile" "$out/os-profile.dc42" --list "$out/src/list.txt" | tail -1
+cp "$pm" "$out/os-pm.bin"
+
+# 2. compile and assemble
+echo "lisa-osbuild: compiling and assembling $(wc -l < "$out/plan.txt") units (the log in $out/oscompile.log)"
+run oscompile "$out/oscompile.lsc"
+$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" | awk '{print toupper($NF)}' > "$out/files.txt"
+made=0 missing=0
+: > "$out/missing.txt"
+while read -r kind source obj; do
+    if grep -q -x "$obj.OBJ" "$out/files.txt"; then
+        made=$((made + 1))
+    else
+        missing=$((missing + 1))
+        echo "$kind $source $obj" >> "$out/missing.txt"
+    fi
+done < "$out/plan.txt"
+echo "lisa-osbuild: $made objects made, $missing not (listed in $out/missing.txt)"
+
+# 3. every object the kernel's link list names must be there (units outside the kernel may fail to build)
+need=0 lacking=
+for obj in $(tr '\r' '\n' < "$linklist" | grep -i '^object/' | tr 'a-z' 'A-Z'); do
+    need=$((need + 1))
+    grep -q -x "$obj.OBJ" "$out/files.txt" || lacking="$lacking $obj"
+done
+if [ -n "$lacking" ]; then
+    echo "lisa-osbuild: the kernel cannot be linked; not built:$lacking" >&2
+    exit 1
+fi
+
+# 4. link, install as SYSTEM.OS
+echo "lisa-osbuild: linking the kernel from $need objects (the log in $out/oslink.log)"
+run oslink "$top/tools/lisa/scripts/os-link.lsc"
+$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.OS.OBJ "$out/system.os.obj"
+$py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
+$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.OS "$out/installed.os"
+if ! cmp -s "$out/system.os.obj" "$out/installed.os"; then
+    echo "lisa-osbuild: SYSTEM.OS on the ProFile is not the kernel just linked" >&2
+    exit 1
+fi
+rm -f "$out/installed.os"
+
+# 5. boot it
+echo "lisa-osbuild: booting the kernel built from source (the log in $out/osboot.log)"
+run osboot "$top/tools/lisa/scripts/os-boot.lsc"
+echo "lisa-osbuild: the kernel built from source booted the Workshop and turned the Lisa off;"
+echo "  the ProFile is $out/os-profile.dc42 (the screen at boot: $out/shots/boot-1-workshop.pbm)"

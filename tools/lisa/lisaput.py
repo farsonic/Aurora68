@@ -26,11 +26,13 @@
 #
 #   lisaput.py IMAGE OUT NAME=FILE ...        IMAGE with the files added, as OUT (IMAGE is not changed)
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
+#   lisaput.py IMAGE OUT --replace NAME=FILE  new contents, of the same length, for a file already there
 # A name may hold up to 32 characters; the Workshop's names such as "OS/SOURCE-FS.TEXT" are single names.
 import os
 import struct
 import sys
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lisafs  # noqa: E402
 
@@ -347,6 +349,27 @@ class Volume(lisafs.LisaVolume):
         self.read_mddf()
         return sfile
 
+    def overwrite(self, name, data):
+        """New contents for a file already on the volume, of the same length: its own pages are rewritten in
+        place and nothing else changes (the catalog, the hint page and the dates stay as they are)."""
+        found = [f for f in self.catalog() if f[0].lower() == name.lower()]
+        if not found:
+            raise PutError('no file "%s" on the volume' % name)
+        sfile, length = found[0][1], found[0][4]
+        if length != len(data):
+            raise PutError('"%s" is %d bytes, the new contents %d: only a file of the same length is replaced'
+                           % (name, length, len(data)))
+        done = 0
+        for b in range(self.blocks):
+            if self.file_id(b) == sfile and b in self.block_page:
+                rel = self.page(b)
+                chunk = data[rel * 512:(rel + 1) * 512]
+                self.write_page(self.block_page[b], chunk + bytes(512 - len(chunk)))
+                done += 1
+        if done != (length + 511) // 512:
+            raise PutError('"%s" has %d pages on the volume, not %d' % (name, done, (length + 511) // 512))
+        return sfile
+
     def save(self, path):
         # DiskCopy 4.2's two checksums: each a sum of big-endian words, rotated right a bit after each
         def checksum(data):
@@ -374,10 +397,13 @@ class Volume(lisafs.LisaVolume):
 
 def main(argv):
     if len(argv) < 4:
-        sys.stderr.write('usage: lisaput.py IMAGE OUT NAME=FILE ... | --list LIST\n')
+        sys.stderr.write('usage: lisaput.py IMAGE OUT NAME=FILE ... | --list LIST | --replace NAME=FILE ...\n')
         return 2
     pairs = []
     rest = argv[3:]
+    replace = rest[0] == '--replace'
+    if replace:
+        rest = rest[1:]
     if rest[0] == '--list' and len(rest) == 2:
         with open(rest[1], encoding='utf-8') as f:
             for line in f:
@@ -394,8 +420,8 @@ def main(argv):
         for name, path in pairs:
             with open(path, 'rb') as f:
                 data = f.read()
-            sfile = vol.put(name, data)
-            print('%-32s %8d bytes, file %d' % (name, len(data), sfile))
+            sfile = vol.overwrite(name, data) if replace else vol.put(name, data)
+            print('%-32s %8d bytes, file %d%s' % (name, len(data), sfile, ' (replaced)' if replace else ''))
         vol.save(argv[2])
     except (PutError, OSError) as e:
         print('lisaput: %s' % e, file=sys.stderr)
