@@ -2482,6 +2482,8 @@ On a PC: `lisarun`, and at the end the Pi's kernel in QEMU.
   its desktop. Aurora68's tool (section 26), opened from its icon, says Motorola 68020, 128 megabytes, all of it
   in use by Lisa OS, and 130,729 K for programs and their data.
 
+- **The one command for the other two processors**, after the merge with section 33's tool: `--ram 128` alone
+  (the 68000) and `--cpu 68030 --ram 128` each passed all six steps and reached the desktop with 128 MB.
 - **The Pi's kernel.** It reaches the Lisa's memory through the same model as lisarun does, so the hardware of
   34.2 came with the merge; what it had of its own was the option's limit, which follows `LISA_RAM_LIMIT`, and
   the map of the Lisa's memory that a native ARM image sees (section 28), which stopped at 16 MiB and is now
@@ -2499,8 +2501,7 @@ On a PC: `lisarun`, and at the end the Pi's kernel in QEMU.
   has no parity errors.
 - **The Office System with a great many tools open.** The test fills the memory from one program; the desktop
   with one tool open is all that was run there.
-- **The 68000 and 68030 through the one command** at 128 MB (their kernels were built and tested by
-  `lisa-osbuild.sh` and the memory test), and the 68030 at 8 and 15 MB.
+- The 68030 at 8 and 15 MB with the kernel for 128.
 - **More than 128 MB.** Origins are kept to 19 bits of pages, 256 MB, and the end stop allows for more; nothing
   past 128 was tried.
 
