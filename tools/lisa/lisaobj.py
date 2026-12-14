@@ -19,7 +19,9 @@
 #   lisaobj.py segments FILE     each code segment's name, MMU segment and length
 #   lisaobj.py check FILE        exit 0 if FILE is a SYSTEM.OS the boot loader takes, else say why
 #   lisaobj.py jumps FILE        the number of jump table entries, and a mark of which segment each one enters
-#   lisaobj.py chseg FILE OUT SEGMENT   FILE with every module that names no segment put in SEGMENT
+#   lisaobj.py chseg FILE OUT SEGMENT [all]   FILE with every module that names no segment put in SEGMENT;
+#                                with all, every module whatever segment it names (the system library's
+#                                build needs that for one file, tools/lisa/lisa-syslib.sh)
 #   lisaobj.py code FILE [TABLE] each code segment's name, length and a mark of its code (a hash); TABLE is the
 #                                system's unpacking table (the file SYSTEM.UNPACK), for a file with packed code
 #
@@ -111,11 +113,12 @@ def jumps(data):
     return out
 
 
-def chseg(data, name):
-    """data with every module that names no segment moved to segment name; the number of modules moved."""
+def chseg(data, name, every=False):
+    """data with every module that names no segment (with every, each module whatever it names) moved to segment
+    name; the number of modules moved."""
     out, moved = bytearray(data), 0
     for at, kind, size in blocks(data):
-        if kind == NAME and size >= 20 and not data[at + 12:at + 20].strip():
+        if kind == NAME and size >= 20 and (every or not data[at + 12:at + 20].strip()):
             out[at + 12:at + 20] = name.encode('latin-1')[:8].ljust(8)
             moved += 1
     return bytes(out), moved
@@ -185,10 +188,10 @@ def main(argv):
             print('lisaobj: %s: %s' % (argv[2], e), file=sys.stderr)
             return 1
         return 0
-    if len(argv) == 5 and argv[1] == 'chseg':
+    if len(argv) in (5, 6) and argv[1] == 'chseg' and argv[5:] in ([], ['all']):
         with open(argv[2], 'rb') as f:
             data = f.read()
-        data, moved = chseg(data, argv[4])
+        data, moved = chseg(data, argv[4], len(argv) == 6)
         if not moved:
             print('lisaobj: %s: no module without a segment name' % argv[2], file=sys.stderr)
             return 1
@@ -216,7 +219,7 @@ def main(argv):
             print('lisaobj: %s: %d code segments in MMU segments %d to %d, %d bytes' %
                   (argv[2], len(segs), min(s[1] for s in segs), max(s[1] for s in segs), len(data)))
         return 0
-    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT | code FILE [TABLE]\n')
+    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT [all] | code FILE [TABLE]\n')
     return 2
 
 
