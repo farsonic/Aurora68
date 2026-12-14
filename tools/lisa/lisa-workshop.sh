@@ -9,11 +9,11 @@
 # are in tools/lisa/scripts/install-workshop.lsc.
 #
 #   tools/lisa/lisa-workshop.sh --roms DIR --out DIR (--disks DIR | WS1 ... WS6) [--speed N] [--date YYYY-MM-DD]
-#                               [--size 5|10]
+#                               [--size 5|10|15]
 #
 # The ROMs are found by part number as lisa-install.sh finds them. The Workshop's disks are DiskCopy 4.2 images;
 # with --disks, every image in DIR is read and disks 1 to 6 are known by their volume names ("Workshop Pascal 1
-# 3.0" ...), whatever the files are called. --size 10 makes the ProFile a 10 MB one (5 MB by default). The result
+# 3.0" ...), whatever the files are called. --size 10 makes the ProFile a 10 MB one (5 MB by default; 15: 30,000 blocks, the most Lisa OS takes). The result
 # is DIR/workshop-profile.dc42 and DIR/workshop-pm.bin.
 # Needs a C compiler and Python 3. Nothing of Apple's is in this repository.
 set -e

@@ -151,7 +151,14 @@ What you get that Apple's build does not have:
     any real Lisa. It can be combined with --cpu.
   - with --disk 10: the Office System on a 10 MB ProFile in place of the 5 MB one, with about
     three times the room left for your own work. lisa-profile.dc42 is then twice the size and
-    goes onto the card the same way.
+    goes onto the card the same way. --disk 15 makes it 30,000 blocks (14.6 MB), the most
+    Apple's ProFile driver uses: a drive that says it is bigger is used as a 5 MB one. No
+    ProFile was ever that size, so keep to 5 or 10 for a disk that is to go to a real Lisa.
+  - with --vsrom FILE: FILE is a copy of your own Lisa's video state ROM, the small chip on its
+    CPU board that holds its serial number. Every step of the build then runs as that Lisa, so
+    the applications, which Apple's Office System ties to the serial number of the Lisa they are
+    installed on, are tied to yours. For a disk that is to go to a real Lisa (see "On a real
+    Lisa" below). Leave --cpu and --ram alone with it.
   - with --osversion A.B.C: the kernel calls itself that version (Apple's source is 13.3.1); the
     Aurora68 tool shows it.
   - with --years YYYY (2022 to 2049): a Lisa OS for the sixteen years from YYYY, for the time
@@ -166,8 +173,8 @@ What you get that Apple's build does not have:
     or F. That is the same setting as the F12 panel's, and is kept on the card the same way.
     Two more rows set the memory's and the ProFile's speed, and "An original Lisa" sets all
     three to a real Lisa's pace (see "The memory's and the ProFile's speed" below).
-    File/Print, Set Aside puts it away. It works only on Aurora68 (it asks the emulated
-    machine, which no real Lisa can answer).
+    File/Print, Set Aside puts it away. On a Lisa that is not Aurora68's, a real one among
+    them, it shows what Lisa OS itself can tell and has no speeds to set.
   - a tool named Mandelbrot beside it: the Mandelbrot set, drawn by the 68000 at the speed it
     is set to or by the Pi's own ARM processor, with the time each took and how many times as
     fast the ARM was. Keys: B both (the 68000 first), 6 the 68000, A the ARM, S stop; a click in
@@ -351,6 +358,32 @@ terminal to the card. It asks for an address by DHCP; help lists the commands (p
 host, ifconfig and others). The Lisa has no Control key: Apple with a letter is that control
 character (Apple-] leaves telnet) and Apple-period stops a command. The card works only while
 that window is the active one. docs/28-lisa.md, section 33, has the rest and what is not done.
+
+On a real Lisa
+--------------
+Nothing of this has been tried on a real Lisa: there was none to try it on. What has been done so
+that it can be:
+
+  - Build without --cpu and --ram. A Lisa OS built for a 68020 or for more than 2 MB is for the
+    emulated Lisa only (a real Lisa has neither, and such a kernel stops there).
+  - The dates (--years), the version (--osversion) and the rest change software only and ask
+    nothing of the machine.
+  - Aurora68's tools ask whether they are on Aurora68's Lisa before they ask it anything, in a
+    way that is safe on a real one, and work without it: the Aurora68 tool then shows what Lisa
+    OS itself tells, the Mandelbrot draws with the 68000, the network tool says it has no card.
+    This was tried on the emulator with everything of Aurora68's taken out of the machine.
+  - The applications are tied by Apple's Office System to the serial number of the Lisa they
+    were installed on. Build with --vsrom (above) and that Lisa is yours; or build with
+    --software off and install them on the real Lisa from their disks.
+  - The disk: most Lisas today have a small board in the ProFile's place that plays a disk from a
+    memory card. For the ones that take a file named profile.image (Cameo/Aphid, ESProFile,
+    ArduinoFile):
+        python3 tools/lisa/lisaimage.py to-image lisa-profile.dc42 profile.image
+    and "from-image" brings such a file back. Use a 5 MB or 10 MB disk. Not tried on those
+    boards. Other ways onto a real Lisa (X/ProFile, BLU over the serial port) are not written.
+
+docs/30-lisa-patches.md has all of it, with every change made to Lisa OS and how each works; the
+changes themselves are in tools/lisa/patches as files anyone with the source can apply.
 
 Files the kernel writes on the card
 -----------------------------------

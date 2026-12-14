@@ -3162,3 +3162,39 @@ Lisa turned itself off when told. The unpacked library costs the disk 291 pages.
 - A library changed by rules will differ in size, and then the comparison with Apple's listing can only
   say where; whether Apple's programs run on it is what would have to be tried, segment by segment.
 - Like everything built from the release, the library stays on the owner's computer: it is Apple's code.
+
+## 39. Patches for everyone, a real Lisa, a 15 MB disk, 14 December 2026
+
+The owner then asked for the changes to Lisa OS as patches anyone can apply, for all of it to be usable
+on a real Lisa, whether the Pascal compiler has source, and how big a ProFile can be. That has a note of
+its own, docs/30-lisa-patches.md. What changed here because of it:
+
+- the rules of `tools/lisa/edits` are also kept as ed scripts in `tools/lisa/patches`, and the build
+  changes the source by running those scripts (`tools/lisa/lisapatch.py`);
+- the emulated CPU answers a probe that is safe on a real 68000, the three tools that ask the machine
+  anything ask the probe first and carry on without Aurora68, and `lisarun --stock` is a Lisa without
+  either, to try them on;
+- `build-lisa-os.sh --vsrom FILE` runs every step as the Lisa whose video state ROM that is;
+- `tools/lisa/lisaimage.py` turns the ProFile image into the `profile.image` of two ProFile stand-ins
+  and back;
+- `--disk 15` (and `--size 15`, `--profile-size 15`) is a ProFile of 30,000 blocks, the most Apple's
+  driver takes. The Pi's kernel takes an image up to 21 MB, so it holds this one.
+
+### 39.1 The build run again, from its first step
+
+The same night the one-command build was run from its first step with `--years 2037 --osversion 13.4.0
+--disk 15` and the folder of applications, on the 68000 with 2 MB. It is the first whole build that
+changes the source by running the ed scripts, and the first with the 15 MB disk. All seven steps ended
+well: the patch check said that the 37 scripts give what the build gets; the kernel was compiled (92
+objects made and the usual four not, section 19.4) and linked; the Office System installed on the
+30,000-block disk; the Clock and the four tools were built; the seven applications were copied by the
+Office System; and the Office System started from the result. The volume has 29,992 blocks, and with the
+applications and the tools on it 24,240 pages are free. The image is 15,960,084 bytes.
+
+From that disk the Aurora68 tool was opened twice in lisarun, on the usual machine, where it showed
+"lisarun on a PC", the three rows of speeds and "Lisa OS 13.4.0", and with `--stock`, where it showed
+"a Lisa, or an emulator that is not Aurora68's", "not here: no speeds to set" and the same version, with
+no speed boxes and no Speed, Memory or ProFile menu.
+
+Not done: the 15 MB disk under the Pi's kernel or QEMU; the build with the 68020 or the memory rules
+since the scripts took over (the source they prepare was compared with the old way's, and was the same).

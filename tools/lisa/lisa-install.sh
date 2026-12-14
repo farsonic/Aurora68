@@ -9,11 +9,14 @@
 # Backstory (14 December 2026): the first step of the one-command build (docs/29-lisa-source.md, section 3),
 # and a test of the whole Lisa: the boot ROM, the floppy drive, the ProFile, the keyboard and the mouse.
 #
-#   tools/lisa/lisa-install.sh --roms DIR --out DIR DISK1 DISK2 DISK3 DISK4 DISK5 [--speed N] [--date YYYY-MM-DD] [--size 5|10]
+#   tools/lisa/lisa-install.sh --roms DIR --out DIR DISK1 DISK2 DISK3 DISK4 DISK5 [--speed N] [--date YYYY-MM-DD] [--size 5|10|15]
 #
 # --size 10 (that evening, one of five changes the owner asked to be started) makes the new ProFile a
 # 10 MB one, 19,456 blocks in place of 9,728: Apple's installer takes it as it finds it, and the Office System
-# then has some 16,000 pages free in place of 6,300.
+# then has some 16,000 pages free in place of 6,300. --size 15 (the same night, for the owner's "What's the
+# largest profile disk that could be supported?") makes it 30,000 blocks, 14.6 MB: the most the ProFile driver
+# of Lisa OS 3.0 takes at the drive's word. A drive that says more is used as a 5 MB ProFile (40,000 blocks
+# gave a volume of 9,720), so there is no bigger size here.
 #
 # DIR holds the user's ROMs, found by their part numbers as the kernel finds them on the card: 341-0175 and
 # 341-0176 (the boot ROM, revision H or the latest there), 341-0290 (the floppy controller's) and 342-0172
@@ -40,8 +43,8 @@ if [ -z "$roms" ] || [ -z "$out" ] || [ "$set_disk" -ne 5 ]; then
     exit 2
 fi
 case "$size" in
-5|10) ;;
-*) echo "lisa-install: --size is 5 or 10 (MB)" >&2; exit 2 ;;
+5|10|15) ;;
+*) echo "lisa-install: --size is 5, 10 or 15 (MB; 15 is 30,000 blocks, the most Lisa OS 3.0 takes)" >&2; exit 2 ;;
 esac
 
 missing=0

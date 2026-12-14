@@ -1,0 +1,407 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+# 30. Lisa OS: every patch, a real Lisa, the biggest disk and the compilers
+
+*14 December 2026.* With five changes to Lisa OS built and a system library made from source (docs/28,
+sections 37 and 38), the owner wrote four things in one message: "Would be good if people could use our
+build on a real Lisa. So we need to consider that all apps or OS patches could be using real hardware";
+"Can we also ensure that our os patches are xdelta or diff patches that anyone can use for builds.
+Obviously our system needs to use them and keep working the way it does against the original source code.
+Ensure you are documenting all the patches and how things like 030, memory enhancements work"; "Is there
+source for the Pascal compiler? Wondering if this could become native Linux, OSX app?"; and "What's the
+largest profile disk that could be supported?" This note is the answer to all four and the reference for
+the patches. Like docs/29 it quotes nothing of Apple's source: files, routines and line numbers are named
+so that a reader with their own copy can look.
+
+## 1. The patches as files anyone can apply
+
+Aurora68's changes to the source were edit rules from the first (`tools/lisa/edits/*.edits`, read by
+`tools/lisa/lisaedit.py`): for each change the file, a line number, how many lines go, a hash of those
+lines, and the new lines, which are ours. Only Aurora68's build could read them.
+
+What was asked for, a `diff -u` or an xdelta, cannot be given out. A unified diff holds the lines it
+removes and three lines around every change, and those are Apple's; the release's licence (docs/29,
+section 1) lets its holder change the source but not pass any of it on. A binary delta of the built system
+holds Apple's code compiled. The one common patch format with only new lines in it is the oldest, `diff -e`,
+an ed script: line numbers and the new text. `ed`, `patch -e` and `ex` apply it.
+
+So each rule file is now also kept as ed scripts, in `tools/lisa/patches/NAME/`, one script for each source
+file it changes, with a list (`FILES`) giving for each the release's file, its line count and its SHA-256.
+There are 37 scripts in ten patches. `tools/lisa/patches/README.md` says how to apply them by hand and with
+`tools/lisa/lisapatch.py`, which also merges several patches that touch one file (each script counts lines
+in the unchanged file, so two cannot simply be run one after the other) and makes an ordinary `diff -u`
+from the owner's own copy of the release, for the owner's own use.
+
+"Our system needs to use them": the build's own routine for changing a file (`lisaedit.apply`) now writes
+the ed script for the file and runs it, with its own small reader of ed's `a`, `c` and `d` commands. The
+rules stay the hand-written form, because they carry the hashes that stop a change landing on the wrong
+lines and the comments that say why; the scripts are made from them (`lisapatch.py export`), and
+`build-lisa-os.sh` stops before its first step if the two differ (`lisapatch.py check`).
+
+What was checked that day: the source the build prepares was compared, file for file, before and after the
+change for six combinations of patches, and was identical; all 37 scripts, run on the release's files
+through lisapatch.py's reader and through `ex` (vim), give byte for byte what the build makes; the `diff -u`
+goes through `patch`. The machine had no `ed`, so `ed` itself and `patch -e` were not run. And the
+one-command build was run from its first step with the scripts doing the changing, on the 68000 with the
+`years-from`, `osversion` and `release` patches, to an Office System that started (docs/28, section 39.1).
+
+## 2. The patches at a glance
+
+| Patch | Files | Changes | Needs of the machine | A real Lisa |
+|---|---|---|---|---|
+| `release` | DRIVERDEFS, PASCALDEFS | 4 | nothing | fit |
+| `years` | LIBHW/TIMERS, SOURCE/CLOCK | 5 | nothing | fit |
+| `years-from` | the same two | 7 | nothing | fit |
+| `osversion` | STARTUP | 1 | nothing | fit |
+| `clock` | APCL/CLOCK | 1 | nothing | fit |
+| `clock-years` | APCL/CLOCK | 3 | nothing | fit |
+| `clock-from` | APCL/CLOCK | 3 | nothing | fit |
+| `cpu020` | EXCEPASM, LOAD, MOVER, NMIHANDLER, PROCASM, STARASM1, STARASM3 | 19 | a 68020 or 68030, and help with Apple's boot loader | not as it is (section 4) |
+| `mem` | LOAD1, MM4, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 8 | Aurora68's wide mode | no: stops with a system error |
+| `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
+
+"Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
+not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
+
+Which ones a build takes: `release` unless `--switches source`; `years`, or `years-from` and `clock-from`
+with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-years` for the Office System's
+Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
+`15` and `mem128` with `--ram 16` to `128`.
+
+## 3. The small ones
+
+**release.** The release's two files of build switches, one for the Pascal units and one for the
+assembler's, have the performance measurements and the Twiggy drive's driver switched on. The kernels on
+Apple's Office System and Workshop 3.0 disks were built with both off; each switch adds routines and so
+entries to the kernel's jump table, and with them the Office System's desktop came up without its menu
+bar (docs/28, section 22). Four lines set the two switches as Apple shipped them.
+
+**years.** The clock chip (the COPS) keeps four bits of the year, the year less 1980 in sixteens, and Lisa
+OS read them as 1980 to 1995. The patch reads the same bits as 2021 to 2036, in the one routine of the
+low-level drivers that both the file system's time stamps and the kernel's clock calls go through, and has
+the kernel's clock call take those years (and 1921 to 1936 as standing for them, since the Workshop asks
+for a year of two digits). A
+real Lisa's clock chip keeps the same four bits, so nothing of the machine is assumed. The same patch
+mends a fault of Apple's in turning a time stamp back into a date, which gave the 31 December of every
+leap year as a day in the wrong year (docs/28, section 37.3): one line of ours for two of the release's.
+
+**years-from.** The same with the first of the sixteen years filled in by the build (`@FIRST@` and four
+more words), for the years after 2036. A system built so counts its time stamps from 1929 in place of
+1901, which has the same calendar, so they last to 2065; the price is that dates written by a system that
+counts from 1901 read 28 years late (docs/28, section 37.4).
+
+**osversion.** One line of the kernel's start-up unit holds the version as a number and as text; the patch
+writes both from the build's `--osversion A.B.C`.
+
+**clock, clock-years, clock-from.** The Office System's Clock is the one application built from source.
+`clock` changes how it names the units it uses, so that the Workshop as its disks install it can compile
+it; `clock-years` makes its year field take 21 to 36 and hand the kernel a year of this century;
+`clock-from` is the same for the years a `--years YYYY` build is for.
+
+## 4. How the 68020 and 68030 kernel works (`cpu020`)
+
+Lisa OS was written for the 68000, and two things in it stop on a later processor.
+
+**The exception frames.** When a 68000 takes a trap or an interrupt it puts three words on the supervisor
+stack: the status register and the return address. A 68010 and everything after it puts a fourth, the
+format word, and for a bus or address error a 68020 stacks 16 or 46 words where the 68000 stacks seven.
+Lisa OS builds and takes apart such frames by hand in many places, counting three words. The patch gives
+each of them the format word:
+
+- the scheduler, where it loads a process's registers and returns into it, where it saves them on a trap,
+  and where it comes back from an exception handler (`PROCASM`: SETREGS, SCHDTRAP, NILSETUP, FROMHDLR). A
+  frame of format 2, which a zero divide, CHK, TRAPV and trace make, has the instruction's address after
+  the format word, and that is carried too;
+- the frames the exception code makes up to get back into a program (`EXCEPASM`: LAUNCHDL and the way out
+  of a handler);
+- the two trap 7 handlers, which set the status register for kernel code that asks (`MOVER`, `STARASM1`);
+- the debugger's entry (`NMIHANDLER`), from user and from supervisor state;
+- the probe for a card in a slot, which takes a bus error on purpose and has to throw the 68020's long
+  frame away (`STARASM3`).
+
+**A bus error, which is how Lisa OS pages.** A program that touches a code segment that is not in memory,
+or grows its stack, takes a bus error, and the handler brings the segment in or lengthens the stack and
+runs the instruction again. On a 68000 the handler works out from the seven-word frame what the
+instruction was doing. On a 68020 the frame is a different one, and the processor can itself run any
+instruction again from its start. So a routine put in front of the bus and address error handlers
+(FRAME20 in `EXCEPASM`) turns the 68020's frame, format $A or $B, into the frame a 68000 would have made,
+with a format word under it: a fault on fetching an instruction is made to look like a jump to the address
+that faulted, a fault on data like the instruction Lisa OS itself uses to probe the stack. The handler's
+own rules then do what they always did, and the return runs the instruction again from its start.
+
+**The status register.** A 68000 lets a program in user state read the status register (MOVE from SR); a
+68010 and later make that a privileged instruction. Lisa OS's libraries and the parts of the kernel that
+run in user state do it. The privilege violation handler now looks at the instruction that trapped, and if
+it is a MOVE from SR in one of the three forms that were found in Lisa OS and its libraries (to a data
+register, pushed on the stack, or to a place a fixed distance up the stack) it does the move for the
+program and returns past it. It reads the instruction and writes the program's stack with MOVES, through
+the program's own MMU context. Anything else goes on to the handler as before.
+
+**One handler that is not rebuilt.** Calls into the shared libraries ("intrinsic units") go through an
+A-line trap whose handler comes ready-made in a library file and counts three words. Each call would leave
+the format word on the supervisor stack, and did, until the stack ran out; that was found by tracing where
+the stack crept down. The kernel now puts a few instructions of its own in front of that handler, in the
+segment beside it, which lift the status register and the return address over the format word and jump on
+(`LOAD`, Setup_IUInfo).
+
+**Two things about the tools.** The Workshop's assembler is older than the 68010 and has no MOVEC or MOVES,
+so those are written as the words they assemble to. And Apple's boot loader is not rebuilt: it still
+takes three-word frames. So the emulated machine gives a 68020 the 68000's frames until the moment the
+kernel puts its own bus error handler in place, and the 68020's own from then on (`lisarun
+--cpu-compat=loader`, `lisa.cpu=68020-loader` on the Pi).
+
+That last point is why this patch is not a real accelerator's patch as it stands. A 68020 on a board in a
+real Lisa would give the boot loader four-word frames from the first interrupt. The loader would have to
+be rebuilt with the same kind of change, or the board would have to play the 68000 until the kernel
+starts, as the emulator does. Neither exists. A kernel built with `cpu020` is for a 68020 or 68030 only
+and does not start on a 68000.
+
+The 68030 runs the same kernel as the 68020: it takes the same exception frames. What it adds is unused.
+Its caches stay off, and its own MMU is not what the Lisa's memory goes through, which is the board's
+MMU, outside the processor, on every one of them (docs/28, section 31).
+
+## 5. How the memory changes work (`mem`, `mem128`)
+
+No Lisa had more than 2 MB, and three things hold it there: the MMU's registers for where a segment
+begins hold 12 bits of 512-byte pages; the boot ROM tests and counts no more; and Lisa OS reaches physical
+memory through a window of sixteen 128 KB segments in the kernel's address space. More memory therefore
+needs hardware that never was. Aurora68's emulated Lisa has it when asked for more than 2 MB (`lisarun
+--ram N`, `lisa.ram=N`), as a "wide mode" of the MMU that is off until a kernel asks for it
+(`emu68/src/lisa/lisa_mmu.h`). With it off the machine is a Lisa, and the boot ROM and Apple's boot loader
+start in the first 2 MB as on any.
+
+### 5.1 The hardware side
+
+A latch among the Lisa's other latches switches the wide mode on. While it is on:
+
+- a segment's origin keeps all 16 bits that are written, in place of 12, so a segment can begin anywhere
+  in 32 MB. Origins written before the latch went on keep meaning what they meant, so everything the
+  loader set up goes on working;
+- addresses whose top byte is $01 are 128 more segments of the kernel's own address space, with their own
+  registers. A 68000 ignores the top byte of an address, and Lisa programs rely on that, so every other
+  top byte is ignored still;
+- a "split", one page number the kernel writes, says where in the numbering of pages the added memory
+  comes in. Lisa OS wants its free memory in one piece, between what the loader put at the bottom of
+  memory and what it put at the top (the kernel's resident code, the supervisor stack, the screen). With
+  the split at the first page of that top part, the added memory appears in the middle, as more of the
+  free piece.
+
+For more than 15 MB there are three more parts, which a kernel that does not ask for them never sees: the
+size as a word, which the kernel reads and writes back to take; a table beside the MMU for the bits of
+each origin above the sixteenth; and, once a size is taken, a window at $01000000 that is all of physical
+memory by page number, without registers, since 128 segments can show only 16 MB.
+
+### 5.2 `mem`: 3 to 15 MB, eight changes
+
+The kernel, at the point in start-up where it is about to make its list of free memory:
+
+1. reads the latch, which switches the wide mode on and tells the size. On a machine without the latch,
+   a real Lisa among them, it stops with a system error;
+2. writes the split: the page where the loader's top part begins;
+3. corrects its own table of segments for everything in that top part, whose page numbers are now higher
+   by the added memory, and writes those MMU registers again. The memory manager finds a moved segment's
+   registers by its page number in that table, so the table has to say what the hardware now does;
+4. moves the window on physical memory to $01000000, where there are 128 segments, enough for 16 MB.
+   The routine that writes MMU registers is the boot loader's and is not rebuilt; for a segment number
+   of 128 and up in the kernel's context it reads the table entry that belongs to context 1, so that
+   entry is lent for the call and put back.
+
+Then the free region is made longer by the added memory, and the memory manager's own code, which slides
+segments and joins free regions, runs unchanged. Three small changes complete it: a buffer address inside
+the window is taken as an offset into physical memory directly (the kernel looked it up in a table of 124
+segments); the end stop of the chain of memory regions, which stood at 2 MB's page count, is moved; and on
+a system error the wide mode is switched off before the jump to the boot ROM, which draws the error
+through the first 2 MB as it knows them.
+
+Fifteen megabytes is the end of this road because Lisa OS keeps page numbers as 16-bit signed integers:
+32,767 pages. 15 MB is 30,720.
+
+### 5.3 `mem128`: 16 to 128 MB, fifty changes
+
+This stands in `mem`'s place, not beside it, and takes away the two limits that stopped `mem`:
+
+- **page numbers of 32 bits.** The record that every segment and every free region has holds its first
+  page and its length; both become 32 bits, the record grows by four bytes, and the assembler's offsets
+  into it follow. So do the count of free pages and every variable a page number passes through in the
+  memory manager: the code that slides segments, looks for a hole, takes memory from the top and adds up
+  what could be swapped (`MM0` to `MM4`, `MMASM`, `DS3`);
+- **origins above 16 bits.** Lisa OS's table of segments keeps 16 bits of a segment's first page, and the
+  routine that writes the registers from it is the loader's. So wherever the kernel puts an origin in the
+  table, it also writes the bits above the sixteenth to the machine's table, which adds them when the
+  register is written; and where the kernel looks a segment up in its table by page number, it compares
+  both parts (`MMPRIM`, `STARTUP`);
+- **the window.** At start-up the kernel reads the size as a word and writes it back, which opens the
+  machine's window on all of memory. No registers are involved, so the lent table entries of `mem` are
+  gone;
+- the end stop of the chain of regions stands past any page of 128 MB.
+
+One fault of this work is worth recording. A free region keeps the links of the free chain where other
+regions keep their flags. Through the old window a link's top byte was 0; through the new one it is 1 to
+8, and 2 is the flag "to be released". One walk over the regions read that flag before looking at what
+kind of region it had, and at 32 MB handed a free region to the pool (system error 11901). It now looks
+first.
+
+The build uses `mem128` from 16 MB up and keeps `mem`, which changes eight places where this changes
+fifty, for 3 to 15.
+
+### 5.4 What neither does
+
+The boot ROM's memory test, Apple's boot loader, and Apple's own kernels on its disks see 2 MB whatever
+the machine has. Only a kernel built with one of these patches takes more.
+
+## 6. Combinations
+
+Several patches change the same file (`PASCALDEFS` is in `release`, `mem` and `mem128`; `STARTUP` in
+`osversion`, `mem` and `mem128`; `STARASM1` in `cpu020`, `mem` and `mem128`). The rules and the scripts
+all count lines in the unchanged file, and the build puts every change for a file in place in one pass,
+from the bottom up, after checking that no two overlap. By hand: `lisapatch.py ed OUT PATCH...` writes one
+merged script for each file.
+
+The combinations the build has made and started that day: `release` with `years`; with `cpu020`; with
+`mem`; with `mem128` and `cpu020`; and `years-from` with `osversion`. `mem` and `mem128` are never taken
+together.
+
+## 7. A real Lisa
+
+Nothing here has run on a real Lisa: there was none. What follows is what was done so that it can, what
+was tried on the nearest thing to hand, and what is known to stand in the way.
+
+### 7.1 Aurora68's own tools
+
+Three of the four tools the build puts on the disk (docs/28, sections 26, 28 and 33) asked the emulated
+machine their questions with an instruction no 68000 has ($71A6). On a real Lisa that is an illegal
+instruction and Lisa OS ends the program. The clock tool asks only Lisa OS and was fit already.
+
+A program now has a way to ask first. The emulated CPU answers a probe on an instruction that every 68000
+has and that changes nothing, EXG D0,D0: run with the four letters `A68?` in D0, Aurora68 leaves `A68!`
+there, and a real 68000 leaves D0 alone (`emu68/src/lisa/lisa_board.h`; `A68There` in
+`tools/lisa/a68info/a68call.asm`). Each tool asks once, at start, and without Aurora68:
+
+- **Aurora68** (the information tool) shows what Lisa OS itself tells, the free memory and the kernel's
+  version, says that Aurora68 is not there, and has no speed boxes and no Speed, Memory or ProFile menu;
+- **Mandelbrot** draws with the 68000, times the picture by Lisa OS's own clock, and has no Speed menu;
+- **Aurora68 Network** says that this Lisa has no network card, and why.
+
+To try that there is `lisarun --stock`: the emulated Lisa without the instruction and without the probe,
+a 68000 with 2 MB. On it the information tool as it was before this change did not get past "Just a
+moment, please..."; the three changed ones open and behave as above. On the usual machine the
+information tool and the Mandelbrot were opened again and are as they were.
+
+### 7.2 The operating system
+
+Of the patches, section 2's table says which are fit. A build for a real Lisa is the default one:
+`--cpu` and `--ram` left alone, any `--years`, any `--osversion`, with or without the system library of
+docs/29, section 9. `mem` and `mem128` are for the emulated machine by their nature; `cpu020` needs a
+processor board that does not exist and a loader that is not rebuilt (section 4).
+
+The emulated machine is a Lisa 2/5 with the boot ROM of revision H, and that is the Lisa the image is
+made for. A Lisa 2/10 has a built-in Widget drive where the 2/5 has its ProFile, and a Lisa 1 has Twiggy
+drives. Neither was looked at.
+
+### 7.3 The serial number
+
+Apple's Office System ties each application it copies from its disk to the Lisa's serial number, which
+the machine keeps in the video state ROM on its CPU board. The build installs the applications on the
+emulated Lisa, so they are tied to the emulated Lisa's number, and on a real Lisa they would refuse to
+open. Aurora68 does not and will not change that protection.
+
+What it can do is be the owner's Lisa while it builds. `build-lisa-os.sh --vsrom FILE` takes a dump of
+that Lisa's own video state ROM, and every step then runs as a Lisa with that number; what the Office
+System ties, it ties to the real machine. (`lisarun` has taken `--vsrom` since the first day; the option
+hands it to every run of a build.) The plumbing was tried with a stand-in file; no real ROM dump was to
+hand, so no build has been made with one. Without the option the other way is the old one: build without
+the applications (`--software off`) and install them on the real Lisa from their disks.
+
+### 7.4 Getting the image there
+
+The build's result is a ProFile image, and most Lisas that run today have a small board where the ProFile
+was, playing an image from a memory card. Two of those boards are open designs and document their file:
+Cameo/Aphid and ESProFile (with its forerunner ArduinoFile). Both want a file named `profile.image` that
+is the drive's blocks one after another, 532 bytes each, the 20 tag bytes and then the 512 data bytes,
+with no header: 5,175,296 bytes for a 5 MB drive, 10,350,592 for a 10 MB one. Aurora68's image holds the
+same blocks in the same order inside a DiskCopy 4.2 file (a header, all the data, then all the tags).
+`tools/lisa/lisaimage.py to-image` writes the one from the other and `from-image` goes back; a file taken
+there and back is byte for byte the same, and the sizes are the ones those projects give. It was not
+tried on either board.
+
+Other ways, not written here because there was no way to check them: X/ProFile keeps drives in a layout
+of its own on its card and takes no image files; BLU, which runs on the Lisa, sends and receives a drive
+over the serial port in a format of its own, with a header block and the blocks in the driver's order,
+not the drive's. LisaEm's ProFile images are DiskCopy 4.2 files like Aurora68's but in the driver's
+order too, so the two emulators' images are not each other's.
+
+For a real Lisa stay with a 5 MB or 10 MB image (`--disk 5`, the default, or `--disk 10`): those are the
+sizes the boards' documents name for Lisa OS.
+
+The parameter memory (`lisa-pm.bin`) has no way onto a real Lisa and needs none: the real machine keeps
+its own.
+
+## 8. The biggest ProFile
+
+Three layers set a limit, and the narrowest is Apple's driver.
+
+- **The protocol** counts blocks in 24 bits: 8 GB.
+- **Aurora68's model** takes an image of any number of blocks. The Pi's kernel holds the image in memory
+  and stops at 21 MB (`PROFILE_MAX_BYTES` in `emu68/src/psmac/psmac_lisa.c`), a constant.
+- **Lisa OS's file system** keeps its sizes in 32 bits except one: the byte count of the map of free
+  pages, which is good for about 262,000 pages, 128 MB.
+- **Apple's ProFile driver** asks the drive how many blocks it has and believes the answer only from
+  9,729 to 30,000. A drive that says more is used as a 5 MB ProFile.
+
+So with Apple's Lisa OS 3.0 as it is, the biggest ProFile is **30,000 blocks, 14.6 MB**. Seen in lisarun
+with Apple's system unchanged: on an empty image of 30,000 blocks the Workshop made a volume of 29,992
+blocks and started from it, and the Office System installed and reached its desktop with 26,703 pages
+free; on 40,000 blocks the same installer made a 5 MB volume of 9,720. `build-lisa-os.sh --disk 15`,
+`lisa-install.sh --size 15`, `lisarun --profile-size 15` and `mkprofile.py OUT 15` make that size. No
+ProFile was ever that big, so it is for the emulated Lisa and for boards that play any size. A whole build
+with `--disk 15` and the seven applications ended with 24,240 pages free (docs/28, section 39.1); on the
+10 MB disk the same left 13,720.
+
+Past that the driver has to change: one bound in its source, and the driver built from source, which the
+build does not do yet (its list of what is linked into it is not in the release, as with the libraries of
+docs/29, section 9), and the same for the driver on the installer's floppy. Then the ceiling is the file
+system's, about 128 MB. The other way is to emulate a different drive, the Priam card's, whose driver
+ships with 3.0; that would be Aurora68's alone. Neither was started.
+
+## 9. The Pascal compiler
+
+There is no source for it in the release. Read through by name and by content, the release holds the
+operating system, the libraries, the applications and the Pascal run-time library, and none of the
+Workshop's tools: no compiler, code generator, assembler, linker, editor or library manager. The build
+uses them as programs from the owner's Workshop disks, run on the emulated Lisa, which is why a build
+takes the time it does.
+
+What the release does hold that bears on running them elsewhere: the program loader and the reader of
+object files, the interface of the system calls (about 80), and the run-time library the tools are linked
+with. The tools are ordinary Lisa OS programs: the compiler's first pass of eleven segments, its code
+generator of five, the assembler of four and the linker of five, none of them using the two big system
+libraries.
+
+Three routes to a build without a booted Lisa, in order of work:
+
+1. **lisarun as a quiet command with a saved start.** Days. The Workshop still runs on the emulated Lisa,
+   but from a saved state and without the screen, so a compile is a command. Nothing new to trust.
+2. **A runner for the Workshop's own tools.** A 68000 emulator with no Lisa around it that loads a Lisa
+   object file and answers its system calls from the host: files, memory, the console. Three to five
+   weeks for a first one that runs the assembler, by an estimate that was not tested; the unknown is an
+   area the Workshop's shell shares with its tools, which is not documented in the release. It would
+   build at the host's speed without ROMs or a ProFile. It still runs Apple's programs from the owner's
+   disks, so nothing of it could be given out but the runner.
+3. **A new compiler for Lisa Pascal** (and Clascal, for the applications) that makes Lisa object files.
+   Months. The only route whose result could be shipped whole. Free Pascal's 68000 back end is not a
+   starting point: the dialect, the object format and the calling conventions are all Lisa's own.
+
+None was started. The first is the one to do if build time becomes the trouble; the second is worth a
+few days' trial with a log of the system calls the tools really make, taken from lisarun, as its
+specification.
+
+## 10. What is not known
+
+- Nothing was run on a real Lisa, on a ProFile stand-in board or on a Raspberry Pi for this note; the
+  Pi's kernel was compiled with the change to the CPU and not started.
+- `ed` and `patch -e` themselves were not run on the scripts.
+- A build with a real video state ROM was not made.
+- The 15 MB disk was built and started in lisarun on the 68000 with 2 MB; not under the Pi's kernel,
+  not with the 68020 or the memory patches.
+- A whole build with `cpu020`, `mem` or `mem128` has not been run since the scripts took over; the
+  source the build prepares for them was compared with the old way's and was the same.
+- Whether a Lisa 2/10 or a Lisa 1 takes any of this.

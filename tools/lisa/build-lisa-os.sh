@@ -19,7 +19,7 @@
 # System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
 # step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -47,7 +47,9 @@
 #                   another Lisa OS wrote 28 years late (the files on Apple's disks, of 1984, as 2012)
 #   --disk          10 makes the Office System's ProFile a 10 MB one (the default is the 5 MB ProFile): about
 #                   16,000 pages are free on it in place of 6,300, room for every application and for work.
-#                   The image is 10,350,676 bytes in place of 5,175,380, and the Pi takes it the same way
+#                   The image is 10,350,676 bytes in place of 5,175,380, and the Pi takes it the same way.
+#                   15 makes it 30,000 blocks (14.6 MB, an image of 15,960,084 bytes): the most Apple's
+#                   ProFile driver takes, a size no ProFile had. For a real Lisa stay with 5 or 10
 #   --osversion     a version of one's own for the kernel, A.B.C (A from 1 to 327, B and C one digit), in
 #                   place of the release's 13.3.1; Aurora68's tool shows it
 #   --tool          off leaves Aurora68's own tools out; the default builds them on the Workshop and puts
@@ -110,7 +112,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
-    -h|--help) sed -n '3,74p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,76p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
@@ -188,7 +190,7 @@ real|stand-in) ;;
     yearsfrom=$years yearsto=$((years + 15)) ;;
 *) miss "--years is real, stand-in or the first of sixteen years, 2022 to 2049" ;;
 esac
-case "$disk" in 5|10) ;; *) miss "--disk is 5 or 10 (MB)" ;; esac
+case "$disk" in 5|10|15) ;; *) miss "--disk is 5, 10 or 15 (MB)" ;; esac
 if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12][0-9][0-9]|3[01][0-9]|32[0-7])\.[0-9]\.[0-9]'; then
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi

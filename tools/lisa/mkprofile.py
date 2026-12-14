@@ -9,16 +9,20 @@
 # empty one made by this script (the same header as lisa_profile.c's lisaProfileHeader). It holds nothing of
 # Apple's. The DiskCopy checksums are left at zero; the kernel does not look at them.
 #
-# usage: mkprofile.py OUT [5|10]      (megabytes: 9,728 or 19,456 blocks)
+# usage: mkprofile.py OUT [5|10|15]   (megabytes: 9,728, 19,456 or 30,000 blocks; 30,000 is the most Lisa OS 3.0 uses)
 
 import struct
 import sys
 
 
+SIZES = {"5": 9728, "10": 19456, "15": 30000}
+
+
 def main():
-    if len(sys.argv) < 2 or (len(sys.argv) > 2 and sys.argv[2] not in ("5", "10")):
-        sys.exit("usage: mkprofile.py OUT [5|10]")
-    blocks = 19456 if len(sys.argv) > 2 and sys.argv[2] == "10" else 9728
+    if len(sys.argv) < 2 or (len(sys.argv) > 2 and sys.argv[2] not in SIZES):
+        sys.exit("usage: mkprofile.py OUT [5|10|15]")
+    megabytes = sys.argv[2] if len(sys.argv) > 2 else "5"
+    blocks = SIZES[megabytes]
     name = b"ProFile"
     header = bytearray(84)
     header[0] = len(name)
@@ -31,7 +35,7 @@ def main():
     with open(sys.argv[1], "wb") as out:
         out.write(header)
         out.truncate(84 + blocks * 532)
-    print("%s: an empty %s MB ProFile, %d blocks" % (sys.argv[1], "10" if blocks == 19456 else "5", blocks))
+    print("%s: an empty %s MB ProFile, %d blocks" % (sys.argv[1], megabytes, blocks))
 
 
 if __name__ == "__main__":

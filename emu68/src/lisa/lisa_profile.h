@@ -43,6 +43,9 @@
 
 #define LISA_PROFILE_BLOCKS_5MB  9728
 #define LISA_PROFILE_BLOCKS_10MB 19456
+/* the most Apple's ProFile driver of Lisa OS 3.0 takes at the drive's word: a drive that says more is used as a
+   5 MB ProFile (seen 14 December 2026: 30,000 blocks gave a volume of 29,992, 40,000 one of 9,720) */
+#define LISA_PROFILE_BLOCKS_MAX  30000
 #define LISA_PROFILE_TAG         20
 
 struct LisaProfile {

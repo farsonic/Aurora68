@@ -731,7 +731,10 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--profile") && i + 1 < argc) {
             profile_path = argv[++i];
         } else if (!strcmp(argv[i], "--profile-size") && i + 1 < argc) {
-            profile_blocks = atoi(argv[++i]) == 10 ? LISA_PROFILE_BLOCKS_10MB : LISA_PROFILE_BLOCKS_5MB;
+            unsigned megabytes = (unsigned)atoi(argv[++i]);
+
+            profile_blocks = megabytes == 15 ? LISA_PROFILE_BLOCKS_MAX :
+                             megabytes == 10 ? LISA_PROFILE_BLOCKS_10MB : LISA_PROFILE_BLOCKS_5MB;
         } else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) {
             cpu = (unsigned)atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--ram") && i + 1 < argc) {

@@ -310,3 +310,10 @@ from it. `--edits` is for what this was built for, rules that change the library
 Not done: the library is not packed as Apple's is on the Office System's disks (it takes about 290 pages more);
 the one-command build does not use it; the Pascal library it takes in and the other system libraries are Apple's
 objects still.
+
+## 10. The patches as a reference
+
+Later on 14 December 2026 the rules of sections 4 to 6 were also put out as ed scripts that anyone with
+the release can apply (`tools/lisa/patches`), and written up one by one, with how the 68020 kernel and the
+two memory kernels work, what each asks of the machine, and whether the Workshop's compilers have source
+(they do not): docs/30-lisa-patches.md.
