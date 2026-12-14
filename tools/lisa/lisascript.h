@@ -22,4 +22,8 @@ int lisaScriptStep(struct LisaScript *s, struct LisaMachine *m);
 /* at the end of the run: disks inserted with "save" written out if Lisa OS changed them */
 void lisaScriptFinish(struct LisaScript *s, struct LisaMachine *m);
 
+/* blink's rule by itself, for the test (tools/lisa/scripttest.c): where to take hold of what differs between
+ * two screens of 720 by 364; 0 if they are the same */
+int lisaScriptBlinkSpot(const uint8_t *a, const uint8_t *b, int *x, int *y);
+
 #endif

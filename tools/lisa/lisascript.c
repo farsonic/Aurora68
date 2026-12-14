@@ -18,11 +18,23 @@
  *                              e.g. one written by shot)
  *   expect X Y W H FILE        the same, now, or the script fails
  *   move X Y                   the pointer to X,Y (the first move goes to the top left corner first, so the
- *                              pointer's place is known; then a few counts at a time, so Lisa OS's mouse
- *                              scaling never comes into it)
+ *                              pointer's place is known; then a few counts at a time, each lot only when
+ *                              the Lisa has taken the one before: see pointerStep)
+ *   home                       the next move, click or menu goes by the top left corner again: the pointer's
+ *                              place is known afresh. Not while the button is down
  *   down / up                  the mouse button
- *   click X Y                  move, press, let go;  dclick X Y: a double click
+ *   click X Y                  move, press, let go;  dclick X Y: a double click; without X Y, where the
+ *                              pointer is
  *   menu X Y X2 Y2             press at X,Y (a menu's title), drag to X2,Y2 (its item), let go
+ *   drag X Y X2 Y2             the same movement under its own name: an icon taken from X,Y to X2,Y2
+ *   blink MAX                  the pointer onto something that blinks: the Office System's duplicate of an
+ *                              icon blinks until it is moved, and where it lies differs from disk to disk;
+ *                              fails if nothing on the screen has changed and changed back within MAX
+ *                              seconds. Then down, move X Y, up takes it away
+ *   mark                       remember the screen as it is
+ *   spot                       the pointer onto what has come to the screen, or changed on it, since mark (the
+ *                              top left one, if there are several): a disk's icon, which the Office System
+ *                              puts where it lay when the disk was last used. Fails if nothing has
  *   key CODE[+CODE...]         press the keys together and let go; codes in hex as the Lisa Hardware Reference
  *                              Manual numbers them (7f is the Apple key, 7e Shift: key 7f+71 is Apple-2)
  *   type TEXT                  the rest of the line, typed as on a US Lisa keyboard (\n is Return)
@@ -30,6 +42,10 @@
  *                              drive, writable in memory; with save, written to OUT once Lisa OS has changed it,
  *                              when it comes out or at the end
  *   ejected MAX                until the drive is empty
+ *   next [FILE]                FILE is the disk that follows the one in the drive: when the Lisa pushes that
+ *                              one out by itself (a document that goes on on a second disk, and the Lisa asks
+ *                              for it), FILE goes in two seconds later, as a person holding it would put it
+ *                              in. Once only; next by itself takes the order back
  *   power                      press the soft power switch: Lisa OS puts everything away and turns itself off
  *   off MAX                    until the Lisa has turned its power off (after power, or a Shut Down)
  *   shot FILE                  the screen to FILE (PBM)
@@ -50,7 +66,7 @@
 
 enum Verb {
     WAIT, QUIET, STILL, IDLE, UNTIL, EXPECT, MOVE, DOWN, UP, CLICK, DCLICK, MENU, KEY, TYPE, INSERT, EJECTED,
-    SHOT, LOG, END, POWER, OFF, BUSY
+    SHOT, LOG, END, POWER, OFF, BUSY, DRAG, BLINK, NEXT, MARK, SPOT, HOME
 };
 
 static const struct {
@@ -59,10 +75,12 @@ static const struct {
 } VERBS[] = {
     [WAIT] = {"wait", 1, 1}, [QUIET] = {"quiet", 2, 2}, [STILL] = {"still", 2, 2}, [IDLE] = {"idle", 2, 2},
     [UNTIL] = {"until", 6, 6}, [EXPECT] = {"expect", 5, 5}, [MOVE] = {"move", 2, 2}, [DOWN] = {"down", 0, 0},
-    [UP] = {"up", 0, 0}, [CLICK] = {"click", 2, 2}, [DCLICK] = {"dclick", 2, 2}, [MENU] = {"menu", 4, 4},
+    [UP] = {"up", 0, 0}, [CLICK] = {"click", 0, 2}, [DCLICK] = {"dclick", 0, 2}, [MENU] = {"menu", 4, 4},
     [KEY] = {"key", 1, 1}, [TYPE] = {"type", 0, 99}, [INSERT] = {"insert", 1, 3}, [EJECTED] = {"ejected", 1, 1},
     [SHOT] = {"shot", 1, 1}, [LOG] = {"log", 0, 99}, [END] = {"end", 0, 0}, [POWER] = {"power", 0, 0},
-    [OFF] = {"off", 1, 1}, [BUSY] = {"busy", 1, 1},
+    [OFF] = {"off", 1, 1}, [BUSY] = {"busy", 1, 1}, [DRAG] = {"drag", 4, 4}, [BLINK] = {"blink", 1, 1},
+    [NEXT] = {"next", 0, 1}, [MARK] = {"mark", 0, 0}, [SPOT] = {"spot", 0, 0},
+    [HOME] = {"home", 0, 0},
 };
 
 struct Line {
@@ -96,8 +114,7 @@ struct LisaScript {
     double io_moved;
     uint32_t screen_hash;
     double screen_moved;
-    /* the pointer, in mouse counts from the top left corner (Lisa OS: 1 count a pixel across, 3 counts for
-       2 pixels down) */
+    /* the pointer, in the Lisa's pixels from the top left corner */
     int known;
     int cx, cy;
     int tx, ty;
@@ -108,6 +125,13 @@ struct LisaScript {
     struct Disk disks[MAX_DISKS];
     int ndisks;
     int in_drive;               /* the disk in the drive, -1 none */
+    uint8_t *blink_a, *blink_b; /* blink: the screen as it was, and as it was when it differed most */
+    int blink_n;                /* in how many bytes that was */
+    int held;                   /* looks since the controller was given counts it has not passed on */
+    double blink_t;             /* when the first was taken */
+    uint8_t *mark;              /* mark: the screen then */
+    char *next;                 /* next: the disk that follows, 0 none */
+    double next_at;             /* when it goes in, 0 while the one before it is still in the drive */
 };
 
 static double now(const struct LisaMachine *m)
@@ -201,7 +225,8 @@ struct LisaScript *lisaScriptLoad(const char *path)
                 line.argv[line.argc++] = unkeep(strdup(token));
             }
             if (line.argc < VERBS[v].min_args || line.argc > VERBS[v].max_args ||
-                (line.verb == INSERT && line.argc != 1 && (line.argc != 3 || strcmp(line.argv[1], "save")))) {
+                (line.verb == INSERT && line.argc != 1 && (line.argc != 3 || strcmp(line.argv[1], "save"))) ||
+                ((line.verb == CLICK || line.verb == DCLICK) && line.argc == 1)) {
                 fprintf(stderr, "lisarun: %s line %d: %s takes other arguments (lisascript.c)\n", path, number, word);
                 fclose(f);
                 return 0;
@@ -297,11 +322,69 @@ static int screenMatches(const struct LisaMachine *m, const struct Line *line)
     return 1;
 }
 
-/* the pointer a step nearer its target: 1 when it is there */
+/* Where to take hold of what blinks, from the screen in its two states (720 by 364, 90 bytes a row): the top row
+ * that differs, and eight pixels down from it the leftmost pixel that differs within two rows either way,
+ * eight pixels in. An icon's blinking part is its whole shape, so that point lies in the topmost icon, and
+ * in the leftmost of those that reach that height. 0 if the two are the same. (14 December 2026: written for
+ * the software step of the one-command build, where each disk's window lays its icons out differently.) */
+int lisaScriptBlinkSpot(const uint8_t *a, const uint8_t *b, int *x, int *y)
+{
+    int top = -1, left = -1;
+
+    for (int i = 0; i < 90 * 364 && top < 0; i++) {
+        if (a[i] != b[i]) {
+            top = i / 90;
+        }
+    }
+    if (top < 0) {
+        return 0;
+    }
+    int at = top + 8 < 364 ? top + 8 : top;
+    for (int row = at - 2; row <= at + 2; row++) {
+        if (row < top || row >= 364) {
+            continue;
+        }
+        for (int col = 0; col < 720 && (left < 0 || col < left); col++) {
+            int byte = row * 90 + col / 8, bit = 0x80 >> (col & 7);
+            if ((a[byte] ^ b[byte]) & bit) {
+                left = col;
+            }
+        }
+    }
+    if (left < 0) {         /* nothing that low: the thing is less than eight rows high; its top row then */
+        at = top;
+        for (int col = 0; col < 720 && left < 0; col++) {
+            int byte = at * 90 + col / 8, bit = 0x80 >> (col & 7);
+            if ((a[byte] ^ b[byte]) & bit) {
+                left = col;
+            }
+        }
+    }
+    *x = left + 8 < 720 ? left + 8 : left;
+    *y = at;
+    return 1;
+}
+
+/* the pointer a step nearer its target: 1 when it is there.
+ *
+ * Lisa OS takes the mouse's counts in lots, one each time the keyboard controller reports them, and turns each
+ * lot into pixels by itself: across, a count is a pixel; down, a lot of n counts is (5n + 5) / 8 pixels,
+ * rounded down (one count a pixel, three counts two), as long as the lot's counts across and down together
+ * are no more than eight. Above eight the movement is taken for a sweep of the arm and scaled differently.
+ * So what a move comes to depends on how the counts fall into lots. Until 14 December 2026 this sent two
+ * counts every 10 ms and reckoned three counts for two pixels down: right to a few pixels in a few dozen
+ * moves, which was enough for buttons and not enough for a menu's item or an icon 8 pixels high (a duplicate
+ * let go on the ProFile's icon landed above or below it with the time of day). Now a lot is sent only when
+ * the controller has passed the one before on, and is made of counts whose pixels are certain: up to four
+ * across, and one (a pixel) or three (two pixels) down. A lot not taken after 400 looks is added to. */
 static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
 {
     int dx, dy;
 
+    if (m->cops.mouse_enabled && (m->cops.mouse_dx || m->cops.mouse_dy) && ++s->held < 400) {
+        return 0;               /* not for ever: a Lisa that takes no counts would stop the script here */
+    }
+    s->held = 0;
     if (!s->known) {
         if (s->home_x == 0 && s->home_y == 0) {
             s->home_x = 800;
@@ -321,12 +404,12 @@ static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
     }
     dx = s->tx - s->cx;
     dy = s->ty - s->cy;
-    dx = dx > 2 ? 2 : dx < -2 ? -2 : dx;
+    dx = dx > 4 ? 4 : dx < -4 ? -4 : dx;
     dy = dy > 2 ? 2 : dy < -2 ? -2 : dy;
     if (dx == 0 && dy == 0) {
         return 1;
     }
-    lisaCopsMouseMove(&m->cops, dx, dy);
+    lisaCopsMouseMove(&m->cops, dx, dy == 2 ? 3 : dy == -2 ? -3 : dy);
     s->cx += dx;
     s->cy += dy;
     return 0;
@@ -334,8 +417,8 @@ static int pointerStep(struct LisaScript *s, struct LisaMachine *m)
 
 static void aim(struct LisaScript *s, double x, double y)
 {
-    s->tx = (int)x;
-    s->ty = (int)y * 3 / 2;
+    s->tx = (int)x < 0 ? 0 : (int)x > 719 ? 719 : (int)x;
+    s->ty = (int)y < 0 ? 0 : (int)y > 363 ? 363 : (int)y;
 }
 
 /* ASCII to the Lisa's key codes (the Hardware Reference Manual's), with Shift where a US keyboard needs it */
@@ -412,7 +495,21 @@ static void diskSave(struct Disk *d)
     d->dirty = 0;
 }
 
-/* what goes on whatever the line: the disks' and the screen's last change, a disk coming out */
+static int diskIn(struct LisaScript *s, struct LisaMachine *m, const char *path, const char *save)
+{
+    struct Disk *d = diskFor(s, path, save);
+
+    if (!d) {
+        return 0;
+    }
+    lisaSonyInsert(&m->fdc.drive, d->data, d->tags, d->sides, 1);
+    m->fdc.drive.changed = 0;
+    s->in_drive = (int)(d - s->disks);
+    printf("lisarun: %.1f s: %s in the drive\n", now(m), d->path);
+    return 1;
+}
+
+/* what goes on whatever the line: the disks' and the screen's last change, a disk coming out, the next going in */
 static void watch(struct LisaScript *s, struct LisaMachine *m)
 {
     double t = now(m);
@@ -437,7 +534,17 @@ static void watch(struct LisaScript *s, struct LisaMachine *m)
             printf("lisarun: %.1f s: %s came out\n", t, d->path);
             diskSave(d);
             s->in_drive = -1;
+            if (s->next) {
+                s->next_at = t + 2;
+            }
         }
+    } else if (s->next && s->next_at != 0 && t >= s->next_at && !m->fdc.drive.inserted) {
+        if (!diskIn(s, m, s->next, 0)) {
+            fprintf(stderr, "lisarun: next: %s is not a 400 or 800 KB disk image\n", s->next);
+        }
+        free(s->next);
+        s->next = 0;
+        s->next_at = 0;
     }
 }
 
@@ -501,7 +608,9 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
     case DCLICK:
         switch (s->phase) {
         case 0:
-            aim(s, line->num[0], line->num[1]);
+            if (line->argc) {
+                aim(s, line->num[0], line->num[1]);
+            }
             s->phase = 1;
             return 0;
         case 1:
@@ -529,7 +638,82 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         default:
             return t >= s->until;
         }
+    case BLINK: {
+        int w, h;
+        const uint8_t *p = lisaScreen(m, &w, &h);
+
+        if (w != 720 || h != 364) {
+            return fail(line, "the screen is not 720 by 364", t);
+        }
+        if (!s->blink_a) {
+            s->blink_a = malloc(90 * 364);
+            s->blink_b = malloc(90 * 364);
+        }
+        switch (s->phase) {
+        case 0:             /* the screen as it is */
+            memcpy(s->blink_a, p, 90 * 364);
+            s->blink_n = 0;
+            s->blink_t = t;
+            s->phase = 1;
+            break;
+        case 1: {           /* until it is as it was again, keeping the state that differed most: the Lisa
+                             * draws a blink in parts, and a look may fall between two of them */
+            int n = 0;
+
+            for (int i = 0; i < 90 * 364; i++) {
+                n += s->blink_a[i] != p[i];
+            }
+            if (n > s->blink_n) {
+                memcpy(s->blink_b, p, 90 * 364);
+                s->blink_n = n;
+            } else if (!n && s->blink_n) {
+                int x, y;
+
+                lisaScriptBlinkSpot(s->blink_a, s->blink_b, &x, &y);
+                printf("lisarun: %.1f s: something blinks at %d,%d\n", t, x, y);
+                aim(s, x, y);
+                s->phase = 3;
+            } else if (t - s->blink_t > 3) {
+                s->phase = 0;   /* it never came back: that first look was between two parts, or
+                                 * something else changed. From the start */
+            }
+            break;
+        }
+        default:
+            return pointerStep(s, m);
+        }
+        return since > line->num[0] ? fail(line, "nothing blinked", t) : 0;
+    }
+    case MARK:
+    case SPOT: {
+        int w, h, x, y;
+        const uint8_t *p = lisaScreen(m, &w, &h);
+
+        if (w != 720 || h != 364) {
+            return fail(line, "the screen is not 720 by 364", t);
+        }
+        if (line->verb == MARK) {
+            if (!s->mark) {
+                s->mark = malloc(90 * 364);
+            }
+            memcpy(s->mark, p, 90 * 364);
+            return 1;
+        }
+        if (s->phase == 0) {
+            if (!s->mark) {
+                return fail(line, "no mark before it", t);
+            }
+            if (!lisaScriptBlinkSpot(s->mark, p, &x, &y)) {
+                return fail(line, "nothing has changed since the mark", t);
+            }
+            printf("lisarun: %.1f s: something new at %d,%d\n", t, x, y);
+            aim(s, x, y);
+            s->phase = 1;
+        }
+        return pointerStep(s, m);
+    }
     case MENU:
+    case DRAG:
         switch (s->phase) {
         case 0:
             aim(s, line->num[0], line->num[1]);
@@ -629,21 +813,24 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         return 0;
     }
     case INSERT: {
-        struct Disk *d;
-
         if (m->fdc.drive.inserted) {
             return fail(line, "a disk is in the drive (wait for it with ejected)", t);
         }
-        d = diskFor(s, line->argv[0], line->argc == 3 ? line->argv[2] : 0);
-        if (!d) {
+        if (!diskIn(s, m, line->argv[0], line->argc == 3 ? line->argv[2] : 0)) {
             return fail(line, "not a 400 or 800 KB disk image", t);
         }
-        lisaSonyInsert(&m->fdc.drive, d->data, d->tags, d->sides, 1);
-        m->fdc.drive.changed = 0;
-        s->in_drive = (int)(d - s->disks);
-        printf("lisarun: %.1f s: %s in the drive\n", t, d->path);
         return 1;
     }
+    case HOME:
+        s->known = 0;
+        s->home_x = 0;
+        s->home_y = 0;
+        return 1;
+    case NEXT:
+        free(s->next);
+        s->next = line->argc ? strdup(line->argv[0]) : 0;
+        s->next_at = 0;
+        return 1;
     case EJECTED:
         if (!m->fdc.drive.inserted) {
             return 1;
@@ -705,7 +892,8 @@ int lisaScriptStep(struct LisaScript *s, struct LisaMachine *m)
         s->started = now(m);
         s->until = 0;
         /* commands that take no time run in the same step; the rest start on the next */
-        if (line->verb != DOWN && line->verb != UP && line->verb != LOG && line->verb != SHOT && line->verb != INSERT) {
+        if (line->verb != DOWN && line->verb != UP && line->verb != LOG && line->verb != SHOT &&
+                line->verb != INSERT && line->verb != NEXT && line->verb != MARK && line->verb != HOME) {
             return 0;
         }
     }
