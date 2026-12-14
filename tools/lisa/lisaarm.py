@@ -28,11 +28,15 @@ def main(argv):
     if not name.isalnum() or not name[0].isalpha() or len(name) > 8:
         sys.stderr.write('lisaarm.py: the name is a letter and up to seven letters or digits\n')
         return 2
-    if data[:4] != b'A68A':
+    # four zero bytes stand for "no image": lisa-a68tools.sh writes them where there is no ARM compiler (a Mac,
+    # as the owner's first build there showed: this refused them and the build stopped). The program is then
+    # told a length of 0, the load is refused, and it goes on without its ARM half.
+    none = data == b'\0\0\0\0'
+    if data[:4] != b'A68A' and not none:
         sys.stderr.write('lisaarm.py: %s is not an ARM image (mkblob.py makes one)\n' % argv[1])
         return 1
     size = name[:-1] + 'B' if name != 'ARMIMAGE' else 'ARMBYTES'
-    length = len(data)
+    length = 0 if none else len(data)
     if length % 2:
         data += b'\0'
     out = ['; SPDX-License-Identifier: MPL-2.0',

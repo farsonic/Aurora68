@@ -161,10 +161,15 @@ echo "lisa-osbuild: $made objects made, $missing not (listed in $out/missing.txt
 
 # 3. every object the kernel's link list names must be there (units outside the kernel may fail to build)
 need=0 lacking=
-for obj in $(tr '\r' '\n' < "$linklist" | grep -i '^object/' | tr 'a-z' 'A-Z'); do
+# (LC_ALL=C: the list is Lisa text, and a Mac's tr stops at a byte that is not UTF-8, which left this check empty)
+for obj in $(LC_ALL=C tr '\r' '\n' < "$linklist" | LC_ALL=C grep -i '^object/' | LC_ALL=C tr 'a-z' 'A-Z'); do
     need=$((need + 1))
     grep -q -x "$obj.OBJ" "$out/files.txt" || lacking="$lacking $obj"
 done
+if [ "$need" -eq 0 ]; then
+    echo "lisa-osbuild: the kernel's link list $linklist names no objects (it could not be read?)" >&2
+    exit 1
+fi
 if [ -n "$lacking" ]; then
     echo "lisa-osbuild: the kernel cannot be linked; not built:$lacking" >&2
     exit 1

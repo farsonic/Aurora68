@@ -2062,3 +2062,18 @@ left the same screen (the Office System's desktop) and the same disk, byte for b
 which is not a test. Not done: any of it on a Mac; that is the owner's next run. Without an ARM cross
 compiler (`aarch64-linux-gnu-gcc`, or `ARMCC` and `ARMLD`) the Mandelbrot is built without its ARM half,
 as `lisa-a68tools.sh` says when it happens.
+
+With that fix the owner's Mac built `lisarun` and ran four of the six steps the same night: the Workshop
+installed, the kernel compiled, linked and booted with 15 MB, the Office System installed and started, and
+the Clock was built. Lisa time ran at about the pace of the PC here. Two faults showed, both in paths never
+taken on Linux:
+
+- **Step 5 stopped.** With no ARM compiler `lisa-a68tools.sh` writes four zero bytes in the image's place,
+  and `lisaarm.py`, which makes the image into assembler source, refused them as not an image. It now takes
+  them and tells the program a length of 0; the load is then refused and the Mandelbrot draws with the 68000.
+  Checked on Linux with `ARMCC` set to a name that does not exist: the tool built (8,704 bytes), was put on
+  an Office System disk and drew the set on `lisarun --native`, its second line saying there is no ARM.
+- **`tr: Illegal byte sequence`** in step 2. The kernel's link list is Lisa text, and a Mac's `tr` stops at a
+  byte that is not UTF-8. The check that every object the list names was built therefore looked at nothing
+  and passed; the link itself did not depend on it and was right. The three commands now run with
+  `LC_ALL=C`, and an empty list stops the build.
