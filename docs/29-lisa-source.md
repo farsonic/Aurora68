@@ -166,7 +166,7 @@ whether they touch in memory, and it finds a moved segment's registers by page n
 two ends, so the emulated hardware was made to give it that: a mode the changed kernel switches on, in which
 origins are 16 bits wide, 128 more segments are decoded above the 24-bit space for a window on all of memory, and
 the added memory's page numbers come in at the page where the loader's top part begins. The kernel then needs
-about thirty lines at start-up and five small changes elsewhere (`tools/lisa/edits/mem.edits`), and the memory
+about thirty lines at start-up and six small changes elsewhere (`tools/lisa/edits/mem.edits`), and the memory
 manager none. `lisa-osbuild.sh --ram N` and `build-lisa-os.sh --ram N` build it, for an emulated Lisa with N MB,
 3 to 8 (`lisarun --ram N`, `lisa.ram=N` on the Pi). The Workshop, the Office System and the Clock's build run on
 it, and a test program is given the added memory (docs/28, section 24.6). What it is not: a Lisa. A kernel built
@@ -261,8 +261,8 @@ it does since 13 December). Three loops are pure CPU time:
    programs built from source (section 4; docs/28, section 23).
 6. More memory: done for the emulated machine, 3 to 8 MB, with a kernel built for it (section 5; docs/28,
    section 24). A RAM disk stays research, and of little use in the emulator, whose ProFile already answers from
-   memory. Still open: a run on a real Pi (QEMU's Pi 3 booted it), and a system error taken while the wide mode
-   is on, which was not provoked.
+   memory. A system error provoked with the wide mode on found a fault, since mended: the boot ROM drew its
+   error picture into the added memory. Still open: a run on a real Pi (QEMU's Pi 3 booted it).
 7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). The caches stay
    off from reset, as nothing writes CACR, so nothing needs clearing. Still open: a run on a real Pi (QEMU's Pi 3
    booted it).

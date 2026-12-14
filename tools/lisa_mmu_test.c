@@ -297,11 +297,19 @@ static void wide(void)
     expect(&mmu, (21u << 17) + (252u << 9), 1, 1, LISA_TO_RAM, (split - 2) << 9, "stack: its first page, below");
     expect(&mmu, (21u << 17) + (255u << 9), 1, 1, LISA_TO_RAM, 0x200000 + (1u << 9), "stack: its last, added memory");
 
-    /* the latch off again, by the write or by a reset: 12 bits everywhere, the split forgotten */
+    /* a segment of the top part: its origin is higher by the added pages */
+    set_segment(&mmu, 22, (uint16_t)(split + (extra >> 9) + 50), 0x700);
+    expect(&mmu, (22u << 17) + 0x10, 0, 1, LISA_TO_RAM, ((split + 50) << 9) + 0x10, "top part: the 2 MiB's own page");
+
+    /* the latch off again, by the write or by a reset: 12 bits everywhere, the split forgotten; a segment of the
+       top part stays on its page */
     lisaMmuControlAccess(&mmu, 0xe0e0);
     check(mmu.wide == 0 && mmu.split == LISA_SPLIT_NONE, "the latch off at $E0E0", mmu.split, 0);
     check(lisaMmuRegisterRead(&mmu, reg_addr(20, 1), 0) == (4196 & 0xfff), "latch off: 12 bits again", 0, 0);
     expect(&mmu, (20u << 17) + 0x10, 0, 1, LISA_TO_RAM, (100u << 9) + 0x10, "latch off: within 2 MiB");
+    check(lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0) == split + 50, "latch off: the top part's origin folded back",
+          lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0), 0);
+    expect(&mmu, (22u << 17) + 0x10, 0, 1, LISA_TO_RAM, ((split + 50) << 9) + 0x10, "latch off: the top part stays");
     lisaMmuControlAccess(&mmu, 0xe0e2);
     set_segment(&mmu, 20, 4196, 0x700);
     lisaMmuReset(&mmu);

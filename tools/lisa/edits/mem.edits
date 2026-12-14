@@ -8,7 +8,7 @@
 # 128 KB segments at $AA0000 with the supervisor stack's segment right after it. So more memory needs hardware that
 # never was, and this is for the machine Aurora68 emulates when asked for more (lisarun --ram N, lisa.ram=N on the
 # Pi): the wide mode of emu68/src/lisa/lisa_mmu.h. The boot ROM and Apple's boot loader, which are not rebuilt,
-# start in the first 2 MB as on any Lisa; the kernel then does five things:
+# start in the first 2 MB as on any Lisa; the kernel then does six things:
 #   - at start-up it reads the wide mode's latch, which switches the mode on and gives the memory's size, and
 #     stops with a system error on a machine without it (a real Lisa, or the emulated one with 2 MB);
 #   - it tells the hardware the page where what the boot loader put at the top of memory begins (the split), so
@@ -24,6 +24,7 @@
 #     call and put back;
 #   - a buffer address inside the window is taken as an offset into physical memory directly, where the kernel
 #     looked the segment number up in a table of 124.
+#   - on a system error it switches the wide mode off before it jumps to the boot ROM, which draws the error.
 # A kernel built with these rules is for the emulated machine with 3 to 8 MB only.
 
 file SOURCE/MMPRIM.TEXT
@@ -99,3 +100,10 @@ file SOURCE/LOAD1.TEXT
 # the first byte of a code segment in memory, through the window
 at 160 2 25aa1b3042930e0d
 |    checkByte := pointer(mempgsize*ord4(csSdb_ptr^.memaddr) + logrealmem);
+
+file SOURCE/STARASM1.TEXT
+
+# DISP_ERROR, a system error's way to the boot ROM: the wide mode off first. The ROM draws the error through the
+# first 2 MB as a Lisa has them; with the mode on it drew into the added memory and the screen stood still
+before 433 1 c2f51e06740f9269
+|        tst.b   $FCE0E0                 ;the wide machine: its mode off, the prom finds a Lisa's 2 MB

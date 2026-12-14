@@ -69,6 +69,7 @@ void lisaMmuReset(struct LisaMmu *mmu)
 
 void lisaMmuSetWide(struct LisaMmu *mmu, int on)
 {
+    uint32_t added, top;
     int c, n;
 
     if (on) {
@@ -78,11 +79,18 @@ void lisaMmuSetWide(struct LisaMmu *mmu, int on)
     if (!mmu->wide) {
         return;
     }
+    added = mmu->extra >> 9;
+    top = mmu->split + added;       /* the first page number of the top part */
     mmu->wide = 0;
     mmu->split = LISA_SPLIT_NONE;
     for (c = 0; c < 4; c++) {
         for (n = 0; n < LISA_SEGMENTS; n++) {
             if (mmu->sor_wide[c][n]) {
+                /* a segment of the top part goes back to the page of the first 2 MiB it showed: the code that
+                   switches the latch off for the boot ROM is in one, and its stack in another */
+                if (mmu->sor[c][n] >= top) {
+                    mmu->sor[c][n] = (uint16_t)(mmu->sor[c][n] - added);
+                }
                 mmu->sor_wide[c][n] = 0;
                 mmu->sor[c][n] &= 0xfff;
                 computeSegment(mmu, c, n);

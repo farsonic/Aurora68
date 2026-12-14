@@ -1386,10 +1386,12 @@ the memory's size in 128 KB segments. While it is on (`emu68/src/lisa/lisa_mmu.c
   memory; and the page numbers after those are the first 2 MB's pages from the split on. A 12-bit origin and the
   video address latch know nothing of it.
 
-Switching the latch off (a write to $E0E0, a reset, or the boot ROM coming back over low memory, as it does to
-draw a system error) makes every origin a 12-bit one again and forgets the split. The host test
-(`tools/lisa_mmu_test.c`) covers the latch, the split's two bytes, the upper segments, a wide origin, a stack
-segment that lies across the split, and the way back.
+Switching the latch off (a write to $E0E0, a reset, or the boot ROM coming back over low memory) makes every
+origin a 12-bit one again and forgets the split; a wide origin in the top part first goes back to the page of
+the first 2 MB it showed, so that the code that switches the latch off, and its stack, stay where they are
+(24.6 has why). The host test (`tools/lisa_mmu_test.c`) covers the latch, the split's two bytes, the upper
+segments, a wide origin, a stack segment that lies across the split, a segment of the top part, and the way
+back.
 
 ### 24.3 Two designs dropped, and why the split
 
@@ -1429,11 +1431,12 @@ At start-up, where the kernel makes its free memory (`OS` `STARTUP`, `AVAIL_INIT
 5. makes the free memory longer by the added pages, and moves the screen's data up with the rest of the top
    part.
 
-Outside start-up four places change: the window's address as Pascal and as the assembler know it (`MMPRIM`,
+Outside start-up five places change: the window's address as Pascal and as the assembler know it (`MMPRIM`,
 `PASCALDEFS`), the end stop of the memory manager's chain, which stood at 2 MB's page count (`MM4`), the check a
-code segment's first byte gets (`LOAD1`), and the routine that turns a buffer's address into a region and an
+code segment's first byte gets (`LOAD1`), the routine that turns a buffer's address into a region and an
 offset (`MMPRIM2`, `CVT_BUFF_ADDR`), which looked the segment up in a table of 124 and now takes an address in
-the window as an offset into physical memory directly.
+the window as an offset into physical memory directly, and a system error's way to the boot ROM (`STARASM1`,
+`DISP_ERROR`), which switches the wide mode off first.
 
 ### 24.5 The edit rules, corrected
 
@@ -1449,11 +1452,13 @@ is the owner's decision.
 
 ### 24.6 What was checked
 
-The builds and the checks of the kernels they made were run with the rules as first written and again after
-24.5's rewriting, with the same results, on a PC (`lisarun`) unless it says QEMU.
+The builds and the checks of the kernels they made were run three times: with the rules as first written,
+after 24.5's rewriting, and after the system error's mending at the end of this list. The figures are the last
+run's; the earlier ones differed only by the page the kernel grew by with that last rule. On a PC (`lisarun`)
+unless it says QEMU.
 
 - **The hardware model.** `tools/lisa_mmu_test.sh`: 2,097,396 checks, none failed, the wide mode's among them.
-- **The kernel builds.** With `--ram 4` for the 68000, 9 of the 199 source files are changed by rules and the
+- **The kernel builds.** With `--ram 4` for the 68000, 10 of the 199 source files are changed by rules and the
   kernel is 193,536 bytes, 512 more than without; with `--cpu 68020 --ram 8`, 16 files and 194,048 bytes. Both
   have the jump table laid out as Apple's 3.0 kernels, and each booted the Workshop on its machine and turned the
   Lisa off.
@@ -1472,12 +1477,14 @@ The builds and the checks of the kernels they made were run with the rules as fi
   | Kernel and machine | Free at the start | Segments kept in memory | Pages read back wrong | Free with them |
   |---|---|---|---|---|
   | from source without these rules, 2 MB | 1,657,344 | 6 (the seventh is refused) | 0 | 84,480 |
-  | memory rules, 4 MB | 3,754,496 | 8 | 0 | 1,657,344 |
-  | memory rules, 8 MB | 7,948,800 | 8 | 0 | 5,851,648 |
-  | memory rules and 68020, 8 MB | 7,948,800 | 8 | 0 | 5,851,648 |
+  | memory rules, 3 MB | 2,705,408 | 8 | 0 | 608,256 |
+  | memory rules, 4 MB | 3,753,984 | 8 | 0 | 1,656,832 |
+  | memory rules and 68020, 8 MB | 7,948,288 | 8 | 0 | 5,851,136 |
 
-  The 4 MB kernel has exactly 2,097,152 bytes more free than the 2 MB one, and at the end of the 4 MB run 2,475
-  of the 4,096 added pages held something.
+  The 4 MB kernel has 2,096,640 bytes more free than the 2 MB one: the added 2 MB, less the one page its own
+  code is longer by. At the end of the 4 MB run 2,476 of the 4,096 added pages held something, and at the end of
+  the 3 MB run all 2,048. (The run before the last rule also had the 68000 with 8 MB: 7,948,800 free, 8
+  segments, none wrong.)
 - **The Pi's kernel, in QEMU's Raspberry Pi 3**, twice. With `lisa.ram=4` and a card holding the ROMs and the
   ProFile from the 4 MB build (the rules' first form): the log says `RAM 4 MiB`, the Lisa read 1,279 blocks from
   the ProFile and wrote 109, and the Office System's desktop was on the screen. With `lisa.cpu=68020-loader
@@ -1485,12 +1492,25 @@ The builds and the checks of the kernels they made were run with the rules as fi
   written, and the desktop again.
 - **Apple's own Lisa OS on a machine with 4 MB** reaches the same desktop as on 2 MB, byte for byte, and the
   latch stays off: none of the added pages was touched.
+- **A system error with the wide mode on**, the last thing tried and the one that found a fault. A kernel built
+  with one more rule of our own, which raises system error 10799 as soon as the free memory is made, was put on
+  both ProFiles. On the Workshop's, where Lisa OS's debugger is loaded, the error went to the debugger, which
+  showed its registers and the error's number and took keys: it works in the wide mode. On the Office System's
+  the error goes to the boot ROM, and there the screen stood still at the hourglass. Lisa OS maps the first 2 MB
+  back one to one for the ROM before it jumps there; with the mode on those origins are wide ones, the split
+  still stood, and the ROM drew its picture into the added memory (62 of its pages held it) and not onto the
+  screen. Two changes mended it. The kernel switches the mode off just before the jump (24.4), and the
+  hardware, when the mode goes off, puts a wide origin of the top part back on the page it showed, since that
+  jump's own code and stack are there; without that a kernel for 3 MB, whose added page count is not a multiple
+  of 4,096, would have lost them. After both, with 3, 4 and 8 MB, the ROM's error screen shows the Lisa with a
+  cross and 10799 as it does on a real one, the mode is off and no added page was touched.
 
 ### 24.7 Not done
 
-- **A system error while the wide mode is on.** The boot ROM draws those, and comes back over low memory to do
-  it, which switches the mode off; what it then finds was not looked at, because no error was provoked.
-- **Lisa OS's debugger** was not tried on such a kernel.
+- **A system error late in a session.** The one provoked came at start-up; the way to the ROM is the same
+  routine whenever it is taken, but one with programs running and data in the added memory was not provoked.
+  Nor was Restart pressed on the error screen.
+- **Lisa OS's debugger** was seen to come up and take keys on such a kernel; none of its commands was tried.
 - **One program's reach.** A program's address space is as it was: its data segments have sixteen numbers of
   128 KB. The added memory lets more programs, and more of each, stay in memory; it does not let one program hold
   more than before.

@@ -46,7 +46,11 @@
  *    memory; and those after are the first 2 MiB's pages from the split on. A 12-bit origin and the video
  *    address latch know nothing of it.
  * Switching the latch off (the write, a reset, or the boot ROM coming back over low memory) makes every origin a
- * 12-bit one again and forgets the split.
+ * 12-bit one again and forgets the split. A wide origin in the top part first goes back to the page of the first
+ * 2 MiB it showed, so the kernel's own code and stack stay where they are: Lisa OS's system error goes to the
+ * boot ROM, which draws the error on the screen through the first 2 MiB as it knows them, and the kernel
+ * switches the latch off just before it jumps there. (Found on 14 December 2026 by provoking a system error
+ * with the latch on: the ROM drew its picture into the added memory, and the screen stood still.)
  */
 #ifndef LISA_MMU_H
 #define LISA_MMU_H
