@@ -390,6 +390,18 @@ if [ -n "$softplan" ]; then
 else
     echo "build-lisa-os: no applications will be copied onto the disk: $softwhy"
 fi
+# The Mandelbrot's ARM half wants a GCC for the 64-bit ARM. A run without one builds that tool for the 68000
+# alone and said so only at the end of its step; the check says it now, before an hour's build (14 December
+# 2026, when the owner asked for everything to be ready for a build on their own computer)
+case ",$owntool," in
+*,mand,*)
+    armhere=$(sh "$top/tools/lisa/lisa-a68tools.sh" --arm-check)
+    if [ "$armhere" = none ]; then
+        echo "build-lisa-os: note: no GCC for the 64-bit ARM is here: the Mandelbrot tool will draw with the 68000 alone (on a Mac: brew install aarch64-elf-gcc; on Debian or Ubuntu: the gcc-aarch64-linux-gnu package)"
+    else
+        echo "build-lisa-os: the Mandelbrot tool's ARM half will be built with $armhere"
+    fi ;;
+esac
 [ "$check" = 0 ] || exit 0
 
 mkdir -p "$out"
@@ -733,6 +745,11 @@ echo "    (the Lisa's parameter memory). Both go together."
 echo
 echo "  For the Pi: copy those two files to the card's root, beside the ROMs, and add to cmdline.txt:"
 echo "    $tokens"
+# which kernel8.img such a disk needs: the two things an older kernel does not have
+kneed=
+[ "$disk" -le 21 ] || kneed="git:e99c810 or later (older ones take a disk of up to 21 MB)"
+[ -z "$desktop" ] || kneed="git:7b31d62 or later (older ones show 720 by 364)"
+[ -z "$kneed" ] || echo "  The card's kernel8.img must be $kneed; the Aurora68 tool shows which it is."
 echo "  On this computer lisarun has no window: it runs the Lisa for a time and saves its screen as a picture"
 echo "  ($out/screen.pbm here, after two minutes of the Lisa's time):"
 echo "    \"$top/build/lisa/lisarun\" --hi \"$(rom '341-?0175')\" --lo \"$(rom '341-?0176')\" \\"

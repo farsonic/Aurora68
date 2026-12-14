@@ -98,9 +98,9 @@ Linux computer:
   --office    a folder with the five disks of the Lisa Office System 3.0
 
 Or give one folder for everything: --home DIR uses DIR/roms, DIR/src, DIR/workshop, DIR/office,
-DIR/software and DIR/out and makes them. If you keep a list of where your copies can be fetched from
-(a text file, one line each of: roms, src, workshop, office or software, then an https address), give
-it with --fetch LIST or
+DIR/software and DIR/out and makes them. If you keep a list of where your copies can be fetched
+from (a text file, one line each of: roms, src, workshop, office or software, then an https
+address), give it with --fetch LIST or
 put it in that folder as sources.txt: whatever is missing is fetched from it, zips are unpacked,
 and each file is compared with the sums of the files the build was tested with. The list is yours;
 none comes with Aurora68.
@@ -119,7 +119,8 @@ Office System have the same ones) the build takes the disk it was tried with, if
 and it counts the disks that are no application's (other systems, the Workshop, tests) instead of
 naming each. Every application in the folder that Office System 3 takes ends up on the disk, other
 makers' too, with whatever their last owner left on the diskette; if you do not want one, take its
-diskette out of the folder or put the copy in the Lisa's Wastebasket afterwards. Near its start the build names the applications it found. The Office System
+diskette out of the folder or put the copy in the Lisa's Wastebasket afterwards. Near its start
+the build names the applications it found. The Office System
 itself copies each from its disk on the emulated Lisa, as you would with the mouse, and each copy
 is then opened once. It adds about ten minutes for Apple's seven. Without disks the build is as
 before; --software off leaves the step out.
@@ -127,14 +128,16 @@ before; --software off leaves the step out.
 Apple's applications are protected: the Office System ties each to the Lisa that first copies it.
 Aurora68 does not touch that. The copies on the disk belong to Aurora68's Lisa, on the PC and on
 the Pi alike, as long as lisa.vsrom=on is not used (the video state ROM would give the Lisa
-another serial number, and the applications would say they belong to another Lisa). A disk that another
-Lisa has copied from is tied to that Lisa: the build names it and LEAVES IT OUT, and so it does
+another serial number, and the applications would say they belong to another Lisa). A disk that
+another Lisa has copied from is tied to that Lisa: the build names it and LEAVES IT OUT, as it does
 with an application that will not open or that stops the Lisa. Your disk images are not written;
 the disks as the Lisa marked them are in OUT/software/disks. docs/28-lisa.md, sections 35 and
 42, have the rest: which disks were tried, the two that were left out, and what is not done.
 
 Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
-compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).
+compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk;
+and it says whether a GCC for the 64-bit ARM is there, which only the Mandelbrot tool's ARM half
+wants).
 It installs the Workshop on an emulated Lisa, compiles and links the Lisa OS kernel and its drivers
 there, installs the Office System, builds the Clock and Aurora68's own tools, puts the new kernel,
 drivers, Clock and tools on the Office System's ProFile, starts it once to its desktop, and leaves
@@ -146,6 +149,14 @@ Copy both over the ones on the card, leave the disk images off, and add to cmdli
 the command prints at its end:
 
       lisa.floppy=none lisa.years=real
+
+After a change to the Aurora68 source (git pull on the lisa branch), give the same command again
+with the same --out folder: a step whose files and options are as they were is not done again. New
+tools, say, mean the tools' step, the copying of the applications and the library for --desktop,
+not the Workshop, the kernel or the Office System's installation. --fresh does everything again.
+A disk made again is a new disk: what you wrote on the old one is not on it, so keep the old
+lisa-profile.dc42 and lisa-pm.bin if you want it (the build leaves the pair it finds in --out
+beside the new one as lisa-profile.dc42.old and lisa-pm.bin.old, until the run after).
 
 What you get that Apple's build does not have:
   - today's year. The kernel built this way reads the clock's year as 2021 to 2036, and the Clock
@@ -219,7 +230,8 @@ What you get that Apple's build does not have:
   icon back where it came from. A tool that was open when the Lisa was switched off
   starts afresh at the next start (its speeds are the kernel's and stay; the Clock's choices
   and the Mandelbrot's place do not).
-  --tool off leaves the three out; --tool info,clock (a list of info, mand, clock) builds some.
+  --tool off leaves all four out (the fourth is Aurora68 Network, see "A network" below);
+  --tool info,clock (a list of info, mand, clock and net) builds some.
 The files it makes hold Apple's software and files built from Apple's source: they are for you and
 may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,
 the boot loader) is still as Apple built it. docs/28-lisa.md and docs/29-lisa-source.md in the
