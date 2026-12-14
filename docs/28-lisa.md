@@ -1898,7 +1898,8 @@ Under the picture are the time each took and how many times as fast the ARM was.
 twice as close at that point; the 68000's numbers run out at 32 times, and the ARM goes on. Keys: 6 the 68000,
 A the ARM, B both with the 68000 first, S stop, O a step back, W the whole set, and 1, 2, 4, 8, F for the
 speed. Where the host offers no native calls the tool says so and draws with the 68000 alone. If the Pi stops
-the ARM's work, the tool says that, with the status.
+the ARM's work, the tool says that, with the status. The lines and the Draw menu name the processor the Lisa
+runs on, by the information call's register 1: "The 68000", or "The 68020" with `lisa.cpu=68020-loader`.
 
 It answers the owner's first question: the same picture at the Lisa's own speed, at eight times, and by the
 ARM is the difference made visible, and it is our own code that is timed, not Apple's.
@@ -1975,6 +1976,14 @@ mouse.
   second; the calendar turned to January 2027 and back; twelve hours with am; weeks from Sunday; after a
   click on the desktop, with the desktop's menus in the bar, the clock went on; Set Aside left its icon on
   the desktop.
+- **The kernel of commit `dcb7737` in QEMU with the 15 MB disks**, the three tools on each (`lisa.ram=15
+  lisa.speed=4`). The 68000's disk: the clock opened from its icon at 10:45:20, its hands and figures moving,
+  and Set Aside from its menu left its icon on the desktop; the Mandelbrot, with B, 27.7 s for the 68000 at
+  four times a Lisa's speed and 0.066 s for the ARM, 422 times as fast. The 68020's disk
+  (`lisa.cpu=68020-loader`): the same picture in 15.0 s by the 68020 and 0.067 s by the ARM, 223 times; the
+  first native calls from a Lisa with a 68020. The lines there still said "The 68000": the tool was changed
+  that day to name the processor it runs on, and built again: on a PC with the 68020 it reads "The 68020 at
+  16 times a Lisa's speed" and "as fast as the 68020."
 - **Both at once**: the clock open behind the Mandelbrot while the 68000 drew, the same 6.9 s; the Lisa
   switched off with both open, and at the next start the desktop put the windows back and a click brought the
   Mandelbrot back.
@@ -1984,7 +1993,7 @@ mouse.
 
 - **A real Pi.** The times above are QEMU's; a Pi 3's ARM is many times faster than QEMU's model of it, and
   so is its 68000.
-- **Native calls with the 68020 or 68030**, and from the Workshop. The call is the same on all of them.
+- **Native calls with the 68030**, and from the Workshop. The call is the same on all of them.
 - **An image that asks the Lisa for something** (the Macintosh's "asks", for files and memory): the block
   carries them, but no Lisa program uses them yet, and the image's C library has no Lisa side.
 - **Sound, colour, a game.** The picture is the Lisa's: black and white, 720 by 364.

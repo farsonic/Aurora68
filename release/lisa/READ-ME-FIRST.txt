@@ -17,10 +17,12 @@ below: the whole installation of Lisa Office System 3.1 from the card's five dis
 card's ProFile, Finished, Start Up, and the Lisa restarting from the ProFile onto the Office System
 desktop with its clock set. On the same Lisa code running on a PC: the desktop and mouse clicks at
 every speed from 1x to 64x. With a Lisa OS built from Apple's source (see "Lisa OS built from its
-source" below), also on QEMU's Raspberry Pi 3 with this kernel: the Office System's desktop from
-the ProFile that build makes, with the clock at 14 December 2026 as the real year, once built for
-the 68000 and once for the 68020. Not yet tried: a real Raspberry Pi, Bluetooth (it is off in
-cmdline.txt), the Pi 4 (whose card reader the kernel does not drive yet).
+source" below), also on QEMU's Raspberry Pi 3 with this kernel: the Office System's desktop from the
+ProFile that build makes, with the clock at 14 December 2026 as the real year, once built for the
+68000 and once for the 68020; and Aurora68's three tools on those disks (below), the Mandelbrot
+drawn by the Pi's ARM in 0.07 seconds and by the 68000 at 4x in 28. Not yet tried: a real Raspberry
+Pi, Bluetooth (it is off in cmdline.txt), the Pi 4 (whose card reader the kernel does not drive
+yet).
 
 Setting up the SD card
 ----------------------

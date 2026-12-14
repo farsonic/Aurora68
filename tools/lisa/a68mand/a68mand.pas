@@ -49,6 +49,7 @@ CONST
   viewId    = 3;
   speedId   = 4;
 
+  regCpu    = 1;
   regSpeed  = 2;
   regWanted = 3;
   regHost   = 6;
@@ -180,6 +181,12 @@ BEGIN
 END;
 
 { a text of the host's, two characters a register, to a zero }
+{ the Lisa's processor by its number: 68000, or the 68020 or 68030 the computer runs in its place }
+PROCEDURE AddChip (VAR s: LineStr);
+BEGIN
+  AddNum (s, 68000 + Reg (regCpu), 1);
+END;
+
 PROCEDURE AddHost (VAR s: LineStr; first: INTEGER);
 VAR i, hi, lo: INTEGER;
     w: LONGINT;
@@ -229,7 +236,8 @@ BEGIN
   s := '';
   CASE n OF
     1: BEGIN
-         AddText (s, 'The 68000');
+         AddText (s, 'The ');
+         AddChip (s);
          IF step < least68 THEN
            AddText (s, ': too fine for its 16-bit sums, which stop at 32 times')
          ELSE IF (doing = do68) OR (ms68 >= 0) THEN
@@ -286,7 +294,9 @@ BEGIN
            IF ms68 < 2000000 THEN t := ms68 * 1000 DIV t ELSE t := ms68 DIV ((t + 999) DIV 1000);
            IF Reg (regHost) = 2 THEN AddText (s, 'The ARM was ') ELSE AddText (s, 'It was ');
            AddNum (s, t, 1);
-           AddText (s, ' times as fast as the 68000.');
+           AddText (s, ' times as fast as the ');
+           AddChip (s);
+           AddChar (s, '.');
          END;
     4: BEGIN
          IF zoom = 1 THEN AddText (s, 'The whole set')
@@ -599,14 +609,20 @@ BEGIN
 END;
 
 PROCEDURE BuildMenus;
+VAR chip: LineStr;
 BEGIN
   StartMenu (fileMenu, fileId, 'File/Print');
   PutBytes (fileMenu, 'Set Aside', TRUE);
   EndMenu (fileMenu);
   StartMenu (drwMenu, drawId, 'Draw');
-  PutBytes (drwMenu, 'With the 68000', TRUE);
+  chip := 'With the ';
+  AddChip (chip);
+  PutBytes (drwMenu, chip, TRUE);
   PutBytes (drwMenu, 'With the ARM', TRUE);
-  PutBytes (drwMenu, 'With Both, the 68000 First', TRUE);
+  chip := 'With Both, the ';
+  AddChip (chip);
+  AddText (chip, ' First');
+  PutBytes (drwMenu, chip, TRUE);
   PutBytes (drwMenu, 'Stop', TRUE);
   EndMenu (drwMenu);
   StartMenu (viewMenu, viewId, 'View');

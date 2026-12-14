@@ -69,9 +69,10 @@ the boot ROM's error screen and the number 10701: that is the kernel saying the 
 
 What was tested
 ---------------
-On a PC: the Office System's desktop with 15 MB, for the 68000 and for the 68020; a memory test
-on the Lisa that held 56 pieces of 256 KB, 14 MB, in memory at once and read every page of them
-back right, on both chips, with 14.6 of the 15 MB free at the start. On QEMU's model of the Raspberry Pi 3
-with this kernel, the 68000 and then the 68020 with 15 MB: the desktop, and the Aurora68 tool
-opened from its icon, showing the chip, 15 megabytes, the Pi and this kernel. Not tested: a real Raspberry Pi, and the build
-command on macOS (it was run on Linux).
+On a PC: the Office System's desktop with 15 MB, for the 68000 and for the 68020; a memory test on
+the Lisa that held 56 pieces of 256 KB, 14 MB, in memory at once and read every page of them back
+right, on both chips, with 14.6 of the 15 MB free at the start. On QEMU's model of the Raspberry Pi
+3 with this kernel, the 68000 and then the 68020 with 15 MB: the desktop, and the Aurora68 tool
+opened from its icon, showing the chip, 15 megabytes, the Pi and this kernel; and, with 15 MB on
+both chips, the Mandelbrot tool drawn by the Pi's ARM, and the clock on the 68000. Not tested: a
+real Raspberry Pi, and the build command on macOS (it was run on Linux).
