@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# calculator.lsc - opens the disk and the Calculator on the Office System desktop, works out 12 x 12, opens the
+# Clock, and turns the Lisa off (tools/lisa/lisa-cputest.sh runs it on each CPU).
+#
+# Backstory (14 December 2026): written to see whether Lisa OS's own programs, not only its desktop, run on a
+# 68010, 68020 or 68030 in the 68000's place. OUT is the start of the pictures' names. The Calculator's
+# window must match REF's, pixel for pixel; on the 68000's run REF is the picture the line before saved.
+
+busy 300
+idle 5 600
+dclick 660 335
+idle 4 300
+dclick 310 62
+idle 4 300
+type 12*12
+click 145 162
+still 2 30
+shot ${OUT}calculator.pbm
+expect 15 40 160 140 ${REF}
+dclick 190 62
+idle 4 300
+shot ${OUT}clock.pbm
+power
+off 300
+end

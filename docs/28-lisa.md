@@ -616,7 +616,8 @@ change to run on a real 68020 or 68030.
 
 - The 68020's timing in Musashi is its own cycle table, not the Lisa's bus. How it compares with the 68000 at the
   same clock has not been measured here.
-- Only the desktop and a click have been tried on the later CPUs. LisaWrite, LisaCalc and the rest have not.
+- Only the desktop and a click have been tried on the later CPUs. LisaWrite, LisaCalc and the rest have not. (Since
+  then the Calculator and the Clock have run on all three, section 17.5.)
 
 ### 15.4 The kernel in QEMU
 
@@ -705,3 +706,48 @@ A card held only the ROMs, plus the ProFile and parameter memory from section 17
 3. F10 again: the Lisa started and came back to the desktop, with no note about the disk having been in use.
 
 `fsck.fat` found the card clean.
+
+### 17.5 The script at every speed, and a program on the later CPUs
+
+At 1× the first script failed after 29 s. `idle` had found the disks still and the screen unchanged while the
+self-test was running, before the boot ROM had read anything, and the click that followed went nowhere. A new wait,
+`busy MAX`, waits until some disk has moved. Each script now waits for that before its first `idle`, and again after
+the restart that ends the installation.
+
+With it, `lisa-install.sh` installed the Office System and passed its check at every speed tried:
+
+| Speed | Lisa time to the installed desktop | Whole command |
+|---|---|---|
+| 1× | 727 s | 40 s |
+| 2× | 588 s | 34 s |
+| 4× | 543 s | 37 s |
+| 8× | 523 s | 39 s |
+| 16× | 514 s | 46 s |
+
+Every check read 1,254 ProFile blocks and wrote 305, and none showed the note about the disk having been in use. The
+Lisa time falls less than the speed rises because most of it is spent waiting for the floppy drive and the ProFile,
+which keep the Lisa's own pace.
+
+Section 15 tried only the desktop and a click on the later CPUs. `tools/lisa/lisa-cputest.sh --roms DIR --profile
+FILE --pm FILE --out DIR` goes further. For each CPU it starts a fresh copy of an installed ProFile and runs
+`tools/lisa/scripts/calculator.lsc`, which:
+
+1. opens the disk and the Calculator;
+2. types 12*12 and clicks the Calculator's own = key (the keyboard's = is not one of its keys);
+3. saves the screen;
+4. opens the Clock;
+5. turns the Lisa off.
+
+The 68000 runs first, and its screen becomes the picture that the others must match (`expect`). For this, `until`
+and `expect` now read their picture when the line runs, not when the script is loaded. At 8×:
+
+| CPU | Result | Off after |
+|---|---|---|
+| 68000 | 144, the reference | 58.0 s |
+| 68010 (with `--cpu-compat`) | the same screen | 57.8 s |
+| 68020 (with `--cpu-compat`) | the same screen | 51.2 s |
+| 68030 (with `--cpu-compat`) | the same screen | 51.2 s |
+
+The whole test took 32 s. The 68020 and 68030 finish sooner at the same clock because Musashi gives them their own,
+shorter cycle counts. The strict 68020 (no switch) never reached the desktop: it halted and restarted 129 times in
+600 s of Lisa time, as section 15.2 explains.

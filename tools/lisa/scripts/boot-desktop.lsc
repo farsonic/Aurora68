@@ -5,6 +5,7 @@
 # Backstory (14 December 2026): the desktop's menu bar is compared with the one the installation ended on
 # (OUT/installed-desktop.pbm, drawn by the Lisa in that run); then the Preferences icon is clicked.
 
+busy 300
 until 0 0 720 14 ${OUT}/installed-desktop.pbm 600
 idle 3 120
 shot ${OUT}/boot-desktop.pbm

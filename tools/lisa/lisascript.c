@@ -12,6 +12,8 @@
  *                              floppy's motor on); fails after MAX seconds
  *   still S MAX                until the screen has not changed for S seconds
  *   idle S MAX                 both: Lisa OS waiting for someone
+ *   busy MAX                   until a disk moves (from this line on); before idle at a start, where the boot
+ *                              ROM's self-test can sit still for seconds before the disks are read
  *   until X Y W H FILE MAX     until the screen's W by H pixels at X,Y are as in FILE (a 720 by 364 PBM,
  *                              e.g. one written by shot)
  *   expect X Y W H FILE        the same, now, or the script fails
@@ -48,7 +50,7 @@
 
 enum Verb {
     WAIT, QUIET, STILL, IDLE, UNTIL, EXPECT, MOVE, DOWN, UP, CLICK, DCLICK, MENU, KEY, TYPE, INSERT, EJECTED,
-    SHOT, LOG, END, POWER, OFF
+    SHOT, LOG, END, POWER, OFF, BUSY
 };
 
 static const struct {
@@ -60,7 +62,7 @@ static const struct {
     [UP] = {"up", 0, 0}, [CLICK] = {"click", 2, 2}, [DCLICK] = {"dclick", 2, 2}, [MENU] = {"menu", 4, 4},
     [KEY] = {"key", 1, 1}, [TYPE] = {"type", 0, 99}, [INSERT] = {"insert", 1, 3}, [EJECTED] = {"ejected", 1, 1},
     [SHOT] = {"shot", 1, 1}, [LOG] = {"log", 0, 99}, [END] = {"end", 0, 0}, [POWER] = {"power", 0, 0},
-    [OFF] = {"off", 1, 1},
+    [OFF] = {"off", 1, 1}, [BUSY] = {"busy", 1, 1},
 };
 
 struct Line {
@@ -70,7 +72,8 @@ struct Line {
     char *argv[MAX_ARGS];
     char *rest;                 /* type and log: the text after the verb */
     double num[6];
-    uint8_t *picture;           /* until and expect: FILE's pixels, 90 bytes a row */
+    uint8_t *picture;           /* until and expect: FILE's pixels, 90 bytes a row, read when the line runs (a
+                                   picture written by an earlier shot of the same run will do) */
 };
 
 struct Disk {
@@ -203,14 +206,6 @@ struct LisaScript *lisaScriptLoad(const char *path)
             }
             for (int i = 0; i < line.argc && i < 6; i++) {
                 line.num[i] = atof(line.argv[i]);
-            }
-            if (line.verb == UNTIL || line.verb == EXPECT) {
-                line.picture = loadPicture(line.argv[4]);
-                if (!line.picture) {
-                    fprintf(stderr, "lisarun: %s line %d: %s is not a 720 by 364 PBM\n", path, number, line.argv[4]);
-                    fclose(f);
-                    return 0;
-                }
             }
         }
         s->lines = realloc(s->lines, sizeof(struct Line) * (size_t)(s->count + 1));
@@ -458,13 +453,26 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         }
         return since > line->num[1] ? fail(line, "still busy", t) : 0;
     }
+    case BUSY:
+        if (s->io_moved > s->started) {
+            return 1;
+        }
+        return since > line->num[0] ? fail(line, "no disk moved", t) : 0;
     case UNTIL:
+    case EXPECT:
+        if (!line->picture) {
+            line->picture = loadPicture(line->argv[4]);
+            if (!line->picture) {
+                return fail(line, "the picture is not a 720 by 364 PBM", t);
+            }
+        }
+        if (line->verb == EXPECT) {
+            return screenMatches(m, line) ? 1 : fail(line, "the screen does not match", t);
+        }
         if (screenMatches(m, line)) {
             return 1;
         }
         return since > line->num[5] ? fail(line, "the screen never matched", t) : 0;
-    case EXPECT:
-        return screenMatches(m, line) ? 1 : fail(line, "the screen does not match", t);
     case MOVE:
         if (s->phase == 0) {
             aim(s, line->num[0], line->num[1]);

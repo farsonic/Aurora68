@@ -13,6 +13,7 @@ wait 20
 key 7f+72
 wait 3.6
 key 7f+71
+busy 120
 idle 4 300
 shot ${OUT}/install-1-menu.pbm
 log Install
@@ -53,6 +54,8 @@ shot ${OUT}/install-7-off-or-start.pbm
 log Start Up from the ProFile
 click 601 117
 ejected 120
+# the restart: the self-test can sit still for seconds before the ProFile is read
+busy 300
 idle 5 900
 shot ${OUT}/installed-desktop.pbm
 log the desktop

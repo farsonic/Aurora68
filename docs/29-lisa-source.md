@@ -129,7 +129,8 @@ The runs (docs/28, section 15) bore the reading out. As the chips are, all three
 an RTE two bytes off, from the format word. With a test switch that gives the later chip the 68000's exception
 frames and lets MOVE from SR run in user mode (`lisaSetCpuCompat`: on by default with the kernel's `lisa.cpu=`,
 `lisarun --cpu-compat` on the host), the 68010, 68020 and 68030 all reach the Office System desktop from the release
-disks and take a click. No real chip behaves like that; the switch shows that the frame format and MOVE from SR are
+disks and take a click. Later runs opened the Calculator and the Clock on each of them and got the 68000's answer to
+12*12 on the same screen (docs/28, section 17.5). No real chip behaves like that; the switch shows that the frame format and MOVE from SR are
 the first things in the way, not that they are the only ones. A real 68020 would still need the list above changed
 in the source: 10 to 20 days once the build works. A faster 68000 gives the speed without touching Lisa OS.
 
