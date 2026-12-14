@@ -97,12 +97,32 @@ Linux computer:
               and linker that build it run on the Lisa itself)
   --office    a folder with the five disks of the Lisa Office System 3.0
 
-Or give one folder for everything: --home DIR uses DIR/roms, DIR/src, DIR/workshop, DIR/office and
-DIR/out and makes them. If you keep a list of where your copies can be fetched from (a text file,
-one line each of: roms, src, workshop or office, then an https address), give it with --fetch LIST or
+Or give one folder for everything: --home DIR uses DIR/roms, DIR/src, DIR/workshop, DIR/office,
+DIR/software and DIR/out and makes them. If you keep a list of where your copies can be fetched from
+(a text file, one line each of: roms, src, workshop, office or software, then an https address), give
+it with --fetch LIST or
 put it in that folder as sources.txt: whatever is missing is fetched from it, zips are unpacked,
 and each file is compared with the sums of the files the build was tested with. The list is yours;
 none comes with Aurora68.
+
+Applications. The build can put the Office System's applications on the disk: LisaWrite, LisaCalc,
+LisaDraw, LisaGraph, LisaList, LisaProject and LisaTerminal, and any other application for Office
+System 3. Put their disk images (DiskCopy 4.2; LisaWrite has two) in one folder and add
+
+      --software DIR
+
+or, with --home DIR, put them in DIR/software. The Office System itself copies each from its disk
+on the emulated Lisa, as you would with the mouse, and each copy is then opened once. It adds about
+ten minutes. Without disks the build is as before; --software off leaves the step out.
+
+Apple's applications are protected: the Office System ties each to the Lisa that first copies it.
+Aurora68 does not touch that. The copies on the disk belong to Aurora68's Lisa, on the PC and on
+the Pi alike, as long as lisa.vsrom=on is not used (the video state ROM would give the Lisa
+another serial number, and the applications would say they belong to another Lisa). A disk that another
+Lisa has copied from is tied to that Lisa: the build names it and LEAVES IT OUT, and so it does
+with an application that will not open or that stops the Lisa. Your disk images are not written;
+the disks as the Lisa marked them are in OUT/software/disks. docs/28-lisa.md, section 35, has
+the rest: which disks were tried, the two that were left out, and what is not done.
 
 Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
 compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).

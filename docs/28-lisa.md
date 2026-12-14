@@ -2513,3 +2513,177 @@ On a PC: `lisarun`, and at the end the Pi's kernel in QEMU.
 command names. On the Pi it is `lisa.ram=128` in `cmdline.txt`, which the command prints at its end. To test a kernel by itself:
 
     tools/lisa/lisa-memtest.sh --roms DIR --profile OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin --out DIR --cpu 68020 --ram 128
+
+## 35. The archive of Lisa software in the build, 14 December 2026
+
+### 35.1 What was asked
+
+The owner pointed at an item of the Internet Archive that calls itself "just about every piece of software
+created for the Lisa", and asked: "Lets incorporate this into our build process and get it into the
+image...well the lisa software that makes sense, not other OS's etc." The image is the ProFile the one-command
+build makes (section 22 and after): the Lisa Office System 3.0 on a Lisa OS kernel built from source.
+
+### 35.2 What the archive holds
+
+One zip of 415 MB with 785 entries: 220 disk images (DiskCopy 4.2), 77 recordings of disks' magnetic flux,
+147 photographs of disks and labels, and firmware, source and text files. By group:
+
+| Group | What it is | In the image? |
+|---|---|---|
+| Office System 3.0: LisaWrite (two disks), LisaCalc, LisaDraw, LisaGraph, LisaList, LisaProject, LisaTerminal | the seven tools Apple sold for the Office System the build installs, a disk each | **yes**: this is the Lisa's own software |
+| Applications "for 7/7": Label List, Lisa Calendar, Lisa Phone Book | three tools other people wrote for Office System 3 | **tried**: one is on the image, two are left out by the build (35.5) |
+| LisaGuide 3.0 | the tutorial: a disk the Lisa starts from, not a tool to copy | no |
+| Office System 3.0's five system disks | what the build already installs (fetched under the kind office) | already used |
+| Office System 3.1: system disks, LisaProject 3.1, LisaWrite 3.1 disk 1 | the next release | no: the build installs 3.0 and its tools; 3.1 is a build of its own |
+| Office System 1.0 and 2.0, and the Twiggy disks | older releases and the Lisa 1's own disk format | no: older versions, and Aurora68's Lisa is a Lisa 2/5 |
+| MacWorks XL, MacWorks Plus, MacWorks with LisaBug | the Macintosh's system on the Lisa | no: another operating system |
+| Xenix 3.0 (system, development and text disks, Lyrix, Multiplan) | Unix for the Lisa | no: another operating system |
+| Monitor 9 to 12.3, the hardware interface disks | Apple's in-house development system | no: another operating system |
+| Workshop 1.0, 2.0, 3.0 with its Supplement, the 3.9 update; BASIC-Plus 2.0, COBOL 2.0, Workshop C, QuickPort 2.0; the ToolKit 3.0 with its sources and Clascal; MacNosy | the programmer's side | not now: the build has its own Workshop ProFile (step 1), and a Workshop with the languages and the ToolKit on it is a possible later option, not part of the Office System's disk |
+| Diagnostics and tests (LisaTest, burn-in, processor, peripherals and drive tests) | service disks | no: they test hardware the emulated Lisa does not have in that sense |
+| Firmware (ROM contents, the I/O ROM's sources, the keyboard controller's and video ROMs) | what the owner's own ROM files already are | no |
+| Flux recordings and photographs | the same disks in another form | no: the disk images are used |
+
+Eleven disk images are taken, 400 KB each: the seven tools' eight disks and the three others.
+
+### 35.3 How they are fetched
+
+`tools/lisa/lisafetch.py` has a fifth kind, `software`. A line of the owner's list names one disk; the Archive
+hands out a single file from inside a zip it keeps (the zip's address, a slash, the file's path in the zip),
+so eleven files of 400 KB are fetched and the 415 MB are not. They go into a software folder (`--software
+DIR`, or `DIR/software` under `--home`). The SHA-256 sums of the eleven files the work was done with are in
+`tools/lisa/lisa-known.sha256`. No address is in the repository: the eleven lines were added to the owner's
+own list, which stays outside it (29.2).
+
+### 35.4 How they get onto the disk
+
+The build has a seventh step, `tools/lisa/lisa-software.sh`, and `build-lisa-os.sh` takes `--software DIR`
+(or `off`). With no folder, or a folder with no application's disk in it, the step is skipped with a line
+that says so and the build is as it was; a second run does not repeat it.
+
+The step installs each application the way a Lisa's owner did. The emulated Lisa is started from the finished
+ProFile (`lisarun` in script mode), the diskette is put in the drive, its window is opened, each icon in it
+is duplicated (File/Print, Duplicate) and the blinking duplicate is carried to the hard disk's icon. For one
+of Apple's protected tools the Office System then says that this copy and all later ones can be used only
+on this Lisa, and the script presses the button a person would press. LisaWrite's dictionary goes on on a
+second diskette: the Lisa pushes the first out and asks for the next. Then the diskette is ejected from the
+Housekeeping menu and the Lisa is switched off. One run of the Lisa for each diskette, from a copy of the
+ProFile that is kept only if the tool is on it afterwards.
+
+Nothing knows the applications by name. `tools/lisa/lisasoft.py` reads each diskette: which tool is on it,
+how many pages it needs, whether a second diskette continues one of its documents, and where its icons lie
+(from the desktop's own list on the diskette). Any other application's diskette for Office System 3 in the
+folder is taken the same way.
+
+A copy that is on the ProFile is not yet a tool that opens, so each copy is then tried, on a throw-away
+copy of the ProFile: the ProFile's window is opened, a sheet is torn off the tool's pad of stationery and
+opened (the tool itself, when it has no pad), and the menu bar is looked at. An open tool has put its own
+menus beside Desk, File/Print and Edit; a refusal leaves the desktop's menus; a Lisa that went down has no
+menu bar. A tool that is refused, or that brings the Lisa down, is LEFT OUT and named, in the build's
+output and in `OUT/software/software.txt`.
+
+The script language of `lisarun` (`tools/lisa/lisascript.c`) gained what this needed: `drag`; `blink` (the
+pointer onto what blinks, which is how a duplicate is found); `mark` and `spot` (the pointer onto what is
+new on the screen since the mark: a diskette's icon, a sheet torn off a pad); `next` (a second diskette
+when the Lisa pushes the first out); `home`; and `click` and `dclick` where the pointer already is. The
+pointer itself had to become exact. Lisa OS turns the mouse's counts into pixels a lot at a time, and what
+a move came to depended on how the counts fell into lots: a script was right to a few pixels, which is
+enough for a button and not for a menu's item or an icon 8 pixels high. A lot is now sent only when the
+keyboard controller has passed the last one on, and is made of counts whose pixels are certain; the pointer
+lands on the pixel the script names. `tools/lisa/scripttest.c` tests the finding of what blinks.
+
+### 35.5 Apple's protection, and what was left out
+
+Apple's tools are protected, and so are some of other makers'. Nothing in Aurora68 strips, patches or goes
+round that: the copying is done by Apple's software on the emulated Lisa, which does what it does on any
+Lisa. What it does was read off a diskette before and after its first copy, and is only ever read: each
+protected program carries the number of the Lisa it is tied to, none until the first copy is made, and the
+Office System writes the copying Lisa's number on the diskette and into the copy. The files in the software
+folder are never written; the diskettes as the Lisa marked them are kept beside the results
+(`OUT/software/disks`).
+
+So the seven tools on the image are tied to Aurora68's Lisa, whose serial number is the same in `lisarun`
+and on the Pi as long as the Lisa is given no video state ROM of its own (the Pi's kernel uses one only
+with `lisa.vsrom=on`, `lisarun` only with `--vsrom`). With such a ROM the number comes from it, and the
+tools would say they belong to another Lisa.
+
+Two of the three other applications are not on the image:
+
+- **Label List is tied to another Lisa.** Its diskette is a protected one that a Lisa copied from long ago,
+  and carries that Lisa's number. The Office System copies from it without a word, and the copy then says
+  it is "not licensed for use on this Lisa". The build reads the mark, leaves the diskette out before
+  copying and says so. Nothing was done about it, and what to do is the owner's decision.
+- **Lisa Calendar brings the Lisa down** on the kernel built from source: opening a sheet of its paper ends
+  in system error 10201 (a hardware exception in system code) and the boot ROM's screen. On Apple's own
+  kernel as the Office System's disks install it (2 MB, Apple's years) the same copy opens and shows its
+  month. It fails the same way with 4 MB and with 15 MB, and with a date in 2022 as with one in 2026, so it
+  is neither the memory nor the day. The last faults before the stop: an opcode $FFFF at $C04FE6 with a
+  fault at $1F7D100, then a store in system code at $2E032C faulting at $F7A8AC. Not found further. The
+  build's check sees the Lisa go down and leaves the tool out.
+
+Phone Dialer (the Lisa Phone Book diskette) is on the image and opens. Its diskette carries the entries of
+whoever owned it, a private person's name, address and number among them, and they come onto the image
+with it. The image stays on the owner's computer like everything else made from these disks; whether to
+keep the tool is the owner's call.
+
+### 35.6 Room on the disk
+
+The eight applications that are on the image take about 2,360 of the 6,300 pages (512 bytes) that were free
+on the 5 MB ProFile; 3,947 pages are free afterwards. All ten would have taken about 2,900. The 5 MB ProFile is
+kept, and the image file is no bigger for it (5,175,380 bytes: a ProFile's image is always whole). A 10 MB one is possible where it is wanted: the ProFile's code takes any image of 532-byte blocks and
+answers with the 10 MB drive's name above 9,728 blocks, `lisarun` has `--profile-size 10`, `lisa-workshop.sh`
+has `--size 10`, and the Pi's side takes an image of up to 21 MB (a 10 MB ProFile's is 10.4 MB), so nothing
+is needed there. What is missing is only the Office System's installation on a 10 MB ProFile:
+`lisa-install.sh` has no size option, and that was not tried.
+
+### 35.7 What was checked
+
+On a PC with `lisarun`, and one run of the Pi's kernel in QEMU's Raspberry Pi 3; nothing on a Pi.
+
+- `scripttest`, `sonytest` and the date test pass after the changes to the script language.
+- `lisafetch.py` fetched the eleven diskettes with the kind `software` from a list of eleven lines; a second
+  run fetched nothing; all eleven are known by their sums.
+- The whole one-command build ran with `--software` (68000, 15 MB, real years): 11 minutes 40 seconds from the second step
+  on, of which the seventh step is 8 minutes 15 seconds (a run to copy and a run to open for each tool). Its earlier steps, which
+  are driven by scripts too, passed with the new pointer code. A second run took 10 seconds and did not
+  repeat the step. `--software off`, no option and an empty folder each skip it with their own line.
+- On the image that build made, on the 68000 kernel built from source: LisaWrite, LisaCalc, LisaDraw,
+  LisaGraph, LisaList, LisaProject, LisaTerminal and Phone Dialer each opened from the disk's window
+  (pictures kept outside the repository). Label List was refused and Lisa Calendar brought the Lisa down,
+  as above; the build now leaves both out by itself.
+- LisaWrite's dictionary is whole on the ProFile (425,472 bytes from the two diskettes).
+- After the branch was merged with the network card and the 128 MB work (sections 33 and 34), the step was
+  run by itself on three disks the one-command build had made with `--ram 128` and all four Aurora68 tools,
+  one for each processor, from a folder holding Apple's eight diskettes only (the three other makers' were
+  kept out of it: the owner's own images were to carry no stranger's telephone entries, 35.5). On the
+  68000, the 68020 and the 68030 kernel alike, with 128 MB: seven copied, none left out, each opened once
+  by the check, 4,015 pages free afterwards; 7 minutes 14 seconds for the 68000 alone, some 10 minutes 40
+  for each of the other two with another run beside it.
+- The 68020 disk of those three under the Pi's kernel (the kernel of section 34, `lisa.cpu=68020-loader
+  lisa.ram=128`) in QEMU's Raspberry Pi 3: the disk's window showed every tool with its pad and its folder
+  of examples, a sheet torn off LisaCalc's pad opened as a spreadsheet with LisaCalc's menus, typing with no
+  cell chosen brought LisaCalc's own "Before you type, make a selection", and the power switch then put
+  everything on the card. So the copies made in `lisarun` are taken as this Lisa's own by the Pi's kernel:
+  the number is the same in both, as 35.5 says it must be.
+
+### 35.8 Not done
+
+- Nothing was tried on a Pi. The image is the same file there; the tools are tied to the Lisa's number,
+  which the Pi's kernel shares without a video state ROM (seen in QEMU with one tool, LisaCalc, on the
+  68020 disk; the other six and the other two disks were not opened there).
+- The "tied to another Lisa" refusal was seen with one diskette (Label List). A diskette tied to Aurora68's
+  own number was not made and tried.
+- Why Lisa Calendar brings the kernel built from source down.
+- Each tool was opened; none was used further (no document typed, saved or printed, no LisaTerminal session).
+- The applications were run on kernels built for 15 MB (68000) and for 128 MB (all three processors); not
+  with 2 MB, which is Apple's own size and the tightest, and not on Apple's own kernel by the step.
+- An Aurora68 tool cannot be added to a disk after the applications: `lisadesk.py` writes a desktop list of
+  one page and refuses a longer one, and the applications make it longer. The build's order (tools in step
+  6, applications in step 7) avoids that; adding a tool later means building again.
+- The open check reckons where a pad lies in a ProFile window that has never been opened, up to seven rows
+  of icons. Beyond that, or in a window that has been opened, a copy is kept unchecked and said to be.
+- A window too small for the duplicates of two of its icons, and a list-view window whose document
+  continues on a second diskette, are refused by the planner (such a diskette is left out with that
+  reason). None of the eleven is like that.
+- Office System 3.1 with its tools, the Workshop languages and the ToolKit: later options (35.2).
+- The Office System on a 10 MB ProFile (35.6).
