@@ -313,8 +313,11 @@ void m68k_set_instr_hook_callback(void  (*callback)(unsigned int pc));
  */
 void m68k_set_cpu_type(unsigned int cpu_type);
 
-/* Aurora68 (Lisa): a later CPU with the 68000's exception frames, a test (m68kcpu.h) */
-void m68k_set_68000_frames(int on);
+/* Aurora68 (Lisa): a later CPU with the 68000's exception frames, or MOVE from SR allowed in user mode, or
+ * both, a test (m68kcpu.h) */
+#define M68K_COMPAT_FRAMES 1
+#define M68K_COMPAT_SR 2
+void m68k_set_68000_frames(int flags);
 
 /* Do whatever initialisations the core requires.  Should be called
  * at least once at init time.

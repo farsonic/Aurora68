@@ -1008,3 +1008,76 @@ Each run used the kernel and drivers built by `lisa-osbuild.sh --years real` and
 
 - The Office System's own checks (the desktop's and the Clock accessory's), once the Office System is built from
   source.
+
+## 21. A Lisa OS kernel for the 68020 and 68030, built from source, 14 December 2026
+
+Section 15 put a 68020 or 68030 in the 68000's place with a test switch that no real chip has: the 68000's
+exception frames, and MOVE from SR allowed in user state. This section is the other way round: the chip as it is,
+and Lisa OS changed to suit it. `lisa-osbuild.sh --cpu 68020` (or `68030`) builds the kernel with the rules in
+`tools/lisa/edits/cpu020.edits` and boots it on that chip. The kernel it makes is for those chips only.
+
+### 21.1 What had to change
+
+The reading in docs/29, section 6 held, with one thing it did not foresee:
+
+- **Frames built or taken apart by hand.** The scheduler (`PROCASM`), the fake traps the exception code builds to
+  reach user state (`EXCEPASM`), the two trap 7 handlers that set the status register (`MOVER`, `STARASM1`), the
+  debugger's entry (`NMIHANDLER`) and the probe for expansion cards (`STARASM3`) all assume three words. Each now
+  has the format word too, and where a frame can be either format 0 or format 2 (zero divide, CHK, TRAPV), the
+  scheduler looks at the format before it takes the frame off.
+- **Bus and address errors.** A small routine, `FRAME20`, turns the 68020's frame ($A or $B) into the 68000's,
+  with a format word under it, before the handler reads it. A fault on an instruction fetch, which is how Lisa OS
+  brings in a code segment, is made to look like a JMP (An) to the address that faulted. A fault on data looks like
+  the TST of the stack probe, which is how the stack grows. The handler's own rules then do what they did on the
+  68000, and the instruction is run again from its start, which a 68020 can do for any instruction.
+- **MOVE from SR in user state.** It is privileged from the 68010 on. Lisa OS's system code runs in user state in
+  domain 0, and its libraries read the status register this way too. The privilege violation handler now does the
+  instruction for the program, as a 68000 would, for the forms used: to a data register, to -(A7) and to d16(A7).
+  It reads the instruction and writes the user's stack with MOVES, through the user's own MMU context. MOVEC and
+  MOVES are written as words, since the Workshop's assembler predates them.
+- **The intrinsic unit calls** (not foreseen). Calls between intrinsic units go through an A-line trap, and its
+  handler is not in the source: it comes ready-made in `INTRINSIC.LIB`, and `LOAD`'s `Setup_IUInfo` copies it into
+  the shared segment at boot and points the A-line vector at it. It takes the 68000's three-word frame off and
+  goes on in user state, so on a 68020 each intrinsic call left the format word behind. The supervisor stack crept
+  down two bytes at a time until, well into the boot, it ran past its segment and the bus error handler looped
+  into a halt. Tracing where the stack base moved, and which store set the vector, led to it. The fix puts a front
+  of five instructions in the shared segment beside the handler: it lifts the SR and the PC over the format word
+  and jumps on. The handler itself is untouched.
+
+Apple's boot loader is not rebuilt, and it takes the 68000's frames. The emulator gives the chip those frames until
+the kernel puts a bus error handler of its own in RAM (`lisarun --cpu-compat=loader`, `lisa.cpu=68020-loader` on
+the Pi), and the chip's own from then on. `--cpu-compat=frames,sr` picks section 15's two halves one by one, and
+`--cpu-compat` alone is both, as before.
+
+The 68020's bus error frame in the emulator now carries what a real one does for a fetch fault: the stage B
+address, and the SSW's FB and RB bits. `FRAME20` reads both.
+
+### 21.2 What was checked
+
+On the host, with the 10 MB Workshop ProFile and the owner's source:
+
+- The six changed assembly units assembled and `LOAD` compiled on the Workshop without errors, and the kernel and
+  drivers linked and installed (`scripts/os-link.lsc`).
+- That kernel booted the Workshop on a 68020 and on a 68030 with `--cpu-compat=loader`, and quit and turned the Lisa
+  off. The Workshop's screen was the same as the 68000's.
+- On the 68020, the Workshop assembled the same six units and compiled `LOAD` again. Every object it made was the
+  same, byte for byte, as the 68000's. It then linked the kernel from them, and that kernel was the same as the one
+  linked on the 68000.
+- Unchanged: the kernel built from the release without these rules still boots on the 68000, and on a 68020 with
+  `--cpu-compat`.
+
+While checking the objects, `lisafs.py` was found to read some files wrongly: it gathered every page tagged with a
+file's number, and a deleted file's pages keep their tags. A file made again under a number used before could read
+back as the old one's pages. It now counts only pages the allocation bitmap marks in use, which also changed one
+object in the earlier build (`OBJECT/CDCHAR.OBJ`), now read correctly.
+
+### 21.3 Not done
+
+- A real 68020's instruction cache. The emulator has none, and Lisa OS never flushes one. Code loaded into a
+  segment that was run before, at the same address, could run stale on real hardware, as could the A-line front
+  written at boot. A kernel for real hardware would clear the cache (MOVEC to CACR) after a code segment is loaded
+  and after the front is written.
+- The libraries and the Office System are still Apple's builds. They run because the kernel emulates MOVE from SR
+  for them. The 68030's MMU is not used; the Lisa's own MMU does the mapping.
+- The Pi: `lisa.cpu=68020-loader` is in the kernel, but it has not yet been run on a Pi with a kernel built this
+  way.

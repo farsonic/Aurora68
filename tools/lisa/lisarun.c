@@ -28,7 +28,9 @@
  * (tools/lisa/edits/years.edits; 2021-2036).
  * --cpu 68010|68020|68030 puts that CPU in the 68000's place, a test (lisa_board.h, lisaSetCpu); --cpu-compat
  * gives it the 68000's exception frames and MOVE from SR in user mode (lisaSetCpuCompat), and --halt-watch N
- * reports where the first N halts came from.
+ * reports where the first N halts came from. (14 December 2026: --cpu-compat=frames,sr,loader picks them one by
+ * one; loader is the 68000's frames only until the kernel takes the bus error vector, for a Lisa OS built for
+ * the 68020, tools/lisa/edits/cpu020.edits.)
  * Later the same day: --script FILE drives the Lisa from a script (lisascript.c: wait for the disks or the
  * screen, click, type, change disks); the run ends with the script, with status 0, or 1 if a command failed or
  * --seconds (an hour by default with a script) ran out first.
@@ -397,7 +399,27 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--rom-watch") && i + 1 < argc) {
             rom_watch = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--cpu-compat")) {
-            cpu_compat = 1;
+            cpu_compat = LISA_COMPAT_ALL;
+        } else if (!strncmp(argv[i], "--cpu-compat=", 13)) {
+            /* a list: frames, sr, loader (the frames until the kernel takes the bus error vector) */
+            const char *c = argv[i] + 13;
+
+            cpu_compat = 0;
+            while (*c) {
+                size_t n = strcspn(c, ",");
+
+                if (n == 6 && !strncmp(c, "frames", 6)) {
+                    cpu_compat |= LISA_COMPAT_FRAMES;
+                } else if (n == 2 && !strncmp(c, "sr", 2)) {
+                    cpu_compat |= LISA_COMPAT_SR;
+                } else if (n == 6 && !strncmp(c, "loader", 6)) {
+                    cpu_compat |= LISA_COMPAT_LOADER;
+                } else {
+                    fprintf(stderr, "lisarun: --cpu-compat=frames,sr,loader (any of them)\n");
+                    return 2;
+                }
+                c += n + (c[n] == ',');
+            }
         } else if (!strcmp(argv[i], "--vector-watch") && i + 1 < argc) {
             vector_watch = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--halt-watch") && i + 1 < argc) {
@@ -531,8 +553,12 @@ int main(int argc, char **argv)
             return 2;
         }
         lisaSetCpuCompat(&m, cpu_compat);
-        fprintf(stderr, "lisarun: a %u in the 68000's place%s\n", cpu,
-                cpu_compat ? ", with the 68000's exception frames and MOVE from SR" : "");
+        fprintf(stderr, "lisarun: a %u in the 68000's place%s%s%s\n", cpu,
+                cpu_compat & LISA_COMPAT_LOADER ?
+                ", with the 68000's exception frames until the kernel takes the bus error vector" :
+                cpu_compat & LISA_COMPAT_FRAMES ? ", with the 68000's exception frames" : "",
+                cpu_compat & LISA_COMPAT_SR ? ", MOVE from SR in user mode" : "",
+                cpu_compat ? "" : ", as it is");
     }
     if (date) {
         int64_t t;

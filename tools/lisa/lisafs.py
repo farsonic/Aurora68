@@ -20,7 +20,10 @@
 #    backwards, after a count of records; a file's record is a 36-byte key (length, parent, a 32-byte name) and
 #    a type byte of 3, its s-file number, dates in seconds from 1901 and its length in bytes.
 # A file is read here by gathering the blocks tagged with its s-file number in page order and cutting them to its
-# length: simple, and independent of the file maps. Writing comes later.
+# length: simple, and independent of the file maps. Only pages the volume's allocation bitmap (one bit a page, the
+# lowest bit first) marks in use count: a deleted file's pages keep their tags until they are used again, and a
+# later file may get the same s-file number (found on 14 December 2026, when an object made again read back as
+# an older one's pages). Writing is tools/lisa/lisaput.py.
 #
 #   lisafs.py IMAGE                 the volume and its files
 #   lisafs.py IMAGE get NAME OUT    one file's data
@@ -136,6 +139,19 @@ class LisaVolume:
         self.root_sfile = word(190)
         self.root_page = long(302)
         self.tree_depth = word(306)
+        self.bitmap_page = long(136)
+        self.bitmap_bits = long(140)
+        self.bitmap_pages = word(146)
+
+    def page_in_use(self, p):
+        """From the allocation bitmap; True where the volume has none that can be read."""
+        if not hasattr(self, 'used'):
+            ok = 0 < self.bitmap_pages < 64 and 0 < self.bitmap_bits <= self.bitmap_pages * 4096
+            self.used = (b''.join(self.page_data(self.bitmap_page + i) for i in range(self.bitmap_pages))
+                         if ok else None)
+        if self.used is None or p >= self.bitmap_bits:
+            return True
+        return bool(self.used[p >> 3] >> (p & 7) & 1)
 
     def catalog(self):
         """The file records of every catalog leaf: (name, s-file, created, modified, length)."""
@@ -161,9 +177,10 @@ class LisaVolume:
         return sorted(files, key=lambda f: f[0].lower())
 
     def read_file(self, sfile, length):
+        block_page = {b: p for p, b in self.page_block.items()}
         pages = {}
         for b in range(self.blocks):
-            if self.file_id(b) == sfile:
+            if self.file_id(b) == sfile and (b not in block_page or self.page_in_use(block_page[b])):
                 pages[self.page(b)] = self.block(b)
         out = b''.join(pages.get(p, b'\0' * 512) for p in range(max(pages) + 1)) if pages else b''
         return out[:length]

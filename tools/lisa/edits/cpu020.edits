@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# cpu020.edits - a Lisa OS kernel for the 68020 and 68030 (docs/29-lisa-source.md, section 6; docs/28-lisa.md,
+# section 21), as rules for tools/lisa/lisaedit.py: the lines replaced are known only by their hash, the new lines
+# are ours.
+#
+# Backstory (14 December 2026): Lisa OS was written for the 68000, and two things in it stop on a later chip. Its
+# exception handlers take the 68000's frames: three words for a trap or an interrupt, seven for a bus error, where a
+# 68010 and later stack a format word as well, and a 68020 a bus error frame of 16 or 46 words that RTE runs again.
+# And its programs, the kernel's own code that runs in user state among them, read the status register with MOVE
+# from SR, which a 68000 lets user code do and a 68010 and later do not. These rules mend the kernel:
+#   - every frame the kernel builds or takes apart by hand gets the format word: the scheduler's (PROCASM's SETREGS,
+#     SCHDTRAP, NILSETUP, FROMHDLR), the fake traps the exception code builds to reach ReturnUser (EXCEPASM), the
+#     trap 7 handlers that set SR (MOVER, STARASM1), the debugger's entry (NMIHANDLER) and the card probe (STARASM3);
+#   - a bus or address error's 68020 frame is turned into the 68000's frame, with a format word under it, before the
+#     handler reads it (EXCEPASM's FRAME20): a fetch fault looks like a JMP (An) to the address that faulted and a
+#     data fault like the TST of the stack probe, so the handler's own rules bring in a code segment or grow the
+#     stack and the instruction runs again from its start, which a 68020 can do for any instruction;
+#   - a MOVE from SR in user state, which now traps as a privilege violation, is done by the handler for the
+#     program, as a 68000 does it, for the forms Lisa OS and its libraries use: to a data register, to -(A7) and to
+#     d16(A7); it reads the instruction and writes the user's stack with MOVES, through the user's own MMU context.
+#   - the A-line handler for intrinsic unit calls, which comes ready-made in INTRINSIC.LIB and is not rebuilt,
+#     gets a front that takes the format word off before it (LOAD's Setup_IUInfo); without it each such call
+#     left two bytes on the supervisor stack, until the stack ran out (found by tracing where it crept down).
+# MOVEC and MOVES are written as words: the Workshop's assembler predates them. Apple's boot loader, which is not
+# rebuilt, still takes the 68000's frames: the emulator gives them until the kernel puts its bus error handler in
+# place (lisarun --cpu-compat=loader, lisa.cpu=68020-loader). A kernel built with these rules is for a 68020 or
+# 68030 only.
+
+file SOURCE/PROCASM.TEXT
+
+# SETREGS: the frame for RTE gets its format word (format 0) under the PC
+at 48 1 ff0cd78d39a4a167
+|          CLR.W    -(SP)                    ; 68020: format word (format 0) for RTE
+|          MOVE.L   (A6)+,-(SP)              ; push PC on Supervisor's stack
+
+# SCHDTRAP: after the SR and the PC, the rest of the frame: the format word, and the instruction's address of a
+# format 2 frame (zero divide, CHK, TRAPV, trace)
+at 92 1 40e3d9a56b515cf0
+|          MOVE.L   (SP)+,-(A6)              ; save PC from Super stack to save area
+|          BTST     #5,(SP)                  ; 68020: a format 2 frame (six words)?
+|          BEQ.S    @1
+|          ADDQ     #4,SP                    ;   pop its instruction address
+|@1        ADDQ     #2,SP                    ; pop the format word
+
+# NILSETUP: the same, without saving
+at 98 1 53db79a089f11a91
+|          BTST     #5,6(SP)                 ; 68020: a format 2 frame (six words)?
+|          BEQ.S    @2
+|          ADDQ     #4,SP                    ;   pop its instruction address
+|@2        ADDQ     #8,SP                    ; pop SR, PC and format word laid down by trap
+
+# FROMHDLR: the trap's frame, or the fake one, is four words
+at 412 1 3d939851bc936075
+|FROMHDLR  ADDQ     #8,SP                    ; pop SR, PC and format word due to trap (68020)
+
+file SOURCE/EXCEPASM.TEXT
+
+# LAUNCHDL: the fake trap frame for ReturnUser gets its format word
+at 172 1 6023af90e748f4fe
+|        clr.w   -(sp)           ; 68020: format word of the fake trap
+|        clr.l   -(sp)           ; put pc and sr on top of sup stack to fake trap
+
+# exituser: the same
+at 259 1 47495ef5960e3501
+|        clr.w   -(sp)                   ; 68020: format word of the fake trap
+|        clr.l   -(sp)                   ; put pc and sr on top of stack to fake trap
+
+# priviolation_trap: MOVE from SR in user state, done for the program
+at 350 4 674b9876a57cc8d0
+|priviolation_trap                       ; privilege violation trap
+|        movem.l d0-d7/a0-a1,-(sp)       ; 68020: MOVE from SR, privileged on it, is done here
+|        move.l  42(sp),a0               ; the instruction (SR at 40(sp), PC at 42(sp))
+|        moveq   #2,d0                   ; user program space
+|        .word   $4E7B,$0000             ; MOVEC D0,SFC
+|        .word   $0E50,$1000             ; MOVES.W (A0),D1: the instruction, as the program sees it
+|        move.w  d1,d0
+|        andi.w  #$FFC0,d0
+|        cmpi.w  #$40C0,d0               ; MOVE from SR?
+|        bne.s   @19                     ; no: a privilege violation
+|        moveq   #7,d2
+|        and.w   d1,d2                   ; register
+|        lsr.w   #3,d1
+|        andi.w  #7,d1                   ; mode
+|        bne.s   @11
+|        lsl.w   #2,d2                   ; Dn: the low word of its saved long
+|        move.w  40(sp),2(sp,d2.w)
+|        moveq   #2,d0                   ; the instruction's length
+|        bra.s   @18
+|@11     cmpi.w  #7,d2                   ; else only A7, the user's stack
+|        bne.s   @19
+|        move    usp,a0
+|        cmpi.w  #4,d1                   ; -(A7)?
+|        bne.s   @12
+|        subq.l  #2,a0
+|        move    a0,usp
+|        moveq   #2,d0
+|        bra.s   @17
+|@12     cmpi.w  #5,d1                   ; d16(A7)?
+|        bne.s   @19
+|        move.l  42(sp),a1
+|        .word   $0E69,$1000,$0002       ; MOVES.W 2(A1),D1: the displacement
+|        adda.w  d1,a0
+|        moveq   #4,d0
+|@17     moveq   #1,d1                   ; user data space
+|        .word   $4E7B,$1001             ; MOVEC D1,DFC
+|        move.w  40(sp),d1
+|        .word   $0E50,$1800             ; MOVES.W D1,(A0): SR on the user's stack
+|@18     add.l   d0,42(sp)               ; on past the instruction
+|        movem.l (sp)+,d0-d7/a0-a1
+|        rte
+|@19     movem.l (sp)+,d0-d7/a0-a1
+|        movem.l d0-d7/a0-a6,-(sp)       ; save all registers
+|        move.w  #priv_violation,d0      ; excep_kind
+|        bra     he_trap
+
+# FRAME20: a 68020 bus or address error frame (format $A or $B) turned into the 68000's, with a format word under
+# it, for the handlers below; called first thing, with BSR
+at 415 1 59ba009fab86b4f3
+|FRAME20        MOVEM.L  D0-D3/A0,-(SP) ; 68020: return address at 20(SP), frame at 24(SP)
+|               LEA      24(SP),A0      ; the 68020's frame
+|               MOVE.W   10(A0),D3      ; special status word
+|               MOVEQ    #7,D0
+|               AND.W    D3,D0          ; function code
+|               BTST     #6,D3          ; a read?
+|               BEQ.S    @21
+|               BSET     #4,D0          ; the 68000's read bit
+|@21            MOVE.L   2(A0),D2       ; the instruction's PC
+|               SWAP     D0
+|               BTST     #8,D3          ; data fault?
+|               BEQ.S    @22
+|               MOVE.L   16(A0),D1      ; data cycle fault address
+|               MOVE.W   #$4A00,D0      ; as for TST, the stack probe
+|               BRA.S    @24
+|@22            MOVE.L   D2,D1          ; instruction fetch: stage C is PC + 2
+|               ADDQ.L   #2,D1
+|               BTST     #15,D3         ; fault on stage C?
+|               BNE.S    @23
+|               ADDQ.L   #2,D1          ; stage B is PC + 4
+|               BTST     #4,6(A0)       ;   or, in a long frame, its own address
+|               BEQ.S    @23
+|               MOVE.L   36(A0),D1
+|@23            MOVE.W   #$4ED0,D0      ; as for JMP (An) to it
+|@24            ADDQ.L   #2,D2          ; PC + 2, where a 68000 leaves it
+|               MOVE.W   (A0),D3        ; SR
+|               BTST     #4,6(A0)       ; long frame ($B)?
+|               BEQ.S    @25
+|               LEA      60(A0),A0      ; 92 bytes
+|@25            LEA      32(A0),A0      ; 32 bytes: the frame's end
+|               CLR.W    -(A0)          ; format 0, for RTE
+|               MOVE.L   D2,-(A0)       ; PC
+|               MOVE.W   D3,-(A0)       ; SR
+|               MOVE.W   D0,-(A0)       ; instruction
+|               MOVE.L   D1,-(A0)       ; access address
+|               SWAP     D0
+|               MOVE.W   D0,-(A0)       ; read bit and function code
+|               MOVE.L   20(SP),-(A0)   ; return address
+|               MOVE.L   16(SP),-(A0)   ; saved A0
+|               MOVEM.L  (SP)+,D0-D3
+|               MOVEA.L  A0,SP
+|               MOVEA.L  (SP)+,A0
+|               RTS
+|CODE_CHK       MOVE.L   BADADDR+4(SP),D0 ; get bad address into D0
+
+# BUS_ERR: the 68000's frame first
+at 435 1 d66c0cc61cf0dfd8
+|BUS_ERR        BSR      FRAME20        ; 68020: the 68000's frame first
+|               MOVEM.L  D0-D3/A0-A2/A5,-(SP) ; save user's registers
+
+# addrerror_trap: the same
+at 573 1 9678b3f90d2640d5
+|addrerror_trap                          ; address error trap handler
+|        bsr     FRAME20                 ; 68020: the 68000's frame first
+
+file SOURCE/MOVER.TEXT
+
+# TRAP7: the trap's frame is four words
+at 238 1 06d844f49db87fa2
+|        ADDQ    #8,SP           ;REMOVE TRAP PARAMETERS FROM STACK (68020: AND FORMAT WORD)
+
+file SOURCE/STARASM1.TEXT
+
+# trap7hand, the first trap 7 handler: the same
+at 83 1 59b01e6d95ae7912
+|        addq    #8,SP           ;clear stack from trap (68020: and format word)
+
+file SOURCE/STARASM3.TEXT
+
+# EXISTS_CARD's bus error: a 68020 frame of 16 or 46 words
+at 31 3 9234bb58373871d2
+|        move    (SP),d0         ;get SR (68020 frame)
+|        btst    #4,6(SP)        ;long bus fault frame ($B)?
+|        beq.s   @1
+|        add     #60,SP          ;its other 60 bytes
+|@1      add     #32,SP          ;clear sup stack of the frame
+
+file SOURCE/NMIHANDLER.TEXT
+
+# pmacsbug, from user state: the fake trap frame gets its format word
+at 291 1 36cf2bf419fd0d17
+|        clr.w   -(sp)           ; 68020: format word for the trap frame
+|        clr.l   -(sp)           ; reserve place for pc for trap
+
+# pmacsbug, from supervisor state: a format word under the return address
+at 308 1 a8d7bcadb69bee92
+|        subq.l  #2,sp           ; 68020: room for a format word
+|        move.l  2(sp),(sp)      ; the return address down a word
+|        clr.w   4(sp)           ; format 0
+|        move.w  sr,-(sp)        ; push sr (return adr already on sup stack)
+
+file SOURCE/LOAD.TEXT
+
+# Setup_IUInfo: the intrinsic units' A-line handler (IUJSR) comes ready-made from INTRINSIC.LIB and takes the
+# 68000's three-word frame, so it would leave the 68020's format word on the stack at every intrinsic call. A front
+# put in the shared segment beside it lifts the SR and the PC over the format word and jumps on.
+at 862 1 5db707cea05cb659
+|               end;
+|
+|    IU020 = record                        { 68020: front of the IUJSR handler }
+|              iu20_code : array [0..9] of int2;
+|              iu20_handler : absptr
+|            end;
+
+at 882 1 83ba538a63df09c6
+|    mymrbt_ptr : mrbt_ptr;                { ptr to calling process's MRBT }
+|    iu20_ord : absptr;                    { 68020: the front of the IUJSR handler }
+|    iu20_ptr : ^IU020;
+
+at 980 2 c56b37fa891eb1f5
+|        if not GetSpace (Sizeof (IU020), MMU_Base (shrsegmmu), iu20_ord) then
+|          Recover;
+|        iu20_ptr := pointer(iu20_ord);
+|        with iu20_ptr^ do
+|          begin
+|            iu20_code[0] := $3F6F;        { MOVE.W 4(SP),6(SP)  the PC's low word }
+|            iu20_code[1] := 4;
+|            iu20_code[2] := 6;
+|            iu20_code[3] := $3F6F;        { MOVE.W 2(SP),4(SP)  its high word }
+|            iu20_code[4] := 2;
+|            iu20_code[5] := 4;
+|            iu20_code[6] := $3F57;        { MOVE.W (SP),2(SP)   the SR }
+|            iu20_code[7] := 2;
+|            iu20_code[8] := $548F;        { ADDQ.L #2,SP        over the format word }
+|            iu20_code[9] := $4EF9;        { JMP the handler }
+|            iu20_handler := ord_ptr
+|          end;
+|        iujsrHandler := pointer(AEm_Vector);
+|        iujsrHandler^ := iu20_ord

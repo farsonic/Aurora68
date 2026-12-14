@@ -138,8 +138,15 @@ frames and lets MOVE from SR run in user mode (`lisaSetCpuCompat`: on by default
 `lisarun --cpu-compat` on the host), the 68010, 68020 and 68030 all reach the Office System desktop from the release
 disks and take a click. Later runs opened the Calculator and the Clock on each of them and got the 68000's answer to
 12*12 on the same screen (docs/28, section 17.5). No real chip behaves like that; the switch shows that the frame format and MOVE from SR are
-the first things in the way, not that they are the only ones. A real 68020 would still need the list above changed
-in the source: 10 to 20 days once the build works. A faster 68000 gives the speed without touching Lisa OS.
+the first things in the way, not that they are the only ones. A faster 68000 gives the speed without touching Lisa
+OS.
+
+**Done later the same day, from source** (docs/28, section 21): `lisa-osbuild.sh --cpu 68020` builds a kernel with
+the rules in `tools/lisa/edits/cpu020.edits`. It boots the Workshop on a 68020 and on a 68030 as the chips are, apart
+from Apple's boot loader, which still gets the 68000's frames from the emulator until the kernel takes the bus error
+vector. The list above was right, with one more item: the A-line handler for intrinsic unit calls comes ready-made in
+`INTRINSIC.LIB`, so the kernel puts a small front before it. The instruction cache is the part left for real
+hardware.
 
 ## 7. A faster 68000
 
@@ -182,4 +189,6 @@ it does since 13 December). Three loops are pure CPU time:
 
    Next: the boot loaders, the libraries and the Office System, and a writer for floppies.
 5. Real years in the source: done for the kernel and the drivers (section 4); the Office System's own checks remain.
-6. A RAM disk, and a 68020 port of the OS, only after that and as research.
+6. A RAM disk, only after that and as research.
+7. A 68020 and 68030 kernel from source: done for the kernel (section 6; docs/28, section 21). Still open: the
+   instruction cache on real hardware, and a run on the Pi.

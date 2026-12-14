@@ -1644,13 +1644,18 @@ int psmac_lisa_boot(void *image, uint32_t size)
             model += 68000;     /* lisa.cpu=020 as well as 68020 */
         }
         /* lisa.cpu=68020 gives the chip the 68000's exception frames and MOVE from SR in user mode, without which
-         * Lisa OS stops (docs/28-lisa.md, section 15); lisa.cpu=68020-strict is the chip as it is */
+         * Lisa OS stops (docs/28-lisa.md, section 15); lisa.cpu=68020-strict is the chip as it is;
+         * lisa.cpu=68020-loader keeps the 68000's frames only for Apple's boot loader, for a Lisa OS built for the
+         * 68020 (section 21) */
         int strict = (*c == '-' || *c == ',') && c[1] == 's';
+        int loader = (*c == '-' || *c == ',') && c[1] == 'l';
+        int compat = strict ? 0 : loader ? LISA_COMPAT_LOADER : LISA_COMPAT_ALL;
 
         if (model != 68000 && lisaSetCpu(machine, model)) {
-            lisaSetCpuCompat(machine, !strict);
+            lisaSetCpuCompat(machine, compat);
             kprintf("[LISA] a %u in the 68000's place (lisa.cpu=), %s: a test, Lisa OS was written for the 68000\n",
-                    model, strict ? "as it is" : "with the 68000's exception frames and MOVE from SR");
+                    model, strict ? "as it is" : loader ? "with the 68000's exception frames for the boot loader" :
+                    "with the 68000's exception frames and MOVE from SR");
         } else if (model != 68000) {
             kprintf("[LISA] lisa.cpu=%s: 68000, 68010, 68020 or 68030; the 68000 it is\n", cpu_option);
         }

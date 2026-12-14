@@ -52,7 +52,8 @@ struct LisaMachine {
      * time; the CPU's cycles are turned into machine cycles from the last change of speed on. */
     uint32_t speed16;
     unsigned cpu_model;             /* 0 or 68000: the 68000; lisaSetCpu */
-    int cpu_compat;                 /* lisaSetCpuCompat */
+    int cpu_compat;                 /* lisaSetCpuCompat: LISA_COMPAT_* */
+    int cpu_frames_now;             /* the CPU's compat bits now (LISA_COMPAT_LOADER drops the frames) */
     uint64_t cpu_cycles;            /* the CPU's own cycles run, at any speed */
     uint64_t speed_base_cpu;
     uint64_t speed_base_cycles;
@@ -92,9 +93,15 @@ void lisaSetSpeed(struct LisaMachine *m, uint32_t speed16);
  * their own bus error frame (format $B) and RTE runs the faulting instruction again; the 68030's MMU is not
  * there (the Lisa's own MMU is). Before lisaReset; 0 for a model not offered. */
 int lisaSetCpu(struct LisaMachine *m, unsigned model);
-/* With a 68010, 68020 or 68030: on, the 68000's exception frames and MOVE from SR in user mode, which Lisa OS
- * needs (docs/28-lisa.md, section 15); no real chip of those does it. Off: the chip as it is. */
-void lisaSetCpuCompat(struct LisaMachine *m, int on);
+/* With a 68010, 68020 or 68030, what of the 68000 it keeps (docs/28-lisa.md, sections 15 and 21): its exception
+ * frames, MOVE from SR in user mode, or its frames only until the kernel takes the bus error vector (a Lisa OS
+ * built for the 68020 still starts from Apple's boot loader, which needs them). No real chip of those does any
+ * of it; 0 is the chip as it is, LISA_COMPAT_ALL what the stock Lisa OS needs. */
+#define LISA_COMPAT_FRAMES 1        /* m68k.h's M68K_COMPAT_FRAMES */
+#define LISA_COMPAT_SR 2            /* M68K_COMPAT_SR */
+#define LISA_COMPAT_LOADER 4        /* the frames until a RAM address is written to the bus error vector */
+#define LISA_COMPAT_ALL (LISA_COMPAT_FRAMES | LISA_COMPAT_SR)
+void lisaSetCpuCompat(struct LisaMachine *m, int flags);
 /* the screen as the video sees it now: 1 bit a pixel, 1 is black, 90 bytes a line; width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
 /* the 68000's registers for diagnostics */

@@ -1626,10 +1626,11 @@ static inline uint m68ki_init_exception(void)
 }
 
 /* 3 word stack frame (68000 only) */
-/* Aurora68 (Lisa): a test switch, m68k_set_68000_frames(): a 68010, 68020 or 68030 that stacks and unstacks
- * the 68000's exception frames and lets MOVE from SR run in user mode, as a 68000 does, to see what else in
- * Lisa OS needs a 68000 (docs/28-lisa.md, section 15) */
+/* Aurora68 (Lisa): test switches, m68k_set_68000_frames(): a 68010, 68020 or 68030 that stacks and unstacks
+ * the 68000's exception frames (M68K_COMPAT_FRAMES) or lets MOVE from SR run in user mode (M68K_COMPAT_SR), as
+ * a 68000 does, to see what else in Lisa OS needs a 68000 (docs/28-lisa.md, section 15) */
 extern int m68ki_frames_68000;
+#define M68KI_FRAMES_68000 (m68ki_frames_68000 & M68K_COMPAT_FRAMES)
 
 static inline void m68ki_stack_frame_3word(uint pc, uint sr)
 {
@@ -1643,7 +1644,7 @@ static inline void m68ki_stack_frame_3word(uint pc, uint sr)
 static inline void m68ki_stack_frame_0000(uint pc, uint sr, uint vector)
 {
 	/* Stack a 3-word frame if we are 68000 (Aurora68 (Lisa): or asked to, m68ki_frames_68000) */
-	if(CPU_TYPE == CPU_TYPE_000 || m68ki_frames_68000)
+	if(CPU_TYPE == CPU_TYPE_000 || M68KI_FRAMES_68000)
 	{
 		m68ki_stack_frame_3word(pc, sr);
 		return;
@@ -1658,7 +1659,7 @@ static inline void m68ki_stack_frame_0000(uint pc, uint sr, uint vector)
  */
 static inline void m68ki_stack_frame_0001(uint pc, uint sr, uint vector)
 {
-	if (m68ki_frames_68000) {
+	if (M68KI_FRAMES_68000) {
 		m68ki_stack_frame_3word(pc, sr);
 		return;
 	}
@@ -1672,7 +1673,7 @@ static inline void m68ki_stack_frame_0001(uint pc, uint sr, uint vector)
  */
 static inline void m68ki_stack_frame_0010(uint sr, uint vector)
 {
-	if (m68ki_frames_68000) {
+	if (M68KI_FRAMES_68000) {
 		m68ki_stack_frame_3word(REG_PC, sr);
 		return;
 	}
@@ -1981,7 +1982,7 @@ static inline void m68ki_exception_bus_error(void)
 	USE_CYCLES(CYC_EXCEPTION[EXCEPTION_BUS_ERROR] - CYC_INSTRUCTION[REG_IR]);
 
 	uint sr;
-	if (CPU_TYPE_IS_000(CPU_TYPE) || m68ki_frames_68000) {
+	if (CPU_TYPE_IS_000(CPU_TYPE) || M68KI_FRAMES_68000) {
 		/* Aurora68 (Lisa): the 68000's own group 0 frame, 7 words, as for an address error.
 		 * The registers are left as the instruction left them: the 68000 does not undo. */
 		uint pc = REG_PC;
@@ -2012,11 +2013,12 @@ static inline void m68ki_exception_bus_error(void)
 		m68ki_stack_frame_buserr(sr);
 	} else if (CPU_TYPE_IS_EC020_PLUS(CPU_TYPE)) {
 		/* Aurora68 (Lisa): a 68020 or 68030 (lisa.cpu=, a test). The long bus fault frame (format $B) with
-		 * the fault address and the special status word: FC, read/write, and DF for data or RB for a fetch.
-		 * The registers go back to the instruction's start and the frame's PC is that instruction, which
-		 * RTE runs again: Musashi cannot continue an instruction where it stopped, a real 68020 can. */
-		uint ssw = m68ki_aerr_fc | (m68ki_aerr_write_mode == MODE_READ ? 0x40 : 0) |
-		           ((m68ki_aerr_fc & 3) == 2 ? 0x1000 : 0x100);
+		 * the fault address and the special status word: FC, read/write, and DF for data or FB and RB for a
+		 * fetch, whose address is also the stage B address, as a 68020 gives it. The registers go back to the
+		 * instruction's start and the frame's PC is that instruction, which RTE runs again: Musashi cannot
+		 * continue an instruction where it stopped, a real 68020 can. */
+		uint fetch = (m68ki_aerr_fc & 3) == 2;
+		uint ssw = m68ki_aerr_fc | (m68ki_aerr_write_mode == MODE_READ ? 0x40 : 0) | (fetch ? 0x5000 : 0x100);
 		for (i = 15; i >= 0; i--){
 			REG_DA[i] = REG_DA_SAVE[i];
 		}
@@ -2024,6 +2026,9 @@ static inline void m68ki_exception_bus_error(void)
 		m68ki_stack_frame_1011(sr, EXCEPTION_BUS_ERROR, REG_PPC);
 		m68ki_write_16(REG_A[7] + 10, ssw);
 		m68ki_write_32(REG_A[7] + 16, m68ki_aerr_address);
+		if (fetch) {
+			m68ki_write_32(REG_A[7] + 36, m68ki_aerr_address);
+		}
 	} else {
 		for (i = 15; i >= 0; i--){
 			REG_DA[i] = REG_DA_SAVE[i];

@@ -103,9 +103,9 @@ uint    m68ki_aerr_fc;
 jmp_buf m68ki_bus_error_jmp_buf;
 int m68ki_frames_68000;
 
-void m68k_set_68000_frames(int on)
+void m68k_set_68000_frames(int flags)
 {
-	m68ki_frames_68000 = on;
+	m68ki_frames_68000 = flags;
 }
 
 /* Used by shift & rotate instructions */

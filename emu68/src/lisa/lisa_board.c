@@ -498,6 +498,8 @@ unsigned int m68k_read_disassembler_32(unsigned int address)
     return m68k_read_disassembler_16(address) << 16 | m68k_read_disassembler_16(address + 2);
 }
 
+static void cpuCompatNow(struct LisaMachine *m, int flags);
+
 void m68k_write_memory_8(unsigned int address, unsigned int value)
 {
     access(address, 1, 1, value);
@@ -510,6 +512,12 @@ void m68k_write_memory_16(unsigned int address, unsigned int value)
 
 void m68k_write_memory_32(unsigned int address, unsigned int value)
 {
+    /* LISA_COMPAT_LOADER: the kernel's INITRAP (or a probe of its own) puts a handler in RAM at the bus error
+     * vector; Apple's boot loader and the ROM never do. From then on the 68020's own frames. */
+    if ((cur->cpu_frames_now & LISA_COMPAT_FRAMES) && (cur->cpu_compat & LISA_COMPAT_LOADER) &&
+        (address & 0xffffff) == 8 && (cur->fc & 4) && (value & 0xffffff) < 0xfe0000) {
+        cpuCompatNow(cur, cur->cpu_frames_now & ~LISA_COMPAT_FRAMES);
+    }
     access(address, 2, 1, value >> 16);
     access(address + 2, 2, 1, value & 0xffff);
 }
@@ -606,22 +614,35 @@ int lisaSetCpu(struct LisaMachine *m, unsigned model)
             m68k_set_cpu_type(types[i].type);
             m68k_set_68000_frames(0);
             m->cpu_compat = 0;
+            m->cpu_frames_now = 0;
             return 1;
         }
     }
     return 0;
 }
 
-void lisaSetCpuCompat(struct LisaMachine *m, int on)
+static void cpuCompatNow(struct LisaMachine *m, int flags)
 {
-    m->cpu_compat = on != 0;
-    m68k_set_68000_frames(on != 0);
+    m->cpu_frames_now = flags;
+    m68k_set_68000_frames(flags);
+}
+
+void lisaSetCpuCompat(struct LisaMachine *m, int flags)
+{
+    if (flags & LISA_COMPAT_LOADER) {
+        flags |= LISA_COMPAT_FRAMES;
+    }
+    m->cpu_compat = flags;
+    cpuCompatNow(m, flags & LISA_COMPAT_ALL);
 }
 
 /* What the reset line reaches: the MMU (back to setup mode), video, the VIAs, the floppy controller and the
  * SCC. The COPS is not on it: it keeps the time and the keyboard through a reset. */
 static void resetLine(struct LisaMachine *m)
 {
+    if (m->cpu_compat & LISA_COMPAT_LOADER) {
+        cpuCompatNow(m, m->cpu_compat & LISA_COMPAT_ALL);   /* the ROM and the boot loader again */
+    }
     lisaMmuReset(&m->mmu);
     m->video.base = 0x3f;
     m->video.vtmsk = 0;
