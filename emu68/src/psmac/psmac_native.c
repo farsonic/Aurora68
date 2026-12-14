@@ -86,7 +86,7 @@ extern int psmac_mmu_full;
 #define ARENA_STACK2      0x180000u              /* the second stack, for calls while one waits for an answer (an
                                                     ask); 0x1c0000-0x1fffff unmapped */
 #define ARENA_IMAGES      0x200000u              /* the images */
-#define ARENA_GUEST       0x1000000u             /* the Lisa's RAM (psmac_native_guest_map): up to 16 MiB, not executable */
+#define ARENA_GUEST       0x1000000u             /* the Lisa's RAM (psmac_native_guest_map): up to 128 MiB, not executable */
 #define MEM_STACK         NATIVE_BYTES           /* in the arena's memory: images first (2 MiB aligned), stacks, env */
 #define MEM_STACK2        (NATIVE_BYTES + NATIVE_STACK)
 #define MEM_ENV           (NATIVE_BYTES + 2u * NATIVE_STACK)
@@ -1137,7 +1137,7 @@ void psmac_native_guest_set(const struct psmac_native_guest *g, int on, uint32_t
 /* the guest's RAM where EL0 reads and writes it and runs nothing: its address there, or 0 */
 uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes)
 {
-    if (bytes > (16u << 20) || (phys & 0xfffu) || !arena_init()) return 0;
+    if (bytes > (128u << 20) || (phys & 0xfffu) || !arena_init()) return 0;   /* 16 MiB until 14 December 2026 */
     mmu_map(phys, NATIVE_VA + ARENA_GUEST, (bytes + 0xfffu) & ~0xfffu, EL0_RWX, HI_PXN | HI_UXN);
     __asm__ volatile("dsb ishst\n\ttlbi vmalle1is\n\tdsb ish\n\tisb" ::: "memory");
     return NATIVE_VA + ARENA_GUEST;
