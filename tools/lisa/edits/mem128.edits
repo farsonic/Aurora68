@@ -22,7 +22,11 @@
 #   - at start-up it reads the size as a word ($FCE0E6) and writes it back, which takes that much memory and opens
 #     the machine's window on all of it at $01000000: no registers, so the 128 lent table entries of mem.edits
 #     are gone;
-#   - the end stop of the chain of regions stands past any page of 128 MB.
+#   - the end stop of the chain of regions stands past any page of 128 MB;
+#   - a free region keeps the free chain's links where the other regions keep their flags. Through the old window
+#     a link's top byte was 0; through this one it is 1 to 8, and 2 is the flag "to be released". The one walk
+#     that read that flag before looking at the kind of region now looks first (found at 32 MB: a free region
+#     was handed to the pool, system error 11901).
 # The switch-on, the split, the buffer address in the window and the way to the boot ROM on a system error are
 # mem.edits's, unchanged in what they do. A kernel built with these rules runs on the emulated machine with 3 to
 # 128 MB; the build uses it from 16 MB up and keeps mem.edits, which changes seven places where this changes
