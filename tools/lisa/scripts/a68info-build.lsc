@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# a68info-build.lsc - the Workshop assembles, compiles and links Aurora68's tool for the Office System
+# (tools/lisa/lisa-a68info.sh).
+#
+# Backstory (14 December 2026): the tool is linked with the Pascal library and the system's first library,
+# which holds the window manager, QuickDraw and the unit that talks to the desktop.
+
+busy 300
+idle 5 900
+log assemb A68/CALL
+type R
+idle 3 300
+type <BUILD/ASSEMB(A68/CALL,A68/CALL)\n
+idle 6 3600
+shot ${OUT}/a68info-1-assembled.pbm
+key 20
+idle 3 300
+log comp A68/INFO
+type R
+idle 3 300
+type <BUILD/COMP(A68/INFO,A68/INFO,INTRINSIC.LIB)\n
+idle 6 3600
+shot ${OUT}/a68info-2-compiled.pbm
+key 20
+idle 3 300
+log Linker A68/INFO, A68/CALL, IOSPASLIB, SYS1LIB
+type L
+idle 3 300
+type A68/INFO\n
+idle 3 300
+type A68/CALL\n
+idle 3 300
+type IOSPASLIB\n
+idle 3 300
+type SYS1LIB\n
+idle 3 300
+type \n
+idle 3 300
+type \n
+idle 3 300
+type A68/INFOL\n
+idle 8 3600
+shot ${OUT}/a68info-3-linked.pbm
+key 20
+idle 3 300
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end

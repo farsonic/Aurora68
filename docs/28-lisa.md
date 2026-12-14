@@ -1250,7 +1250,8 @@ The results are `lisa-profile.dc42` and `lisa-pm.bin` in the output folder, the 
 and the command ends by printing the words to add to `cmdline.txt` (`lisa.floppy=none lisa.years=real`, and
 `lisa.cpu=68020-loader` for a 68020 kernel). `--cpu 68020|68030`, `--years stand-in`, `--names off`,
 `--switches source` and `--edits` are passed to the kernel's build. Real years are the default here.
-(`--ram N` came later that night: section 24.)
+(`--ram N` came later that night: section 24.) (A sixth step, Aurora68's own tool for the desktop, came the same
+day: section 26.)
 
 A step is not repeated when its results are in the output folder and were made from the same files with the same
 options: each step leaves a line in `made.txt` that names its inputs (sizes and dates of the disks, the ROMs,
@@ -1607,3 +1608,151 @@ Without it everything is as it was. The kernel's line for each floppy says which
 - A file written back has the changes of a Lisa that was switched off in the proper way only if it was: as with
   the ProFile, switch the Lisa off from its own menu and wait a few seconds before taking the power away.
 
+
+## 26. A Lisa program of Aurora68's own: the processor, the memory, the speed, 14 December 2026
+
+With the Office System starting on a Pi 3 from the ProFile the one-command build makes, the owner asked: "Can we
+create a Lisa Application that shows us information about the CPU, Memory etc.", then "also, let the app
+slow/speed up the CPU", then "add this app into the Image". This section is that program, how it asks the machine
+what a Lisa has no way to ask, and how a program gets onto the Office System's desktop without Apple's installer.
+
+### 26.1 Asking the machine: one instruction
+
+A Lisa program cannot find out that its 68000 is a Pi. The first design was a port in I/O space, at `$FCE0F0`.
+A test program on the Workshop that read it was stopped with a bus error: Lisa OS maps I/O space for its kernel
+and gives the programs it runs no way in. A port would have needed a driver in the kernel, and the kernel is not
+ours to add to on every disk.
+
+So the emulated processor has one instruction of its own, the word `$71A6`. It is a MOVEQ with bit 8 set, which
+no 68000, 68010, 68020 or 68030 has an instruction for, and Musashi's illegal-instruction callback
+(`M68K_ILLG_HAS_CALLBACK`, switched on in `musashi/m68kconf.h`) hands it to the board before an exception is
+taken. It works the same in user and supervisor mode (`lisa_board.c`, `illegalInstruction`; the list is in
+`lisa_board.h`):
+
+- D0.W is the number of a register, and D0.L comes back as its value (0 for a number not known);
+- with bit 15 of D0.W set, D1.W is written to the register first.
+
+| Register | What it holds |
+|---|---|
+| 0 | the level of this list (1) |
+| 1 | the processor less 68000: 0, 10, 20 or 30 |
+| 2 | the speed running, in 16ths of the Lisa's own 5 MHz |
+| 3 | the speed asked for, 0 for as fast as the host goes; **written to ask for a speed** |
+| 4 | the memory, in segments of 128 KiB |
+| 5 | 1 while the wide mode of section 24 is on |
+| 6, 7 | the host: 1 `lisarun` on a PC, 2 the Pi's kernel; and the Pi's model (3, 4) |
+| 8 | the share of the host's time the Lisa takes, in per cent (`$FFFF` not known) |
+| 9, 10 | seconds the machine has run, low and high word |
+| 11 to 14 | blocks read from the ProFile and written to it, low and high word each |
+| 32 on, 64 on | the host's name and its version, two characters a register, to a zero |
+
+Only register 3 is written. The board does not change the speed itself: it notes what was asked and counts the
+asking, ends the time slice, and the host acts between two calls of `lisaRun`. `lisarun` sets the speed at once.
+The Pi's kernel (`psmac_lisa.c`, `programSpeed`) takes one of the five choices of its own speed panel (the
+Lisa's own, 2, 4 and 8 times, the Pi's best) exactly as the panel takes it, keeps it in `lisa-speed.txt` on the
+card as the panel does, and refuses anything else with a line in the log, so a program cannot set what F12 could
+not undo. The kernel names the Pi by its board type and itself by its commit (`describeHost`).
+
+On a real Lisa, or an emulator without the call, the word is an illegal instruction and Lisa OS ends the program
+that ran it. Nothing else of the machine changes: no Lisa software uses the word.
+
+### 26.2 The tool
+
+`tools/lisa/a68info/a68info.pas` is a tool for the Office System in Lisa Pascal, about 500 lines, written for
+this project; `a68call.asm` beside it is the seven lines of assembler that put the word where Pascal cannot. The
+window shows eight lines and a row of boxes:
+
+    Processor    Motorola 68000
+    Speed        4 times a Lisa's, 20.3 MHz
+    Memory       8 megabytes, all of it in use by Lisa OS
+    Free         7849 K for programs and their data
+    Running on   Raspberry Pi 3 Model B
+    Aurora68     git:0d86cdf, busy 100 per cent
+    ProFile      1320 blocks read, 109 written
+    Switched on  0:01:18
+
+    Set the speed  [1 x] [2 x] [4 x] [8 x] [Fastest]
+
+"Free" is Lisa OS's own figure for the room left for programs and data (its memory call), so a kernel that
+does not use the memory past 2 MB shows it here. The lines that change are drawn again once a second while the
+window is the active one. The speed is set by a click in a box, from a Speed menu with a check mark at the one
+running, or with the keys 1, 2, 4, 8 and F; the tool then waits until the machine says it has taken the speed.
+The File/Print menu has Set Aside, which puts the tool away as the Clock's does.
+
+What a tool owes the desktop was learned from the notes in the Office System's units, which the Workshop's
+libraries carry as interfaces: it opens the window manager, takes the window the desktop made for it when told,
+answers when the desktop asks for the window to be closed, and says goodbye when its process ends. The menus are
+built in memory in the form the menu unit keeps them in, so the tool has no file beside its program. Lisa Pascal
+reads the first eight characters of a name, so every name in the source differs within them.
+
+`tools/lisa/lisa-a68info.sh` builds it: the two sources go onto a copy of the kernel build's ProFile as Lisa text
+files, and the Workshop, driven by `scripts/a68info-build.lsc`, assembles the routine, compiles the program and
+links the two with the Pascal library and the system's first library. The object is 6,656 bytes. It is linked
+with Apple's libraries, so it stays on the owner's computer like everything else the Workshop makes; the
+repository holds the source and the script.
+
+### 26.3 Onto the desktop
+
+A program file on the disk is invisible to the Office System. The desktop shows what its own list names, a small
+database file on each disk, and a tool is a file `{Tn}obj` under a tool number `n` with an entry in that list.
+Two ways in were tried.
+
+- **Apple's installer's way.** A file under a second name of the list makes the Desktop Manager rebuild the list
+  at the next start, and it then adds every `{Tn}obj` it finds, with the name it reads from a label in the
+  program file's first page. That worked, but the rebuilt entry is a tool that makes documents: a pad of
+  "Aurora68 Paper" appeared beside the icon.
+- **Writing the entry.** `tools/lisa/lisadesk.py` adds the entry itself, as a tool without documents, which is
+  what the Clock and the Calculator are, and `lisaput.py --tool-label` writes the label. The layout of the list
+  (a header that counts the entries and holds the next number, one page of entries kept in order with their
+  offsets at its end, 56 bytes and a name for each) was worked out from the file on installed disks, before and
+  after the desktop had added entries of its own; it is set down at the top of `lisadesk.py`. Only a list of one
+  page is written, which is a disk with a few dozen things on it; a longer one is refused.
+
+The tool has number 68, which no tool of Apple's has, and the name Aurora68. It shows in the disk's window with
+the desktop's plain icon for a tool it has no picture for.
+
+The one-command build (section 23) now has six steps: the fifth builds the tool, and the sixth puts it on the
+ProFile with the kernel and the Clock. `--tool off` leaves it out. By hand:
+
+    tools/lisa/lisa-a68info.sh --roms DIR --build OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin \
+        --out DIR2 --office lisa-profile.dc42 --installed new-profile.dc42
+
+### 26.4 What was checked
+
+- **The port, on the Workshop**: a bus error in user mode, which is why there is an instruction instead.
+- **The instruction, from a test program on the Workshop** (`lisarun`, 4 MB): the level, the processor, the
+  speed, the memory (32 segments), the wide mode and the host's name read back right; a speed asked for was the
+  speed running at the next read, and `lisarun` logged the change.
+- **The tool on the Office System** (`lisarun`, the kernel built from source, 8 MB): opened by a double click on
+  its icon; every line right; a box, the Speed menu, and the keys each set the speed, each logged by `lisarun`;
+  Set Aside puts the icon on the desktop and a double click there opens it again; the Lisa switched off with the
+  window open, and at the next start the desktop put the window back, a click in it brought the tool back and
+  its boxes worked.
+- **Both ways onto the desktop**, as above; with the written entry the list read the same after a start as
+  before it, and the disk's window showed Empty Folders, Clock, Calculator and Aurora68.
+- **The Pi 3 kernel in QEMU**, the same disk, a USB keyboard and mouse: the window says Raspberry Pi 3 Model B,
+  the kernel's commit and how busy the Pi is; the key 8 and a click on Fastest each changed the speed, with the
+  kernel's line for each and `lisa-speed.txt` written to the card and read back. (QEMU's Pi is slow: its best
+  was 1.1 times a Lisa's, and the window said so.)
+- **`lisa-a68info.sh`** from the sources to a ProFile with the tool on it, and that ProFile started and the tool
+  opened from its icon.
+- **The whole command, from nothing** (`build-lisa-os.sh --ram 8`, the 68000, real years): all six steps
+  passed; the Office System reached its desktop on the new ProFile, and the tool on it opened from its icon and
+  set the speed. The Workshop disks were a second set of images of Workshop 3.0, another dump with other file
+  names, found by their volume names as before; that set had built the five steps earlier the same day. The
+  kernel is byte for byte the one the first set built.
+- `sonytest` and `datetest` pass with the board's change.
+
+### 26.5 Not done
+
+- **A real Pi.**
+- **The tool on a 68020 or 68030 kernel.** The call answers on all of them and the tool is the same program;
+  not run.
+- **A picture of its own for the icon.** A tool's icon comes from a small font file beside its program; the
+  format has not been worked out.
+- **A list of more than one page**, and a disk whose desktop has never started (no list yet): `lisadesk.py`
+  refuses both.
+- **Apple's kernel with 2 MB**: the tool needs nothing of the kernel built from source, but it was only run on
+  that one.
+- More registers (the temperature, the card's free room) are a matter of adding numbers to the list; the level
+  in register 0 is there so that a tool can tell.

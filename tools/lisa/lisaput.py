@@ -21,6 +21,10 @@
 #    the file number, the dates, the length, the length in whole pages, one page of overhead and flags. An
 #    index record is a child's page and the first key below it. The node's last 12 bytes count its records
 #    and link it to the nodes before and after it; the records' offsets run back from there.
+#  - the desktop's label for a tool (14 December 2026, for Aurora68's own tool) is in the hint page of the
+#    tool's program file, from the place the file's own fields end: a version (2), the name as a length and 63
+#    characters, the kind of object, two flags (a tool without documents; several documents at once), the
+#    window's rectangle, three more fields. The Clock's and the Calculator's on an installed disk show it;
 # Nothing is taken from Apple's source, LisaEm or the community build. Floppies (12-byte tags) are read by
 # lisafs.py but not written here yet.
 #
@@ -28,6 +32,9 @@
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
 #   lisaput.py IMAGE OUT --replace NAME=FILE  new contents for a file already there (in place when the length is
 #                                             the same; otherwise in new pages, the old ones freed)
+#   ... --tool-label NAME=TITLE               after the files: the desktop's label on a tool's program file
+#                                             ({Tn}obj), which is where the Office System's desktop reads the
+#                                             name of a tool it has no name of its own for
 # A name may hold up to 32 characters; the Workshop's names such as "OS/SOURCE-FS.TEXT" are single names.
 import os
 import struct
@@ -38,6 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lisafs  # noqa: E402
 
 NODE = 2048
+TOOL_KIND = 24         # what the desktop calls a tool that is none of its own
 DESC = 2036            # the node's descriptor: record count, prior node, next node, kind, check
 KEY = 36
 FILE_RECORD = 64
@@ -372,6 +380,21 @@ class Volume(lisafs.LisaVolume):
             raise PutError('"%s" has %d pages on the volume, not %d' % (name, done, (length + 511) // 512))
         return sfile
 
+    def set_tool_label(self, name, title):
+        """The desktop's label for a tool's program file ({Tn}obj): the name its icon is shown under."""
+        found = [f for f in self.catalog() if f[0].lower() == name.lower()]
+        if not found:
+            raise PutError('no file "%s" on the volume' % name)
+        raw = title.encode('mac_roman')
+        if not 0 < len(raw) < 64:
+            raise PutError('a tool\'s name has 1 to 63 characters')
+        hint = self.slist_entry(found[0][1])[0]
+        page = bytearray(self.page_bytes(hint))
+        label = struct.pack('>hB63sh??hhhhHii', 2, len(raw), raw, TOOL_KIND, True, False, 40, 10, 290, 640,
+                            0x8000, 0, 1)
+        page[self.label_at:self.label_at + len(label)] = label
+        self.write_page(hint, bytes(page))
+
     def resize(self, name, sfile, data):
         """New contents of another length: the file's data pages are freed, the new contents go into one new run,
         and the hint page's map, the s-list entry and the catalog record are changed to match. The file keeps its
@@ -460,6 +483,16 @@ def main(argv):
         return 2
     pairs = []
     rest = argv[3:]
+    labels = []
+    while '--tool-label' in rest:
+        at = rest.index('--tool-label')
+        if at + 1 >= len(rest) or '=' not in rest[at + 1]:
+            sys.stderr.write('lisaput: --tool-label NAME=TITLE\n')
+            return 2
+        labels.append(rest[at + 1].split('=', 1))
+        del rest[at:at + 2]
+    if not rest:
+        rest = ['--list', os.devnull]
     replace = rest[0] == '--replace'
     if replace:
         rest = rest[1:]
@@ -481,6 +514,9 @@ def main(argv):
                 data = f.read()
             sfile = vol.overwrite(name, data) if replace else vol.put(name, data)
             print('%-32s %8d bytes, file %d%s' % (name, len(data), sfile, ' (replaced)' if replace else ''))
+        for name, title in labels:
+            vol.set_tool_label(name, title)
+            print('%-32s labelled "%s"' % (name, title))
         vol.save(argv[2])
     except (PutError, OSError) as e:
         print('lisaput: %s' % e, file=sys.stderr)

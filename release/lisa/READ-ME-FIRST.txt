@@ -98,8 +98,9 @@ Linux computer:
 Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
 compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).
 It installs the Workshop on an emulated Lisa, compiles and links the Lisa OS kernel and its drivers
-there, installs the Office System, builds the Clock, puts the new kernel, drivers and Clock on the
-Office System's ProFile, starts it once to its desktop, and leaves in the --out folder:
+there, installs the Office System, builds the Clock and Aurora68's own tool, puts the new kernel,
+drivers, Clock and tool on the Office System's ProFile, starts it once to its desktop, and leaves in
+the --out folder:
 
       lisa-profile.dc42 and lisa-pm.bin
 
@@ -119,6 +120,13 @@ What you get that Apple's build does not have:
     the memory board for it is Aurora68's own invention. Add lisa.ram=N to cmdline.txt with it
     (the command prints it). That kernel stops with error 10701 without lisa.ram=, and so on
     any real Lisa. It can be combined with --cpu.
+  - a tool named Aurora68 in the Disk's window (double-click it). Its window shows the processor,
+    its speed, the Lisa's memory and how much of it is free, the Pi's model, the kernel's version
+    and how busy the Pi is, the ProFile's traffic and the time since power-on, and it sets the
+    68000's speed: click 1 x, 2 x, 4 x, 8 x or Fastest, use its Speed menu, or press 1, 2, 4, 8
+    or F. That is the same setting as the F12 panel's, and is kept on the card the same way.
+    File/Print, Set Aside puts it away. It works only on Aurora68 (it asks the emulated
+    machine, which no real Lisa can answer). --tool off leaves it out.
 The files it makes hold Apple's software and files built from Apple's source: they are for you and
 may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,
 the boot loader) is still as Apple built it. docs/28-lisa.md and docs/29-lisa-source.md in the
@@ -184,6 +192,8 @@ the Pi keeps up). Left and right arrows or 1 to 5 choose, F12, Escape or Return 
 keeps working at every speed. lisa.speed= in cmdline.txt sets the speed at power-on (1, 2, 4, 8 or
 max; cmdline.txt as shipped has lisa.speed=4). A speed chosen in the panel is kept on the card
 (lisa-speed.txt) and used at the next power-on, until lisa.speed= in cmdline.txt is changed.
+With a Lisa OS built from its source (above) there is also a tool on the Lisa's own desktop that
+shows and sets the speed: Aurora68, in the Disk's window.
 
 Options (cmdline.txt, one line, words separated by spaces)
 ----------------------------------------------------------

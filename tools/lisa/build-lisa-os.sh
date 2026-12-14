@@ -11,8 +11,10 @@
 # first time (docs/28-lisa.md, section 22). This script is the command docs/29-lisa-source.md, section 3,
 # designed: it checks, runs the three in order, puts the new kernel on the Office System's ProFile and starts it.
 # Later that night the Office System's Clock was built from source as well (lisa-clock.sh), and became a step.
+# The same day the owner asked for a Lisa application of Aurora68's own, showing the processor and the memory
+# and setting the processor's speed, on the image: lisa-a68info.sh builds it, and that became a step too.
 #
-#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -26,19 +28,21 @@
 #                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own)
 #   --years         stand-in keeps Apple's years (1981 to 1995) and Apple's Clock; the default, real, reads the
 #                   clock as 2021 to 2036 and builds the Clock to take those years
+#   --tool          off leaves Aurora68's own tool out; the default builds it on the Workshop and puts it in
+#                   the disk's window (an icon named Aurora68: the processor, the memory, the speed)
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
 #
 # The results are OUT/lisa-profile.dc42 and OUT/lisa-pm.bin, the two files the Pi's card takes, and the words
-# for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office and OUT/clock hold each step's own
+# for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock and OUT/a68info hold each step's own
 # files, logs and screens. Nothing of Apple's is in this repository, and nothing made here may be passed on: the ROMs, the
 # source and the disks are the owner's, and what is built from them stays on the owner's computer.
 # Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= out= cpu=68000 ram=2 years=real names=on switches=release edits= speed= check=0 fresh=0
+roms= src= workshop= office= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -53,6 +57,7 @@ while [ $# -gt 0 ]; do
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
+    --tool) owntool=$2; shift 2 ;;
     --names) names=$2; shift 2 ;;
     --switches) switches=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
@@ -76,6 +81,7 @@ miss() {
 case "$cpu" in 68000|68020|68030) ;; *) miss "--cpu is 68000, 68020 or 68030" ;; esac
 case "$ram" in 2|3|4|5|6|7|8) ;; *) miss "--ram is 2 to 8 (MB)" ;; esac
 case "$years" in real|stand-in) ;; *) miss "--years is real or stand-in" ;; esac
+case "$owntool" in on|off) ;; *) miss "--tool is on or off" ;; esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
 case "$switches" in release|source) ;; *) miss "--switches is release or source" ;; esac
 
@@ -232,9 +238,9 @@ t=$top/tools/lisa
 # ---- 1. the Workshop on a 10 MB ProFile
 line="workshop $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
 if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
-    echo "build-lisa-os: 1 of 5: the Workshop's ProFile is already in $out/workshop"
+    echo "build-lisa-os: 1 of 6: the Workshop's ProFile is already in $out/workshop"
 else
-    echo "build-lisa-os: 1 of 5: installing the Lisa Workshop on a new ProFile"
+    echo "build-lisa-os: 1 of 6: installing the Lisa Workshop on a new ProFile"
     rm -f "$out/workshop/made.txt"
     sh "$top/tools/lisa/lisa-workshop.sh" --roms "$roms" --out "$out/workshop" --size 10 ${speed:+--speed "$speed"} \
         "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6"
@@ -248,9 +254,9 @@ line="kernel $cpu $ram $years $names $switches$edits $source $(cksum < "$out/wor
     "$t/lisa-osbuild.sh" "$t"/*.py "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
     "$t"/edits/release.edits)"
 if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$out/kernel/system.lld.obj" ]; then
-    echo "build-lisa-os: 2 of 5: the kernel built from source is already in $out/kernel"
+    echo "build-lisa-os: 2 of 6: the kernel built from source is already in $out/kernel"
 else
-    echo "build-lisa-os: 2 of 5: building the Lisa OS kernel from source on the Workshop (the longest step)"
+    echo "build-lisa-os: 2 of 6: building the Lisa OS kernel from source on the Workshop (the longest step)"
     mkdir -p "$out/kernel"
     rm -f "$out/kernel/made.txt"
     cpuopt=
@@ -272,9 +278,9 @@ fi
 # ---- 3. the Office System on a ProFile of its own, with Apple's kernel as the disks have it
 line="office $(stamp "$t/lisa-install.sh" "$t/scripts/install-office-system.lsc" "$t/scripts/boot-desktop.lsc" "$roms"/* "$OF1" "$OF2" "$OF3" "$OF4" "$OF5")"
 if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f "$out/office/lisa-pm.bin" ]; then
-    echo "build-lisa-os: 3 of 5: the Office System's ProFile is already in $out/office"
+    echo "build-lisa-os: 3 of 6: the Office System's ProFile is already in $out/office"
 else
-    echo "build-lisa-os: 3 of 5: installing the Lisa Office System on a new ProFile"
+    echo "build-lisa-os: 3 of 6: installing the Lisa Office System on a new ProFile"
     rm -f "$out/office/made.txt"
     sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" ${speed:+--speed "$speed"} \
         "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
@@ -287,9 +293,9 @@ if [ "$years" = real ]; then
     line="clock $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-clock.sh" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
     if done_already clock "$line" && [ -f "$out/clock/clock.obj" ] && [ -f "$out/clock/clock.phrase" ]; then
-        echo "build-lisa-os: 4 of 5: the Clock built from source is already in $out/clock"
+        echo "build-lisa-os: 4 of 6: the Clock built from source is already in $out/clock"
     else
-        echo "build-lisa-os: 4 of 5: building the Office System's Clock from source, for this century's years"
+        echo "build-lisa-os: 4 of 6: building the Office System's Clock from source, for this century's years"
         mkdir -p "$out/clock"
         rm -f "$out/clock/made.txt"
         sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
@@ -300,17 +306,47 @@ if [ "$years" = real ]; then
     fi
     clock="{T13}obj=$out/clock/clock.obj {T13}PHRASE=$out/clock/clock.phrase"
 else
-    echo "build-lisa-os: 4 of 5: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
+    echo "build-lisa-os: 4 of 6: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
 fi
 
-# ---- 5. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and a start
-echo "build-lisa-os: 5 of 5: what was built onto the Office System's ProFile, and a start from it"
+# ---- 5. Aurora68's own tool for the Office System, built by the Workshop on the kernel build's ProFile
+a68info=
+if [ "$owntool" = on ]; then
+    line="a68info $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-a68info.sh" "$t/scripts/a68info-build.lsc" "$t"/a68info/* "$t/lisatext.py")"
+    if done_already a68info "$line" && [ -f "$out/a68info/a68info.obj" ]; then
+        echo "build-lisa-os: 5 of 6: Aurora68's tool is already in $out/a68info"
+    else
+        echo "build-lisa-os: 5 of 6: building Aurora68's tool for the Office System"
+        mkdir -p "$out/a68info"
+        rm -f "$out/a68info/made.txt"
+        sh "$top/tools/lisa/lisa-a68info.sh" --roms "$roms" --build "$out/kernel/os-profile.dc42" \
+            --pm "$out/kernel/os-pm.bin" --out "$out/a68info" --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
+        echo "$line" > "$out/a68info/made.txt"
+    fi
+    a68info=$out/a68info/a68info.obj
+else
+    echo "build-lisa-os: 5 of 6: Aurora68's tool is left out (--tool off)"
+fi
+
+# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, Aurora68's
+#         tool beside them, and a start
+echo "build-lisa-os: 6 of 6: what was built onto the Office System's ProFile, and a start from it"
 for f in lisa-profile.dc42 lisa-pm.bin; do
     [ ! -e "$out/$f" ] || mv "$out/$f" "$out/$f.old"
 done
 # shellcheck disable=SC2086 # $clock holds NAME=FILE pairs (OUT was checked for spaces)
 $py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-profile.dc42" \
     --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" $clock > "$out/put.log"
+if [ -n "$a68info" ]; then
+    # the program under a tool number no Apple tool has, and its entry in the desktop's list
+    mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+    $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
+        "{T68}obj=$a68info" >> "$out/put.log"
+    $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" --tool 68 Aurora68 \
+        >> "$out/put.log"
+    rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
+fi
 cp "$out/office/lisa-pm.bin" "$out/lisa-pm.bin"
 $py "$top/tools/lisa/lisafs.py" "$out/lisa-profile.dc42" get system.os "$out/check.os"
 if ! cmp -s "$out/check.os" "$out/kernel/system.os.obj"; then
@@ -348,6 +384,7 @@ grep "the clock at\|ProFile:" "$out/start/start.log" | sed 's/^lisarun: /  /'
 echo "build-lisa-os: done. The Office System started from $out/lisa-profile.dc42 on the kernel built from"
 echo "  source, for the $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-desktop.pbm)."
 [ -z "$clock" ] || echo "  The Clock on it is built from source too: its year field takes 21 to 36, for 2021 to 2036."
+[ -z "$a68info" ] || echo "  Aurora68's tool is in the disk's window: the processor, the memory and the speed, which it sets."
 echo "  For the Pi: copy lisa-profile.dc42 and lisa-pm.bin from $out to the card's root, beside the ROMs,"
 echo "  and add to cmdline.txt:  $tokens"
 echo "  On this computer:  build/lisa/lisarun --hi ... --lo ... --io ... --prom ... --profile lisa-profile.dc42"
