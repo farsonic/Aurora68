@@ -24,6 +24,9 @@
  * image holds each track's side 0, then its side 1 (the Macintosh's order; Lisa OS numbers its blocks its own
  * way, side 0 from the outside in and side 1 from the inside out, and asks for side, track and sector).
  * Times are in state machine clocks (4 MHz, the floppy controller's own clock).
+ *
+ * 14 December 2026: `written` tells the machine's owner which block of the image a decoded track changed, so
+ * that the Pi's kernel can send just those sectors of the image file back to the card (psmac_lisa.c).
  */
 #ifndef LISA_SONY_H
 #define LISA_SONY_H
@@ -54,6 +57,9 @@ struct LisaSony {
     uint32_t nbits;             /* its length */
     uint64_t motor_since;       /* when the motor was switched on */
     uint64_t ejected_at;
+    /* a block of the image (data, and tags if it has them) was changed by a decoded track; 0: nobody asks */
+    void (*written)(void *context, uint32_t block);
+    void *written_context;
     uint32_t bits[LISA_SONY_TRACK_BITS / 32];
 };
 

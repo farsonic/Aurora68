@@ -126,8 +126,9 @@ source tell the whole story.
 
 Once it is installed, add lisa.floppy=none to cmdline.txt (or take the disk images off the card);
 the drive then stays empty. Without it the next disk image goes into the drive at every start and
-shows on the desktop. A disk image in the drive is never changed on the card:
-what Lisa OS writes to a floppy stays in the Pi's memory until it is switched off.
+shows on the desktop. A disk image in the drive is not changed on the card:
+what Lisa OS writes to a floppy stays in the Pi's memory until it is switched off, unless
+cmdline.txt has lisa.floppywrite=card (see "Options").
 
 Every start after that
 ----------------------
@@ -194,6 +195,10 @@ Options (cmdline.txt, one line, words separated by spaces)
                             (not tried yet).
   lisa.floppy=A,B,...       these disk images in this order, instead of every one in name order;
                             lisa.floppy=none: the drive stays empty
+  lisa.floppywrite=card     what Lisa OS writes to a floppy goes back to its image on the card.
+                            Without it the images on the card are never changed, and what was
+                            written is gone at power off. Lisa OS writes to every disk it
+                            mounts, so keep copies of master disks elsewhere before using this
   lisa.date=2026-12-14      the date to start from (see "The date and time"); lisa.time=09:30
   lisa.years=real           the real year, for a Lisa OS built from its source (see "The date and
                             time"); not for Apple's own build
@@ -232,7 +237,9 @@ Known limits
   - The video state ROM: with it, the boot ROM waits for ever before testing memory, because this
     Lisa does not read it the way the real circuit does yet; without it the Lisa works, so it is
     left out unless lisa.vsrom=on.
-  - Floppies are never written back to the card.
+  - Floppies are written back to the card only with lisa.floppywrite=card (the ProFile and up to
+    seven disk images). Tried with what Lisa OS writes when it mounts a disk; initialising a blank
+    disk and saving documents to one have not been tried on the Pi's kernel yet.
   - MacWorks, the Lisa's serial ports, the parallel printer and sound are not there yet; the
     speaker is silent.
 

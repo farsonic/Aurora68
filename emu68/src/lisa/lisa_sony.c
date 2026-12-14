@@ -365,6 +365,9 @@ void lisaSonyFlush(struct LisaSony *s)
                         }
                         memcpy(s->data + block * 512, data, 512);
                         s->changed = 1;
+                        if (s->written != 0) {
+                            s->written(s->written_context, block);
+                        }
                     }
                 }
                 sector = -1;

@@ -506,7 +506,8 @@ The Pi has no floppy drive and no ProFile, so the kernel takes them from the SD 
 - **Floppies.** `lisa.floppy=A,B,...` names the disk images in the order they go in; without it, every DiskCopy 4.2
   or raw 400 KB or 800 KB image in the root goes in, by name. Each is read into memory. The next goes in two seconds
   after Lisa OS ejects the one before, as an installation asks for them. What Lisa OS writes to a floppy stays in
-  memory. `lisa.floppy=none` leaves the drive empty.
+  memory (since 14 December 2026 it can go back to the card: section 25). `lisa.floppy=none` leaves the drive
+  empty.
 - **ProFile.** `lisa.profile=` names the image, `lisa-profile.dc42` by default. It is a DiskCopy 4.2 image of
   532-byte blocks, made empty by `tools/lisa/mkprofile.py`. It is read whole at the start. Each block Lisa OS writes
   is sent back to the card from core 3 (`lisa_profile.c` calls a `written` hook when a write ends).
@@ -1528,3 +1529,65 @@ unless it says QEMU.
 makes the ProFile; it ends by printing `lisa.ram=4` among the words for `cmdline.txt`. `--ram` goes with `--cpu`.
 On a PC, `lisarun --ram 4` with the same ProFile. `tools/lisa/lisa-memtest.sh --roms DIR --profile
 OUT/kernel/os-profile.dc42 --pm OUT/kernel/os-pm.bin --out DIR2 --ram 4` runs the test above.
+
+## 25. Floppies written back to the card, 14 December 2026
+
+Until now a floppy on the Pi was a copy in memory: Lisa OS could write to it, and the changes were gone at power
+off. That was the last line but one of the read-me's known limits, and it meant that a document saved to a disk
+was lost, and that a blank disk initialised in the Lisa was blank again the next day.
+
+### 25.1 Asked for, not the rule
+
+Lisa OS writes to every disk it mounts. With nothing done by hand, a disk that is in the drive when the Office
+System starts comes out with one block changed. The disk images on a card are often the only copies a person has
+of master disks, so writing back is switched on with a word in `cmdline.txt`:
+
+    lisa.floppywrite=card
+
+Without it everything is as it was. The kernel's line for each floppy says which holds
+(`...; what Lisa OS writes goes back to the card`).
+
+### 25.2 How
+
+- **The drive** (`lisa_sony.c`) already decoded a written track back into the image when the head left the track
+  or the motor stopped, and compared each block with what was there. It now also calls `written(context, block)`
+  for each block that came back changed. Nothing else in the drive changed.
+- **Core 0** (`psmac_lisa.c`, `floppyWritten`) turns the block into the sectors of the image file that hold its
+  512 data bytes and, in a DiskCopy 4.2 image, its 12 tag bytes, and marks them in a bitmap of the disk's own,
+  with atomic operations, as the ProFile's blocks are marked.
+- **Core 3** (`cardService`) writes marked sectors through the card's image service, sixteen a turn at most for
+  the ProFile and the floppies together, and marks a sector again if the card was busy. The loop that did this
+  for the ProFile became `writeBack` and serves both.
+- **The checksums.** A DiskCopy 4.2 header carries a checksum of the data and one of the tags. Lisa OS knows
+  nothing of them, so the kernel makes them: when a disk's marked sectors have all gone to the card, core 3
+  works them out from the copy in memory and, if they changed, marks the header's sector. They are worked out
+  while the Lisa may be writing; a block that changes meanwhile is marked after it is copied, goes to the card,
+  and the checksums are made again, so they end right.
+- A disk that was ejected is still written: the bitmap belongs to the disk, not to the drive.
+- The card serves eight files this way at most, and the ProFile is one, so seven floppies can be written back;
+  an eighth is said to stay in memory. With `mac.card=ro` nothing is written, and the kernel's line says so.
+
+### 25.3 What was checked
+
+- **The drive's call** (`sonytest`, on the PC): every track of a 400 KB and of an 800 KB disk is read as the head
+  sees it, wiped in the image, written back bit by bit and decoded. Each block that is not all zeros must be
+  named once and no other block at all; with a pattern and with two disk images, all were.
+- **The Pi 3 kernel in QEMU, a 400 KB disk.** The Office System on the kernel built from source, 4 MB, started
+  with a disk image on the card and `lisa.floppywrite=card`. The kernel counted 12 sectors of the image written.
+  The file taken off the card afterwards differs from the original in one data byte of block 28, one byte of that
+  block's tag and the header's checksums, and is byte for byte the file that `lisarun --save` wrote from the same
+  start on the PC (whose checksums are made by the same routine at the end of the run).
+- **The same with an 800 KB disk**, found in the card's root by name and not through `lisa.floppy=`: 12 sectors
+  again, one data byte of block 52, one byte of its tag and the checksums, and again byte for byte the PC's file.
+- **Without the word**: the same run; the file on the card is byte for byte the original.
+
+### 25.4 Not done
+
+- **Initialising a blank disk, or saving a document to one,** on the Pi's kernel: what was written in these runs
+  is what mounting writes. The path is the same for any block.
+- **Raw images** (409,600 or 819,200 bytes, no header and no tags) take the same path without the checksums;
+  not run.
+- **Several disks in one session, a power cut while sectors wait,** and **a real Pi**.
+- A file written back has the changes of a Lisa that was switched off in the proper way only if it was: as with
+  the ProFile, switch the Lisa off from its own menu and wait a few seconds before taking the power away.
+

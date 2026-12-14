@@ -23,6 +23,11 @@
  * memory. The ProFile (lisa.profile=, lisa-profile.dc42 by default: a DiskCopy 4.2 image of 532-byte blocks) is
  * read whole and each block Lisa OS writes goes back to the card from core 3. The 64 bytes of parameter memory,
  * which a Lisa's battery keeps, are kept in lisa-pm.bin.
+ *
+ * 14 December 2026: with lisa.floppywrite=card what Lisa OS writes to a floppy goes back to its image on the
+ * card too, the way the ProFile's blocks do (the drive names each block a decoded track changed; core 3 writes
+ * those sectors of the file and then a DiskCopy 4.2 header's checksums). It is asked for, not the rule, because
+ * Lisa OS writes to every disk it mounts and the images on a card are often the only copies of master disks.
  */
 #include <stdint.h>
 
@@ -320,6 +325,7 @@ static int findRoms(const uint8_t *image, uint32_t size, struct LisaRoms *roms)
 #define MAX_CARD_FILES 64
 #define MAX_FLOPPIES 8
 #define FLOPPY_BYTES (84 + 819200 + 1600 * 12 + 512)    /* an 800 KB DiskCopy 4.2 image, with room to spare */
+#define FLOPPY_SECTORS ((FLOPPY_BYTES + 511) / 512)
 #define PROFILE_MAX_BYTES (21u << 20)                   /* a 10 MB ProFile's image is 10.4 MB */
 #define PROFILE_SECTORS (PROFILE_MAX_BYTES / 512)
 #define PM_SAVE_SECONDS 2
@@ -347,6 +353,11 @@ struct Floppy {
     uint8_t *data;
     uint8_t *tags;
     int sides;
+    int handle;                 /* the image's file on the card, to write to; -1: changes stay in memory */
+    uint32_t bytes;
+    uint32_t word;              /* core 3: where its search for a written sector goes on */
+    uint8_t sums_due;           /* core 3: sectors went to the card since the header's checksums were made */
+    uint32_t dirty[(FLOPPY_SECTORS + 31) / 32];
 };
 
 static struct Floppy floppies[MAX_FLOPPIES];
@@ -354,6 +365,9 @@ static uint32_t floppy_count;
 static uint32_t floppy_next;            /* the disk that goes in after the next eject */
 static volatile int32_t floppy_in = -1; /* the disk in the drive, -1 none */
 static uint64_t floppy_out_at;          /* the counter at the last eject, 0 none waiting */
+static int floppy_save;                 /* lisa.floppywrite=card: what Lisa OS writes to a disk goes to its image */
+static uint32_t floppy_written_back;
+static uint32_t floppy_failed;
 
 static char profile_name[64];
 static int profile_handle = -1;
@@ -496,7 +510,20 @@ static void addFloppy(const char *name, uint32_t size)
         return;
     }
     copyName(f->name, name, sizeof(f->name));
-    kprintf("[LISA] card: floppy %u, %s (%s)\n", floppy_count + 1, name, f->sides == 2 ? "800 KB" : "400 KB");
+    f->bytes = (uint32_t)got;
+    f->handle = -1;
+    if (floppy_save) {
+        uint32_t size_now = 0;
+
+        f->handle = psmac_card_ppc_file(name, 1, &size_now, 0, 0);
+        if (f->handle >= 0 && size_now != f->bytes) {
+            f->handle = -1;
+        }
+    }
+    kprintf("[LISA] card: floppy %u, %s (%s)%s\n", floppy_count + 1, name, f->sides == 2 ? "800 KB" : "400 KB",
+            !floppy_save ? "" : f->handle < 0 ? "; its changes stay in memory (no room to serve one more file)" :
+            psmac_card_writable() ? "; what Lisa OS writes goes back to the card" :
+            "; what Lisa OS writes would go back to the card (but the card is read only)");
     floppy_count++;
 }
 
@@ -505,6 +532,7 @@ static void cardFloppies(void)
 {
     const char *option = psmac_option("lisa.floppy");
 
+    floppy_save = optionIs("lisa.floppywrite", "card");
     if (option != 0 && textEqual(option, "none")) {
         kprintf("[LISA] lisa.floppy=none: the drive stays empty\n");
         return;
@@ -552,18 +580,34 @@ static void cardFloppies(void)
     }
 }
 
+/* the file's sectors that hold bytes [offset, offset + length) are to go to the card */
+static void markSectors(uint32_t *dirty, uint32_t offset, uint32_t length)
+{
+    for (uint32_t s = offset / 512; s <= (offset + length - 1) / 512; s++) {
+        __atomic_fetch_or(&dirty[s / 32], 1u << (s % 32), __ATOMIC_RELEASE);
+    }
+}
+
 /* Core 0: the ProFile's block went into the file's copy in memory; its sectors are to go to the card */
 static void profileWritten(void *context, uint32_t block)
 {
     struct LisaProfile *p = context;
-    uint32_t data = (uint32_t)(p->data - profile_file) + block * 512;
-    uint32_t tags = (uint32_t)(p->tags - profile_file) + block * LISA_PROFILE_TAG;
-    uint32_t ranges[2][2] = {{data, 512}, {tags, LISA_PROFILE_TAG}};
 
-    for (int r = 0; r < 2; r++) {
-        for (uint32_t s = ranges[r][0] / 512; s <= (ranges[r][0] + ranges[r][1] - 1) / 512; s++) {
-            __atomic_fetch_or(&profile_dirty[s / 32], 1u << (s % 32), __ATOMIC_RELEASE);
-        }
+    markSectors(profile_dirty, (uint32_t)(p->data - profile_file) + block * 512, 512);
+    markSectors(profile_dirty, (uint32_t)(p->tags - profile_file) + block * LISA_PROFILE_TAG, LISA_PROFILE_TAG);
+}
+
+/* Core 0: a track the Lisa wrote was decoded into the disk image's copy in memory and changed this block */
+static void floppyWritten(void *context, uint32_t block)
+{
+    struct Floppy *f = context;
+
+    if (f->handle < 0) {
+        return;
+    }
+    markSectors(f->dirty, (uint32_t)(f->data - f->file) + block * 512, 512);
+    if (f->tags != 0) {
+        markSectors(f->dirty, (uint32_t)(f->tags - f->file) + block * 12, 12);
     }
 }
 
@@ -652,43 +696,94 @@ static void floppyService(void)
     }
     struct Floppy *f = &floppies[floppy_next];
     lisaSonyInsert(drive, f->data, f->tags, f->sides, 1);
+    drive->written = floppyWritten;     /* after the insert: that decodes the last disk's last track first */
+    drive->written_context = f;
     floppy_in = (int32_t)floppy_next;
     floppy_out_at = 0;
     kprintf("[LISA] %s in the drive (disk %u of %u)\n", f->name, floppy_next + 1, floppy_count);
     floppy_next = (floppy_next + 1) % floppy_count;
 }
 
-/* Core 3: the ProFile's written sectors to the card, a few at a time; parameter memory when it has settled */
-static void cardService(void)
+/* Core 3: sectors of a file's copy in memory that are marked go to the card, at most *budget of them, the search
+ * going on from *word. 0: the card is busy or refused, no more this turn */
+static int writeBack(int handle, const uint8_t *file, uint32_t bytes, uint32_t *dirty, uint32_t *word, int *budget,
+                     uint32_t *written, uint32_t *failed)
 {
     static uint8_t sector[512];
+    uint32_t words = ((bytes + 511) / 512 + 31) / 32;
+
+    for (uint32_t n = 0; n < words && *budget > 0; n++, *word = (*word + 1) % words) {
+        while (*budget > 0 && __atomic_load_n(&dirty[*word], __ATOMIC_ACQUIRE) != 0) {
+            uint32_t bits = __atomic_load_n(&dirty[*word], __ATOMIC_ACQUIRE);
+            uint32_t bit = (uint32_t)__builtin_ctz(bits);
+            uint32_t s = *word * 32 + bit;
+
+            __atomic_fetch_and(&dirty[*word], ~(1u << bit), __ATOMIC_ACQ_REL);
+            memcpy(sector, file + (size_t)s * 512, 512);
+            int done = psmac_card_img_io(handle, 1, s, 1, sector, 0);
+            if (done != 1) {
+                if (done < 0) {
+                    (*failed)++;
+                }
+                __atomic_fetch_or(&dirty[*word], 1u << bit, __ATOMIC_RELEASE);
+                return 0;           /* again on the next turn */
+            }
+            (*written)++;
+            (*budget)--;
+        }
+    }
+    return 1;
+}
+
+static int anyMarked(const uint32_t *dirty, uint32_t bytes)
+{
+    uint32_t words = ((bytes + 511) / 512 + 31) / 32;
+
+    for (uint32_t n = 0; n < words; n++) {
+        if (__atomic_load_n(&dirty[n], __ATOMIC_ACQUIRE) != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Core 3: the ProFile's and the floppies' written sectors to the card, a few at a time; a DiskCopy 4.2 floppy
+ * image's checksums once its sectors are there; parameter memory when it has settled */
+static void cardService(void)
+{
     static uint32_t word;
     int budget = 16;
+    int card_free = psmac_card_writable();
 
-    if (profile_handle >= 0 && psmac_card_writable()) {
-        uint32_t words = ((profile_bytes + 511) / 512 + 31) / 32;
+    if (card_free && profile_handle >= 0) {
+        card_free = writeBack(profile_handle, profile_file, profile_bytes, profile_dirty, &word, &budget,
+                              &profile_written_back, &profile_failed);
+    }
+    for (uint32_t i = 0; i < floppy_count && card_free && budget > 0; i++) {
+        struct Floppy *f = &floppies[i];
+        uint32_t before = floppy_written_back;
 
-        for (uint32_t n = 0; n < words && budget > 0; n++, word = (word + 1) % words) {
-            while (budget > 0 && __atomic_load_n(&profile_dirty[word], __ATOMIC_ACQUIRE) != 0) {
-                uint32_t bits = __atomic_load_n(&profile_dirty[word], __ATOMIC_ACQUIRE);
-                uint32_t bit = (uint32_t)__builtin_ctz(bits);
-                uint32_t s = word * 32 + bit;
+        if (f->handle < 0) {
+            continue;
+        }
+        card_free = writeBack(f->handle, f->file, f->bytes, f->dirty, &f->word, &budget, &floppy_written_back,
+                              &floppy_failed);
+        if (floppy_written_back != before) {
+            f->sums_due = 1;
+        }
+        if (card_free && f->sums_due && !anyMarked(f->dirty, f->bytes)) {
+            /* The header's two checksums are the kernel's to keep (Lisa OS knows nothing of them). They are
+             * made here, from memory the Lisa may be writing to: a block that changes meanwhile is marked
+             * after it is copied, its sector goes to the card, and the checksums are made again. */
+            f->sums_due = 0;
+            if (f->data != f->file) {
+                uint8_t was[8];
 
-                __atomic_fetch_and(&profile_dirty[word], ~(1u << bit), __ATOMIC_ACQ_REL);
-                memcpy(sector, profile_file + (size_t)s * 512, 512);
-                int done = psmac_card_img_io(profile_handle, 1, s, 1, sector, 0);
-                if (done != 1) {
-                    if (done < 0) {
-                        profile_failed++;
-                    }
-                    __atomic_fetch_or(&profile_dirty[word], 1u << bit, __ATOMIC_RELEASE);
-                    return;         /* the card is busy, or failed: again on the next turn */
+                memcpy(was, f->file + 72, 8);
+                lisaSonyDc42Checksums(f->file);
+                if (memcmp(was, f->file + 72, 8) != 0) {
+                    markSectors(f->dirty, 72, 8);
                 }
-                profile_written_back++;
-                budget--;
-            }
-            if (budget <= 0) {
-                break;
             }
         }
     }
@@ -1529,6 +1624,10 @@ void psmac_lisa_core2(void)
                 "parameter memory saved %u times\n", in >= 0 ? floppies[in].name : "nothing",
                 machine->profile.reads, machine->profile.writes, profile_written_back,
                 profile_failed ? " (the card refused some)" : "", pm_saves);
+        if (floppy_save) {
+            kprintf("[LISA] floppies: %u sectors of their images to the card%s\n", floppy_written_back,
+                    floppy_failed ? " (the card refused some)" : "");
+        }
     }
     last_cycles = cycles;
     psmac_usb_report();

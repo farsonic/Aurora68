@@ -6,7 +6,9 @@
  * the image's copy of that track is wiped, the bits are written back as the controller would write them, and the
  * decoder must give the sectors and their tags back unchanged. Usage: sonytest [IMAGE] (DiskCopy 4.2 of 400 or
  * 800 KB; without one a pattern is used, once as a 400 KB and once as an 800 KB disk). Later the same day: both
- * sides of an 800 KB disk, and side 1 of a 400 KB one must read as unformatted.
+ * sides of an 800 KB disk, and side 1 of a 400 KB one must read as unformatted. 14 December 2026: the drive's
+ * `written` call must name each block that came back changed (every block that is not all zeros, as the wipe
+ * left zeros), once, and no other.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,26 @@
 static uint8_t file[900000];
 static uint8_t orig_data[819200], orig_tags[19200];
 static uint8_t bits[LISA_SONY_TRACK_BITS];
+static uint8_t told[1600];
+static int told_wrong;
+
+static void written(void *context, uint32_t block)
+{
+    if (context != told || block >= sizeof(told)) {
+        told_wrong++;
+        return;
+    }
+    told[block]++;
+}
+
+static int allZero(const uint8_t *p, uint32_t n)
+{
+    while (n != 0 && *p == 0) {
+        p++;
+        n--;
+    }
+    return n == 0;
+}
 
 static void pattern(uint32_t dsize)
 {
@@ -50,6 +72,10 @@ static int run(uint32_t size)
     memcpy(orig_tags, tags, (size_t)sides * 9600);
     lisaSonyInit(&s);
     lisaSonyInsert(&s, data, tags, sides, 1);
+    s.written = written;
+    s.written_context = told;
+    memset(told, 0, sizeof(told));
+    told_wrong = 0;
     s.motor = 1;
     for (head = 0; head < 2; head++) {
         for (t = 0; t < LISA_SONY_TRACKS; t++) {
@@ -87,6 +113,18 @@ static int run(uint32_t size)
     }
     if (memcmp(data, orig_data, (size_t)sides * 409600) || memcmp(tags, orig_tags, (size_t)sides * 9600)) {
         printf("%d KB: the image differs after all tracks\n", sides * 400);
+        fails++;
+    }
+    for (t = 0; t < sides * LISA_SONY_SECTORS; t++) {
+        int expected = !allZero(orig_data + t * 512, 512) || !allZero(orig_tags + t * 12, 12);
+
+        if (told[t] != expected) {
+            printf("%d KB: block %d was named as written %d times, not %d\n", sides * 400, t, told[t], expected);
+            fails++;
+        }
+    }
+    if (told_wrong) {
+        printf("%d KB: %d written calls with a wrong context or block\n", sides * 400, told_wrong);
         fails++;
     }
     return fails;
