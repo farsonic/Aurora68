@@ -30,20 +30,28 @@
 #
 # The results, in OUT: software-profile.dc42 and software-pm.bin, the ProFile with the applications on it and
 # its parameter memory; software.txt, a line for each disk (copied, there already, or left out and why);
-# disks/, each disk as the Lisa left it; and a folder for each tool with its script, its log and the screen
-# before the disk was ejected.
+# disks/, each disk as the Lisa left it; and a folder for each tool with its scripts, its logs, the screen
+# before the disk was ejected and the screen with the tool open.
 #
-# Apple's tools are protected. The first time one is copied from its disk, the Office System says that this
-# copy and all later ones can be used only on this Lisa, and marks the disk with the Lisa's serial number; a
-# disk already marked by another Lisa is refused. This script does not touch any of that: it presses the
-# button a person would press, and Apple's software does the rest. So the tools copied here are tied to the
-# serial number of Aurora68's Lisa, which is the same in lisarun and on the Pi as long as the card gives the
-# Lisa no video state ROM of its own (the number then comes from that ROM, and the tools would say they
-# belong to another Lisa). A disk the Office System refuses is left out and named, in the output and in
-# software.txt, and the rest go on: what to do about it is the owner's decision. The files in the software
-# folder are never written; the disks as the Lisa marked them are the copies in OUT/disks.
+# Apple's tools are protected, and so are some of other makers'. The first time one is copied from its disk,
+# the Office System says that this copy and all later ones can be used only on this Lisa, and writes the
+# Lisa's number on the disk and in the copy. A disk another Lisa has copied from carries that Lisa's number:
+# the Office System still copies from it, without a word, and the copy then refuses to open ("not licensed
+# for use on this Lisa"). This script does not touch any of that: it presses the button a person would
+# press, and Apple's software does the rest. It only reads the mark (lisasoft.py says where it is), and
+# a disk tied to another Lisa is LEFT OUT and named, in the output and in software.txt, and the rest go on:
+# what to do about it is the owner's decision. The tools copied here are tied to the number of Aurora68's
+# Lisa, which is the same in lisarun and on the Pi as long as the card gives the Lisa no video state ROM of
+# its own (the number then comes from that ROM, and the tools would say they belong to another Lisa). This
+# Lisa's number is learnt from the first fresh disk it copies, and those come first; a tied disk that comes
+# with no such is copied with a warning, since it cannot be told then whose it is. A disk the Office
+# System does not take for any other reason is left out the same way. The files in the software folder are
+# never written; the disks as the Lisa marked them are the copies in OUT/disks.
 #
-# Each disk is one run of the Lisa from a copy of the ProFile, kept only if the tool is on it afterwards.
+# Each disk is one run of the Lisa from a copy of the ProFile, and a second in which the copy is opened from
+# the ProFile's window (lisasoft.py says how); the copy is kept only if the tool is on the ProFile after the
+# first and was not seen to fail in the second: a tool the Office System will not open, or one that brings
+# the Lisa down, is LEFT OUT like a disk that could not be copied.
 # Nothing of Apple's or anyone else's is in this repository, and nothing made here may be passed on.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -140,7 +148,18 @@ cp "$pm" "$out/work-pm.bin"
 cp "$desktop" "$out/installed-desktop.pbm"
 tab=$(printf '\t')
 copied=0 left=0
-while IFS="$tab" read -r kind a b c d e; do
+ours=
+# the number the Office System wrote into the ProFile's copy of a tool whose disk no Lisa had copied from:
+# this Lisa's
+learn() {
+    if [ "$tie" = 0 ] && [ -z "$ours" ]; then
+        ours=$($py "$t/lisasoft.py" tied "$out/work.dc42" "$number")
+        case "$ours" in
+        -|0|"") ours= ;;
+        esac
+    fi
+}
+while IFS="$tab" read -r kind a b c d e tie; do
     if [ "$kind" = left ]; then
         echo "lisa-software: $(basename "$b") is left out: $a"
         printf 'left\t%s\t%s\n' "$(basename "$b")" "$a" >> "$out/software.txt"
@@ -150,8 +169,30 @@ while IFS="$tab" read -r kind a b c d e; do
     if $py "$t/lisasoft.py" has "$out/work.dc42" "$number"; then
         echo "lisa-software: $name is on the ProFile already"
         printf 'there\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+        learn
         continue
     fi
+    case "$tie" in
+    -|0|"") ;;
+    *)
+        if [ -n "$ours" ] && [ "$tie" != "$ours" ]; then
+            echo "lisa-software: $name IS LEFT OUT: its disk, $(basename "$disk"), is a protected one that"
+            echo "  another Lisa has copied from (the Lisa numbered $tie; this one is $ours). The Office System"
+            echo "  would copy it and the copy would refuse to open: not licensed for use on this Lisa. Nothing"
+            echo "  here changes that, and what to do about it is yours to decide. The rest goes on."
+            printf 'left\t%s\t%s\n' "$(basename "$disk")" \
+                "$name is protected and its disk is tied to another Lisa (number $tie; this one is $ours)" \
+                >> "$out/software.txt"
+            left=$((left + 1))
+            continue
+        fi
+        if [ -z "$ours" ]; then
+            echo "lisa-software: $name: its disk is a protected one a Lisa has copied from (number $tie), and"
+            echo "  no fresh protected disk has shown this Lisa's number yet: it is copied, and will open only"
+            echo "  if that Lisa is this one."
+        fi
+        ;;
+    esac
     free=$($py "$t/lisasoft.py" free "$out/work.dc42")
     if [ $((pages + 300)) -gt "$free" ]; then
         echo "lisa-software: $name is left out: it needs about $pages pages and the ProFile has $free free"
@@ -162,7 +203,7 @@ while IFS="$tab" read -r kind a b c d e; do
     fi
     dir=$out/t$number
     mkdir -p "$dir"
-    for f in try.dc42 try-pm.bin install.lsc run.log last.pbm copied.pbm; do
+    for f in try.dc42 try-pm.bin install.lsc run.log last.pbm copied.pbm open.lsc open.log opened.pbm; do
         rm -f "$dir/$f"
     done
     cp "$out/work.dc42" "$dir/try.dc42"
@@ -181,11 +222,50 @@ while IFS="$tab" read -r kind a b c d e; do
         KEPT="$out/disks/$(basename "$disk")" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
         --profile "$dir/try.dc42" --pm "$dir/try-pm.bin" --date now --speed "$speed" $runopts \
         --script "$dir/install.lsc" --screen "$dir/last.pbm" > "$dir/run.log" 2>&1 || ok=0
+    verdict=
     if [ "$ok" = 1 ] && $py "$t/lisasoft.py" has "$dir/try.dc42" "$number"; then
+        # the copy tried on a copy of its own: the ProFile's window opened and the tool opened from it
+        cp "$dir/try.dc42" "$dir/open.dc42"
+        cp "$dir/try-pm.bin" "$dir/open-pm.bin"
+        verdict=unchecked
+        # shellcheck disable=SC2086 # $runopts holds options
+        if $py "$t/lisasoft.py" try "$dir/open.dc42" "$disk" > "$dir/open.lsc" 2> "$dir/open.log" &&
+            OUT="$dir" DESKTOP="$out/installed-desktop.pbm" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" \
+                --prom "$prom" --profile "$dir/open.dc42" --pm "$dir/open-pm.bin" --date now --speed "$speed" \
+                $runopts --script "$dir/open.lsc" > "$dir/open.log" 2>&1; then
+            verdict=$($py "$t/lisasoft.py" opened "$out/installed-desktop.pbm" "$dir/opened.pbm") ||
+                verdict=unchecked
+        fi
+        rm -f "$dir/open.dc42" "$dir/open-pm.bin"
+    fi
+    if [ "$verdict" = refused ] || [ "$verdict" = down ]; then
+        if [ "$verdict" = refused ]; then
+            why="the Office System copied it and then would not open it"
+            echo "lisa-software: $name IS LEFT OUT: $why (the screen:"
+            echo "  $dir/opened.pbm). A protected tool whose disk another Lisa has copied from says there"
+            echo "  that it is not licensed for use on this Lisa. Nothing here changes that, and what to do"
+            echo "  about it is yours to decide. The rest goes on."
+        else
+            why="it was copied, and opening it brought the Lisa down"
+            echo "lisa-software: $name IS LEFT OUT: $why (the screen:"
+            echo "  $dir/opened.pbm; the log: $dir/open.log). The rest goes on."
+        fi
+        printf 'left\t%s\t%s\n' "$(basename "$disk")" "$name: $why" >> "$out/software.txt"
+        rm -f "$dir/try.dc42" "$dir/try-pm.bin"
+        left=$((left + 1))
+    elif [ -n "$verdict" ]; then
         mv "$dir/try.dc42" "$out/work.dc42"
         mv "$dir/try-pm.bin" "$out/work-pm.bin"
-        printf 'copied\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+        if [ "$verdict" = opened ]; then
+            printf 'copied\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+        else
+            why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$dir/open.log" | tail -1 | sed 's/^lisa[a-z]*: //')
+            echo "lisa-software: $name is copied, but whether it opens could not be tried (${why:-no reason found})"
+            printf 'copied\t%s\t%s\t%s\n' "$number" "$name" "not tried: ${why:-no reason found}" \
+                >> "$out/software.txt"
+        fi
         copied=$((copied + 1))
+        learn
     else
         why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$dir/run.log" | tail -1 | sed 's/^lisa[a-z]*: //')
         [ -n "$why" ] || why="the tool was not on the ProFile afterwards"
@@ -195,9 +275,7 @@ while IFS="$tab" read -r kind a b c d e; do
         else
             echo "lisa-software: $name WAS NOT COPIED and is left out: the Office System did not take it from"
             echo "  $(basename "$disk") ($why)."
-            echo "  The screen it stopped on is $dir/last.pbm, the log $dir/run.log. A protected disk that"
-            echo "  another Lisa has copied from is tied to that Lisa and is refused on this one; nothing here"
-            echo "  changes that, and what to do about it is yours to decide. The rest goes on."
+            echo "  The screen it stopped on is $dir/last.pbm, the log $dir/run.log. The rest goes on."
         fi
         printf 'left\t%s\t%s\n' "$(basename "$disk")" "$name was not copied: $why" >> "$out/software.txt"
         rm -f "$dir/try.dc42" "$dir/try-pm.bin"

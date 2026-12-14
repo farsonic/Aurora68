@@ -27,14 +27,34 @@
 # still the disk it came from, and the Office System says no disk may hold two copies of a tool (found the
 # hard way: twelve pixels too high worked or failed with the time of day).
 #
+# A copy that is on the ProFile is not yet a tool that opens. Two of the collection's ten did not, the day
+# this was written: one disk another Lisa had copied from, whose copy the Office System made without a word
+# and then would not open ("not licensed for use on this Lisa"), and one tool that opened on Apple's kernel
+# and brought the Lisa down on the kernel built from source. So each copy is tried: the ProFile's window
+# opened, a sheet torn off the tool's pad of stationery and opened (the tool itself, if it has no pad), and
+# the screen's menu bar looked at. An open tool puts its own menus beside Desk, File/Print and Edit; a
+# refusal leaves the desktop's bar; a Lisa that went down has no bar. Where the pad lies is reckoned, not
+# read: a ProFile window that has never been opened lays its icons out when it first is, five to a row in
+# the list's order backwards, 120 pixels apart and 43 down, the first 60 right of and 22 below the window's
+# corner, and a press on the lower page box brings the last rows up when there are more than five (measured
+# on windows of 5, 13 and 34 icons; with more than seven rows the press was never seen). A window that has
+# been opened before, one of another size or one with more rows is not reckoned, and the copy is then kept
+# unchecked and said to be.
+#
 #   lisasoft.py look FILE...             what each disk is, a line each, tab-separated:
-#                                          tool  NUMBER  PAGES  NAME  FILE  MORE   an application's disk (MORE:
-#                                                                                  the disk it goes on on, or -)
+#                                          tool  NUMBER  PAGES  NAME  FILE  MORE  TIE   an application's disk
+#                                            (MORE: the disk it goes on on, or -; TIE: - not protected, 0
+#                                            protected and no Lisa's yet, else the number of the Lisa it is
+#                                            tied to)
 #                                          left  REASON  FILE                      a Lisa disk that is not one
 #                                        files that are no Lisa disks are passed over without a word
 #   lisasoft.py script PROFILE FILE [MORE]   the script that copies FILE's contents to the ProFile, to
 #                                        standard output; lisa-software.sh gives the names in it their meaning
+#   lisasoft.py try PROFILE FILE         the script that opens, on the ProFile, the tool copied from FILE
+#   lisasoft.py opened DESKTOP SCREEN    what that script's last screen shows, by the desktop's picture:
+#                                        opened, refused or down
 #   lisasoft.py has PROFILE NUMBER       ends with 0 if tool NUMBER's program is on the ProFile
+#   lisasoft.py tied FILE NUMBER         tool NUMBER's TIE on a disk or a ProFile
 #   lisasoft.py free PROFILE             the pages (512 bytes) free on the ProFile
 import os
 import struct
@@ -107,6 +127,28 @@ class Disk:
         return None
 
 
+def tie(volume, files, number):
+    """How Apple's protection has marked tool NUMBER's program on a disk: '-' when it is not protected, 0 when
+    it is and no Lisa has copied from the disk yet, otherwise the number of the Lisa it is tied to.
+
+    Found on 14 December 2026 by reading one disk before and after the Office System's first copy from it
+    (nothing in Apple's source was consulted, and nothing is ever written here): every file has a page of
+    its own that describes it, tagged with the file's number made negative and page 0. In it byte 72 is 1
+    for a protected file, byte 73 is 1 on the maker's own disk and 0 on a copy, and the four bytes at 66 are
+    0 until the first copy is made, when the Office System writes the copying Lisa's number there, on the
+    disk and in the copy. A copy opens only on the Lisa with that number."""
+    wanted = [f[1] for f in files if f[0].lower() == '{t%d}obj' % number]
+    if not wanted:
+        return '-'
+    for b in range(volume.blocks):
+        if volume.file_id(b) == -wanted[0] and volume.page(b) == 0:
+            page = volume.block(b)
+            if not page[72]:
+                return '-'
+            return struct.unpack('>I', page[66:70])[0]
+    return '-'
+
+
 def look(paths):
     disks = []
     for path in paths:
@@ -118,7 +160,10 @@ def look(paths):
     taken = set()
     seen = {}
     lines = []
-    for d in sorted(apps, key=lambda d: (d.program().tool, d.path)):
+    # disks no Lisa has copied from first: the number this Lisa gives them is then known when one comes that
+    # is tied already
+    ties = {d: tie(d.volume, d.files, d.program().tool) for d in apps}
+    for d in sorted(apps, key=lambda d: (ties[d] not in ('-', 0), d.program().tool, d.path)):
         tool = d.program()
         if tool.tool in seen:
             lines.append('left\tanother disk of tool %d, %s (the first was taken)\t%s'
@@ -139,7 +184,8 @@ def look(paths):
                 taken.add(more)
                 pages += more.pages
                 break
-        lines.append('tool\t%d\t%d\t%s\t%s\t%s' % (tool.tool, pages, tool.name, d.path, more.path if more else '-'))
+        lines.append('tool\t%d\t%d\t%s\t%s\t%s\t%s'
+                     % (tool.tool, pages, tool.name, d.path, more.path if more else '-', ties[d]))
     for d in disks:
         if d in apps or d in taken:
             continue
@@ -183,10 +229,7 @@ def places(disk):
 
 
 def script(profile, path, more):
-    hard = [e for e in Disk(profile).entries if e.kind == HARD_DISK and e.parent == 0]
-    if len(hard) != 1 or not (0 <= hard[0].across <= 680 and 0 <= hard[0].down <= 310):
-        raise ValueError('the ProFile\'s desktop has no icon for the disk itself')
-    hard_disk = (hard[0].across + 24, hard[0].down + 42)
+    hard_disk = hard_disk_icon(Disk(profile))[1]
     disk = Disk(path)
     tool = disk.program()
     if not tool or disk.system():
@@ -280,6 +323,82 @@ def script(profile, path, more):
     return out
 
 
+def hard_disk_icon(profile_disk):
+    hard = [e for e in profile_disk.entries if e.kind == HARD_DISK and e.parent == 0]
+    if len(hard) != 1 or not (0 <= hard[0].across <= 680 and 0 <= hard[0].down <= 310):
+        raise ValueError('the ProFile\'s desktop has no icon for the disk itself')
+    return hard[0], (hard[0].across + 24, hard[0].down + 42)
+
+
+def try_script(profile, path):
+    """the script that opens the tool copied from the disk at path, from the ProFile's window"""
+    there = Disk(profile)
+    hard, hard_disk = hard_disk_icon(there)
+    disk = Disk(path)
+    tool = disk.program()
+    if not tool:
+        raise ValueError('no application\'s disk')
+    top, left, bottom, right = hard.window
+    if (top, left, bottom, right) != (40, 10, 290, 640):
+        raise ValueError('the ProFile\'s window is not the size its icons\' places were measured in')
+    if any(e.across != 32767 or e.down != 32767 for e in there.shown):
+        raise ValueError('the ProFile\'s window has been opened before, and its icons are no longer where'
+                         ' a first opening puts them')
+    names = [e.name for e in there.shown]
+    pads = [e.name for e in disk.shown if e.kind == PAD and e.name in names]
+    what = pads[0] if pads else tool.name
+    if what not in names:
+        raise ValueError('"%s" is not in the ProFile\'s window' % what)
+    at = len(names) - 1 - names.index(what)
+    rows = (len(names) + 4) // 5
+    x = left + 60 + 120 * (at % 5)
+    y = top + 22 + 43 * (at // 5)
+    out = [
+        '# written by tools/lisa/lisasoft.py: opens "%s" from the ProFile\'s window' % what,
+        'busy 300',
+        'until 0 0 720 14 ${DESKTOP} 600',
+        'idle 3 120',
+        'quiet 5 300',
+        'dclick %d %d' % hard_disk,
+        'wait 5',
+        'idle 4 300',
+        'still 2 60',
+    ]
+    if at // 5 >= 5:
+        if rows > 7:
+            raise ValueError('the ProFile\'s window holds more rows of icons than a press on its page box'
+                             ' was seen to bring up')
+        # the lower page box: the window's contents go up until their end (75 pixels below the last row's
+        # middle) is at the window's foot (16 above its bottom edge)
+        out += ['click %d %d' % (right - 12, bottom - 38), 'wait 2', 'still 2 60']
+        y -= top + 22 + 43 * (rows - 1) + 75 - (bottom - 16)
+    if pads:
+        # a sheet off the pad: it appears beside the pad, and the pointer goes to what is new on the screen
+        out += ['move 8 356', 'still 2 60', 'mark', 'dclick %d %d' % (x, y), 'wait 4', 'idle 3 300',
+                'move 8 356', 'still 2 60', 'spot', 'dclick']
+    else:
+        out.append('dclick %d %d' % (x, y))
+    # an open tool may blink its insertion point for ever: only the disks are waited for
+    out += ['wait 8', 'quiet 5 900', 'wait 5', 'shot ${OUT}/opened.pbm', 'end']
+    return out
+
+
+def opened(desktop, screen):
+    """'opened', 'refused' or 'down', from a screen and the picture of the desktop: the menu bar's rows, left
+    of where the desktop's fourth menu begins (the first 16 pixels may hold the pointer) and right of it"""
+    def bar(path):
+        data = open(path, 'rb').read()
+        if not data.startswith(b'P4\n720 364\n') or len(data) != 11 + 90 * 364:
+            raise ValueError('%s is not a 720 by 364 PBM' % path)
+        return [data[11 + 90 * row:11 + 90 * row + 90] for row in range(14)]
+    was, now = bar(desktop), bar(screen)
+    if any(a[2:24] != b[2:24] for a, b in zip(was, now)):
+        return 'down'
+    if all(a[24:] == b[24:] for a, b in zip(was, now)):
+        return 'refused'
+    return 'opened'
+
+
 def has(profile, number):
     return any(f[0].lower() == '{t%d}obj' % number for f in lisafs.LisaVolume(profile).catalog())
 
@@ -295,14 +414,24 @@ def main(argv):
             return 0
         if len(argv) == 4 and argv[1] == 'has' and argv[3].isdigit():
             return 0 if has(argv[2], int(argv[3])) else 1
+        if len(argv) == 4 and argv[1] == 'try':
+            print('\n'.join(try_script(argv[2], argv[3])))
+            return 0
+        if len(argv) == 4 and argv[1] == 'opened':
+            print(opened(argv[2], argv[3]))
+            return 0
+        if len(argv) == 4 and argv[1] == 'tied':
+            volume = lisafs.LisaVolume(argv[2])
+            print(tie(volume, volume.catalog(), int(argv[3])))
+            return 0
         if len(argv) == 3 and argv[1] == 'free':
             print(lisafs.LisaVolume(argv[2]).free_count)
             return 0
     except (OSError, ValueError, IndexError, struct.error, lisadesk.DeskError) as error:
         print('lisasoft: %s' % error, file=sys.stderr)
         return 1
-    sys.stderr.write('usage: lisasoft.py look FILE... | script PROFILE FILE [MORE] | has PROFILE NUMBER |'
-                     ' free PROFILE\n')
+    sys.stderr.write('usage: lisasoft.py look FILE... | script PROFILE FILE [MORE] | try PROFILE FILE |'
+                     ' opened DESKTOP SCREEN | has PROFILE NUMBER | tied FILE NUMBER | free PROFILE\n')
     return 2
 
 
