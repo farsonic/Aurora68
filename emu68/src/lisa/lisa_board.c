@@ -288,14 +288,20 @@ static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
         updateIrq(m);
         return 0;
     }
-    if (a >= 0xe0e0 && a < 0xe0e6 && m->ram_size > LISA_RAM_MAX) {
-        /* the wide mode's latch and split (lisa_mmu.h), there with more than 2 MiB only; a read of the latch gives
-           the segments of RAM */
+    if (a >= 0xe0e0 && a < 0xe0e8 && m->ram_size > LISA_RAM_MAX) {
+        /* the wide mode's latch, split and size (lisa_mmu.h), there with more than 2 MiB only; a read of the latch
+           gives the segments of RAM as a byte, which stops at 15 MiB's */
+        if (a >= 0xe0e6) {
+            return lisaMmuSizeRead(&m->mmu, a & 1);
+        }
         if (a >= 0xe0e4) {
             return lisaMmuSplitRead(&m->mmu, a & 1);
         }
         lisaMmuControlAccess(&m->mmu, a);
-        return (uint8_t)(m->ram_size >> 17);
+        return lisaMmuSizeByte(&m->mmu);
+    }
+    if ((a & 0xfc00) == 0xe400 && m->ram_size > LISA_RAM_MAX) {
+        return lisaMmuHighRead(&m->mmu, a - 0xe400);    /* the wide origins' high bits */
     }
     if ((a & 0xf800) == 0xe800) {
         return m->video.base;
@@ -346,6 +352,10 @@ static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
         lisaMmuControlAccess(&m->mmu, a);
     } else if (a >= 0xe0e4 && a < 0xe0e6 && m->ram_size > LISA_RAM_MAX) {
         lisaMmuSplitWrite(&m->mmu, a & 1, v);
+    } else if (a >= 0xe0e6 && a < 0xe0e8 && m->ram_size > LISA_RAM_MAX) {
+        lisaMmuSizeWrite(&m->mmu, a & 1, v);
+    } else if ((a & 0xfc00) == 0xe400 && m->ram_size > LISA_RAM_MAX) {
+        lisaMmuHighWrite(&m->mmu, a - 0xe400, v);
     } else if ((a & 0xf800) == 0xe800) {
         m->video.base = v;
     }

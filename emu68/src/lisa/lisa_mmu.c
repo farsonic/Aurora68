@@ -25,8 +25,8 @@ static void computeSegment(struct LisaMmu *mmu, int context, int number)
     uint8_t slim = slr & 0xff;
 
     if (mmu->sor_wide[context][number]) {
-        s->base = (uint32_t)mmu->sor[context][number] << 9;
-        s->wrap = 0x1ffffff;
+        s->base = (((uint32_t)mmu->sor_top[context][number] << 16 | mmu->sor[context][number]) << 9) & LISA_WIDE_WRAP;
+        s->wrap = LISA_WIDE_WRAP;
     } else {
         s->base = (uint32_t)(mmu->sor[context][number] & 0xfff) << 9;
         s->wrap = 0x1fffff;
@@ -79,29 +79,80 @@ void lisaMmuSetWide(struct LisaMmu *mmu, int on)
     if (!mmu->wide) {
         return;
     }
-    added = mmu->extra >> 9;
+    added = mmu->taken >> 9;
     top = mmu->split + added;       /* the first page number of the top part */
     mmu->wide = 0;
     mmu->split = LISA_SPLIT_NONE;
     for (c = 0; c < 4; c++) {
         for (n = 0; n < LISA_SEGMENTS; n++) {
             if (mmu->sor_wide[c][n]) {
+                uint32_t origin = (uint32_t)mmu->sor_top[c][n] << 16 | mmu->sor[c][n];
+
                 /* a segment of the top part goes back to the page of the first 2 MiB it showed: the code that
                    switches the latch off for the boot ROM is in one, and its stack in another */
-                if (mmu->sor[c][n] >= top) {
-                    mmu->sor[c][n] = (uint16_t)(mmu->sor[c][n] - added);
+                if (origin >= top) {
+                    origin -= added;
                 }
                 mmu->sor_wide[c][n] = 0;
-                mmu->sor[c][n] &= 0xfff;
+                mmu->sor_top[c][n] = 0;
+                mmu->sor[c][n] = (uint16_t)(origin & 0xfff);
                 computeSegment(mmu, c, n);
             }
         }
     }
+    /* and the next kernel starts as a 15 MiB one would: no size taken, no window, no high bits */
+    memset(mmu->high, 0, sizeof(mmu->high));
+    lisaMmuSetExtra(mmu, mmu->extra);
 }
 
 void lisaMmuSetExtra(struct LisaMmu *mmu, uint32_t bytes)
 {
+    uint32_t old = (uint32_t)(LISA_OLD_SEGMENTS << 17) - LISA_BASE_BYTES;
+
     mmu->extra = bytes;
+    mmu->taken = bytes < old ? bytes : old;
+    mmu->window = 0;
+}
+
+uint8_t lisaMmuSizeByte(const struct LisaMmu *mmu)
+{
+    uint32_t segments = (LISA_BASE_BYTES + mmu->extra) >> 17;
+
+    return (uint8_t)(segments < LISA_OLD_SEGMENTS ? segments : LISA_OLD_SEGMENTS);
+}
+
+uint8_t lisaMmuSizeRead(const struct LisaMmu *mmu, int low_byte)
+{
+    uint32_t segments = (LISA_BASE_BYTES + mmu->extra) >> 17;
+
+    return (uint8_t)(low_byte ? segments : segments >> 8);
+}
+
+void lisaMmuSizeWrite(struct LisaMmu *mmu, int low_byte, uint8_t value)
+{
+    uint32_t bytes;
+
+    if (!low_byte) {
+        mmu->size_high = value;
+        return;
+    }
+    bytes = (uint32_t)(mmu->size_high << 8 | value) << 17;
+    if (mmu->wide && bytes > LISA_BASE_BYTES && bytes <= LISA_BASE_BYTES + mmu->extra) {
+        mmu->taken = bytes - LISA_BASE_BYTES;
+        mmu->window = bytes;
+    }
+}
+
+uint8_t lisaMmuHighRead(const struct LisaMmu *mmu, uint32_t offset)
+{
+    return (offset & 1) ? mmu->high[(offset >> 1) % LISA_HIGH_ENTRIES] : 0;
+}
+
+void lisaMmuHighWrite(struct LisaMmu *mmu, uint32_t offset, uint8_t value)
+{
+    if (mmu->wide && (offset & 1)) {
+        mmu->high[(offset >> 1) % LISA_HIGH_ENTRIES] = value;
+    }
 }
 
 uint8_t lisaMmuSplitRead(const struct LisaMmu *mmu, int low_byte)
@@ -166,6 +217,17 @@ static enum LisaTarget special(uint32_t logical, uint32_t *out)
     }
 }
 
+/* a page number's byte address in the RAM: the added memory comes in at the split (lisa_mmu.h) */
+static uint32_t splitAddress(const struct LisaMmu *mmu, uint32_t address)
+{
+    uint32_t split = (uint32_t)mmu->split << 9;
+
+    if (address >= split) {
+        address = address - split < mmu->taken ? LISA_BASE_BYTES + (address - split) : address - mmu->taken;
+    }
+    return address;
+}
+
 enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, int write, int supervisor,
                                  uint32_t *out)
 {
@@ -173,6 +235,14 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
     uint8_t page;
 
     logical = lisaMmuAddress(mmu, logical);
+    if (logical - LISA_WINDOW < mmu->window) {
+        /* the window on all of memory: context 0 outside setup mode, and no registers */
+        if (!mmu->setup && lisaMmuContext(mmu, supervisor) == 0) {
+            *out = splitAddress(mmu, logical - LISA_WINDOW);
+            return LISA_TO_RAM;
+        }
+        logical = lisaMmuFold(mmu, logical);
+    }
     if (mmu->setup && !(logical & 0x4000)) {
         return special(logical, out);
     }
@@ -195,19 +265,15 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
         return LISA_TO_IO;
     }
     if (s->wrap != 0x1fffff) {
-        /* a wide origin counts pages with the added memory let in at the split (lisa_mmu.h) */
-        uint32_t split = (uint32_t)mmu->split << 9;
-
-        if (*out >= split) {
-            *out = *out - split < mmu->extra ? 0x200000 + (*out - split) : *out - mmu->extra;
-        }
+        /* a wide origin counts pages with the added memory let in at the split */
+        *out = splitAddress(mmu, *out);
     }
     return LISA_TO_RAM;
 }
 
 uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int serial_bit)
 {
-    int number = (int)(lisaMmuAddress(mmu, logical) >> 17);
+    int number = (int)(lisaMmuFold(mmu, logical) >> 17);
     uint16_t v = (logical & 8) ? mmu->sor[mmu->seg_bits][number] : mmu->slr[mmu->seg_bits][number];
 
     if ((logical & 8) && mmu->sor_wide[mmu->seg_bits][number]) {
@@ -218,12 +284,29 @@ uint16_t lisaMmuRegisterRead(const struct LisaMmu *mmu, uint32_t logical, int se
 
 void lisaMmuRegisterWrite(struct LisaMmu *mmu, uint32_t logical, uint16_t value, uint16_t mask)
 {
-    int number = (int)(lisaMmuAddress(mmu, logical) >> 17);
+    int number = (int)(lisaMmuFold(mmu, logical) >> 17);
     uint16_t *r = (logical & 8) ? &mmu->sor[mmu->seg_bits][number] : &mmu->slr[mmu->seg_bits][number];
 
     *r = (uint16_t)((*r & ~mask) | (value & mask));
     if (logical & 8) {
+        uint32_t top = 0;
+
         mmu->sor_wide[mmu->seg_bits][number] = mmu->wide;
+        if (mmu->wide) {
+            uint16_t slr = mmu->slr[mmu->seg_bits][number] & 0xfff;
+            uint8_t kind = kind_of_control[slr >> 8];
+
+            /* the bits above the 16 written, from the entry at $E400; Lisa OS's routine summed a stack segment's
+               origin in 16 bits, and where that borrowed the entry counts one less (lisa_mmu.h) */
+            if (number < LISA_HIGH_ENTRIES / 4) {
+                top = mmu->high[mmu->seg_bits * (LISA_HIGH_ENTRIES / 4) + number];
+            }
+            if ((kind == LISA_SEG_RAM_RO_STACK || kind == LISA_SEG_RAM_RW_STACK)
+                && (uint32_t)*r + (255u - (slr & 0xff)) > 0xffff) {
+                top--;
+            }
+        }
+        mmu->sor_top[mmu->seg_bits][number] = (uint8_t)(top & (LISA_WIDE_WRAP >> 25));
     }
     if (!(logical & 8) || !mmu->wide) {
         *r &= 0xfff;

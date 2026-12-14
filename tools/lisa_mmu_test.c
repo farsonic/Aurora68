@@ -10,7 +10,10 @@
  *    special I/O, loading context 0, clearing SETUP, user contexts, the supervisor's context 0, stacks, read-only
  *    segments, I/O, the 21-bit wrap, byte writes to the registers, the serial number bit.
  * And since 14 December 2026 the wide mode, which is Aurora68's and no Lisa's: the latch, the split, the 128
- * segments behind the top byte $01, and all of it gone again at the latch's off and at a reset.
+ * segments behind the top byte $01, and all of it gone again at the latch's off and at a reset; and from later
+ * that day what a kernel with 32-bit page numbers needs past 15 MiB: the size as a word, the origins' high bits
+ * as Lisa OS's own routine leaves them to be found, a stack's 16-bit sum that borrowed, and the window on all of
+ * memory, with a 15 MiB kernel's use of a larger machine unchanged.
  * Run by tools/lisa_mmu_test.sh (and `make -C mac check`).
  */
 #include "lisa_mmu.h"
@@ -320,14 +323,15 @@ static void wide(void)
 /* 14 December 2026, later: the same on a machine with 15 MiB, the most the kernel's rules take (Lisa OS keeps
  * page numbers in 16 signed bits). The window's 120 segments, origins past 16,384 pages, and the top part
  * 26,624 pages up */
-static void wideFifteen(void)
+static void wideFifteen(uint32_t machine)
 {
     struct LisaMmu mmu;
     const uint32_t split = 3800, extra = 13u << 20, window = 0x01000000, all = 15u << 20;
     int s;
 
     lisaMmuInit(&mmu);
-    lisaMmuSetExtra(&mmu, extra);
+    lisaMmuSetExtra(&mmu, machine - LISA_BASE_BYTES);
+    check(lisaMmuSizeByte(&mmu) == 120, "15 MiB: the size byte says 120 segments on any larger machine", machine, 0);
     lisaMmuControlAccess(&mmu, 0xe012);
     lisaMmuControlAccess(&mmu, 0xe0e2);
     lisaMmuSplitWrite(&mmu, 0, (uint8_t)(split >> 8));
@@ -351,12 +355,179 @@ static void wideFifteen(void)
           lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0), 0);
 }
 
+/* ---------------- past 15 MiB ---------------- */
+
+/* where a page number is in the RAM, said the other way round from the model: the RAM is the 2 MiB and then the
+ * added memory, and the page numbers have the added memory in the middle */
+static uint32_t ramOfPage(uint32_t page, uint32_t split, uint32_t taken)
+{
+    if (page < split) {
+        return page << 9;
+    }
+    if (page < split + (taken >> 9)) {
+        return LISA_BASE_BYTES + ((page - split) << 9);
+    }
+    return (page - (taken >> 9)) << 9;
+}
+
+/* a segment as the boot loader's routine programs it for Lisa OS, from the table entry (origin in 16 bits, the
+ * pages, the access) and after the kernel has written the origin's high bits: the limit first, then the origin;
+ * a stack's origin is origin + pages - 256 summed in 16 bits and its limit pages - 1, any other's limit -pages */
+static void loaderSegment(struct LisaMmu *mmu, int context, int segment, uint32_t origin, unsigned pages, unsigned access)
+{
+    uint16_t sor = (uint16_t)origin, slr;
+    uint32_t out;
+    uint8_t seg_bits = mmu->seg_bits;
+
+    lisaMmuHighWrite(mmu, (uint32_t)(context * 128 + segment) * 2, 0xff);       /* the even byte holds nothing */
+    lisaMmuHighWrite(mmu, (uint32_t)(context * 128 + segment) * 2 + 1, (uint8_t)(origin >> 16));
+    if (access == 6) {
+        sor = (uint16_t)(sor + pages - 0x100);
+        slr = (uint16_t)(0x600 | ((pages - 1) & 0xff));
+    } else {
+        slr = (uint16_t)(access << 8 | ((0x100 - pages) & 0xff));
+    }
+    mmu->seg_bits = (uint8_t)context;
+    lisaMmuControlAccess(mmu, 0xe010);
+    check(lisaMmuTranslate(mmu, reg_addr(segment, 0), 1, 1, &out) == LISA_TO_MMU_REGISTER, "loader: limit reachable", 0, 0);
+    lisaMmuRegisterWrite(mmu, out, slr, 0xffff);
+    check(lisaMmuTranslate(mmu, reg_addr(segment, 1), 1, 1, &out) == LISA_TO_MMU_REGISTER, "loader: origin reachable", 0, 0);
+    lisaMmuRegisterWrite(mmu, out, sor, 0xffff);
+    lisaMmuControlAccess(mmu, 0xe012);
+    mmu->seg_bits = seg_bits;
+}
+
+/* 14 December 2026, later still: a machine of `machine` bytes of which a kernel with 32-bit page numbers takes
+ * `taken_all` (tools/lisa/edits/mem128.edits) */
+static void wideLarge(uint32_t machine, uint32_t taken_all)
+{
+    struct LisaMmu mmu;
+    const uint32_t split = 3800, window = LISA_WINDOW, taken = taken_all - LISA_BASE_BYTES;
+    const uint32_t pages = taken_all >> 9, old = (15u << 20) - LISA_BASE_BYTES;
+    uint32_t origin, k, out;
+    unsigned length;
+
+    lisaMmuInit(&mmu);
+    lisaMmuSetExtra(&mmu, machine - LISA_BASE_BYTES);
+    lisaMmuControlAccess(&mmu, 0xe012);
+    check((uint32_t)(lisaMmuSizeRead(&mmu, 0) << 8 | lisaMmuSizeRead(&mmu, 1)) == machine >> 17, "the size word", machine, 0);
+    check(lisaMmuSizeByte(&mmu) == (machine >> 17 < 120 ? machine >> 17 : 120), "the size byte stops at 120", machine, 0);
+
+    /* nothing is taken with the latch off, nor a size that is not there */
+    lisaMmuSizeWrite(&mmu, 0, (uint8_t)(taken_all >> 25));
+    lisaMmuSizeWrite(&mmu, 1, (uint8_t)(taken_all >> 17));
+    lisaMmuHighWrite(&mmu, 41, 3);
+    check(mmu.window == 0 && lisaMmuHighRead(&mmu, 41) == 0, "latch off: no size taken, no high bits kept", mmu.window, 0);
+    lisaMmuControlAccess(&mmu, 0xe0e2);
+    check(mmu.taken == (machine - LISA_BASE_BYTES < old ? machine - LISA_BASE_BYTES : old) && mmu.window == 0,
+          "latch on: 15 MiB at most until a size is taken", mmu.taken, 0);
+    expect(&mmu, window + 0x1000, 0, 1, LISA_BUS_ERROR, 0, "no size taken: no window, segment 128 not present");
+    lisaMmuSizeWrite(&mmu, 0, (uint8_t)(((machine >> 17) + 1) >> 8));
+    lisaMmuSizeWrite(&mmu, 1, (uint8_t)((machine >> 17) + 1));
+    check(mmu.window == 0, "a size larger than the machine is not taken", mmu.window, 0);
+    lisaMmuSizeWrite(&mmu, 0, 0);
+    lisaMmuSizeWrite(&mmu, 1, 16);
+    check(mmu.window == 0, "a size of 2 MiB is not taken", mmu.window, 0);
+    lisaMmuSizeWrite(&mmu, 0, (uint8_t)(taken_all >> 25));
+    lisaMmuSizeWrite(&mmu, 1, (uint8_t)(taken_all >> 17));
+    check(mmu.taken == taken && mmu.window == taken_all, "the size taken", mmu.taken, mmu.window);
+    lisaMmuSplitWrite(&mmu, 0, (uint8_t)(split >> 8));
+    lisaMmuSplitWrite(&mmu, 1, (uint8_t)split);
+
+    /* the window: every page of it, the word at a different place in each */
+    for (k = 0; k < pages; k++) {
+        uint32_t at = (k * 2) & 0x1fe;
+        enum LisaTarget got = lisaMmuTranslate(&mmu, window + (k << 9) + at, 1, 1, &out);
+
+        check(got == LISA_TO_RAM && out == ramOfPage(k, split, taken) + at && out < taken_all, "window: a page", k, out);
+    }
+    expect(&mmu, window + taken_all - 2, 0, 1, LISA_TO_RAM, LISA_BASE_BYTES - 2, "window: its last word is the 2 MiB's last");
+    /* context 0 only, and not in setup mode: elsewhere, and past its end, the address decodes as before */
+    lisaMmuControlAccess(&mmu, 0xe00a);
+    expect(&mmu, window + 0x1000, 0, 0, LISA_BUS_ERROR, 0, "window: not in a user context");
+    expect(&mmu, window + 0x1000, 0, 1, LISA_TO_RAM, 0x1000, "window: the supervisor's from any context");
+    lisaMmuControlAccess(&mmu, 0xe008);
+    expect(&mmu, window + 0x1000, 0, 0, LISA_TO_RAM, 0x1000, "window: context 0 in user mode");
+    lisaMmuControlAccess(&mmu, 0xe010);
+    expect(&mmu, window + 0x1000, 0, 1, LISA_TO_ROM, 0x1000, "window: not in setup mode (the ROM)");
+    expect(&mmu, window + reg_addr(3, 1), 1, 1, LISA_TO_MMU_REGISTER, 0x1000000 + reg_addr(3, 1),
+           "window: not in setup mode (segment 131's origin)");
+    lisaMmuControlAccess(&mmu, 0xe012);
+    set_segment(&mmu, 5, 0x500, 0x700);
+    if (taken_all >> 24 != 0) {
+        expect(&mmu, ((window + taken_all + 0xffffff) & 0xff000000u) + (5u << 17) + 0x20, 0, 1, LISA_TO_RAM,
+               ramOfPage(0x500, split, taken) + 0x20, "past the window: 24 bits, as any top byte");
+    } else {
+        expect(&mmu, window + taken_all, 0, 1, LISA_BUS_ERROR, 0, "past the window: the segments of $01xxxxxx");
+    }
+    expect(&mmu, 0xa0000000u + (5u << 17) + 0x20, 0, 1, LISA_TO_RAM, ramOfPage(0x500, split, taken) + 0x20,
+           "a program's top byte is still ignored");
+
+    /* origins of more than 16 bits, as Lisa OS's routine programs them: plain segments first */
+    for (origin = 0; origin + 256 <= pages; origin += 6997) {
+        loaderSegment(&mmu, 0, 30, origin, 256, 7);
+        check(lisaMmuRegisterRead(&mmu, reg_addr(30, 1), 0) == (origin & 0xffff) &&
+              lisaMmuHighRead(&mmu, 61) == origin >> 16 && lisaMmuHighRead(&mmu, 60) == 0,
+              "an origin's 16 bits and its high bits read back", origin, 0);
+        for (k = 0; k < 256; k += 51) {
+            expect(&mmu, (30u << 17) + (k << 9) + 6, 1, 1, LISA_TO_RAM, ramOfPage(origin + k, split, taken) + 6,
+                   "an origin past 16 bits");
+        }
+    }
+    /* stacks of every length where the 16-bit sum borrows and where it does not: around each multiple of 65,536
+       pages, and at the bottom of memory with nothing above the 16 bits */
+    for (origin = 0; origin + 256 <= pages; origin += 0x10000) {
+        uint32_t near;
+
+        for (near = origin > 300 ? origin - 300 : 0; near < origin + 300 && near + 256 <= pages; near += 7) {
+            for (length = 1; length <= 256; length += (length < 4 || length > 252) ? 1 : 37) {
+                loaderSegment(&mmu, 0, 31, near, length, 6);
+                expect(&mmu, (31u << 17) + ((256 - length) << 9) + 2, 1, 1, LISA_TO_RAM, ramOfPage(near, split, taken) + 2,
+                       "stack: its first page");
+                expect(&mmu, (31u << 17) + (255u << 9) + 2, 1, 1, LISA_TO_RAM,
+                       ramOfPage(near + length - 1, split, taken) + 2, "stack: its last page");
+                if (length < 256) {
+                    expect(&mmu, (31u << 17) + ((255 - length) << 9), 1, 1, LISA_BUS_ERROR, 0, "stack: the page below");
+                }
+            }
+        }
+    }
+    /* each context has its own entries, 128 after one another */
+    loaderSegment(&mmu, 2, 40, pages - 256, 256, 7);
+    check(lisaMmuHighRead(&mmu, (2 * 128 + 40) * 2 + 1) == (pages - 256) >> 16 && lisaMmuHighRead(&mmu, 81) == 0,
+          "context 2's entry", lisaMmuHighRead(&mmu, (2 * 128 + 40) * 2 + 1), 0);
+    lisaMmuControlAccess(&mmu, 0xe00e);
+    expect(&mmu, (40u << 17) + 0x10, 0, 0, LISA_TO_RAM, ramOfPage(pages - 256, split, taken) + 0x10, "context 2's segment");
+    expect(&mmu, (40u << 17) + 0x10, 0, 1, LISA_BUS_ERROR, 0, "and not context 0's");
+    lisaMmuControlAccess(&mmu, 0xe00c);
+
+    /* a segment of the top part, and the latch off: 12 bits, on the page of the 2 MiB it showed; the size taken,
+       the window and the high bits forgotten */
+    loaderSegment(&mmu, 0, 22, split + (taken >> 9) + 50, 256, 7);
+    expect(&mmu, (22u << 17) + 0x10, 0, 1, LISA_TO_RAM, ((split + 50) << 9) + 0x10, "top part: the 2 MiB's own page");
+    lisaMmuControlAccess(&mmu, 0xe0e0);
+    check(lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0) == split + 50, "latch off: the top part's origin folded back",
+          lisaMmuRegisterRead(&mmu, reg_addr(22, 1), 0), 0);
+    expect(&mmu, (22u << 17) + 0x10, 0, 1, LISA_TO_RAM, ((split + 50) << 9) + 0x10, "latch off: the top part stays");
+    check(mmu.window == 0 && lisaMmuHighRead(&mmu, 45) == 0 && mmu.taken <= old, "latch off: as before a size was taken",
+          mmu.window, mmu.taken);
+    expect(&mmu, window + (5u << 17) + 0x20, 0, 1, LISA_TO_RAM, (0x500u << 9) + 0x20, "latch off: no window");
+}
+
 int main(void)
 {
     exhaustive();
     sequences();
     wide();
-    wideFifteen();
+    wideFifteen(15u << 20);
+    wideFifteen(16u << 20);
+    wideFifteen(128u << 20);
+    wideLarge(8u << 20, 8u << 20);
+    wideLarge(16u << 20, 16u << 20);
+    wideLarge(32u << 20, 32u << 20);
+    wideLarge(64u << 20, 64u << 20);
+    wideLarge(128u << 20, 128u << 20);
+    wideLarge(128u << 20, 40u << 20);
     printf("lisa_mmu_test: %d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
