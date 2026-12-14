@@ -1,6 +1,6 @@
 Aurora68 Lisa for the Raspberry Pi 3 - the 8 MB setup
 =====================================================
-14 December 2026, kernel git:eb5f335.
+14 December 2026, kernel git:94e294e.
 
 This is the same kernel and the same files as Aurora68-Lisa-Pi3, with cmdline.txt set for a Lisa
 with 8 MB. READ-ME-FIRST.txt still holds for everything not said here.
@@ -41,6 +41,12 @@ For a 68020 as well, build with --cpu 68020 --ram 8 and add lisa.cpu=68020-loade
 
 How to see the memory
 ---------------------
+On the Lisa itself: the build puts a tool named Aurora68 in the Disk's window. Double-click it:
+its window says "8 megabytes, all of it in use by Lisa OS" and how much is free for programs,
+names the processor, the Pi and this kernel, and sets the 68000's speed (click a box, use the
+Speed menu, or press 1, 2, 4, 8 or F). A ProFile built before this kernel has no such tool:
+run the build again (only the new steps are done) and copy the two files to the card.
+
 The kernel's log (serial pins, 115200 8N1) says "RAM 8 MiB". In the Lisa, more tools stay open at
 once before it starts to swap; one tool's own data is bounded as before, by its address space.
 If the kernel built for more memory is started without lisa.ram=, the Lisa stops at start-up with
@@ -50,5 +56,6 @@ What was tested
 ---------------
 On a PC, and on QEMU's model of the Raspberry Pi 3 with this kernel: the Office System's desktop
 with 8 MB, for the 68000 and for the 68020; a memory test on the Lisa that kept 2 MB of data in
-memory and read all of it back right, with 7.9 MB free at the start. Not tested: a real Raspberry
+memory and read all of it back right, with 7.9 MB free at the start; the Aurora68 tool opened
+from its icon, showing the Pi and this kernel, and setting the speed. Not tested: a real Raspberry
 Pi, the build command on macOS (it was run on Linux), and more than 8 MB.

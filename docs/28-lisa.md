@@ -1734,6 +1734,10 @@ ProFile with the kernel and the Clock. `--tool off` leaves it out. By hand:
   the kernel's commit and how busy the Pi is; the key 8 and a click on Fastest each changed the speed, with the
   kernel's line for each and `lisa-speed.txt` written to the card and read back. (QEMU's Pi is slow: its best
   was 1.1 times a Lisa's, and the window said so.)
+- **The kernel built from the committed tree** (`94e294e`) in QEMU, with the ProFile the whole command made
+  (below): the Disk's window opened by a double click, the tool by a double click on its icon; the window named
+  the Pi and `git:94e294e`; the key 2 set twice the Lisa's speed, with the kernel's line and the file on the
+  card.
 - **`lisa-a68info.sh`** from the sources to a ProFile with the tool on it, and that ProFile started and the tool
   opened from its icon.
 - **The whole command, from nothing** (`build-lisa-os.sh --ram 8`, the 68000, real years): all six steps
