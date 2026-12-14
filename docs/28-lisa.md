@@ -2443,8 +2443,8 @@ new lines are ours. What they do:
   one walk that read the flag before looking at the kind of region now looks at the kind first.
 
 **One kernel or two.** Two rules files, and so two kinds of kernel: `--ram 3` to `15` builds with `mem.edits`
-as before, which changes seven places where the new file changes fifty, and whose kernels are the ones already
-run on the Pi; `--ram 16` to `128` builds with `mem128.edits`. A kernel of the second kind reads the size at
+as before, which changes seven places where the new file changes fifty, and whose kernels are the ones the
+earlier sections tested; `--ram 16` to `128` builds with `mem128.edits`. A kernel of the second kind reads the size at
 start-up, so one of them serves every size: the one built with `--ram 128` passed at 3, 8, 15, 16, 32, 64 and
 128 MB. It needs the hardware of 34.2, and so a `lisarun` or a Pi kernel from this day on.
 
