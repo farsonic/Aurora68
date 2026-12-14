@@ -625,3 +625,24 @@ The kernel with these changes booted the card from run D (section 14.4) with `li
 said the startup disk was in use when the Lisa failed, as it would after a power cut. After Don't Check it came up on
 the Office System desktop with the drive empty and no note about the clock. QEMU's Pi 3 does not keep up at 4×
 (section 11.3), so this run checks only that the kernel works, not its speed.
+
+## 16. The speed kept from one start to the next, 14 December 2026
+
+The speed panel (F12) set the 68000's speed only until the Pi was switched off. The next start took `lisa.speed=`
+from `cmdline.txt` again. The kernel now writes the panel's choice to `lisa-speed.txt` in the card's root. The file
+has two lines: the choice (`1x`, `2x`, `4x`, `8x` or `max`), and the `lisa.speed=` that `cmdline.txt` had when the
+choice was made. At the next start the file wins only while `cmdline.txt` still says the same. If the owner edits
+`lisa.speed=`, `cmdline.txt` wins and the log says so. That way an old choice can never overrule a new edit.
+
+The first test in QEMU found a fault in the card writer. The kernel said the file was saved, but nothing could see
+it. The test card had 512-byte clusters, so each cluster of its FAT32 root directory holds 16 entries. The file's long
+name needed three entries, and only two were free. The writer did not add a cluster to the root's chain, so the file
+was not written. Once the writer grew the chain, the file was written but still could not be read. The two free
+entries began with a zero byte, which tells every reader that the directory ends there, so the new cluster was never
+read. The writer now marks such entries ahead of a new name as deleted (0xE5). The recovery's own file writer had
+the same fault and has the same fix. Cards formatted with larger clusters were less likely to meet it. A card with
+4 KB clusters still fills its first root cluster at about 45 files with long names.
+
+Tested in QEMU from a copy of the installed card. With `lisa.speed=4`, choosing 2× in the panel wrote
+`lisa-speed.txt`; the root directory grew by a cluster, and `fsck.fat` found no errors. The next start ran at 2×,
+"from lisa-speed.txt". A start with `lisa.speed=8` in its place ran at 8×, with "cmdline.txt wins" in the log.

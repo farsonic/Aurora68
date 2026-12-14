@@ -413,6 +413,29 @@ static int root_walk(int (*f)(uint32_t lba, void *ctx), void *ctx)
     }
     return 0;
 }
+/* An entry whose first byte is 0 ends a directory for every reader. Before a name goes in at (lba, off),
+   each such entry ahead of it on the root's chain is marked deleted (0xe5); otherwise a name put after a
+   run too short for it (the end of a sector, or a cluster added to the chain) would never be seen. next
+   follows the FAT: fat_get here, the recovery's fw_get there. */
+static int root_unzero_before(uint32_t lba, uint32_t off, uint32_t (*next)(uint32_t))
+{
+    static uint8_t zsec[512];
+    uint32_t c = fs.fat32 ? fs.root_clus : 0;
+    for (uint32_t g = 0; g < (fs.fat32 ? 65536u : 1u); g++) {
+        if (fs.fat32 && (c < 2 || c >= 0x0ffffff7u)) return 0;
+        uint32_t first = fs.fat32 ? clus_lba(c) : fs.root_lba, secs = fs.fat32 ? fs.spc : fs.rootsecs;
+        for (uint32_t i = 0; i < secs; i++) {
+            uint32_t at = first + i, end = at == lba ? off / 32u : 16u;
+            int changed = 0;
+            if (sd_read(at, zsec)) return -1;
+            for (uint32_t k = 0; k < end; k++) if (zsec[32 * k] == 0) { zsec[32 * k] = 0xe5; changed = 1; }
+            if (changed && sd_write(at, zsec)) return -1;
+            if (at == lba) return 0;
+        }
+        if (fs.fat32) c = next(c);
+    }
+    return 0;
+}
 struct find_ctx { const char *name; struct cfile *out; char lfn[128]; int lfn_ok; char found[48]; int pass; };
 /* the release's own image (Aurora68-Apps.img, the Aurora68 programs) and any other whose name begins
    "Aurora68": taken after the user's images (image_scan's pass 2), so never SCSI ID 0 on the solo board
@@ -2394,7 +2417,23 @@ static int lfn_create(const char *name, struct cfile *f)
     sn[k] = '~'; sn[k + 1] = (uint8_t)('0' + num);
     uint32_t pieces = (n + 12) / 13;
     struct run_ctx x; x.want = pieces + 1;
-    if (root_walk(run_sector, &x) != 1) return -3;                     /* no room in one sector of the root directory */
+    if (root_walk(run_sector, &x) != 1) {                              /* no room in one sector of the root directory */
+        if (!fs.fat32) return -3;                                      /* FAT16's root has a fixed size */
+        uint32_t last = fs.root_clus;                                  /* FAT32: a new cluster on the root's chain, */
+        for (int guard = 0; guard < 4096; guard++) {                   /* as the recovery's writer does (root_run) */
+            uint32_t next = fat_get(last);
+            if (next < 2 || eoc(next)) break;
+            last = next;
+        }
+        uint32_t grown = clus_alloc();
+        if (!grown) return -3;
+        for (uint32_t b = 0; b < 512; b++) sec[b] = 0;
+        for (uint32_t i = 0; i < fs.spc; i++) if (sd_write(clus_lba(grown) + i, sec)) return -3;
+        if (fat_set(last, grown)) return -3;
+        kprintf("[CARD] the root directory grew by a cluster\n");
+        x.lba = clus_lba(grown); x.off = 0;
+    }
+    if (root_unzero_before(x.lba, x.off, fat_get)) return -5;
     uint32_t c = clus_alloc();
     if (!c) return -4;
     if (sd_read(x.lba, sec)) return -5;
@@ -3014,6 +3053,7 @@ static int entries_write(const char *name, uint32_t clus, uint32_t size, uint8_t
     }
     struct run_find x = { pieces + 1, near, 0, 0, 0 };
     if (root_run(&x)) return -1;
+    if (root_unzero_before(x.lba, x.off, fw_get)) { rerr("a directory write failed"); return -1; }
     if (sd_read(x.lba, dsec)) { rerr("a directory read failed"); return -1; }
     uint8_t sum = 0; for (int k = 0; k < 11; k++) sum = (uint8_t)(((sum & 1) << 7) + (sum >> 1) + sn[k]);
     for (uint32_t p = 0; p < pieces; p++) {

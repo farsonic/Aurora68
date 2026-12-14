@@ -10,7 +10,7 @@
  * to real time; core 1 starts USB; core 2 sends the serial log and a heartbeat; core 3 polls USB and
  * Bluetooth and draws the Lisa's screen on HDMI. F12 opens a panel over the Lisa's screen that sets the
  * 68000's speed (1x, 2x, 4x, 8x or as fast as the Pi goes) while the rest of the Lisa keeps its own time;
- * lisa.speed= in cmdline.txt sets it at the start.
+ * lisa.speed= in cmdline.txt sets it at the start, and the panel's last choice (lisa-speed.txt) while that is unchanged.
  *
  * The ROMs are the user's, in the initramfs container (tools/mkcontainer.py) or in the SD card's root: the boot
  * ROM's two halves 341-0175 (high bytes) and 341-0176 (low bytes), the floppy controller's 341-0290, the floppy
@@ -124,6 +124,9 @@ static volatile uint32_t panel_sequence;    /* changes whenever the panel's look
 static volatile uint32_t busy_percent;      /* the share of real time core 0 spends running the Lisa */
 static volatile uint64_t lost_ms;
 static const uint32_t speed_choices[5] = {16, 32, 64, 128, 0};
+static const char *const speed_words[5] = {"1x", "2x", "4x", "8x", "max"};
+static volatile int speed_save_now;         /* the panel changed the speed: core 3 writes lisa-speed.txt */
+static char speed_option_text[16];          /* lisa.speed= as cmdline.txt gives it ("" when not given) */
 
 /* the display, core 3's */
 static uint8_t *frame;
@@ -861,6 +864,106 @@ static void clockSave(void)
     }
 }
 
+/* ---------------- the speed across starts ----------------
+ * The speed chosen in the panel is kept in lisa-speed.txt: the choice on its first line, and on its second
+ * the lisa.speed= that cmdline.txt had when it was chosen. At the next start the file wins while cmdline.txt
+ * still says the same, so editing lisa.speed= in cmdline.txt is never overruled by an older choice. */
+
+static uint32_t speedFromWord(const char *word, int *known)
+{
+    *known = 1;
+    if (word[0] == 'm') {
+        return 0;
+    }
+    if (word[0] >= '1' && word[0] <= '9') {
+        uint32_t factor = (uint32_t)(word[0] - '0');
+        return factor >= 8 ? 128 : factor >= 4 ? 64 : factor >= 2 ? 32 : 16;
+    }
+    *known = 0;
+    return 16;
+}
+
+/* Core 0, at the start: cmdline.txt's lisa.speed=, or the card's lisa-speed.txt while that still agrees */
+static const char *cardSpeed(void)
+{
+    const char *option = psmac_option("lisa.speed");
+    const char *from = "the Lisa's own, with no lisa.speed=";
+    char text[64];
+    int known;
+    unsigned n = 0;
+
+    if (option != 0) {
+        while (n < sizeof(speed_option_text) - 1 && option[n] > ' ') {
+            speed_option_text[n] = option[n];
+            n++;
+        }
+        speed_option_text[n] = 0;
+        uint32_t speed = speedFromWord(speed_option_text, &known);
+        if (known) {
+            speed_wanted = speed;
+            from = "lisa.speed=";
+        }
+    }
+    if (card_file_count == 0) {
+        return from;
+    }
+    int32_t got = psmac_card_read_file("lisa-speed.txt", (uint8_t *)text, sizeof(text) - 1);
+    if (got <= 0) {
+        return from;
+    }
+    text[got] = 0;
+    char *said = 0;
+    for (int32_t i = 0; i < got; i++) {
+        if (text[i] == '\n' || text[i] == '\r' || text[i] == ' ') {
+            text[i] = 0;
+        }
+    }
+    for (int32_t i = 0; i + 11 <= got; i++) {
+        if (memcmp(&text[i], "lisa.speed=", 11) == 0) {
+            said = &text[i + 11];
+            break;
+        }
+    }
+    if (said == 0 || strcmp(said, speed_option_text) != 0) {
+        kprintf("[LISA] lisa-speed.txt is for another lisa.speed= than cmdline.txt's: cmdline.txt wins\n");
+        return from;
+    }
+    uint32_t speed = speedFromWord(text, &known);
+    if (!known) {
+        return from;
+    }
+    speed_wanted = speed;
+    return "lisa-speed.txt (the panel's last choice)";
+}
+
+static int speedIndex(uint32_t speed16);
+
+/* Core 3: lisa-speed.txt when the panel has changed the speed */
+static void speedSave(void)
+{
+    char text[48];
+    unsigned n = 0;
+
+    if (!speed_save_now || !psmac_card_writable()) {
+        return;
+    }
+    const char *word = speed_words[speedIndex(speed_wanted)];
+    while (*word != 0) {
+        text[n++] = *word++;
+    }
+    text[n++] = '\n';
+    memcpy(&text[n], "lisa.speed=", 11);
+    n += 11;
+    for (const char *o = speed_option_text; *o != 0; o++) {
+        text[n++] = *o;
+    }
+    text[n++] = '\n';
+    speed_save_now = 0;
+    if (psmac_card_put_file("lisa-speed.txt", text, n) == 0) {
+        kprintf("[LISA] the speed saved in lisa-speed.txt\n");
+    }
+}
+
 /* ---------------- input ---------------- */
 
 /* USB HID usages to the Lisa keyboard's key codes (the Lisa Hardware Reference Manual's table: row times 16
@@ -963,6 +1066,7 @@ static void panelKey(uint32_t usage)
         speed_wanted = speed_choices[i];
         kprintf("[LISA] the panel: the 68000 at %s\n", i == 4 ? "the Pi's best" : i == 0 ? "the Lisa's own 5 MHz" :
                 i == 1 ? "2x" : i == 2 ? "4x" : "8x");
+        speed_save_now = 1;
     }
     panel_sequence++;
 }
@@ -1378,6 +1482,7 @@ void psmac_lisa_core3(void)
         if (card_file_count != 0) {
             cardService();
             clockSave();
+            speedSave();
         }
         bt_pi_uart_pump();
         bt_pi_poll();
@@ -1394,7 +1499,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
 {
     struct LisaRoms roms = {0};
     static uint8_t rom[16384];
-    const char *speed_option;
+    const char *speed_from;
 
     if (!psmac_lisa_active()) {
         return 0;
@@ -1481,18 +1586,10 @@ int psmac_lisa_boot(void *image, uint32_t size)
             kprintf("[LISA] lisa.cpu=%s: 68000, 68010, 68020 or 68030; the 68000 it is\n", cpu_option);
         }
     }
-    speed_option = psmac_option("lisa.speed");
-    if (speed_option != 0) {
-        if (speed_option[0] == 'm') {
-            speed_wanted = 0;
-        } else if (speed_option[0] >= '1' && speed_option[0] <= '8') {
-            uint32_t factor = (uint32_t)(speed_option[0] - '0');
-            speed_wanted = factor >= 8 ? 128 : factor >= 4 ? 64 : factor >= 2 ? 32 : 16;
-        }
-    }
-    kprintf("[LISA] RAM 2 MiB at Pi %p; the 68000 at %s; F12 opens the speed panel\n", (void *)base,
-            speed_wanted == 0 ? "the Pi's best (lisa.speed=max)" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
-            speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x");
+    speed_from = cardSpeed();
+    kprintf("[LISA] RAM 2 MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel\n", (void *)base,
+            speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
+            speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
     lisaReset(machine);
     psmac_boot_mark("the Lisa's first instruction");
     __atomic_store_n(&services_ready, 1, __ATOMIC_RELEASE);
