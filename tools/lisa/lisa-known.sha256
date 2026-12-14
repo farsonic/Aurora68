@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+# tools/lisa/lisa-known.sha256 - the SHA-256 sums of the files the one-command build (build-lisa-os.sh) was
+# tested with, and what each is. 14 December 2026: made for lisafetch.py, which says of each file it fetches
+# whether it is one of these. Sums only: the files are Apple's and are not in this repository. A file that is
+# not here may be as good (another reading of the same disk); the build's own check decides.
+f1b791d09eb230e94539e2db6025ea381721dc325c28f75f1adb2217b41477cc  ROM 341-0175-H, the boot ROM high half
+77a181c4317a6e741775399654f41b70c8b2636a4e2c8b12dd42e763fea00293  ROM 341-0176-H, the boot ROM low half
+f7e6b15f7ca95ddefde8fc0854c84734802916f9bfff1ed420a4f9a2bf106dc4  ROM 341-0290-B, the floppy controller ROM
+3159ec9bc298ed8d724ecd3a349267cabd88f9761aa8a1de87670a7424c9d1d0  PROM 342-0172-A, the floppy state machine PROM
+8a7f1f2043723c0c0c11cf48d3c93894657047a6bcba42a9651403e723b0d42d  Lisa Workshop 3.0 disk 1 of 9
+c305b09cca69afb620c84e3d420a7c2f6aed9f60b11956d86a05881554591f08  Lisa Workshop 3.0 disk 2 of 9
+db56528373063c9d5f15db448b71da41c3fb28c002a15a4b8312daa55cee1fd3  Lisa Workshop 3.0 disk 3 of 9
+7a69342a226ed43ee2c813812811b1fdd5a2f6d77568534982a88b34e8512c85  Lisa Workshop 3.0 disk 4 of 9
+bd34413d9a1a7b1c73f752d0b8f536e1444564f1a7360891236fb393c047c414  Lisa Workshop 3.0 disk 5 of 9
+b33b2ed90318695d1ff775bd471fbde88860a3d94d1c68dedc1d447aa68f675a  Lisa Workshop 3.0 disk 6 of 9
+b924afa13f3f8edacb6888626a3b3db8331ef0fbbf425dd9ffecc93ea3fcd85d  Lisa Workshop 3.0 disk 7 of 9
+9f221db00d349f42d0851d531e145804bc4bcf39adc3a7ddec983d0247cc44c4  Lisa Workshop 3.0 disk 8 of 9
+42ff209ea227d07fdc77ad4c1ffd0213bad44ff9223975d47e21686e006cf9b4  Lisa Workshop 3.0 disk 9 of 9
+4ed27f04f6d8bc7bfd5a0b8068237e39f30c0b0218be26fca7d081fbfb898348  Lisa Office System 3.0 disk 1 of 5
+d67b14ccc6425e8d32585534e8310ed59438392308605996a79c002fcf7b430c  Lisa Office System 3.0 disk 2 of 5
+d3b85413672898aa86306a5bf1482920342fce4210708dc542e33ad0dd1622ff  Lisa Office System 3.0 disk 3 of 5
+0d4d58a6b00478682f5bf1f1fbdbfaa723523a45b84ee14acea4d41a4e387aef  Lisa Office System 3.0 disk 4 of 5
+3a991ab1cc3ab729729b2bb1bc76cf084432cf763c9ac25294459e9dee2e9820  Lisa Office System 3.0 disk 5 of 5
+3fa8c301f474b7841984ae990b13cf5cf3b2646d5c57c86bb3fd5acfea5be16a  Lisa Office System 3.0 disk 1 of 5 (another reading)
+6724a0e9e893807f8ddcf25b513d1d6a25279200755948a2d78db0d7d0b37516  Lisa Office System 3.0 disk 2 of 5 (another reading)
+40052518cc3db59edb46a2da615593b7507e28f1f2c8d208653aa79e678e2d09  Lisa Office System 3.0 disk 3 of 5 (another reading)
+7538b79818469f0453b0e3f3d24f4d3e55e6d98b869bc8e2c19ba4f493ff94fc  Lisa Office System 3.0 disk 4 of 5 (another reading)
+7b8915d5c0a88d1c7c131516ce95bd952e9d97e62d1ba54ea5ae3c70ddc9ae6a  Lisa Office System 3.0 disk 5 of 5 (another reading)
+65d0e5342e42b17dd6fc48b7e05979e1d2e84e3136645b4190971819351749b6  the Lisa source release as one zip (2023)

@@ -2000,3 +2000,41 @@ mouse.
 - **Pictures of their own for the three icons** (section 26.5).
 - **A test of its own on the host for the board's address check** (`lisaGuestSpan`): it was tried through the
   tool and the image made to misbehave, in QEMU, and not by a unit test.
+
+## 29. One folder, and fetching what is missing, 14 December 2026
+
+The owner ran the one command's check on a Mac for the first time (it ran: the first word from macOS) with
+four folders that did not exist, then with four empty ones, and asked that the build make the folders it
+needs and fetch and unpack what is missing.
+
+### 29.1 What was added
+
+- **`--home DIR`** in place of the five folder options: `DIR/roms`, `DIR/src`, `DIR/workshop`, `DIR/office`
+  and `DIR/out`, each made if it is not there.
+- **`--fetch LIST`**, or a `sources.txt` in `--home`'s folder: the check is run once by itself to learn
+  which of the four kinds are missing, and `tools/lisa/lisafetch.py` fetches those with curl from the
+  addresses in the list, a line each of `KIND ADDRESS` (roms, src, workshop, office). A zip of disks or ROMs
+  is opened and its files put in the folder; the source release's zip is kept whole and unpacked by the
+  build, which now also finds it lying in `--src`'s folder. Names are kept to letters, digits, dot, dash and
+  underscore. Nothing already there is fetched again.
+- **`tools/lisa/lisa-known.sha256`**: the SHA-256 sums of the files the build was tested with (the four
+  ROMs, the nine Workshop disks, two readings of the five Office System disks, the source release's zip), so
+  that `lisafetch.py` can say of each file it fetches whether it is one of them.
+
+### 29.2 Why the list is not in the repository
+
+What is fetched is Apple's: the ROMs, the Workshop and the Office System were never published for copying,
+and the source release has a licence that lets its reader build it and not pass it on. The repository has
+held nothing of Apple's and no address of an unofficial copy since the Lisa work began, and that rule was
+kept: the build fetches, but from a list that is the owner's own file, beside the owner's Lisa files. The
+sums are facts about the files and are in the repository.
+
+### 29.3 What was checked
+
+On Linux. From one empty folder holding only a list, `--home DIR --check` made the four folders, fetched
+sixteen files (four ROMs, six Workshop disks from zips, five Office System disks, the source's zip), each
+reported as one of the tested files, and the check passed; a second run fetched nothing. The ROMs and the
+Workshop disks fetched are the same files, byte for byte, as the ones used since section 22, and the
+source's zip holds the same 773 files. The Office System disks are another reading of the same five disks:
+`lisa-install.sh` installed from them and the Office System started from the new ProFile. Not done: the whole
+build from the fetched folder in one run, and any of it on macOS beyond the check the owner ran.

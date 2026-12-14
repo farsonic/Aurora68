@@ -97,6 +97,13 @@ Linux computer:
               and linker that build it run on the Lisa itself)
   --office    a folder with the five disks of the Lisa Office System 3.0
 
+Or give one folder for everything: --home DIR uses DIR/roms, DIR/src, DIR/workshop, DIR/office and
+DIR/out and makes them. If you keep a list of where your copies can be fetched from (a text file,
+one line each of: roms, src, workshop or office, then an https address), give it with --fetch LIST or
+put it in that folder as sources.txt: whatever is missing is fetched from it, zips are unpacked,
+and each file is compared with the sums of the files the build was tested with. The list is yours;
+none comes with Aurora68.
+
 Add --check to see only what is missing (it runs nothing and lists everything it needs: a C
 compiler, Python 3.6 or later, the ROMs, the source's folders, each disk by its name on the disk).
 It installs the Workshop on an emulated Lisa, compiles and links the Lisa OS kernel and its drivers

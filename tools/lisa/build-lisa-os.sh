@@ -16,7 +16,7 @@
 # the evening there were three such tools (the Mandelbrot set drawn by the 68000 or by the Pi's ARM, and a
 # clock), and lisa-a68tools.sh builds them all in that step.
 #
-#   tools/lisa/build-lisa-os.sh --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--cpu 68020|68030] [--ram N] [--years stand-in] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -34,6 +34,13 @@
 #                   them in the disk's window: Aurora68 (the processor, the memory, the speed), Mandelbrot (the
 #                   68000 against the Pi's ARM) and Aurora68 Clock. A list of info, mand and clock builds those
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
+#   --home DIR      one folder for everything, in place of the five options above: DIR/roms, DIR/src,
+#                   DIR/workshop, DIR/office and DIR/out, each made if it is not there; and DIR/sources.txt,
+#                   if there is one, as --fetch's list
+#   --fetch LIST    fetch what the check finds missing before anything else, from the addresses in the owner's
+#                   own list (lisafetch.py says how the list is written), into the four folders above, and
+#                   unpack the zips among them; a folder that is not there is made. No address is in this
+#                   repository
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
@@ -42,10 +49,10 @@
 # for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock and OUT/a68tools hold each step's own
 # files, logs and screens. Nothing of Apple's is in this repository, and nothing made here may be passed on: the ROMs, the
 # source and the disks are the owner's, and what is built from them stays on the owner's computer.
-# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk.
+# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk; --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0
+roms= src= workshop= office= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -67,12 +74,54 @@ while [ $# -gt 0 ]; do
     --speed) speed=$2; shift 2 ;;
     --check) check=1; shift ;;
     --fresh) fresh=1; shift ;;
-    -h|--help) sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --fetch) fetch=$2; shift 2 ;;
+    --home) home=$2; shift 2 ;;
+    -h|--help) sed -n '3,52p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
+if [ -n "$home" ]; then
+    mkdir -p "$home"
+    home=$(cd "$home" && pwd)
+    [ -n "$roms" ] || roms=$home/roms
+    [ -n "$src" ] || src=$home/src
+    [ -n "$workshop" ] || workshop=$home/workshop
+    [ -n "$office" ] || office=$home/office
+    [ -n "$out" ] || out=$home/out
+    case "$src" in
+    *.zip|*.ZIP) mkdir -p "$roms" "$workshop" "$office" ;;
+    *) mkdir -p "$roms" "$src" "$workshop" "$office" ;;
+    esac
+    if [ -z "$fetch" ] && [ -f "$home/sources.txt" ]; then
+        fetch=$home/sources.txt
+    fi
+fi
 if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$workshop" ] || [ -z "$office" ] || [ -z "$out" ]; then
     usage
+fi
+
+# ---- --fetch: the check is run once by itself to learn which of the four kinds are missing, and those are
+# fetched from the owner's list (14 December 2026: the owner's first run on a Mac began with four empty folders)
+if [ -n "$fetch" ]; then
+    if [ ! -f "$fetch" ]; then
+        echo "build-lisa-os: --fetch $fetch is not there (a text file of lines: KIND ADDRESS; see tools/lisa/lisafetch.py)" >&2
+        exit 2
+    fi
+    for d in "$roms" "$workshop" "$office"; do
+        mkdir -p "$d"
+    done
+    case "$src" in *.zip|*.ZIP) ;; *) mkdir -p "$src" ;; esac
+    first=$(sh "$0" --roms "$roms" --src "$src" --workshop "$workshop" --office "$office" --out "$out" --check 2>&1 || true)
+    kinds=
+    ! echo "$first" | grep -q 'no ROM ' || kinds="$kinds roms"
+    ! echo "$first" | grep -q -e 'does not hold Apple' -e 'source release is not whole' || kinds="$kinds src"
+    ! echo "$first" | grep -q 'no Lisa Workshop' || kinds="$kinds workshop"
+    ! echo "$first" | grep -q 'no Lisa Office System' || kinds="$kinds office"
+    if [ -n "$kinds" ]; then
+        echo "build-lisa-os: missing:$kinds; fetching from the list $fetch"
+        python3 -I "$top/tools/lisa/lisafetch.py" "$fetch" --roms "$roms" --src "$src" --workshop "$workshop" \
+            --office "$office" --only "$kinds" || echo "build-lisa-os: not everything came; the check below says what is still missing" >&2
+    fi
 fi
 
 # ---- the check: everything is looked at, and everything missing is said, before the first step
@@ -146,8 +195,19 @@ case "$src" in
             break
         fi
     done
-    if [ -z "$top_src" ]; then
-        miss "--src $src does not hold Apple's Lisa source release (a folder LISA_OS with OS, LIBS and BUILD in it)"
+    if [ -z "$top_src" ] && [ -d "$src" ]; then
+        # the release's zip lying in the folder, as it was downloaded
+        for z in "$src"/*.zip "$src"/*.ZIP; do
+            if [ -f "$z" ] && $py -m zipfile -l "$z" 2> /dev/null | grep -q 'LISA_OS/'; then
+                unzip_src=$z
+                break
+            fi
+        done
+    fi
+    if [ -z "$top_src" ] && [ -n "$unzip_src" ]; then
+        :
+    elif [ -z "$top_src" ]; then
+        miss "--src $src does not hold Apple's Lisa source release (a folder LISA_OS with OS, LIBS and BUILD in it, or the release's zip)"
     else
         for d in OS LIBS/LIBHW BUILD "OS exec files"; do
             [ -d "$top_src/LISA_OS/$d" ] || miss "the source release is not whole: $top_src/LISA_OS/$d is missing"
@@ -208,6 +268,7 @@ else
 fi
 if [ "$missing" != 0 ]; then
     echo "build-lisa-os: nothing was run. What each thing is: docs/29-lisa-source.md, section 3." >&2
+    [ -n "$fetch" ] || echo "build-lisa-os: with --fetch LIST (or a sources.txt in --home's folder) the missing files are fetched from the addresses in your list." >&2
     exit 2
 fi
 echo "build-lisa-os: the compiler, Python, the four ROMs, the source, Workshop disks 1 to 6 and Office System disks 1 to 5 are all there"
