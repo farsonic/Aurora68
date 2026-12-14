@@ -89,7 +89,7 @@ const char *const m68ki_cpu_names[] =
 m68ki_cpu_core m68ki_cpu = {0};
 
 #if M68K_EMULATE_ADDRESS_ERROR
-#ifdef _BSD_SETJMP_H
+#if 0 /* Aurora68 (Lisa): was #ifdef _BSD_SETJMP_H (m68kcpu.h) */
 sigjmp_buf m68ki_aerr_trap;
 #else
 jmp_buf m68ki_aerr_trap;
@@ -630,7 +630,7 @@ static void default_instr_hook_callback(unsigned int pc)
 	#if !M68K_BUILTIN_SETJMP
 	#include <setjmp.h>
 	#endif
-	#ifdef _BSD_SETJMP_H
+	#if 0 /* Aurora68 (Lisa): was #ifdef _BSD_SETJMP_H (m68kcpu.h) */
 	sigjmp_buf m68ki_aerr_trap;
 	#else
 	jmp_buf m68ki_aerr_trap;

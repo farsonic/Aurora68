@@ -269,6 +269,13 @@ int lisaCpuInterruptAck(int level);
 #ifndef M68K_BUILTIN_SETJMP
 #define M68K_BUILTIN_SETJMP         M68K_OPT_ON
 #endif
+/* Aurora68 (Lisa), 14 December 2026: clang has no __builtin_setjmp for arm64, which is the cc of an Apple
+ * Silicon Mac (the owner's first build of lisarun on one stopped there). A hosted build with it takes the C
+ * library's instead; the kernel is freestanding and built with GCC, which has the builtin. */
+#if M68K_BUILTIN_SETJMP && defined(__clang__) && defined(__aarch64__) && __STDC_HOSTED__
+#undef M68K_BUILTIN_SETJMP
+#define M68K_BUILTIN_SETJMP         M68K_OPT_OFF
+#endif
 
 #ifndef M68K_EMULATE_PMMU
 #define M68K_EMULATE_PMMU           M68K_OPT_OFF

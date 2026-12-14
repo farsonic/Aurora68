@@ -21,7 +21,10 @@ Changed here, marked "Aurora68 (Lisa)" in the files:
 - `m68kconf.h`, `m68kcpu.c`: `M68K_EMULATE_FPU` (off: the FPU and PMMU entry points take the F-line
   exception, as on a 68000, and `m68kfpu.c` and SoftFloat are not compiled) and `M68K_BUILTIN_SETJMP` (on:
   `__builtin_setjmp`/`__builtin_longjmp` instead of `<setjmp.h>`, and `assert` compiled out), so the CPU
-  links into the freestanding Aurora68 kernel with no C library.
+  links into the freestanding Aurora68 kernel with no C library. A hosted build with clang for arm64 (an
+  Apple Silicon Mac's cc), which has no such builtins, takes `<setjmp.h>` instead (14 December 2026):
+  `_setjmp`/`_longjmp` on a Mac or a BSD, so that no signal mask is saved, with the asserts still out; the
+  `_BSD_SETJMP_H` branches that used `sigsetjmp` for the same end are switched off (`#if 0`).
 - `m68kcpu.c`, `m68k.h`: `m68k_bus_error_68000()` raises a bus error from a memory handler with the
   access address, read/write and function code; `m68k_use_cycles()` adds wait states; `m68k_is_halted()`
   tells the board the CPU has halted (a double bus or address error), which on a Lisa resets the machine.

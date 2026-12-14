@@ -2036,5 +2036,29 @@ sixteen files (four ROMs, six Workshop disks from zips, five Office System disks
 reported as one of the tested files, and the check passed; a second run fetched nothing. The ROMs and the
 Workshop disks fetched are the same files, byte for byte, as the ones used since section 22, and the
 source's zip holds the same 773 files. The Office System disks are another reading of the same five disks:
-`lisa-install.sh` installed from them and the Office System started from the new ProFile. Not done: the whole
-build from the fetched folder in one run, and any of it on macOS beyond the check the owner ran.
+`lisa-install.sh` installed from them and the Office System started from the new ProFile. Later the same day
+the whole build ran from that fetched folder in one run (`--home DIR --ram 15`, all six steps, exit 0), and the
+Office System started from its disk.
+
+### 29.4 The first build on a Mac
+
+The owner ran `--home` on an Apple Silicon Mac the same evening: the fetch, the check and the unpacking of the
+source worked, and the build stopped in its first step, compiling `lisarun`, with nine errors of one kind:
+clang has no `__builtin_setjmp` and `__builtin_longjmp` for arm64. Musashi takes its bus-error and
+address-error traps through them here, a change made for the kernel, which has no C library and is built with
+GCC, which has them for arm64; the PC's compilers have them too, so the host build had never met the lack.
+
+The fix (`musashi/m68kconf.h`, `m68kcpu.h`, `m68kcpu.c`; noted in Musashi's README): a hosted build with
+clang for arm64 uses the C library's instead, and on a Mac or a BSD that is `_setjmp` and `_longjmp`, which
+do not save the signal mask (plain `setjmp` there makes a system call each time, and the traps are taken for
+every bus error the Lisa's memory manager lives on). Musashi's own answer to that, `sigsetjmp` under
+`_BSD_SETJMP_H`, was written for one trap only and is switched off, so every host runs the same code.
+
+Checked on Linux only: clang aimed at arm64 gave the owner's nine errors before the change and none after;
+`lisarun` built with gcc (the builtins), with clang and the C library's `setjmp`, and with clang for arm64
+(run under QEMU's user mode) started the Lisa from the same 15 MB disk for 150 seconds each, and the three
+left the same screen (the Office System's desktop) and the same disk, byte for byte; `sonytest` and
+`datetest` passed. The scripts were read for commands and Python features a Mac lacks and none was found,
+which is not a test. Not done: any of it on a Mac; that is the owner's next run. Without an ARM cross
+compiler (`aarch64-linux-gnu-gcc`, or `ARMCC` and `ARMLD`) the Mandelbrot is built without its ARM half,
+as `lisa-a68tools.sh` says when it happens.

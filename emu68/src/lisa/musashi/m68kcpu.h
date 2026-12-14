@@ -50,8 +50,20 @@ typedef void *m68k_jmp_buf[5];
 #define longjmp(b, v) __builtin_longjmp(b, 1)
 #define assert(x) ((void)0)
 #else
+/* Aurora68 (Lisa): with the C library's setjmp the traps are the same code as with the builtin: asserts out,
+ * and on a Mac or a BSD _setjmp, which does not save the signal mask with a system call each time (the
+ * sigsetjmp branches further down, which were for that, are left out) */
+#ifndef NDEBUG
+#define NDEBUG
+#endif
 #include <assert.h>
 #include <setjmp.h>
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+#undef setjmp
+#undef longjmp
+#define setjmp(b) _setjmp(b)
+#define longjmp(b, v) _longjmp(b, v)
+#endif
 #endif
 
 /* ======================================================================== */
@@ -628,7 +640,7 @@ static inline sint MAKE_INT_8(uint value)
 #endif
 
 /* sigjmp() on Mac OS X and *BSD in general saves signal contexts and is super-slow, use sigsetjmp() to tell it not to */
-#ifdef _BSD_SETJMP_H
+#if 0 /* Aurora68 (Lisa): was #ifdef _BSD_SETJMP_H; _setjmp above does it, with one trap for every host */
 extern sigjmp_buf m68ki_aerr_trap;
 #define m68ki_set_address_error_trap(m68k) \
 	if(sigsetjmp(m68ki_aerr_trap, 0) != 0) \
