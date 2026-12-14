@@ -3198,3 +3198,53 @@ no speed boxes and no Speed, Memory or ProFile menu.
 
 Not done: the 15 MB disk under the Pi's kernel or QEMU; the build with the 68020 or the memory rules
 since the scripts took over (the source they prepare was compared with the old way's, and was the same).
+
+## 40. A hundred megabytes of ProFile, 14 December 2026
+
+The owner, the same night: "Let's try the larger desktop and also larger profile drives so we can install
+every piece of software ever. 100MB? Can we make a patch to the OS to support larger profile disks with
+this patch supporting real Lisa and profile systems also?" The disk is this section; the desktop is the
+next. The reasoning, the patch and what it asks of a real Lisa are in docs/30-lisa-patches.md, section 8.
+What changed here:
+
+- `tools/lisa/edits/bigdisk.edits` (and its ed script in `tools/lisa/patches/bigdisk`): one line of the
+  ProFile driver, the upper bound of the size it believes, from 30,000 blocks to the file system's
+  262,136. Nothing in it is Aurora68's: it goes by the number the drive gives.
+- `lisa-osbuild.sh --bigdisk` builds the driver, `SYSTEM.CD_PROFILE`, from source as well as the kernel
+  and the low-level drivers (`tools/lisa/scripts/os-link-profile.lsc` links it, after the release's four
+  driver link lists), puts it on the Workshop's disk and starts the Workshop from it.
+- `lisa-install.sh --size 16` to `127` with `--driver FILE` installs the Office System on a disk of that
+  many megabytes: from a copy of the owner's disk 1 on which the built driver has taken the place of
+  Apple's, because it is the installer's own system that makes the new volume. `lisaput.py --replace`
+  learnt to do that on a floppy image, same length for same length.
+- `build-lisa-os.sh --disk 16` to `127` does both and puts the driver on the finished image; `--bigdisk`
+  alone gives a smaller disk the driver. `lisarun --profile-size` and `mkprofile.py` take the same
+  sizes (whole megabytes of 2,048 blocks), and lisarun now refuses a size it does not know.
+- The Pi's kernel takes a ProFile image of up to 140 MB (it was 21 MB). It holds the image in memory, and
+  the staging copy the remote control keeps for a new image is given up, with a line in the log, when
+  there is no room for it.
+- `lisaimage.py` says of an image past 30,000 blocks what system and what board it needs.
+
+### 40.1 What was run
+
+All in lisarun on the 68000 with 2 MB. The pieces first: the driver built from unchanged source against
+Apple's file (the same form, two bytes more code in one routine); the patched driver against the
+unpatched build (the constant only); the Workshop started from the built driver; the installer making a
+volume of 204,792 blocks on an empty image of 204,800; and Lisa OS writing and opening applications near
+block 164,000 of a disk whose low blocks had been filled from outside (docs/30, section 8.3).
+
+Then the one command from its first step, `--disk 100 --years 2037 --osversion 13.4.0` with the folder of
+seven applications. All seven steps ended well: the Workshop installed, the kernel, the low-level drivers
+and the ProFile driver built, the Office System installed on the 100 MB disk from the changed disk 1, the
+Clock and the four tools built, everything put on the image, the seven applications copied by the Office
+System, and the Office System started from the result. The volume has 204,792 blocks and 130 files, and
+198,694 pages are free. The image is 108,953,684 bytes.
+
+The host tests were run again (the MMU test, the date, ProFile, script and floppy tests; the ProFile test
+now also checks the sizes and the mechanism's arithmetic at the last block of 100 MB), and the patch check
+(38 scripts). The Pi's kernel was compiled.
+
+Not done: the 100 MB image under the Pi's kernel or in QEMU (the kernel was compiled with the larger
+bound and not started); the build with the 68020 or the memory rules on a disk this size; the boot
+loader reading a kernel that itself lies past block 65,535 (its reading routine takes a 32-bit block,
+by the source; on the disks made here the kernel lies low); anything on a real Lisa or a stand-in board.

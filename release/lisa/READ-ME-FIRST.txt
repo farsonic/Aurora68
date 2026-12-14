@@ -154,6 +154,12 @@ What you get that Apple's build does not have:
     goes onto the card the same way. --disk 15 makes it 30,000 blocks (14.6 MB), the most
     Apple's ProFile driver uses: a drive that says it is bigger is used as a 5 MB one. No
     ProFile was ever that size, so keep to 5 or 10 for a disk that is to go to a real Lisa.
+    --disk 16 to 127 (--disk 100, say) makes a disk of that many megabytes: the build then also
+    builds the ProFile driver from source with one line changed, so that it believes a drive of
+    up to 128 MB, and installs from a copy of your Office System disk 1 that carries that driver.
+    lisa-profile.dc42 is as big as the disk (100 MB is 108,953,684 bytes) and the kernel8.img
+    must be one that takes it (git:e99c810 or later; older ones stop at 21 MB). --bigdisk alone
+    puts that driver on a smaller disk.
   - with --vsrom FILE: FILE is a copy of your own Lisa's video state ROM, the small chip on its
     CPU board that holds its serial number. Every step of the build then runs as that Lisa, so
     the applications, which Apple's Office System ties to the serial number of the Lisa they are

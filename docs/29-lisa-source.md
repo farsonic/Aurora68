@@ -317,3 +317,6 @@ Later on 14 December 2026 the rules of sections 4 to 6 were also put out as ed s
 the release can apply (`tools/lisa/patches`), and written up one by one, with how the 68020 kernel and the
 two memory kernels work, what each asks of the machine, and whether the Workshop's compilers have source
 (they do not): docs/30-lisa-patches.md.
+
+The same night one more rule joined them, `bigdisk`, for ProFile drives of up to 128 MB, and with it the
+build learnt to link a configurable driver, `SYSTEM.CD_PROFILE`, from source (docs/30, section 8).
