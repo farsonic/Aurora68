@@ -1390,7 +1390,7 @@ def lisa_main(a, r):
         end = '' if not want else '; changed and kept in lisa-speed.txt' if res.get('changed') else '; as it was'
         if cpu == 'max':
             cpu_says += f" (now {running:g} times a Lisa's)"
-        print(f"the 68000 at {cpu_says}, the memory at {says.get(ram, ram)}, the ProFile at {says.get(disk, disk)}{end}")
+        print(f"the processor at {cpu_says}, the memory at {says.get(ram, ram)}, the ProFile at {says.get(disk, disk)}{end}")
         return 0
     if a.lcmd == 'insert':
         key = 'n' if a.which.isdigit() else 'name'

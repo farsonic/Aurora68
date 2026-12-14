@@ -1260,7 +1260,7 @@ static void programSpeed(uint32_t asked)
         if (speed_choices[i] == asked) {
             if (asked != speed_wanted) {
                 speed_wanted = asked;
-                kprintf("[LISA] a Lisa program: the 68000 at %s\n", i == 4 ? "the Pi's best" :
+                kprintf("[LISA] a Lisa program: the processor at %s\n", i == 4 ? "the Pi's best" :
                         i == 0 ? "the Lisa's own 5 MHz" : i == 1 ? "2x" : i == 2 ? "4x" : "8x");
                 speed_save_now = 1;
                 panel_sequence++;
@@ -1268,7 +1268,7 @@ static void programSpeed(uint32_t asked)
             return;
         }
     }
-    kprintf("[LISA] a Lisa program asked for the 68000 at %u/16 of the Lisa's own: not one of the panel's, left\n",
+    kprintf("[LISA] a Lisa program asked for the processor at %u/16 of the Lisa's own: not one of the panel's, left\n",
             asked);
 }
 
@@ -1645,7 +1645,7 @@ static void panelKey(uint32_t usage)
         } else {
             speed_wanted = ram_wanted = disk_wanted = 16;
         }
-        kprintf("[LISA] the panel: the 68000 at %s, the memory at %s, the ProFile at %s\n",
+        kprintf("[LISA] the panel: the processor at %s, the memory at %s, the ProFile at %s\n",
                 speed_words[speedIndex(speed_wanted)], speed_words[speedIndex(ram_wanted)],
                 speed_words[speedIndex(disk_wanted)]);
         speed_save_now = 1;
@@ -1665,7 +1665,7 @@ static void panelKey(uint32_t usage)
     }
     if (speed_choices[i] != speed_wanted) {
         speed_wanted = speed_choices[i];
-        kprintf("[LISA] the panel: the 68000 at %s\n", i == 4 ? "the Pi's best" : i == 0 ? "the Lisa's own 5 MHz" :
+        kprintf("[LISA] the panel: the processor at %s\n", i == 4 ? "the Pi's best" : i == 0 ? "the Lisa's own 5 MHz" :
                 i == 1 ? "2x" : i == 2 ? "4x" : "8x");
         speed_save_now = 1;
     }
@@ -2790,7 +2790,7 @@ int psmac_lisa_request(int connection, const char *method, const char *path, con
             }
         }
         if (changed) {
-            kprintf("[LISA] the remote control: the 68000 at %s, the memory at %s, the ProFile at %s\n",
+            kprintf("[LISA] the remote control: the processor at %s, the memory at %s, the ProFile at %s\n",
                     speedWord(speed_wanted), speedWord(ram_wanted), speedWord(disk_wanted));
             speed_save_now = 1;
             panel_sequence++;
@@ -3159,7 +3159,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
         kprintf("[LISA] lisa.ram=%u: for a Lisa OS built with the memory rules; Apple's sees 2 MiB of it\n",
                 ram_megabytes);
     }
-    kprintf("[LISA] RAM %u MiB at Pi %p; the 68000 at %s, from %s; F12 opens the speed panel, F10 is the power switch\n",
+    kprintf("[LISA] RAM %u MiB at Pi %p; the processor at %s, from %s; F12 opens the speed panel, F10 is the power switch\n",
             ram_megabytes, (void *)base,
             speed_wanted == 0 ? "the Pi's best" : speed_wanted == 16 ? "the Lisa's own 5 MHz" :
             speed_wanted == 32 ? "2x" : speed_wanted == 64 ? "4x" : "8x", speed_from);
