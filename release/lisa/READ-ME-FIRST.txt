@@ -234,8 +234,8 @@ What you get that Apple's build does not have:
   icon back where it came from. A tool that was open when the Lisa was switched off
   starts afresh at the next start (its speeds are the kernel's and stay; the Clock's choices
   and the Mandelbrot's place do not).
-  --tool off leaves all four out (the fourth is Aurora68 Network, see "A network" below);
-  --tool info,clock (a list of info, mand, clock and net) builds some.
+  --tool off leaves all five out (the other two are Aurora68 Network and Lagoon, see "A
+  network" below); --tool info,clock (a list of info, mand, clock, net and share) builds some.
 The files it makes hold Apple's software and files built from Apple's source: they are for you and
 may not be passed on. Everything else on that ProFile (the Office System's programs, the libraries,
 the boot loader) is still as Apple built it. docs/28-lisa.md and docs/29-lisa-source.md in the
@@ -442,6 +442,15 @@ terminal to the card. It asks for an address by DHCP; help lists the commands (p
 host, ifconfig and others). The Lisa has no Control key: Apple with a letter is that control
 character (Apple-] leaves telnet) and Apple-period stops a command. The card works only while
 that window is the active one. docs/28-lisa.md, section 33, has the rest and what is not done.
+
+Lagoon, beside it, opens network shares through the same card: SMB (Windows, macOS, Samba, NAS
+boxes), AFP (older Macs, Netatalk) and NFS. It lists the servers it finds; Lagoon > Connect to
+a Server (Apple-K) takes an address such as smb://nas/share, and a name and password if the
+share wants them. Select a file and choose Copy to the Lisa (Apple-L); Copy from the Lisa
+(Apple-F) sends a Lisa file into the folder shown. Text files become Lisa text files (NAME.TEXT)
+and back; anything else is copied as it is. Lagoon needs a lisa-net.a68 built with Lagoon
+(github.com/farsonic/Lagoon, GPL-2.0): make -f Makefile.lisa arm AURORA68=... LAGOON=...
+in Riptide. docs/28-lisa.md, section 51, tells how it works.
 
 On a real Lisa
 --------------

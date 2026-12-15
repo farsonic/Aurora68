@@ -4129,3 +4129,88 @@ Lisa's network tool shows (or the router's list, where the lease carries the nam
 - The owner's Pi and access point; the Lisa's program and the kernel holding the same lease on a real
   router.
 
+
+## 51. Lagoon: network shares on the Lisa, 15 December 2026
+
+### 51.1 What was asked
+
+With the Lisa's network card working (section 33), the owner asked for Lagoon on the Lisa: their program
+that mounts SMB, AFP and NFS shares on the Amiga (and, since November, the Macintosh). It was to "work with
+the limited memory while still having functionality", be part of the image build, and follow the Lisa's
+standards like the other tools.
+
+### 51.2 How it is split
+
+The Lisa does not hold the protocols. Lagoon's portable core (SMB 2/3 with signing and encryption, AFP, NFS
+v3, mDNS and NetBIOS discovery) is linked into the card program on the Pi's ARM, next to Riptide, when that
+program is built with Lagoon (`make -f Makefile.lisa arm LAGOON=DIR` in Riptide). Lagoon's `src/lisa` adds
+the file service: three levels (servers on the network, a server's shares, a share's folders), the rows of
+the level shown kept on the card, and the copying.
+
+The Lisa's side is a tool, **Lagoon** (`tools/lisa/a68share/a68share.pas`, tool 72), in Lisa Pascal like the
+other four. It holds the 16 rows its window shows at most, asks the card for them as it scrolls, and writes
+or reads a Lisa file 4 KB at a time. The object is 17,920 bytes.
+
+The two talk through the card block of section 33, made longer (`emu68/src/lisa/lisacard.h`, "The file
+service"): a terminal block of version 2 is followed by two mailboxes of 4 KB, one for the tool's asks and
+one for the card's says, each with a number that goes up by one per message. The kernel still moves only the
+first 7,264 bytes (the frames); the card program on the ARM maps the whole block itself, so the kernel did
+not change. A card program without Lagoon answers a version-2 block as it would a version-1 one, and the tool
+shows what it says. What the asks and says carry is in Lagoon's `src/lisa/lisa_share.h`.
+
+### 51.3 Using it
+
+Open Lagoon in the disk's window. It looks for servers (mDNS and NetBIOS) and lists them; a double click
+opens a server, a share, or a folder. The Lagoon menu:
+
+| Item | Key | What it does |
+|---|---|---|
+| Open | Apple-O | the selected server, share or folder |
+| Enclosing Folder | Apple-E | up a level |
+| Copy to the Lisa... | Apple-L | the selected file onto the Lisa's disk |
+| Copy from the Lisa... | Apple-F | a Lisa file into the folder shown |
+| Connect to a Server... | Apple-K | an address: `smb://host/share`, `afp://host`, `nfs://host/export` |
+| Find Servers Again | | looks again |
+| Disconnect | | back to the servers |
+| Stop | Apple-period | stops what the card is doing |
+| Start the Card Again | | opens the card afresh (after it stopped, or was taken by another tool) |
+
+Dialogs are a band at the top of the window, as in the Aurora68 tool: Tab moves between fields, Return is
+the default button, Backspace edits. Passwords show as stars; the card keeps them while the server is open,
+and Disconnect wipes them.
+
+Text files (`.txt` and the like) are copied "as text": UTF-8 becomes the Lisa's characters (Mac OS Roman, the
+Lisa's set for the upper half) and the file becomes a Workshop text file, `NAME.TEXT`, which the Workshop's
+editor reads (LF, CR LF and CR all end a line); on the way back a `.TEXT` file becomes UTF-8 with LF line
+ends. Characters the Lisa has no place for are left out and counted. Anything else is copied "as it is", byte for byte. The dialog shows the choice and it can be changed.
+
+### 51.4 What was run
+
+- Lagoon's host tests: `t_lisa_share` (138 checks: the three levels, connect with and without a password,
+  rows in pieces, a copy each way as text and as it is, a stop, a disconnect, against Lagoon's in-memory
+  server) and `t_lisa_text` (371 checks: the character set both ways, the Workshop's text format).
+- Riptide's `tests/lisa/run.sh` (the terminal, as before) and `tests/lisa/files_run.sh`: the card built with
+  Lagoon on a PC, a TAP interface, Lagoon's private Samba, and `filesterm.py` playing the tool.
+- The tool in `lisarun` with Riptide's host card on a TAP and Lagoon's private Samba (`smbd`, one share with
+  a folder, a 42-byte UTF-8 text with "café" in it and 20,000 random bytes): the Office System started from a
+  15 MB ProFile with the built kernel (68020, 15 MB); Lagoon opened from the disk's window; Connect to a
+  Server with a name and password; the share listed; the text copied to the Lisa (a `hello.TEXT`, read back
+  from the disk image), the binary copied to the Lisa (20,000 bytes); both copied back under new names, and
+  both were byte for byte the originals; a folder opened and Enclosing Folder; Find Servers Again; the power
+  switch with Lagoon open (the Lisa switched itself off).
+
+### 51.5 Mended on the way
+
+- The Connect dialog's prompt ran past the window's text into the scroll bar's place, and what it left there
+  was never erased: the header is now erased across the whole width, and the prompt, the title, the status
+  line and the notes are cut with "..." to fit (`Fit`).
+- The Copy dialogs read `Copy "" to the Lisa`: Lisa Pascal's `COPY (s, 1, 40)` gives an empty string when
+  `s` is shorter than 40, as UCSD Pascal's does. Strings are now cut only when they are longer.
+- With no servers found, the window said "2 servers" over the two notes: notes are no longer counted (in
+  Lagoon's `lisa_share.c`, with a test).
+
+### 51.6 Not run
+
+- A real Pi with the card program built with Lagoon (`lisa-net.a68`) and a real NAS; AFP and NFS from the
+  Lisa (both are tested by Lagoon's own tests against Netatalk and nfs-ganesha, not from the Lisa).
+- Discovery finding a server: the test network had none answering mDNS or NetBIOS.

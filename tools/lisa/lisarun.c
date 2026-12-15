@@ -482,7 +482,11 @@ static int cardBytes(int fd, uint8_t *bytes, size_t n, int out)
 /* one turn of the card: the block's status */
 static int cardTurn(struct LisaMachine *m, uint8_t *block, unsigned op)
 {
-    static uint8_t back[LISACARD_BYTES];
+    /* 15 December 2026: the process always takes LISACARD_FILES_BYTES (lisacard.h); a file-service terminal
+       (Lagoon's tool) says at the run call (its second argument) that its block is that long, any other has
+       zeros in the extension's place and gets back only its own block */
+    static uint8_t out[LISACARD_FILES_BYTES], back[LISACARD_FILES_BYTES];
+    static uint32_t bytes = LISACARD_BYTES;
     uint32_t offset;
 
     blockPutLong(block, 40, 0);
@@ -494,18 +498,23 @@ static int cardTurn(struct LisaMachine *m, uint8_t *block, unsigned op)
         cardStop();
         return 0;
     }
-    if (m->card_block == 0 || !lisaGuestSpan(m, m->card_block, LISACARD_BYTES, 1, &offset)) {
+    if (op == 2) {
+        bytes = blockLong(block, 20) >= LISACARD_FILES_BYTES ? LISACARD_FILES_BYTES : LISACARD_BYTES;
+    }
+    if (m->card_block == 0 || !lisaGuestSpan(m, m->card_block, bytes, 1, &offset)) {
         cardStop();
         blockPutLong(block, 40, 0xffffffffu);
         blockPutLong(block, 44, (uint32_t)-1001);       /* a bad address, as an image answers it */
         return 0;
     }
-    if (!cardBytes(card_to, m->ram + offset, LISACARD_BYTES, 1) || !cardBytes(card_from, back, sizeof(back), 0)) {
+    memcpy(out, m->ram + offset, bytes);
+    memset(out + bytes, 0, sizeof(out) - bytes);
+    if (!cardBytes(card_to, out, sizeof(out), 1) || !cardBytes(card_from, back, sizeof(back), 0)) {
         fprintf(stderr, "lisarun: card: the card's process did not answer the turn\n");
         cardStop();
         return -6;
     }
-    memcpy(m->ram + offset, back, sizeof(back));
+    memcpy(m->ram + offset, back, bytes);
     blockPutLong(block, 44, LISACARD_ASK_EXCHANGE);
     return 1;
 }

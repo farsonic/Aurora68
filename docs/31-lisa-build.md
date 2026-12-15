@@ -121,7 +121,7 @@ What happens, in order, all on the computer and with no Lisa needed:
 3. **The Office System** is installed from your five disks onto a new ProFile of the size asked for, and the
    new kernel and drivers replace Apple's on it.
 4. **The Clock** is built from source (for the real years), then **Aurora68's tools** (the Aurora68 tool,
-   Mandelbrot, Aurora68 Clock, Aurora68 Network), in Lisa Pascal on the same Workshop.
+   Mandelbrot, Aurora68 Clock, Aurora68 Network, Lagoon), in Lisa Pascal on the same Workshop.
 5. **The applications** in `software` are copied onto the new ProFile by the Office System itself, as their
    owner would have done, and each is opened once. Apple's copy protection is left as it is.
 6. **With `--desktop`:** the first system library (QuickDraw, windows, menus) and the Desktop Manager are
@@ -163,6 +163,11 @@ The Lisa's network card is a program for the Pi's ARM from Riptide (github.com/f
 in the card's root. Add `wifi.ssid=NAME wifi.psk=PASSWORD wifi.country=XX` (your country's two letters) to
 `cmdline.txt` and take `wifi=off` out; a Pi with a wired port uses the cable when it is in. "Aurora68
 Network" on the Lisa's desktop is then a terminal with `ping`, `telnet`, `host` and `ifconfig`.
+
+For **Lagoon** (network shares: SMB, AFP, NFS) the card program is built with Lagoon's source as well:
+clone github.com/farsonic/Lagoon (branch `lisa-port`) and add `LAGOON=/path/to/Lagoon` to the same `make`.
+The Lagoon tool on the desktop then lists servers, connects to `smb://host/share` and copies files both ways
+(docs/28, section 51).
 
 With a network the kernel also sets the Lisa's clock from a time server: `lisa.tz=+10` (or a rule with
 summer time) gives the time zone. With `remote=on remote.token=WORD` (eight characters or more),
