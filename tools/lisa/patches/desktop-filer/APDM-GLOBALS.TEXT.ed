@@ -1,0 +1,24 @@
+572a
+{$S flrAll }
+FUNCTION ScreenHt;                      { Aurora68: the height LisaGraf's screen has }
+BEGIN
+ScreenHt := screenBits.bounds.bottom;
+END;
+
+
+{$S flrAll }
+FUNCTION ScreenWidth;                   { Aurora68: and its width }
+BEGIN
+ScreenWidth := screenBits.bounds.right;
+END;
+
+
+
+.
+218a
+FUNCTION  ScreenHt: INTEGER;                                    { Aurora68 }
+FUNCTION  ScreenWidth: INTEGER;                                 { Aurora68 }
+.
+83,84c
+     { Aurora68: screenWidth and screenHt are functions now, declared with the unit's other routines }
+.

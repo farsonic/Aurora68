@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# desktop-filer.edits - a Desktop Manager (the Office System's shell, APPS/APDM) that takes the screen's size
+# from LisaGraf's screen and not from two numbers (docs/28-lisa.md, section 45): rules for
+# tools/lisa/lisaedit.py, taken by tools/lisa/lisa-filer.sh --desktop beside filer.edits. The lines replaced
+# are known only by their line numbers and hashes; the new lines are ours.
+#
+# Backstory (15 December 2026). On the larger screen of section 41 the owner could not drag a window below a
+# certain point, and windows did not open as they had been left. The Window Manager's limit on the dragged
+# outline was two numbers and went into desktop-lib.edits. Behind it stood the Desktop Manager, which is not
+# in the system library and was still Apple's program from the disks: it holds the screen's width and height
+# as two constants of its first unit, and with them cuts a window it has just moved to the part that lies
+# inside 720 by 364, keeps dragged icons inside it, draws the rule over a dialog to it, and throws away the
+# place a window was left in when that place is outside it. Six uses in four files. The two constants become
+# two functions of the same names that read LisaGraf's screen rectangle, so that no line that uses them had to
+# be touched: a Pascal function without parameters is called by its name alone.
+#
+# With the drivers and library of an unchanged Lisa OS the functions answer 720 and 364 and the program does
+# what it did.
+
+file APDM/GLOBALS.TEXT
+
+# the two constants go
+at 83 2 a9781e8ce8200cf1
+|      { Aurora68: screenWidth and screenHt are functions now, declared with the unit's other routines }
+
+# their declarations, in the unit's interface
+before 219 1 85bedffc51427a82
+|FUNCTION  ScreenHt: INTEGER;                                    { Aurora68 }
+|FUNCTION  ScreenWidth: INTEGER;                                 { Aurora68 }
+
+# and the functions, in the segment that is always there
+before 573 1 c4fc76aae811ddd0
+|{$S flrAll }
+|FUNCTION ScreenHt;                      { Aurora68: the height LisaGraf's screen has }
+|BEGIN
+|ScreenHt := screenBits.bounds.bottom;
+|END;
+|
+|
+|{$S flrAll }
+|FUNCTION ScreenWidth;                   { Aurora68: and its width }
+|BEGIN
+|ScreenWidth := screenBits.bounds.right;
+|END;
+|
+|
+|

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# filer.edits - what the Office System's Desktop Manager (APPS/APDM) needs to be compiled from the release at
+# all: a rule for tools/lisa/lisaedit.py, taken by tools/lisa/lisa-filer.sh with every build of it. The line
+# taken out is known only by its number and hash.
+#
+# Backstory (15 December 2026). The Desktop Manager was the second of the Office System's programs built from
+# the release, when the owner's larger screen showed that it holds the screen's size as two numbers
+# (docs/28-lisa.md, section 45). Its largest unit ends by including another file, and the compiler, back from
+# that file's last END, read on in the first one and stopped at a character it does not know: the mark the
+# release's files end with, which in seven files of the release is followed by one more line end and so is
+# not the last byte, where the tools here look for it. In the other six the compiler has met the END before
+# it gets there. The rule takes the mark's line out of this one.
+
+file APDM/DESK.TEXT
+
+at 7346 1 a8100ae6aa1940d0

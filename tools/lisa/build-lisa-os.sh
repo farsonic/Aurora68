@@ -18,6 +18,9 @@
 # Archive's collection of Lisa software and asked for what makes sense of it to be on the image: the Office
 # System's own applications, which Apple sold a disk each, and those others wrote for it. That is the seventh
 # step (lisa-software.sh): the Office System, started from the new disk, copies them from their disks itself.
+# On 15 December 2026 the owner, with the larger screen of --desktop, could not drag windows below a certain
+# point: half of that was the Desktop Manager, Apple's program from the disks, which holds 720 by 364 as two
+# constants. With --desktop it is now built from source as well (lisa-filer.sh), after the library.
 #
 #   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
 #
@@ -61,8 +64,11 @@
 #                   that will have such a drive as a second disk
 #   --desktop       a system that takes a larger screen than the Lisa's 720 by 364 when the machine offers
 #                   one, and is as it was when it does not: the kernel and drivers are built with
-#                   tools/lisa/edits/desktop.edits and the first system library (LisaGraf, the windows, the
-#                   menus) from source with tools/lisa/edits/desktop-lib.edits, as one more step at the end.
+#                   tools/lisa/edits/desktop.edits, the first system library (LisaGraf, the windows, the
+#                   menus) from source with tools/lisa/edits/desktop-lib.edits and the Desktop Manager (the
+#                   desktop itself, the disk's shell.Office System, which otherwise keeps every window it has
+#                   moved within 720 by 364) with tools/lisa/edits/desktop-filer.edits, as two more steps at
+#                   the end.
 #                   WxH is the size the finished disk is started with once, for a picture, and the size in
 #                   the words for cmdline.txt (lisa.screen=); the system itself takes whatever is offered: W
 #                   a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 130,048 bytes.
@@ -97,7 +103,8 @@
 #
 # The results are OUT/lisa-profile.dc42 and OUT/lisa-pm.bin, the two files the Pi's card takes, and the words
 # for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock, OUT/a68tools and
-# OUT/software hold each step's own files, logs and screens. Nothing of Apple's is in this repository, and
+# OUT/software (and, with --desktop, OUT/syslib and OUT/filer) hold each step's own files, logs and screens.
+# Nothing of Apple's is in this repository, and
 # nothing made here may be passed on: the ROMs, the source and the disks are the owner's, and what is built
 # from them stays on the owner's computer.
 # Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk (15 MB more with applications;
@@ -315,6 +322,8 @@ case "$src" in
             miss "the source release is not whole: the kernel's link list (OS exec files, BUILD-LINKLIST) is missing"
         [ "$years" != real ] || [ -f "$top_src/APPS/APCL/APCL-CLOCK.TEXT.unix.txt" ] ||
             miss "the source release is not whole: the Clock's source (APPS/APCL) is missing"
+        [ -z "$desktop" ] || [ -f "$top_src/APPS/APDM/APDM-DESK.TEXT.unix.txt" ] ||
+            miss "the source release is not whole: the Desktop Manager's source (APPS/APDM), which --desktop builds, is missing"
     fi ;;
 esac
 
@@ -641,7 +650,8 @@ fi
 if [ -n "$desktop" ]; then
     line="syslib $cpu $ram $years $(cksum < "$out/lisa-profile.dc42" | awk '{print $1}') $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-syslib.sh" "$t/lisalib.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t/lisaput.py" "$t"/edits/desktop-lib.edits)"
-    if done_already syslib "$line" && [ -f "$out/syslib/office-profile.dc42" ] && [ -f "$out/syslib/office-pm.bin" ]; then
+    if done_already syslib "$line" && [ -f "$out/syslib/office-profile.dc42" ] && [ -f "$out/syslib/office-pm.bin" ] &&
+            [ -f "$out/syslib/lib-profile.dc42" ] && [ -f "$out/syslib/lib-pm.bin" ]; then
         echo "build-lisa-os: for --desktop: the system library built from source is already in $out/syslib"
     else
         echo "build-lisa-os: for --desktop: building the first system library from source on the Workshop"
@@ -658,7 +668,26 @@ if [ -n "$desktop" ]; then
             sed 's/^lisa-syslib: /  /'
         echo "$line" > "$out/syslib/made.txt"
     fi
-    cp "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42"
+    # ---- and the Desktop Manager built from source, in place of Apple's on the finished disk (15 December
+    #      2026: the owner could not drag windows below a certain point on the larger screen, and Apple's
+    #      Desktop Manager keeps every window it has moved within 720 by 364). Built on the Workshop's disk
+    #      the library's build leaves, on Apple's own kernel; the two starts below are its test on this disk
+    line="filer $(cksum < "$out/syslib/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/scripts/filer-build.lsc" \
+        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisatext.py" "$t/lisascript.c" \
+        "$t"/edits/filer.edits "$t"/edits/desktop-filer.edits "$top_src"/APPS/APDM/*)"
+    if done_already filer "$line" && [ -f "$out/filer/filer.obj" ]; then
+        echo "build-lisa-os: for --desktop: the Desktop Manager built from source is already in $out/filer"
+    else
+        echo "build-lisa-os: for --desktop: building the Desktop Manager from source on the Workshop"
+        mkdir -p "$out/filer"
+        rm -f "$out/filer/made.txt" "$out/filer/filer.obj"
+        sh "$top/tools/lisa/lisa-filer.sh" --roms "$roms" --src "$top_src" --build "$out/syslib/lib-profile.dc42" \
+            --pm "$out/syslib/lib-pm.bin" --out "$out/filer" --desktop ${speed:+--speed "$speed"} > "$out/filer/build.txt"
+        grep -e '^lisa-filer: [0-9]* segments' -e '^lisa-filer: each of' "$out/filer/build.txt" | sed 's/^lisa-filer: /  /'
+        echo "$line" > "$out/filer/made.txt"
+    fi
+    $py "$t/lisaput.py" "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42" \
+        --replace "shell.Office System=$out/filer/filer.obj" > /dev/null
     cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
 fi
 
@@ -721,6 +750,7 @@ echo "  $cpu with $ram MB, and reached its desktop (the screen: $out/start/boot-
 [ "$yearsfrom" = 2021 ] || echo "  This system counts its time stamps from 1929 (to 2065): dates written by another Lisa OS read 28 years late."
 [ -z "$osversion" ] || echo "  The kernel calls itself Lisa OS $osversion."
 [ -z "$desktop" ] || echo "  It takes a larger screen when one is offered: started with $desktop, its desktop is $out/start/boot-larger-desktop.pbm."
+[ -z "$desktop" ] || echo "  Its first system library and its Desktop Manager are built from source for that: windows go anywhere on it."
 [ -z "$driver" ] || echo "  Its ProFile driver is built from source too, and takes a drive of up to 262,136 blocks (128 MB) at its word."
 [ -z "$a68tools" ] || echo "  Aurora68's tools are in the disk's window: $(cut -f 3 "$a68tools" | tr '\n' ',' | sed 's/,$//; s/,/, /g')."
 if [ -n "$softnames" ]; then

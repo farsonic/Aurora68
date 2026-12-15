@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# filer-build.lsc - the Workshop compiles the Office System's Desktop Manager and links it with the libraries
+# on its own disk (tools/lisa/lisa-filer.sh).
+#
+# Backstory (15 December 2026): the units and their order are the ones the release's two build lists for the
+# Desktop Manager name, and the inputs of the link the ones its link map names. Before them come three units
+# the Desktop Manager uses that are in no library: the kernel's own list of system calls (the one in the
+# libraries' folder is older and lacks two fields the Desktop Manager reads), compiled under the two names
+# the others ask for it by, the privileged calls, and the Pascal library's privileged calls. The release has
+# no list for the link itself. Its link map shows sixteen segments where the source names twenty-six: the ten
+# +M lines put each of the others into the segment where the link map has its routines, in the order that
+# gives the segments the numbers they have there.
+
+busy 300
+idle 5 900
+log comp SOURCE/SYSCALL LIBOS/SYSCALL
+type R
+idle 3 300
+type <BUILD/COMP(SOURCE/SYSCALL,LIBOS/SYSCALL,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-01-LIBOS-SYSCALL.pbm
+key 20
+idle 3 300
+log comp SOURCE/SYSCALL OBJECT/SYSCALL
+type R
+idle 3 300
+type <BUILD/COMP(SOURCE/SYSCALL,OBJECT/SYSCALL,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-02-OBJECT-SYSCALL.pbm
+key 20
+idle 3 300
+log comp LIBOS/PSYSCALL LIBOS/PSYSCALL
+type R
+idle 3 300
+type <BUILD/COMP(LIBOS/PSYSCALL,LIBOS/PSYSCALL,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-03-LIBOS-PSYSCALL.pbm
+key 20
+idle 3 300
+log comp LIBPL/PPASLIBC LIBPL/PPASLIBC
+type R
+idle 3 300
+type <BUILD/COMP(LIBPL/PPASLIBC,LIBPL/PPASLIBC,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-04-LIBPL-PPASLIBC.pbm
+key 20
+idle 3 300
+log comp APDM/GLOBALS APDM/GLOBALS
+type R
+idle 3 300
+type <BUILD/COMP(APDM/GLOBALS,APDM/GLOBALS,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-05-APDM-GLOBALS.pbm
+key 20
+idle 3 300
+log comp APDM/TIME APDM/TIME
+type R
+idle 3 300
+type <BUILD/COMP(APDM/TIME,APDM/TIME,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-06-APDM-TIME.pbm
+key 20
+idle 3 300
+log comp APDM/ENTRY APDM/ENTRY
+type R
+idle 3 300
+type <BUILD/COMP(APDM/ENTRY,APDM/ENTRY,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-07-APDM-ENTRY.pbm
+key 20
+idle 3 300
+log comp APDM/CAT APDM/CAT
+type R
+idle 3 300
+type <BUILD/COMP(APDM/CAT,APDM/CAT,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-08-APDM-CAT.pbm
+key 20
+idle 3 300
+log comp APDM/DOC APDM/DOC
+type R
+idle 3 300
+type <BUILD/COMP(APDM/DOC,APDM/DOC,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-09-APDM-DOC.pbm
+key 20
+idle 3 300
+log comp APDM/VOL APDM/VOL
+type R
+idle 3 300
+type <BUILD/COMP(APDM/VOL,APDM/VOL,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-10-APDM-VOL.pbm
+key 20
+idle 3 300
+log comp APDM/DESK APDM/DESK
+type R
+idle 3 300
+type <BUILD/COMP(APDM/DESK,APDM/DESK,INTRINSIC.LIB)\n
+idle 6 7200
+shot ${OUT}/filer-11-APDM-DESK.pbm
+key 20
+idle 3 300
+log assemb APDM/ASM APDM/ASM
+type R
+idle 3 300
+type <BUILD/ASSEMB(APDM/ASM,APDM/ASM)\n
+idle 6 7200
+shot ${OUT}/filer-12-APDM-ASM.pbm
+key 20
+idle 3 300
+log Linker APDM/FILER
+type L
+idle 3 300
+type ?\n
+idle 2 300
+type +M dmMain flrAll\n
+type +M flrDraw flrAll\n
+type +M flrDm1 flrDm\n
+type +M flrOpen flrDm\n
+type +M flrUtil flrMisc\n
+type +M flrDskOu flrCat\n
+type +M flrDskIn flrCat\n
+type +M flrAtt flrDiBox\n
+type +M DmBkTrak DmBackup\n
+type +M DmBkRstr DmBackup\n
+type \n
+idle 2 300
+type APDM/ASM\n
+idle 3 600
+type APDM/GLOBALS\n
+idle 3 600
+type APDM/TIME\n
+idle 3 600
+type APDM/ENTRY\n
+idle 3 600
+type APDM/CAT\n
+idle 3 600
+type APDM/DOC\n
+idle 3 600
+type APDM/VOL\n
+idle 3 600
+type APDM/DESK\n
+idle 3 600
+type IOSPASLIB\n
+idle 3 600
+type SYS1LIB\n
+idle 3 600
+type PRLIB\n
+idle 3 600
+type SYS2LIB\n
+idle 3 600
+type \n
+idle 3 300
+type APDM/MAP\n
+idle 3 300
+type APDM/FILER\n
+idle 8 7200
+shot ${OUT}/filer-13-linked.pbm
+key 20
+idle 3 300
+log Quit, Yes, Power_off
+type Q
+idle 3 300
+type Y
+idle 3 300
+type P
+off 300
+end
