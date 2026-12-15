@@ -258,7 +258,7 @@ int main(void)
     s->writable = 1;
 
     /* no native calls, or no room: not offered */
-    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 7);
+    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 8);
     /* level 7: the zone, $8000 from a host that has none, minutes east as a signed word */
     check("no zone: $8000", readRegister(m, LISA_CALL_ZONE), LISA_ZONE_UNKNOWN);
     m->zone = zoneEast;

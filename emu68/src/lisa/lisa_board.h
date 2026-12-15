@@ -127,6 +127,21 @@ struct LisaMachine {
     uint32_t frame_owner, frame_seen_ms;                /* who has claimed the frames, and when it last used them */
     /* level 7: the host's time zone now, in minutes east of UTC, or LISA_ZONE_UNKNOWN; 0 for a host with none */
     int (*zone)(struct LisaMachine *m);
+    /* level 8: the colour plane (below, lisaSetColour): a pair a pixel, the screen's width a line; the screen's
+     * bits at the last scan; a count a line, raised when its pairs change. on: in use since the last reset,
+     * scanned at each retrace; pair: what pixels that change are given; the screen the plane is for; the retrace
+     * last scanned at; when a pair other than the default lapses (machine cycles) */
+    uint8_t *colour_plane;
+    uint8_t *colour_last;
+    uint32_t *colour_rows;
+    uint8_t colour_offered;
+    uint8_t colour_on;
+    uint8_t colour_pair;
+    const uint8_t *colour_screen;
+    int colour_w, colour_h;
+    uint64_t colour_vint;
+    uint64_t colour_until;
+    uint32_t colour_calls;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -172,7 +187,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 7u
+#define LISA_CALL_LEVEL 8u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -230,6 +245,36 @@ struct LisaMachine {
  * signed word, or LISA_ZONE_UNKNOWN when the host was told none (the Pi kernel's lisa.tz=, lisarun's host zone with
  * --date now). */
 #define LISA_ZONE_UNKNOWN (-32768)
+/* 15 December 2026, level 8: colour. The owner asked how colour could be added to Lisa OS "without breaking any
+ * existing software", and then for a prototype. The Lisa's screen is one bit a pixel and stays so: every program
+ * draws as it always did, and a real Lisa shows what it always showed. Beside it the host keeps a colour plane, a
+ * pair (foreground, background) for each pixel: a pixel that is 1 shows its pair's foreground, one that is 0 its
+ * background. A program that wants colour tells the host the pair it is about to draw with, LisaGraf's own
+ * ForeColor and BackColor (GrafPort's fgColor and bkColor, eight colours since 1983, which the Lisa printed with
+ * and never showed): with D0.W = LISA_CALL_WRITE | LISA_CALL_COLOUR, D1.W is LISA_COLOUR_PAIR(fg, bg) and D0 the
+ * answer, 1 taken, 0 not (not offered, or a code past 7). The host compares the screen with its copy of the last
+ * scan and gives the pixels that changed the pair that was set while they changed: at each such call, before
+ * the pair changes, and at each vertical retrace. So a program sets a pair, draws, and sets LISA_COLOUR_DEFAULT
+ * again; what other programs draw meanwhile takes the pair too, and bits a program puts back without drawing them
+ * (a menu's saved bits) take the pair that is set then. While the pair is the default, changes that fit in two
+ * boxes of 16 by 16 pixels (the pointer, which Lisa OS draws into the screen, at its old place and its new; a
+ * character typed) leave the pairs as they were, so that the pointer does not wipe colours away. Nothing is scanned until a pair other than the default
+ * is first set; from then on until a reset, at each retrace. A pair other than the default lapses LISA_COLOUR_LEASE
+ * seconds of the Lisa's time after it was set, so that a program that stops without setting the default back does
+ * not leave the screen drawing in colour. A change of the screen's place or size starts the plane again, every
+ * pixel black on white. Read, the register is 1 when the plane is offered. The codes are LisaGraf's colours in
+ * the order of their constants (whiteColor 30 is 0, blackColor 33 is 1, on to blueColor 409, 7). */
+#define LISA_COLOUR_WHITE 0
+#define LISA_COLOUR_BLACK 1
+#define LISA_COLOUR_YELLOW 2
+#define LISA_COLOUR_MAGENTA 3
+#define LISA_COLOUR_RED 4
+#define LISA_COLOUR_CYAN 5
+#define LISA_COLOUR_GREEN 6
+#define LISA_COLOUR_BLUE 7
+#define LISA_COLOUR_PAIR(fg, bg) ((uint8_t)((fg) | (bg) << 4))
+#define LISA_COLOUR_DEFAULT LISA_COLOUR_PAIR(LISA_COLOUR_BLACK, LISA_COLOUR_WHITE)
+#define LISA_COLOUR_LEASE 2
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
 #define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
@@ -261,6 +306,7 @@ enum {
                                        exchange, D1 its length), it makes one */
     LISA_CALL_FRAME = 23,           /* level 6: 1 if frames are offered; written (D1 the operation), one */
     LISA_CALL_ZONE = 24,            /* level 7: minutes east of UTC now, LISA_ZONE_UNKNOWN as $8000 */
+    LISA_CALL_COLOUR = 25,          /* level 8: 1 if the colour plane is offered; written (D1 a pair), 1 taken */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
@@ -344,6 +390,25 @@ const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);
 /* and the shape of its pixels: 1 the Lisa's (three rows of a square-pixel display for two of its own), which
  * the Lisa's own screen always has, 0 square */
 int lisaScreenTall(const struct LisaMachine *m);
+/* 15 December 2026: the colour plane (above, LISA_CALL_COLOUR). lisaSetColour: the host's buffer for it, at
+ * least LISA_COLOUR_BYTES, which the machine keeps; 0 withdraws the offer, which is how a machine starts. 0 with
+ * `stock` or a buffer too small. Not inside lisaRun. lisaColourPlane: the pairs for lisaScreen's pixels, width
+ * bytes a line, when the plane is for a screen of width by height pixels and in use; 0 while every pixel is
+ * black on white. lisaColourRow: a count for each line that changes when the line's pairs change (and at a
+ * reset), for a host that draws only the lines that changed; read it before the pairs. lisaColourRgb: a code's
+ * colour as $RRGGBB. Another core may call the three while lisaRun runs: at worst it sees a line's pairs a scan
+ * late. */
+#define LISA_COLOUR_ROWS 1536u
+#define LISA_COLOUR_PIXELS (LISA_DESKTOP_MAX_BYTES * 8u)
+#define LISA_COLOUR_BYTES (LISA_COLOUR_PIXELS + LISA_DESKTOP_MAX_BYTES + LISA_COLOUR_ROWS * 4u)
+int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes);
+const uint8_t *lisaColourPlane(const struct LisaMachine *m, int width, int height);
+uint32_t lisaColourRow(const struct LisaMachine *m, unsigned row);
+extern const uint32_t lisaColourRgb[8];
+static inline uint32_t lisaColourOf(uint8_t pair, int bit)
+{
+    return lisaColourRgb[(bit ? pair : pair >> 4) & 7];
+}
 /* the 68000's registers for diagnostics */
 uint32_t lisaCpuPc(void);
 

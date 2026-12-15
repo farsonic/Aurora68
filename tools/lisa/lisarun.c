@@ -1000,6 +1000,13 @@ int main(int argc, char **argv)
     lisaInit(&m, ram, rom, io_path ? io : 0, vs_path ? vs : 0);
     m.fdc.drive.one_side = (uint8_t)drive_400k;
     m.stock = (uint8_t)stock;
+    /* 15 December 2026: the colour plane (lisa_board.h, LISA_CALL_COLOUR), offered unless --stock; the script's
+     * cshot shows it */
+    if (!stock) {
+        static uint32_t colour[LISA_COLOUR_BYTES / 4];
+
+        lisaSetColour(&m, colour, sizeof(colour));
+    }
     if (desk_w != 0 && !lisaSetDesktop(&m, desk_w, desk_h, desk_tall)) {
         fprintf(stderr, "lisarun: --desktop %ux%u: the width is a multiple of 16 from 736 to 2048, the height 365 to "
                 "1536, the two no more than %u bytes of screen (1024x768 is 98304), and not with --stock\n",

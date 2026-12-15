@@ -15,6 +15,8 @@
 #                           Riptide's docs/LISATCP.md) that any Lisa program may use (tools/lisa/a68net)
 #   share   Lagoon          network shares (SMB, AFP, NFS) through the same card, built with Lagoon: servers,
 #                           shares and folders in a window, files copied to and from the Lisa (tools/lisa/a68share)
+#   colour  Aurora68 Colours  LisaGraf's eight colours shown through Aurora68's colour plane (tools/lisa/a68color;
+#                           docs/28-lisa.md, section 58; 15 December 2026); black and white on any other Lisa
 #
 # Backstory (14 December 2026): the owner, with the Office System starting on a Pi 3 from the ProFile the
 # one-command build makes, asked for a Lisa application showing the CPU and the memory and setting the CPU's
@@ -26,7 +28,7 @@
 # it would any program written on a Lisa.
 #
 #   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
-#                               [--tools info,mand,clock,net,share] [--cpu 68020|68030] [--ram N] [--speed N]
+#                               [--tools info,mand,clock,net,share,colour] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
 # the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
@@ -39,7 +41,7 @@
 # lisaarm.py turns the image into data the Lisa program carries. Without that compiler the tool is built with
 # an image the Pi refuses, and draws with the 68000 alone.
 #
-# The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj, a68net.obj and a68share.obj, and tools.txt, a line for each: the
+# The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj and a68color.obj, and tools.txt, a line for each: the
 # tool's number, its object and its name on the desktop. With --office FILE --installed FILE they are also
 # put on a copy of the Office System ProFile FILE, written as the second FILE: each program as {TN}obj with
 # the desktop's label on it, and an entry in the desktop's list, so that its icon is in the disk's window at
@@ -59,7 +61,7 @@
 # stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net,share armcheck=
+roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net,share,colour armcheck=
 while [ $# -gt 0 ]; do
     case "$1" in
     --arm-check) armcheck=1; shift ;;
@@ -109,7 +111,7 @@ if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$
     echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
     exit 2
 fi
-want_info= want_mand= want_clock= want_net= want_share=
+want_info= want_mand= want_clock= want_net= want_share= want_colour=
 for word in $(echo "$tools" | tr ',' ' '); do
     case "$word" in
     info) want_info=1 ;;
@@ -117,10 +119,11 @@ for word in $(echo "$tools" | tr ',' ' '); do
     clock) want_clock=1 ;;
     net) want_net=1 ;;
     share) want_share=1 ;;
-    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net and share" >&2; exit 2 ;;
+    colour) want_colour=1 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, share and colour" >&2; exit 2 ;;
     esac
 done
-if [ -z "$want_info$want_mand$want_clock$want_net$want_share" ]; then
+if [ -z "$want_info$want_mand$want_clock$want_net$want_share$want_colour" ]; then
     echo "lisa-a68tools: --tools names no tool" >&2
     exit 2
 fi
@@ -164,7 +167,7 @@ fi
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"
-for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68share.obj tools.txt list.txt; do
+for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68share.obj a68color.obj tools.txt list.txt; do
     rm -f "$out/$f"
 done
 
@@ -267,7 +270,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand$want_clock$want_net$want_share" ]; then
+if [ -n "$want_info$want_mand$want_clock$want_net$want_share$want_colour" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -307,6 +310,11 @@ if [ -n "$want_share" ]; then
     source_file "$t/a68share/a68share.pas" SHAR
     compile SHAR
     link SHAR CALL
+fi
+if [ -n "$want_colour" ]; then
+    source_file "$t/a68color/a68color.pas" COLR
+    compile COLR
+    link COLR CALL
 fi
 {
     echo "log Quit, Yes, Power_off"
@@ -350,6 +358,7 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
 [ -z "$want_clock" ] || fetch CLOK a68clock.obj 70 'Aurora68 Clock'
 [ -z "$want_net" ] || fetch NET a68net.obj 71 'Aurora68 Network'
 [ -z "$want_share" ] || fetch SHAR a68share.obj 72 'Lagoon'
+[ -z "$want_colour" ] || fetch COLR a68color.obj 73 'Aurora68 Colours'
 rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
 
 # 4. onto a copy of an Office System ProFile: each program under its tool's number, and the desktop's entry

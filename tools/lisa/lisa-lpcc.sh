@@ -5,7 +5,7 @@
 # instead of the Lisa Workshop in lisarun (tools/lisa/lisa-a68tools.sh, minutes). The objects are the same,
 # byte for byte (docs/28-lisa.md, section 57):
 #
-#   lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share]
+#   lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]
 #
 #   --lpcc DIR     a checkout of TorZidan's LisaPascalCrossCompiler (github.com/TorZidan/LisaPascalCrossCompiler,
 #                  GPL-3.0, Python 3 with its standard library only). It is a separate program we run; nothing of
@@ -14,8 +14,9 @@
 #                  from, as lisa-a68tools.sh takes them: Intrinsic.Lib, Sys1Lib.Obj, IOSPasLib.Obj, SysCall.Obj,
 #                  PRLib.Obj and the built kernel's OBJECT/PSYSCALL.OBJ. The checkout carries copies of Apple's
 #                  libraries of its own; they are not used
-#   --out DIR      a68info.obj, a68clock.obj, a68net.obj, a68share.obj, and lpcc/ with the work
-#   the tools      all four when none is named. The Mandelbrot, with its ARM half, stays with lisa-a68tools.sh
+#   --out DIR      a68info.obj, a68clock.obj, a68net.obj, a68share.obj, a68color.obj, and lpcc/ with the work
+#   the tools      all five when none is named (colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
+#                  2026). The Mandelbrot, with its ARM half, stays with lisa-a68tools.sh
 #
 # The objects go on a disk as before: lisaput.py '{T70}obj=OUT/a68clock.obj' ..., then lisadesk.py --tool.
 #
@@ -33,16 +34,16 @@ while [ $# -gt 0 ]; do
     --lpcc) lpcc=$2; shift 2 ;;
     --build) build=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|clock|net|share) tools="$tools $1"; shift ;;
-    *) echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share]" >&2
+    info|clock|net|share|colour) tools="$tools $1"; shift ;;
+    *) echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]" >&2
        exit 2 ;;
     esac
 done
 if [ -z "$lpcc" ] || [ -z "$build" ] || [ -z "$out" ]; then
-    echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share]" >&2
+    echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]" >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info clock net share"
+[ -n "$tools" ] || tools="info clock net share colour"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -122,5 +123,6 @@ for tool in $tools; do
     clock) source_file "$t/a68clock/a68clock.pas" CLOK; compile CLOK; link a68clock.obj CLOK CALL LTCP LTCA ;;
     net)   source_file "$t/a68net/a68net.pas" NET; compile NET; link a68net.obj NET CALL LTCP LTCA ;;
     share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
+    colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     esac
 done

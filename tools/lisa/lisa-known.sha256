@@ -40,3 +40,8 @@ d3b85413672898aa86306a5bf1482920342fce4210708dc542e33ad0dd1622ff  Lisa Office Sy
 bc8477a66e8aa32bf8796078fe8c46424e9e43b44b8ea71571eb8cf51b5f3845  LisaCalc 3.0 (Office System 3 application disk)
 bd4da988fc3d27263a3e94face5f880a4085165898f885b63f22975ecfe752dc  LisaWrite 3.0 disk 2 of 2 (the rest of the American Dictionary)
 da3793e7499a51c56ebda7b9bc3d8f55882d6795f5df96cee925f5b3adcb2e01  Phone Dialer for Office System 3 (7/7), another maker's application
+# 15 December 2026: Lisa TattleTale, Tim O'Connor's system information tool for the Office System (MIT licence,
+# github.com/GyroPilot/Apple-LisaTattleTale, its releases folder), which the owner asked to have on the disk. Its
+# disk is an Office System 3 application disk like the others: put it in the software folder (or a "software"
+# line for it in the owner's list) and lisa-software.sh copies it on. The sum is the one its SHA256SUMS.txt gives.
+b5fa55cf4d7647c82a705cd17f8401215c04c2a26dec8995958e8c9ef7cab698  Lisa TattleTale 2.0.1 (Office System 3 application disk, tool 419328)

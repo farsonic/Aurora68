@@ -82,7 +82,8 @@
 #                   them in the disk's window: Aurora68 (the processor, the memory, the speed), Mandelbrot (the
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the terminal of the
 #                   network card, docs/28-lisa.md) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net and share builds those
+#                   A list of info, mand, clock, net, share and colour builds those (colour: Aurora68
+#                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026)
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -248,11 +249,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,share ;;
+on) owntool=info,mand,clock,net,share,colour ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|share) ;; *) miss "--tool is off, or a list of info, mand, clock, net and share" ;; esac
+        case "$word" in info|mand|clock|net|share|colour) ;; *) miss "--tool is off, or a list of info, mand, clock, net, share and colour" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -569,7 +570,7 @@ fi
 a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/lisatcp/* "$t"/a68share/* "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then

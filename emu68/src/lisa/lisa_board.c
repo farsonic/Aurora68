@@ -712,6 +712,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return frameOffered(m) ? 1 : 0;
     case LISA_CALL_ZONE:
         return (uint16_t)(m->zone != 0 ? m->zone(m) : LISA_ZONE_UNKNOWN);
+    case LISA_CALL_COLOUR:
+        return m->colour_offered;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -1236,6 +1238,279 @@ static int nativeCall(struct LisaMachine *m)
     return status;
 }
 
+/* ---------------- the colour plane (lisa_board.h, LISA_CALL_COLOUR) ---------------- */
+
+const uint32_t lisaColourRgb[8] = {
+    0xffffff,   /* white */
+    0x000000,   /* black */
+    0xfcf305,   /* yellow */
+    0xf20884,   /* magenta */
+    0xdd0806,   /* red */
+    0x02abea,   /* cyan */
+    0x1fb714,   /* green */
+    0x0000d4    /* blue */
+};
+
+/* every line's count raised, after the pairs were written, for another core that draws them */
+static void colourAllRows(struct LisaMachine *m)
+{
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    for (unsigned y = 0; y < LISA_COLOUR_ROWS; y++) {
+        m->colour_rows[y]++;
+    }
+}
+
+/* the plane for the screen there is now: every pixel black on white, the bits as they are */
+static void colourStart(struct LisaMachine *m)
+{
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen = lisaScreen(m, &width, &height);
+    uint32_t pixels = (uint32_t)width * (uint32_t)height;
+
+    if (pixels > LISA_COLOUR_PIXELS || (uint32_t)height > LISA_COLOUR_ROWS) {
+        m->colour_on = 0;       /* no screen can be this large (lisaSetDesktop); black and white then */
+        return;
+    }
+    memset(m->colour_plane, LISA_COLOUR_DEFAULT, pixels);
+    memcpy(m->colour_last, screen, pixels / 8);
+    m->colour_screen = screen;
+    m->colour_w = width;
+    m->colour_h = height;
+    m->colour_vint = m->video.next_vint;
+    m->colour_on = 1;
+    colourAllRows(m);
+}
+
+/* Lisa OS draws the pointer into the screen itself (it has no other), and puts back what was under it when it
+ * moves: a pixel the pointer passes over changes twice. Given the default pair each time, a colour would be wiped
+ * off wherever the pointer went. So changes made while the pair is the default that lie inside at most two boxes
+ * of a pointer's size (16 by 16 pixels, the old place and the new) leave the pairs as they are; anything larger
+ * is drawing, and takes the pair. A character typed or a caret blinking is as small, and keeps the pairs under it
+ * too. */
+#define COLOUR_POINTER 16
+
+struct ColourBox {
+    int x0, x1, y0, y1;
+};
+
+/* the box a change of x0..x1 on line y joins, or a new one; 0 when it fits in neither of two */
+static int colourBoxAdd(struct ColourBox *box, int *boxes, int x0, int x1, int y)
+{
+    for (int n = 0; n < *boxes; n++) {
+        int a = box[n].x0 < x0 ? box[n].x0 : x0;
+        int b = box[n].x1 > x1 ? box[n].x1 : x1;
+        int c = box[n].y0 < y ? box[n].y0 : y;
+        int d = box[n].y1 > y ? box[n].y1 : y;
+
+        if (b - a < COLOUR_POINTER && d - c < COLOUR_POINTER) {
+            box[n].x0 = a;
+            box[n].x1 = b;
+            box[n].y0 = c;
+            box[n].y1 = d;
+            return 1;
+        }
+    }
+    if (*boxes == 2 || x1 - x0 >= COLOUR_POINTER) {
+        return 0;
+    }
+    box[*boxes].x0 = x0;
+    box[*boxes].x1 = x1;
+    box[*boxes].y0 = y;
+    box[*boxes].y1 = y;
+    (*boxes)++;
+    return 1;
+}
+
+/* 1 when every change since the last scan is within a pointer's two boxes. A line's changes are taken as runs:
+ * changes less than a pointer's width apart belong to one run. */
+static int colourPointerOnly(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, uint32_t height)
+{
+    struct ColourBox box[2];
+    int boxes = 0;
+
+    for (uint32_t y = 0; y < height; y++) {
+        const uint8_t *bits = screen + y * line;
+        const uint8_t *was = m->colour_last + y * line;
+        int x0 = -1;
+        int x1 = -1;
+
+        if (memcmp(bits, was, line) == 0) {
+            continue;
+        }
+        for (uint32_t i = 0; i < line; i++) {
+            uint8_t diff = (uint8_t)(bits[i] ^ was[i]);
+            int first, last;
+
+            if (diff == 0) {
+                continue;
+            }
+            first = (int)(i * 8 + (unsigned)__builtin_clz((unsigned)diff << 24));
+            last = (int)(i * 8 + 7 - (unsigned)__builtin_ctz(diff));
+            if (x0 >= 0 && first - x1 > COLOUR_POINTER) {
+                if (!colourBoxAdd(box, &boxes, x0, x1, (int)y)) {
+                    return 0;
+                }
+                x0 = -1;
+            }
+            if (x0 < 0) {
+                x0 = first;
+            }
+            x1 = last;
+        }
+        if (!colourBoxAdd(box, &boxes, x0, x1, (int)y)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* the pixels that changed since the last scan given the pair set now. A line whose bits are as they were costs
+ * one memcmp; the Lisa's own screen is 364 lines of 90 bytes, so a scan of a still screen is 32 KiB compared. */
+static void colourScan(struct LisaMachine *m)
+{
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen = lisaScreen(m, &width, &height);
+    uint32_t line = (uint32_t)width / 8;
+    uint8_t pair = m->colour_pair;
+    int keep;
+
+    if (screen != m->colour_screen || width != m->colour_w || height != m->colour_h) {
+        colourStart(m);
+        return;
+    }
+    keep = pair == LISA_COLOUR_DEFAULT && colourPointerOnly(m, screen, line, (uint32_t)height);
+    for (uint32_t y = 0; y < (uint32_t)height; y++) {
+        const uint8_t *bits = screen + y * line;
+        uint8_t *was = m->colour_last + y * line;
+        uint8_t *pairs = m->colour_plane + y * (uint32_t)width;
+        int changed = 0;
+
+        if (memcmp(bits, was, line) == 0) {
+            continue;
+        }
+        if (keep) {
+            memcpy(was, bits, line);
+            continue;
+        }
+        for (uint32_t i = 0; i < line; i++) {
+            uint8_t diff = (uint8_t)(bits[i] ^ was[i]);
+
+            if (diff == 0) {
+                continue;
+            }
+            for (unsigned b = 0; b < 8; b++) {
+                if ((diff & (0x80u >> b)) && pairs[i * 8 + b] != pair) {
+                    pairs[i * 8 + b] = pair;
+                    changed = 1;
+                }
+            }
+            was[i] = bits[i];
+        }
+        if (changed) {
+            __atomic_thread_fence(__ATOMIC_RELEASE);
+            m->colour_rows[y]++;
+        }
+    }
+}
+
+/* at a retrace, from lisaRun: a scan, and a pair other than the default given up when its time is over */
+static void colourRetrace(struct LisaMachine *m)
+{
+    if (m->video.next_vint == m->colour_vint) {
+        return;
+    }
+    m->colour_vint = m->video.next_vint;
+    colourScan(m);
+    if (m->colour_pair != LISA_COLOUR_DEFAULT && m->cycles >= m->colour_until) {
+        m->colour_pair = LISA_COLOUR_DEFAULT;
+    }
+}
+
+/* the colour call: 1 taken, 0 not */
+static int colourCall(struct LisaMachine *m, uint32_t value)
+{
+    uint8_t pair = (uint8_t)value;
+
+    m->colour_calls++;
+    if (!m->colour_offered || (value & ~0x77u) != 0) {
+        return 0;
+    }
+    if (!m->colour_on) {
+        if (pair == LISA_COLOUR_DEFAULT) {
+            return 1;           /* black on white, as everything is so far */
+        }
+        colourStart(m);
+        if (!m->colour_on) {
+            return 0;
+        }
+    } else {
+        colourScan(m);          /* what changed so far, in the pair it was drawn with */
+    }
+    m->colour_pair = pair;
+    m->colour_until = m->cycles + (uint64_t)LISA_COLOUR_LEASE * LISA_CPU_HZ;
+    return 1;
+}
+
+/* at a reset: black and white again, until a program sets a pair */
+static void colourReset(struct LisaMachine *m)
+{
+    m->colour_pair = LISA_COLOUR_DEFAULT;
+    if (m->colour_on) {
+        m->colour_on = 0;
+        colourAllRows(m);
+    }
+    m->colour_screen = 0;
+}
+
+int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
+{
+    uint8_t *b = buffer;
+
+    if (buffer == 0) {
+        m->colour_offered = 0;
+        m->colour_on = 0;
+        m->colour_pair = LISA_COLOUR_DEFAULT;
+        m->colour_plane = 0;
+        m->colour_last = 0;
+        m->colour_rows = 0;
+        return 1;
+    }
+    if (m->stock || bytes < LISA_COLOUR_BYTES || ((uintptr_t)b & 3) != 0) {
+        return 0;
+    }
+    m->colour_plane = b;
+    m->colour_last = b + LISA_COLOUR_PIXELS;
+    m->colour_rows = (uint32_t *)(void *)(b + LISA_COLOUR_PIXELS + LISA_DESKTOP_MAX_BYTES);
+    memset(m->colour_rows, 0, LISA_COLOUR_ROWS * 4);
+    m->colour_on = 0;
+    m->colour_pair = LISA_COLOUR_DEFAULT;
+    m->colour_screen = 0;
+    m->colour_offered = 1;
+    return 1;
+}
+
+const uint8_t *lisaColourPlane(const struct LisaMachine *m, int width, int height)
+{
+    if (!__atomic_load_n(&m->colour_on, __ATOMIC_ACQUIRE) || m->colour_w != width || m->colour_h != height) {
+        return 0;
+    }
+    return m->colour_plane;
+}
+
+uint32_t lisaColourRow(const struct LisaMachine *m, unsigned row)
+{
+    uint32_t count;
+
+    if (m->colour_rows == 0 || row >= LISA_COLOUR_ROWS) {
+        return 0;
+    }
+    count = __atomic_load_n(&m->colour_rows[row], __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    return count;
+}
+
 /* Musashi's callback for a word it has no instruction for: 1 when it was ours and is done */
 static int illegalInstruction(int opcode)
 {
@@ -1271,6 +1546,9 @@ static int illegalInstruction(int opcode)
             return 1;
         } else if (r == LISA_CALL_FRAME) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)frameCall(m) & 0xffffu);
+            return 1;
+        } else if (r == LISA_CALL_COLOUR) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)colourCall(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
         }
     }
@@ -1404,6 +1682,7 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags)
 static void resetLine(struct LisaMachine *m)
 {
     lisaCardStop(m);            /* LisaTCP's clients went with the programs */
+    colourReset(m);             /* and the colours they drew in */
     m->frame_owner = 0;         /* and so did the stack that had claimed the frames */
     if (m->cpu_compat & LISA_COMPAT_LOADER) {
         cpuCompatNow(m, m->cpu_compat & LISA_COMPAT_ALL);   /* the ROM and the boot loader again */
@@ -1478,6 +1757,9 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
         m->cpu_cycles += (uint64_t)used;
         m->cycles = machineAt(m, m->cpu_cycles);
         syncTo(m, m->cycles);
+        if (m->colour_on) {
+            colourRetrace(m);
+        }
         if (m68k_is_halted()) {
             haltReset(m);
         }

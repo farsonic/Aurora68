@@ -4624,3 +4624,105 @@ The compiler is a separate program we run, not part of Aurora68: GPL-3.0 code is
 Its checkout carries copies of Apple's Workshop libraries; the script does not use them and takes the
 libraries from the build disk, as lisa-a68tools.sh does. Its compiler has no extended, double or comp types
 (SANE), which none of our tools uses.
+
+## 58. Colour on the Lisa, 15 December 2026
+
+The owner asked how colour could be added to Lisa OS "without breaking any existing software", and then for a
+prototype. The constraint decides the design: the Lisa's screen stays what it is, one bit a pixel at 720 by 364
+(or the larger screen of section 33), so every program draws as it always did and a real Lisa shows what it
+always showed. Colour is kept beside the screen, by the host.
+
+LisaGraf had colour from the start. A GrafPort carries fgColor and bkColor, ForeColor and BackColor set them, and
+eight constants name the colours, whiteColor (30) to blueColor (409); the Lisa used them for a colour ribbon and
+showed black and white. LisaDraw and Business Graphics keep colours with what they draw. What was missing is
+somewhere for the colours to go on the screen.
+
+**The colour plane.** Aurora68 keeps a pair of colours for each pixel, foreground and background: a pixel whose
+bit is 1 shows its pair's foreground, one whose bit is 0 its background. A program tells the machine the pair
+it is about to draw with, through the information call (section 37): register 25, `LISA_CALL_COLOUR`, level 8.
+Read, it is 1 when the plane is offered. Written, D1.W is the pair, the foreground's code in bits 0-3 and the
+background's in bits 4-7, the codes being LisaGraf's colours in the order of their constants:
+
+| Code | Colour | LisaGraf | Shown as |
+|---|---|---|---|
+| 0 | white | whiteColor, 30 | FFFFFF |
+| 1 | black | blackColor, 33 | 000000 |
+| 2 | yellow | yellowColor, 69 | FCF305 |
+| 3 | magenta | magentaColor, 137 | F20884 |
+| 4 | red | redColor, 205 | DD0806 |
+| 5 | cyan | cyanColor, 273 | 02ABEA |
+| 6 | green | greenColor, 341 | 1FB714 |
+| 7 | blue | blueColor, 409 | 0000D4 |
+
+$01 is black on white, the default. D0 comes back 1 when taken, 0 when not (no plane, or a code past 7).
+
+The machine keeps a copy of the screen's bits as they were at its last look, and gives the pixels that changed
+since then the pair that is set. It looks at each such call, before the pair changes, and at each vertical
+retrace. So a program sets a pair, draws, and sets $01 again, and what it drew is in its colours. The rules
+that follow from that, all checked by `tools/lisa/colourtest.c` (84 checks):
+
+- Nothing is looked at until a program first sets a pair other than the default: a Lisa whose programs never
+  ask pays nothing. From then until a reset the machine compares the screen once a retrace (a still screen is
+  364 memcmp calls of 90 bytes).
+- A pixel takes the pair set while it changes. A shape painted over another is erased first, with a call
+  between, or its pixels already black keep the colour under them.
+- Lisa OS draws the pointer into the screen itself and puts back what was under it. Given the default pair,
+  that would wipe colours off wherever the pointer went, so changes made under the default pair that fit in two
+  boxes of 16 by 16 pixels (the pointer's old place and its new; a character typed, a caret) leave the pairs as
+  they were. Anything larger is drawing and takes the pair.
+- A pair other than the default lapses two seconds of the Lisa's time after it was set, so a program that stops
+  without setting the default again does not leave the screen drawing in colour.
+- A screen that moves or changes size (the larger screen switched on) starts the plane again, every pixel black
+  on white; so does a reset.
+- What other programs draw while a pair is set takes it too, and bits a program puts back without drawing them
+  (a menu's saved bits) take the pair set then.
+
+**LisaGraf's background.** On a one-bit screen LisaGraf draws every colour but white as black, the background
+colour too: EraseRect with a yellow BackColor sets the bits instead of clearing them (found in the first run of
+the demo, where a yellow banner came out black). So a program keeps LisaGraf's BackColor white and gives the
+background colour to the plane alone, which shows it where the bits are clear. A colour behind text is made by
+painting the area black under the default pair and erasing it with the colour as the plane's background.
+
+**The hosts.** `lisaSetColour` gives the machine the host's buffer for the plane (`LISA_COLOUR_BYTES`, about
+1.1 MB: a byte a pixel for the largest screen, the copy of the bits, a count a line). lisarun offers it unless
+`--stock`, and its script verb `cshot FILE` writes the screen in colour (PPM). The Pi kernel offers it unless
+`lisa.colour=off`; its renderer on core 3 draws each line's pixels in their pairs' colours (32-bit and 16-bit
+buffers, in the firmware's byte order) and draws a line again when its count changes, and the remote control's
+screenshots are in colour. Core 0 writes the plane and core 3 only reads it; at worst a line is a look late.
+
+**Aurora68 Colours** (tool 73, `tools/lisa/a68color`, the Lisa name A68/COLR.TEXT) is the demonstration: the
+eight colours as swatches with their names, a wheel of the eight, three rings over one another, a yellow banner
+with blue text, and a cyan box with rings in it. Colours: Draw in Colour (Apple-K) draws the same window in
+black and white; on a real Lisa, or with the plane withdrawn, it draws in black and white and says why.
+Built by lisa-lpcc.sh (`colour`) and lisa-a68tools.sh (`colour`, in the default list, so the one-command build
+installs it); the Workshop's object and the cross compiler's are the same code (the Workshop's has one more
+block of zeros at its end, the file's last block). Run on the Office System built here (68020, 15 MB) in
+lisarun: the window as described, and the pointer, left over the White swatch's name, left no marks.
+
+**Not yet.** Only a program that calls register 25 is in colour. The next step is in LisaGraf itself: the
+built system library could make the call wherever ForeColor and BackColor change thePort's colours (or at its
+drawing bottlenecks, with thePort's fgColor), and every program that already sets colours, LisaDraw and Business
+Graphics among them, would show them with no change of its own. LisaDraw sets black for the screen and its
+colours only for printing, so it would need its own small change. Nothing here was run on a Pi yet.
+
+**Other Lisas.** The interface is the register, not the Pi. Another Lisa that emulates the Lisa in hardware (an
+FPGA Lisa) could offer the same register through the same instruction ($71A6 in its 68000 core, with the probe of
+section 37), and could keep the plane in its own memory beside the screen. It need not compare screens: it can
+stamp the pair on each write to the screen memory as the write happens, which is exact and costs nothing. The
+pointer rule would still be needed there, since the pointer is written like anything else. A real Lisa has no
+such register, and the tools draw in black and white on it.
+
+## 59. Lisa TattleTale on the disk, 15 December 2026
+
+The owner pointed at Lisa TattleTale (Tim O'Connor, github.com/GyroPilot/Apple-LisaTattleTale, MIT licence), a
+system information tool for the Office System in the spirit of TattleTech, "good to add to our disk image". Its
+release is an Office System 3 application disk (tool 419328), and the build's software step (section 44) already
+reads it: `lisa-software.sh --list` names it, and with the disk in the software folder, or a `software` line
+for its address in the owner's own list (lisafetch.py), the build copies it on. lisa-known.sha256 has the sum
+of version 2.0.1, as its SHA256SUMS.txt gives it. The disk is not in this repository.
+
+Run on the Office System built here (68020, 15 MB, lisarun), it opens and its Summary and Memory pages read.
+What it shows is worth a look for the emulation itself, not yet looked into: memory 2,048 KB (the boot ROM's
+count, where the machine has 15 MB), card ID 4095 in all three slots, and hard disks on ports 2 and 1 of
+slot 1, where the machine has no slot cards. What a real Lisa's empty slot reads is to be checked before any
+change. Its serial number shows as 4200 and its keyboard ID as $0F.

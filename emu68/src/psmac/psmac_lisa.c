@@ -186,6 +186,10 @@ static uint32_t view_bytes = ROW_BYTES;     /* a line of it */
 static int view_tall = 1;                   /* the Lisa's own tall pixels: three rows for two */
 static uint8_t shown[VIEW_BYTES_MAX];
 static uint8_t row_valid[VIEW_ROWS_MAX];
+/* 15 December 2026: the colour plane (lisa_board.h, LISA_CALL_COLOUR): the machine's buffer for it, and each
+ * row's count (lisaColourRow) when it was last drawn */
+static uint32_t colour_buffer[LISA_COLOUR_BYTES / 4];
+static uint32_t row_colour[VIEW_ROWS_MAX];
 static uint32_t panel_drawn = ~0u;
 static uint64_t next_frame;
 static uint32_t frames;
@@ -2405,32 +2409,37 @@ static void drawPanel(void)
     panelText(panel_pixels, 24, 98, "The Lisa's clocks keep their time.", 0);
 }
 
-/* One of the Lisa's rows into the buffer's one or two rows, the panel over it where it is open */
-static void convertRow(const uint8_t *bits, uint32_t y)
+/* One of the Lisa's rows into the buffer's one or two rows, the panel over it where it is open; pairs, the row's
+ * colours (lisaColourPlane), or 0 for black and white */
+static void convertRow(const uint8_t *bits, const uint8_t *pairs, uint32_t y)
 {
     uint32_t first = view_tall ? y * 3 / 2 : y;
     uint32_t end = view_tall ? (y + 1) * 3 / 2 : y + 1;
     int in_panel = panel_open && y >= PANEL_Y && y < PANEL_Y + PANEL_H;
-    uint32_t black = 0;
-    uint32_t white = 0x00ffffffu;
 
     for (uint32_t out_y = first; out_y < end; out_y++) {
         uint8_t *row = frame + (size_t)(out_y + frame_y) * frame_pitch + (size_t)frame_x * (frame_depth / 8);
 
         for (uint32_t x = 0; x < view_w; x++) {
             int on = (bits[x >> 3] >> (7 - (x & 7))) & 1;
+            uint32_t rgb;
+
             if (in_panel && x >= PANEL_X && x < PANEL_X + PANEL_W) {
-                on = panel_pixels[(y - PANEL_Y) * PANEL_W + x - PANEL_X];
+                rgb = panel_pixels[(y - PANEL_Y) * PANEL_W + x - PANEL_X] ? 0 : 0xffffffu;
+            } else if (pairs != 0) {
+                rgb = lisaColourOf(pairs[x], on);
+            } else {
+                rgb = on ? 0 : 0xffffffu;
             }
             if (frame_depth == 32) {
-                ((uint32_t *)row)[x] = LE32(on ? black : white);
+                /* the firmware's byte order, as psmac_display.c's put() */
+                ((uint32_t *)row)[x] = LE32(frame_swap ? (rgb & 0xff00) | (rgb >> 16 & 0xff) | (rgb & 0xff) << 16 : rgb);
             } else {
-                ((uint16_t *)row)[x] = LE16(on ? 0x0000 : 0xffff);
+                ((uint16_t *)row)[x] = LE16((uint16_t)((rgb >> 8 & 0xf800) | (rgb >> 5 & 0x07e0) | (rgb >> 3 & 0x001f)));
             }
         }
         arm_flush_cache((uintptr_t)row, view_w * (frame_depth / 8));
     }
-    (void)frame_swap;
 }
 
 static void displayService(void)
@@ -2463,13 +2472,16 @@ static void displayService(void)
     for (uint32_t y = 0; y < view_h; y++) {
         const uint8_t *bits = screen + (size_t)y * view_bytes;
         uint8_t *kept = shown + (size_t)y * view_bytes;
+        uint32_t colour = lisaColourRow(machine, y);      /* before the pairs (lisa_board.h) */
+        const uint8_t *plane = lisaColourPlane(machine, (int)view_w, (int)view_h);
 
-        if (row_valid[y] && memcmp(bits, kept, view_bytes) == 0) {
+        if (row_valid[y] && row_colour[y] == colour && memcmp(bits, kept, view_bytes) == 0) {
             continue;
         }
         memcpy(kept, bits, view_bytes);
         row_valid[y] = 1;
-        convertRow(bits, y);
+        row_colour[y] = colour;
+        convertRow(bits, plane != 0 ? plane + (size_t)y * view_w : 0, y);
         if (psmac_counter() - now > frequency / 3000) {     /* a third of a millisecond, then USB's turn */
             next_frame = now;
             break;
@@ -2578,14 +2590,23 @@ int psmac_lisa_shot(uint32_t *width, uint32_t *height, uint32_t *depth, int want
 void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t max_width)
 {
     uint32_t row = shot_as_shown ? (2 * y + 1) / 3 : y;     /* convertRow's rows, the other way */
-    const uint8_t *bits = shot_rows + (size_t)(row < shot_h ? row : shot_h - 1) * (shot_w / 8);
+    const uint8_t *bits;
+    const uint8_t *pairs = lisaColourPlane(machine, (int)shot_w, (int)shot_h);
 
+    row = row < shot_h ? row : shot_h - 1;
+    bits = shot_rows + (size_t)row * (shot_w / 8);
+    /* 15 December 2026: in colour when the plane is in use (lisa_board.h, LISA_CALL_COLOUR). The pairs are the
+     * plane's as it is now, not kept with the bits; a pixel drawn while the picture is sent may be a scan late. */
+    if (pairs != 0) {
+        pairs += (size_t)row * shot_w;
+    }
     for (uint32_t x = 0; x < shot_w && x < max_width; x++) {
-        uint8_t level = (bits[x >> 3] >> (7 - (x & 7))) & 1 ? 0x00 : 0xff;
+        int on = (bits[x >> 3] >> (7 - (x & 7))) & 1;
+        uint32_t colour = pairs != 0 ? lisaColourOf(pairs[x], on) : on ? 0 : 0xffffffu;
 
-        rgb[3 * x] = level;
-        rgb[3 * x + 1] = level;
-        rgb[3 * x + 2] = level;
+        rgb[3 * x] = (uint8_t)(colour >> 16);
+        rgb[3 * x + 1] = (uint8_t)(colour >> 8);
+        rgb[3 * x + 2] = (uint8_t)colour;
     }
 }
 
@@ -3411,6 +3432,13 @@ int psmac_lisa_boot(void *image, uint32_t size)
         lisaFdcSetProm(&machine->fdc, roms.prom);
     } else {
         kprintf("[LISA] no floppy state machine PROM (342-0172): disks read as absent\n");
+    }
+    /* 15 December 2026: the colour plane (lisa_board.h, LISA_CALL_COLOUR) for programs that ask for colour; a
+     * Lisa program that never asks costs nothing. lisa.colour=off withdraws it. */
+    if (!optionIs("lisa.colour", "off")) {
+        lisaSetColour(machine, colour_buffer, sizeof(colour_buffer));
+    } else {
+        kprintf("[LISA] lisa.colour=off: no colour plane\n");
     }
     if (card_file_count != 0) {
         cardProfile(machine);

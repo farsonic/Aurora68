@@ -51,6 +51,7 @@
  *   power                      press the soft power switch: Lisa OS puts everything away and turns itself off
  *   off MAX                    until the Lisa has turned its power off (after power, or a Shut Down)
  *   shot FILE                  the screen to FILE (PBM)
+ *   cshot FILE                 the screen to FILE in its colours (PPM; 15 December 2026, lisa_board.h's colour plane)
  *   log TEXT                   TEXT to standard output, with the time
  *   end                        the script, and the run, end here
  * ${NAME} anywhere in a line is the environment variable NAME (a script names no disk of Apple's itself:
@@ -68,7 +69,7 @@
 
 enum Verb {
     WAIT, QUIET, STILL, IDLE, UNTIL, EXPECT, MOVE, DOWN, UP, CLICK, DCLICK, MENU, KEY, TYPE, INSERT, EJECTED,
-    SHOT, LOG, END, POWER, OFF, BUSY, DRAG, BLINK, NEXT, MARK, SPOT, HOME
+    SHOT, LOG, END, POWER, OFF, BUSY, DRAG, BLINK, NEXT, MARK, SPOT, HOME, CSHOT
 };
 
 static const struct {
@@ -82,7 +83,7 @@ static const struct {
     [SHOT] = {"shot", 1, 1}, [LOG] = {"log", 0, 99}, [END] = {"end", 0, 0}, [POWER] = {"power", 0, 0},
     [OFF] = {"off", 1, 1}, [BUSY] = {"busy", 1, 1}, [DRAG] = {"drag", 4, 4}, [BLINK] = {"blink", 1, 1},
     [NEXT] = {"next", 0, 1}, [MARK] = {"mark", 0, 0}, [SPOT] = {"spot", 0, 0},
-    [HOME] = {"home", 0, 0},
+    [HOME] = {"home", 0, 0}, [CSHOT] = {"cshot", 1, 1},
 };
 
 struct Line {
@@ -861,6 +862,29 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         fclose(f);
         return 1;
     }
+    case CSHOT: {
+        int w, h;
+        const uint8_t *p = lisaScreen(m, &w, &h);
+        const uint8_t *plane = lisaColourPlane(m, w, h);
+        FILE *f = fopen(line->argv[0], "wb");
+
+        if (!f) {
+            return fail(line, "cannot write the picture", t);
+        }
+        fprintf(f, "P6\n%d %d\n255\n", w, h);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int bit = (p[y * (w / 8) + x / 8] >> (7 - (x & 7))) & 1;
+                uint32_t rgb = plane != 0 ? lisaColourOf(plane[y * w + x], bit) : bit ? 0 : 0xffffff;
+
+                fputc((int)(rgb >> 16), f);
+                fputc((int)(rgb >> 8) & 0xff, f);
+                fputc((int)rgb & 0xff, f);
+            }
+        }
+        fclose(f);
+        return 1;
+    }
     case LOG:
         printf("lisarun: %.1f s: %s\n", t, line->rest);
         return 1;
@@ -904,7 +928,7 @@ int lisaScriptStep(struct LisaScript *s, struct LisaMachine *m)
         s->started = now(m);
         s->until = 0;
         /* commands that take no time run in the same step; the rest start on the next */
-        if (line->verb != DOWN && line->verb != UP && line->verb != LOG && line->verb != SHOT &&
+        if (line->verb != DOWN && line->verb != UP && line->verb != LOG && line->verb != SHOT && line->verb != CSHOT &&
                 line->verb != INSERT && line->verb != NEXT && line->verb != MARK && line->verb != HOME) {
             return 0;
         }
