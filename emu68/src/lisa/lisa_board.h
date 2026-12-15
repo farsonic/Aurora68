@@ -125,6 +125,8 @@ struct LisaMachine {
     uint32_t service_starts, ltcp_calls, ltcp_fails;
     uint32_t frame_calls, frames_in, frames_out;        /* level 6: LISA_CALL_FRAME */
     uint32_t frame_owner, frame_seen_ms;                /* who has claimed the frames, and when it last used them */
+    /* level 7: the host's time zone now, in minutes east of UTC, or LISA_ZONE_UNKNOWN; 0 for a host with none */
+    int (*zone)(struct LisaMachine *m);
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -170,7 +172,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 6u
+#define LISA_CALL_LEVEL 7u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -221,6 +223,13 @@ struct LisaMachine {
 #define LISA_FRAME_NONE (-1)        /* the host has no network for frames */
 #define LISA_FRAME_BAD (-2)         /* the buffer is not in RAM, a length is wrong, or no such operation */
 #define LISA_FRAME_TAKEN (-3)       /* a card has the network */
+/* 15 December 2026, level 7: the time zone. The owner asked for network time in Aurora68's Clock, "to validate
+ * using the stack": the Clock asks an NTP server through LisaTCP and sets the Lisa's clock. NTP gives UTC, and Lisa
+ * OS keeps no zone of its own (its local difference is never set, so the time it calls GMT is the place's), so the
+ * Clock asks the host: LISA_CALL_ZONE is the zone's offset now, summer time included, in minutes east of UTC as a
+ * signed word, or LISA_ZONE_UNKNOWN when the host was told none (the Pi kernel's lisa.tz=, lisarun's host zone with
+ * --date now). */
+#define LISA_ZONE_UNKNOWN (-32768)
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
 #define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
@@ -251,6 +260,7 @@ enum {
     LISA_CALL_LTCP = 22,            /* level 5: 1 if LisaTCP's exchange call is offered; written (A0 the
                                        exchange, D1 its length), it makes one */
     LISA_CALL_FRAME = 23,           /* level 6: 1 if frames are offered; written (D1 the operation), one */
+    LISA_CALL_ZONE = 24,            /* level 7: minutes east of UTC now, LISA_ZONE_UNKNOWN as $8000 */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

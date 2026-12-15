@@ -707,6 +707,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return ltcpOffered(m) ? 1 : 0;
     case LISA_CALL_FRAME:
         return frameOffered(m) ? 1 : 0;
+    case LISA_CALL_ZONE:
+        return (uint16_t)(m->zone != 0 ? m->zone(m) : LISA_ZONE_UNKNOWN);
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:

@@ -267,7 +267,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand$want_net$want_share" ]; then
+if [ -n "$want_info$want_mand$want_clock$want_net$want_share" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -285,18 +285,21 @@ if [ -n "$want_mand" ]; then
     compile MAND
     link MAND CALL MROW MARM
 fi
+if [ -n "$want_clock$want_net" ]; then
+    # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the network tool
+    # uses it, and the clock for its time from the network (15 December 2026)
+    source_file "$t/lisatcp/ltcpcall.asm" LTCA
+    source_file "$t/lisatcp/lisatcp.pas" LTCP
+    assemble LTCA
+    compile LTCP
+fi
 if [ -n "$want_clock" ]; then
     source_file "$t/a68clock/a68clock.pas" CLOK
     compile CLOK
-    link CLOK
+    link CLOK CALL LTCP LTCA
 fi
 if [ -n "$want_net" ]; then
-    # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the tool uses it
-    source_file "$t/lisatcp/ltcpcall.asm" LTCA
-    source_file "$t/lisatcp/lisatcp.pas" LTCP
     source_file "$t/a68net/a68net.pas" NET
-    assemble LTCA
-    compile LTCP
     compile NET
     link NET CALL LTCP LTCA
 fi

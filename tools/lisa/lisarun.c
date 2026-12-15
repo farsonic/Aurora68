@@ -667,6 +667,18 @@ static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
     return status;
 }
 
+/* 15 December 2026: LISA_CALL_ZONE (lisa_board.h, level 7) with --date now: the host's own zone, summer time
+ * included, in minutes east of UTC */
+static int hostZone(struct LisaMachine *m)
+{
+    time_t host = time(0);
+    struct tm local;
+
+    (void)m;
+    localtime_r(&host, &local);
+    return (int)(local.tm_gmtoff / 60);
+}
+
 int main(int argc, char **argv)
 {
     static struct KeyPress keys[16];
@@ -1046,6 +1058,9 @@ int main(int argc, char **argv)
                 "(0: no limit)\n", (unsigned)m.ram16, (unsigned)m.profile.speed16);
     }
     m.host_kind = LISA_HOST_PC;
+    if (date != 0 && !strcmp(date, "now")) {
+        m.zone = hostZone;          /* the clock is the host's local time, so the host's zone is the Lisa's */
+    }
     m.host_name = "lisarun on a PC";
     m.host_version = "lisarun";
     if (net_base != 0 && !netOpen(net_base)) {

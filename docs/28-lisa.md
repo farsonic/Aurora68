@@ -4437,3 +4437,68 @@ are in Riptide's `docs/LISATCP.md`, section 11.1.
   Riptide's tests, not on the Office System.
 - A link for a Lisa with no Aurora68: SLIP on a serial port is the next step (Riptide's `docs/LISATCP.md`,
   section 15.6).
+
+## 55. The Clock sets the time from the network, 15 December 2026
+
+### 55.1 What was asked
+
+The owner: "let's add an NTP sync option to the aurora clock, to validate using the stack". Aurora68 Clock's
+Clock menu has a new command after a line, **Set the Time from the Network**. It is the first tool other than
+Aurora68 Network to use LisaTCP, and the first to use UDP through it: a test of the interface a Lisa program
+sees, whether the stack behind it is the Pi's (T1) or Riptide in the program on the 68000 (section 54).
+
+### 55.2 How it works
+
+- **SNTP** (RFC 4330): one datagram of 48 bytes to port 123, sent again each second for three seconds, as the
+  first can go before the server's hardware address is known. The answer is taken only if it says it is a
+  server's (mode 4) and synchronised (leap indicator not 3, stratum 1 to 15); its transmit time is the time. The
+  32-bit seconds from 1900 are divided by 86,400 as 128 times 675, so that Lisa Pascal's 32-bit signed numbers
+  never overflow, and a time before 1968 is taken as NTP's second era (from 7 February 2036).
+- **The server** is pool.ntp.org, looked up through LisaTCP's name lookup; if it does not answer, the router
+  that the DHCP lease named, as many home routers answer NTP. With no link or no address the Clock says so and
+  asks nothing.
+- **The zone.** NTP gives UTC. Lisa OS keeps no zone of its own: the local difference its `Convert_Time` uses
+  is never set anywhere in Apple's source, so what it calls GMT is the place's own time, and that is what
+  Preferences and the Pi (section 49, `lisa.tz=`) set. So the information call has a new register:
+  **register 24, `LISA_CALL_ZONE`, level 7**, the host's zone now in minutes east of UTC, summer time included,
+  as a signed word, `$8000` when the host was told none. The Pi kernel gives the zone of `lisa.tz=`; lisarun
+  gives the host's zone when the clock was set with `--date now`. Where there is no register (a real Lisa,
+  `--stock`) or it says `$8000`, the Clock keeps the clock's own zone: the difference between it and UTC to the
+  nearest quarter hour when that is under 14 hours; otherwise it sets UTC and says the zone is not known.
+- **Setting the clock**: Lisa OS's `SET_TIME`. Apple's takes only the years 1981 to 1995; the Lisa OS built
+  here takes real ones (section 20). When the real year is refused, the Clock sets the year of Apple's sixteen
+  with the same four bits, which is what Apple's Lisa OS shows for the clock chip's year; a year whose four bits
+  are 0 (2028, 2044) cannot be set that way, and the Clock says so.
+- **What the Clock says**, on a line across the foot of its window: "Set from pool.ntp.org (UTC+10:00):
+  moved +3 s.", with "kept from the clock" or "zone not known" in the brackets when the zone did not come from
+  Aurora68, or "No time from the network: " and the reason in LisaTCP's words. The window is a line taller for
+  it.
+- The Clock waits for the answer, three seconds a server at most, and the lookup five; Lisa OS shows the
+  hourglass meanwhile. The Clock is linked with the LisaTCP unit and Aurora68's call (`lisa-a68tools.sh`,
+  `link CLOK CALL LTCP LTCA`); it makes the call only after the probe says it may.
+
+### 55.3 What was run
+
+- The Workshop (the built 68020 OS, 15 MB) compiled and linked the Clock with no errors (a68clock.obj 20,480
+  bytes). The first run showed two of our own mistakes, both fixed: the year came out as 1916 (the calendar's
+  `YearDays` counts days to a year, not in it), and the name lookup was asked only once (the loop asked
+  `NetFound` again only after a result of 0).
+- lisarun, the Office System on that kernel, `LisaTCP.n68` on the disk and no card, `--net` on a TAP with DHCP;
+  on the PC a stand-in server at the TAP's address answering every name with itself and SNTP with the PC's
+  time plus 1 hour 2 minutes 3 seconds:
+  - with the host in UTC+11 (`TZ=Australia/Sydney`, `--date now`): one name lookup, one SNTP exchange, the clock
+    set to UTC + 11 hours, "Set from pool.ntp.org (UTC+11:00)", the clock moved by about 3,600 s;
+  - the same in UTC−5 (New York) and UTC+1 (Berlin): the right local time each time;
+  - with `--date 2026-12-15T21:30` (no zone from the host): "UTC+9:30, kept from the clock", the clock's own
+    difference from the server's UTC;
+  - before the lookup fix, pool.ntp.org's datagram went unanswered and the router answered: the fallback works.
+- The Office System on the kernel built for the 68000 and 2 MB, with `--stock`: the Clock ran (no call was
+  made), loaded the stack, and said "No time from the network: no link, or no address yet."
+- `cardtest`: 135 checks, the zone register among them. The Pi kernel builds.
+
+### 55.4 Not run
+
+- The Clock through the Pi's card (T1): lisarun has no ARM. The Clock calls the same unit as Aurora68 Network,
+  which ran through T1 on the owner's Pi (section 53).
+- Apple's own Lisa OS (years 1981 to 1995), where the Clock sets the year with the same four bits: written, not
+  run. A real Lisa.

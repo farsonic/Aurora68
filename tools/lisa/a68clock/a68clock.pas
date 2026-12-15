@@ -31,7 +31,8 @@ USES UnitStd, UnitHz, Storage,
      {$U SysCall.Obj} SysCall,
      {$U OBJECT/PSYSCALL.OBJ} PSysCall,
      QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
-     PrStdInfo, PrPublic, FilerComm, International;
+     PrStdInfo, PrPublic, FilerComm, International,
+     {$U A68/LTCP.OBJ} LisaTCP;
 
 CONST
   heapSize  = 3000;       { the menus' texts live here }
@@ -49,6 +50,10 @@ CONST
   fileId    = 1;
   clockId   = 2;
   calId     = 3;
+  netItem   = 4;          { Clock's Set the Time from the Network }
+  regLevel  = 0;          { lisa_board.h: the information call's registers }
+  regZone   = 24;         { LISA_CALL_ZONE, level 7: minutes east of UTC, $8000 not known }
+  zoneNone  = -32768;
 
 TYPE
   LineStr  = STRING[100];
@@ -95,6 +100,12 @@ VAR
   wordTop   : INTEGER;    { the day's name }
   calTop    : INTEGER;    { the calendar's heading }
   moonTop   : INTEGER;
+  noteTop   : INTEGER;    { the line across the foot of the window }
+  noteText  : LineStr;    { what the network time said last }
+  there     : BOOLEAN;    { Aurora68's Lisa: A68Call may be made }
+
+FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
+FUNCTION A68There: INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
@@ -526,7 +537,7 @@ PROCEDURE DrawPanel;
 VAR s, t: LineStr;
     r: Rect;
 BEGIN
-  SetRect (r, panLeft - 4, 0, winWidth, winHigh);
+  SetRect (r, panLeft - 4, 0, winWidth, noteTop);
   EraseRect (r);
   PenNormal;
   DayWord (WeekDay (nowYear, nowDoy), s);
@@ -569,6 +580,8 @@ BEGIN
       DrawRim;
       DrawFace;
       DrawPanel;
+      MoveTo (faceLeft, noteTop + lineBase);
+      DrawString (noteText);
       onYear := nowYear;
       onDoy := nowDoy;
       onHour := nowHour;
@@ -591,6 +604,8 @@ BEGIN
   IF winHigh < 2 * faceRY + 22 THEN winHigh := 2 * faceRY + 22;
   faceCX := faceLeft + faceRX + 7;
   faceCY := winHigh DIV 2;
+  noteTop := winHigh;
+  winHigh := winHigh + lineHigh + 4;
 END;
 
 { what the clock does when nothing else is waiting }
@@ -666,6 +681,307 @@ BEGIN
     END;
 END;
 
+{ ---------------- the time from the network ---------------- }
+
+{ Backstory (15 December 2026). The owner asked for "an NTP sync option" in this clock, "to validate     }
+{ using the stack": Clock's Set the Time from the Network asks a time server through LisaTCP, the       }
+{ interface every Lisa program has to the network (Riptide's docs/LISATCP.md), so it works with the Pi's }
+{ network card program (T1) and with Riptide running in this program on the Lisa's own 68000 alike. It  }
+{ is SNTP (RFC 4330): one datagram of 48 bytes to port 123 of pool.ntp.org, and if no answer comes, of   }
+{ the router, as many home routers answer; the answer's transmit time is the time. An answer that says   }
+{ its server is not synchronised (leap indicator 3, or stratum 0 or above 15) is not taken.              }
+{                                                                                                        }
+{ NTP gives UTC. Lisa OS keeps no zone of its own: the difference its Convert_Time would use is never    }
+{ set, so the time it calls GMT is the place's own, and that is what Preferences and the Pi set. So the  }
+{ zone is asked of Aurora68 (the information call's register 24, lisa.tz= on the Pi); on any other Lisa  }
+{ the clock's own zone is kept, the difference between it and UTC to the nearest quarter hour, when that }
+{ is under 14 hours, and otherwise the time is set as UTC and the line at the foot of the window says so. }
+{ SET_TIME in Apple's Lisa OS takes only the years 1981 to 1995; the Lisa OS built here takes real ones. }
+{ When the real year is refused it is set again as the year of the clock chip's sixteen with the same    }
+{ four bits, which is the year Apple's Lisa OS shows for it. The clock waits for the server, a few       }
+{ seconds at most; Lisa OS shows the hourglass meanwhile.                                                }
+
+PROCEDURE DrawNote;
+VAR r: Rect;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      SetRect (r, 0, noteTop, winWidth, winHigh);
+      EraseRect (r);
+      MoveTo (faceLeft, noteTop + lineBase);
+      DrawString (noteText);
+    END;
+END;
+
+PROCEDURE Note (s: LineStr);
+BEGIN
+  noteText := s;
+  DrawNote;
+END;
+
+{ LisaTCP's results in words (docs/LISATCP.md, section 7) }
+PROCEDURE NetWords (VAR s: LineStr; err: INTEGER);
+BEGIN
+  CASE err OF
+    neNoProv:  AddText (s, 'there is no network here (no card, no LisaTCP.n68)');
+    neTimeout: AddText (s, 'no time server answered');
+    neUnreach: AddText (s, 'no way to the time server');
+    neNoName:  AddText (s, 'no such name');
+    neNoDNS:   AddText (s, 'no name server answered');
+    neBusy:    AddText (s, 'another tool has the network');
+    neNoMem:   AddText (s, 'not enough memory for the network');
+    neNoNet:   AddText (s, 'no link, or no address yet');
+    OTHERWISE
+      BEGIN
+        AddText (s, 'error ');
+        IF err < 0 THEN
+          BEGIN
+            AddChar (s, '-');
+            err := -err;
+          END;
+        AddNum (s, err, 1);
+      END;
+  END;
+END;
+
+{ +10:00, -5:30, from minutes east }
+PROCEDURE ZoneWords (VAR s: LineStr; zone: INTEGER);
+BEGIN
+  AddText (s, 'UTC');
+  IF zone <> 0 THEN
+    BEGIN
+      IF zone < 0 THEN
+        BEGIN
+          AddChar (s, '-');
+          zone := -zone;
+        END
+      ELSE AddChar (s, '+');
+      AddNum (s, zone DIV 60, 1);
+      AddChar (s, ':');
+      AddNum (s, zone MOD 60, 2);
+    END;
+END;
+
+{ one server: the time it gives, as days from 1 January 1900 and seconds into the day, UTC }
+FUNCTION NtpAsk (far: NetAddr; VAR days, secs: LONGINT; VAR msec, err: INTEGER): BOOLEAN;
+VAR sock, e2, i, tries: INTEGER;
+    pkt: PACKED ARRAY [0..47] OF 0..255;
+    from: NetAddr;
+    done, hi, lo, q: LONGINT;
+    changed, got: BOOLEAN;
+BEGIN
+  got := FALSE;
+  NetSocket (err, nkUDP, far.family, sock);
+  IF err = 0 THEN
+    BEGIN
+      far.port := 123;
+      tries := 0;
+      WHILE (err = 0) AND (NOT got) AND (tries < 30) DO
+        BEGIN
+          IF tries MOD 10 = 0 THEN
+            BEGIN                         { again each second: the first can go before the address is known }
+              FOR i := 0 TO 47 DO pkt[i] := 0;
+              pkt[0] := 35;               { no leap warning, version 4, a client }
+              NetSendTo (err, sock, ORD (@pkt), 48, far, done);
+            END;
+          IF err = 0 THEN NetRecvFr (err, sock, ORD (@pkt), 48, from, done);
+          tries := tries + 1;
+          IF err = nwWait THEN
+            BEGIN
+              err := 0;
+              NetWait (e2, 100, changed);
+            END
+          ELSE IF err = 0 THEN
+            got := (done >= 48) AND (pkt[0] MOD 8 = 4) AND (pkt[0] DIV 64 <> 3) AND (pkt[1] >= 1) AND
+                   (pkt[1] <= 15);
+        END;
+      IF (err = 0) AND NOT got THEN err := neTimeout;
+      NetClose (e2, sock, TRUE);
+    END;
+  IF got THEN
+    BEGIN
+      { the transmit time, seconds from 1900 as 32 bits unsigned: divided by 86400 as 128 times 675 }
+      hi := pkt[40];
+      hi := hi * 256 + pkt[41];
+      lo := pkt[42];
+      lo := lo * 256 + pkt[43];
+      q := hi * 512 + lo DIV 128;
+      days := q DIV 675;
+      secs := (q MOD 675) * 128 + lo MOD 128;
+      IF hi < 32768 THEN
+        BEGIN                             { NTP's second era, from 7 February 2036: 2^32 s further on }
+          days := days + 49710;
+          secs := secs + 23296;
+          IF secs >= 86400 THEN
+            BEGIN
+              secs := secs - 86400;
+              days := days + 1;
+            END;
+        END;
+      q := pkt[44];
+      msec := q * 1000 DIV 256;
+    END;
+  NtpAsk := got;
+END;
+
+{ the days in a year }
+FUNCTION YearLen (y: INTEGER): LONGINT;
+BEGIN
+  YearLen := YearDays (y + 1) - YearDays (y);
+END;
+
+{ days from 1 January 1900 as a year and its day (1 on) }
+PROCEDURE DayToYear (days: LONGINT; VAR y, doy: INTEGER);
+BEGIN
+  y := 1900 + days DIV 366;
+  WHILE YearDays (y + 1) <= days DO y := y + 1;
+  doy := days - YearDays (y) + 1;
+END;
+
+{ Clock's Set the Time from the Network }
+PROCEDURE NtpSet;
+VAR err, e2, q, n, i, zone, msec, uy, udoy, ny, ndoy: INTEGER;
+    st: NetStatus;
+    list: NetAList;
+    changed, got, kept, asked, old: BOOLEAN;
+    days, secs, d, moved: LONGINT;
+    was, rec: Time_Rec;
+    s: LineStr;
+    from: NetShort;
+BEGIN
+  Note ('Asking the network for the time.');
+  got := FALSE;
+  from := '';
+  NetStart (err, 'Aurora68 Clock');
+  IF err = 0 THEN
+    BEGIN
+      NetInfo (err, st);
+      IF (err = 0) AND ((st.link = 0) OR (st.v4.family <> nfIPv4)) THEN err := neNoNet;
+      IF err = 0 THEN NetLookup (err, 'pool.ntp.org', nfIPv4, q);
+      i := 0;
+      n := 0;
+      IF err = 0 THEN
+        REPEAT
+          NetFound (err, q, list, n);
+          IF err = nwWait THEN NetWait (e2, 100, changed);
+          i := i + 1;
+        UNTIL (err <> nwWait) OR (i > 60);
+      IF (err = 0) AND (n > 0) THEN
+        BEGIN
+          got := NtpAsk (list[1], days, secs, msec, err);
+          IF (NOT got) AND (n > 1) THEN got := NtpAsk (list[2], days, secs, msec, err);
+          IF got THEN from := 'pool.ntp.org';
+        END;
+      IF (NOT got) AND (err <> neNoNet) THEN
+        BEGIN
+          NetInfo (e2, st);
+          IF (e2 = 0) AND (st.router.family = nfIPv4) THEN
+            BEGIN
+              got := NtpAsk (st.router, days, secs, msec, err);
+              IF got THEN NetForm (st.router, from);
+            END;
+        END;
+      NetStop (e2);
+    END;
+  IF NOT got THEN
+    BEGIN
+      s := 'No time from the network: ';
+      NetWords (s, err);
+      AddChar (s, '.');
+      Note (s);
+    END
+  ELSE
+    BEGIN
+      { the zone: Aurora68's, or the clock's own }
+      zone := zoneNone;
+      IF there THEN
+        IF A68Call (regLevel, 0) >= 7 THEN zone := A68Call (regZone, 0);
+      asked := zone <> zoneNone;
+      kept := FALSE;
+      Get_Time (err, was);
+      IF NOT asked THEN
+        BEGIN
+          DayToYear (days, uy, udoy);
+          d := was.day - udoy;
+          d := d * 1440 + was.hour * 60 + was.minute - secs DIV 60;
+          IF d > 288000 THEN d := d - YearLen (was.year) * 1440
+          ELSE IF d < -288000 THEN d := d + YearLen (uy) * 1440;
+          IF (d > 840) OR (d < -840) THEN zone := 0
+          ELSE IF d >= 0 THEN zone := ((d + 7) DIV 15) * 15
+          ELSE zone := -((7 - d) DIV 15) * 15;
+          kept := (d <= 840) AND (d >= -840);
+        END;
+      secs := secs + ORD4 (zone) * 60;
+      IF secs < 0 THEN
+        BEGIN
+          secs := secs + 86400;
+          days := days - 1;
+        END
+      ELSE IF secs >= 86400 THEN
+        BEGIN
+          secs := secs - 86400;
+          days := days + 1;
+        END;
+      DayToYear (days, ny, ndoy);
+      rec.year := ny;
+      rec.day := ndoy;
+      rec.hour := secs DIV 3600;
+      rec.minute := (secs DIV 60) MOD 60;
+      rec.second := secs MOD 60;
+      rec.msec := msec;
+      Set_Time (err, rec);
+      old := FALSE;
+      IF (err <> 0) AND (ny > 1995) AND ((ny - 1980) MOD 16 <> 0) THEN
+        BEGIN
+          rec.year := 1980 + (ny - 1980) MOD 16;   { Apple's Lisa OS: the same four bits, 1981 to 1995 }
+          Set_Time (err, rec);
+          old := err = 0;
+        END;
+      IF err <> 0 THEN
+        BEGIN
+          s := 'The network says ';
+          AddNum (s, ny, 1);
+          AddText (s, ', which this Lisa OS cannot set (error ');
+          AddNum (s, err, 1);
+          AddText (s, ').');
+          Note (s);
+        END
+      ELSE
+        BEGIN
+          s := 'Set from ';
+          AddText (s, from);
+          AddText (s, ' (');
+          ZoneWords (s, zone);
+          IF kept THEN AddText (s, ', kept from the clock')
+          ELSE IF NOT asked THEN AddText (s, ', zone not known');
+          IF old THEN AddText (s, ', Apple''s years');
+          AddChar (s, ')');
+          d := rec.day - was.day;
+          IF ((rec.year - was.year) MOD 16 = 0) AND (d >= -1) AND (d <= 1) THEN
+            BEGIN
+              moved := ((d * 24 + rec.hour - was.hour) * 60 + rec.minute - was.minute) * 60 +
+                       rec.second - was.second;
+              AddText (s, ': moved ');
+              IF moved < 0 THEN
+                BEGIN
+                  AddChar (s, '-');
+                  moved := -moved;
+                END
+              ELSE AddChar (s, '+');
+              AddNum (s, moved, 1);
+              AddText (s, ' s.');
+            END
+          ELSE AddText (s, ': it was far out.');
+          Note (s);
+          ReadNow;
+          turned := FALSE;
+          DrawAll;
+        END;
+    END;
+END;
+
 { ---------------- the menus ---------------- }
 
 {$R-}   { the text's length byte is read as its character 0 }
@@ -733,7 +1049,10 @@ BEGIN
   StartMenu (clkMenu, clockId, 'Clock');
   PutKeyed (clkMenu, 'Second Hand', 'S');
   PutKeyed (clkMenu, '24 Hours', 'H');
+  PutBytes (clkMenu, '-', TRUE);
+  PutBytes (clkMenu, 'Set the Time from the Network', TRUE);
   EndMenu (clkMenu);
+  DisableItem (clkMenu, 3);
   StartMenu (calMenu, calId, 'Calendar');
   PutBytes (calMenu, 'The Month Before', TRUE);
   PutBytes (calMenu, 'The Month After', TRUE);
@@ -827,6 +1146,7 @@ BEGIN
     CASE item OF
       1: SwapHand;
       2: SwapDay;
+      netItem: NtpSet;
     END
   ELSE IF menu = calId THEN
     CASE item OF
@@ -997,6 +1317,9 @@ BEGIN
   SetPort (deskPort);
   InitHeap (@myHeap[0], @myHeap[heapSize], @HeapOver);
   BuildMenus;
+  there := A68There = 1;
+  noteText := '';
+  noteTop := 0;
   ReadNow;
   calYear := nowYear;
   calMonth := nowMonth;

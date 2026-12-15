@@ -206,6 +206,14 @@ static long nativeCall(struct LisaMachine *m, unsigned op, uint32_t handle, uint
 
 static uint32_t frame_token;            /* D3 in the frame calls below */
 
+static int zone_minutes = 600;
+
+static int zoneEast(struct LisaMachine *m)
+{
+    (void)m;
+    return zone_minutes;
+}
+
 /* the frame call (level 6): D1 the operation, A0 the buffer, D2 a length, D3 frame_token; D0 */
 static long frameCall(struct LisaMachine *m, unsigned op, uint32_t address, unsigned len)
 {
@@ -250,7 +258,14 @@ int main(void)
     s->writable = 1;
 
     /* no native calls, or no room: not offered */
-    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 6);
+    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 7);
+    /* level 7: the zone, $8000 from a host that has none, minutes east as a signed word */
+    check("no zone: $8000", readRegister(m, LISA_CALL_ZONE), LISA_ZONE_UNKNOWN);
+    m->zone = zoneEast;
+    check("a zone east: +600", readRegister(m, LISA_CALL_ZONE), 600);
+    zone_minutes = -330;
+    check("a zone west: -330", readRegister(m, LISA_CALL_ZONE), -330);
+    m->zone = 0;
     check("frames not offered without a network", readRegister(m, LISA_CALL_FRAME), 0);
     check("the frame call without one: LISA_FRAME_NONE", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISA_FRAME_NONE);
     check("not offered without native calls", readRegister(m, LISA_CALL_LTCP), 0);

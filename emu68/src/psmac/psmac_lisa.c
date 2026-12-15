@@ -1332,6 +1332,28 @@ static void programPace(const char *what, volatile uint32_t *wanted, uint32_t as
     kprintf("[LISA] a Lisa program asked for %s at %u/16 of its own: not one of the five, left\n", what, asked);
 }
 
+/* 15 December 2026: the zone for LISA_CALL_ZONE (lisa_board.h, level 7), so that Aurora68's Clock can make the
+ * UTC an NTP server gives local, as the kernel's own network time does (ntpSetup). From lisa.tz=, read once; the
+ * summer time is the one in force at the Lisa's clock less the standard offset, near enough to UTC for it. */
+static int hostZone(struct LisaMachine *m)
+{
+    static struct TimeZone zone;
+    static int read, known;
+    int summer = 0;
+
+    (void)m;
+    if (!read) {
+        const char *text = psmac_option("lisa.tz");
+
+        read = 1;
+        known = text != 0 && psmac_tz_parse(text, &zone);
+    }
+    if (!known) {
+        return LISA_ZONE_UNKNOWN;
+    }
+    return psmac_tz_offset(&zone, (clock_known ? clockNow() : 0) - zone.std_east, &summer) / 60;
+}
+
 /* What the information call says of the computer the Lisa runs on: the Pi's model by its board type, and this
  * kernel's commit */
 static void describeHost(struct LisaMachine *m)
@@ -1356,6 +1378,7 @@ static void describeHost(struct LisaMachine *m)
         version[5 + i] = 0;
     }
     m->host_kind = LISA_HOST_PI;
+    m->zone = hostZone;
     m->host_model = 0;
     m->host_name = "Raspberry Pi";
     m->host_version = version;
