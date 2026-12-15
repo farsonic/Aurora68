@@ -562,7 +562,7 @@ fi
 a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68share/* "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/lisatcp/* "$t"/a68share/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
