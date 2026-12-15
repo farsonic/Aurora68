@@ -34,6 +34,10 @@
 #                                            The tool's program must be on the volume as {TN}obj (lisaput.py),
 #                                            and gets the desktop's label; an entry or a pad already there for
 #                                            tool N is replaced
+#   ... --window LEFT,TOP,RIGHT,BOTTOM      and its window first opens there (40,10 to 640,290 otherwise; a
+#                                            program made for the whole screen, such as a game, wants 0,31,720,364)
+#
+# 15 December 2026: --window, for a game the owner was sent, whose window has to fill the screen.
 import os
 import struct
 import sys
@@ -107,7 +111,7 @@ def write_entries(data, entries, next_number):
     return bytes(header) + bytes(page)
 
 
-def add_tool(vol, number, title):
+def add_tool(vol, number, title, window=lisaput.WINDOW):
     files = vol.catalog()
     prefix = '{t%d}' % number
     mine = [f for f in files if f[0].lower().startswith(prefix)]
@@ -126,14 +130,25 @@ def add_tool(vol, number, title):
     next_number = struct.unpack('>I', data[52:56])[0]
     blocks = sum((f[4] + 511) // 512 + 1 for f in mine)
     entry = struct.pack('>IHHIHBBH4h2hIIIIHIHH', 1, len(raw), FIXED, next_number, TOOL, 0x80, 0, NO_DOCUMENTS,
-                        40, 10, 290, 640, 0x7fff, 0x7fff, program[0][2] & 0xffffffff, NOT_SET, blocks, number,
+                        *window, 0x7fff, 0x7fff, program[0][2] & 0xffffffff, NOT_SET, blocks, number,
                         0x8000, NOT_SET, 0, FIXED + len(raw))
     entry += raw + (b'\xff' if len(raw) & 1 else b'')
     kept.append(entry)
     kept.sort(key=order)
     vol.overwrite(listed[0][0], write_entries(data, kept, next_number + 1))
-    vol.set_tool_label(program[0][0], title)
+    vol.set_tool_label(program[0][0], title, window)
     return len(entries) - (len(kept) - 1)
+
+
+def parse_window(text):
+    """LEFT,TOP,RIGHT,BOTTOM, as the Lisa's own tools give a window, into the order an entry keeps it."""
+    try:
+        left, top, right, bottom = (int(v) for v in text.split(','))
+    except ValueError:
+        raise DeskError('a window is LEFT,TOP,RIGHT,BOTTOM, four whole numbers') from None
+    if not (0 <= left < right <= 32767 and 0 <= top < bottom <= 32767):
+        raise DeskError('a window\'s right and bottom are past its left and top')
+    return top, left, bottom, right
 
 
 def main(argv):
@@ -148,9 +163,13 @@ def main(argv):
                 print('in %-3d number %-4d kind %-3d flags %04x tool %-10s %s'
                       % (parent, own, kind, flags, '-' if tool == NOT_SET else tool, name))
             return 0
+        window = lisaput.WINDOW
+        if len(argv) == 8 and argv[6] == '--window':
+            window = parse_window(argv[7])
+            argv = argv[:6]
         if len(argv) == 6 and argv[3] == '--tool' and argv[4].isdigit():
             vol = lisaput.Volume(argv[1])
-            gone = add_tool(vol, int(argv[4]), argv[5])
+            gone = add_tool(vol, int(argv[4]), argv[5], window)
             vol.save(argv[2])
             print('tool %s is in the desktop\'s list as "%s"%s' % (argv[4], argv[5],
                   ' (%d older entries for it replaced)' % gone if gone else ''))
@@ -158,7 +177,7 @@ def main(argv):
     except (DeskError, lisaput.PutError, OSError) as e:
         print('lisadesk: %s' % e, file=sys.stderr)
         return 1
-    sys.stderr.write('usage: lisadesk.py IMAGE | lisadesk.py IMAGE OUT --tool N NAME\n')
+    sys.stderr.write('usage: lisadesk.py IMAGE | lisadesk.py IMAGE OUT --tool N NAME [--window LEFT,TOP,RIGHT,BOTTOM]\n')
     return 2
 
 

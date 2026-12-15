@@ -5009,3 +5009,14 @@ cell on the board and in the preview in its colour, no pointer outlines left, an
 the same picture as the black-and-white one. The change went to the owner only, as before; nothing of the game is in
 this repository. On a board without register 28 (colour level 8 or 9) the game draws as it did after section
 60, and on a real Lisa as it always did. Not run on a Raspberry Pi.
+
+The owner then asked for a disk for the Pi with Tetris on it. Neither can be sent: the disk holds Apple's
+software and the game, linked with Apple's libraries, is not ours. What went into the repository is the step
+that puts any such program on a disk the owner's build has made, `tools/lisa/lisaaddtool.py`: its program,
+phrase file and icon by lisaput.py, its entry in the desktop's list by lisadesk.py, as the build's sixth step does
+for Aurora68's own tools, a program already there replaced, and the disk as it was kept beside it. lisadesk.py
+learnt `--window`, where a tool's window first opens, since the game's must fill the screen (0,31 to 720,364).
+The owner's package has a script that fetches the cross compiler with its phrase compiler and its copy of the
+Workshop's libraries, builds the game, draws its icon and runs lisaaddtool.py. Checked here from a fresh fetch:
+the game came out byte for byte as before, went onto a copy of the test disk twice (the second time replacing
+it), and the disk started in lisarun with Tetris in its window, opened full screen and played in colour.

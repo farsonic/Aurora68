@@ -52,6 +52,7 @@ import lisafs  # noqa: E402
 
 NODE = 2048
 TOOL_KIND = 24         # what the desktop calls a tool that is none of its own
+WINDOW = (40, 10, 290, 640)  # where a tool's window first opens: top, left, bottom, right
 DESC = 2036            # the node's descriptor: record count, prior node, next node, kind, check
 KEY = 36
 FILE_RECORD = 64
@@ -393,8 +394,9 @@ class Volume(lisafs.LisaVolume):
             raise PutError('"%s" has %d pages on the volume, not %d' % (name, done, (length + 511) // 512))
         return sfile
 
-    def set_tool_label(self, name, title):
-        """The desktop's label for a tool's program file ({Tn}obj): the name its icon is shown under."""
+    def set_tool_label(self, name, title, window=WINDOW):
+        """The desktop's label for a tool's program file ({Tn}obj): the name its icon is shown under, and the
+        rectangle its window first opens in (top, left, bottom, right)."""
         found = [f for f in self.catalog() if f[0].lower() == name.lower()]
         if not found:
             raise PutError('no file "%s" on the volume' % name)
@@ -403,8 +405,7 @@ class Volume(lisafs.LisaVolume):
             raise PutError('a tool\'s name has 1 to 63 characters')
         hint = self.slist_entry(found[0][1])[0]
         page = bytearray(self.page_bytes(hint))
-        label = struct.pack('>hB63sh??hhhhHii', 2, len(raw), raw, TOOL_KIND, True, False, 40, 10, 290, 640,
-                            0x8000, 0, 1)
+        label = struct.pack('>hB63sh??hhhhHii', 2, len(raw), raw, TOOL_KIND, True, False, *window, 0x8000, 0, 1)
         page[self.label_at:self.label_at + len(label)] = label
         self.write_page(hint, bytes(page))
 
