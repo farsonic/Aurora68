@@ -600,11 +600,14 @@ $py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-prof
     --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" \
     ${driver:+"SYSTEM.CD_PROFILE=$driver"} $clock > "$out/put.log"
 if [ -n "$a68tools" ]; then
-    # each program under a tool number no Apple tool has, and its entry in the desktop's list
+    # each program under a tool number no Apple tool has, its icon (when lisa-a68tools.sh made one beside
+    # the object), and its entry in the desktop's list
     while IFS="$(printf '\t')" read -r number object name; do
         mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        icon=
+        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
         $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
-            "{T$number}obj=$object" >> "$out/put.log"
+            "{T$number}obj=$object" ${icon:+"$icon"} >> "$out/put.log"
         $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
             --tool "$number" "$name" >> "$out/put.log"
         rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"

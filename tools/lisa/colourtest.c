@@ -9,7 +9,12 @@
  * here: a few 68000 instructions in RAM make the information call as a Lisa program would, and the test writes
  * the screen's bits itself where LisaGraf would draw. What is checked: the register and the level, the offer and
  * its refusals, a pair stamped at the next call and at a retrace, pixels cleared taking the background, the
- * lease, a moved screen starting the plane again, a reset, the line counts and the colours.
+ * lease, a moved screen starting the plane again, a reset, the line counts and the colours. Level 9 (the same
+ * day, "can we do more than 8 colours?"): codes 8 to 15, the wide pair of any two of 256 colours, the palette
+ * register and its refusals, a palette change drawing every line again, a reset setting the palette back. The
+ * mouse's boxes: two the size of a pointer keep their pairs, three do not; under the default pair a change
+ * larger than a pointer takes each of its lines from the first change to the last, under another pair only
+ * what changed.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -70,6 +75,28 @@ static long setPair(struct LisaMachine *m, unsigned value)
     return runFor(m, code, 5, 2000);
 }
 
+/* level 9: the wide pair, D1.W */
+static long setWide(struct LisaMachine *m, unsigned value)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_COLOURS, 0x323c, (uint16_t)value, 0x71a6 };
+
+    return runFor(m, code, 5, 2000);
+}
+
+/* level 9: a colour of the palette, D1.L (MOVE.L #value,D1) */
+static long setPalette(struct LisaMachine *m, uint32_t value)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_PALETTE, 0x223c, (uint16_t)(value >> 16), (uint16_t)value,
+                              0x71a6 };
+
+    return runFor(m, code, 6, 2000);
+}
+
+static long rgbOf(struct LisaMachine *m, uint16_t pair, int bit)
+{
+    return (long)lisaColourOf(lisaColourPalette(m), pair, bit);
+}
+
 /* the Lisa left running on the spot for a while: its retraces come and go */
 static void idle(struct LisaMachine *m, uint64_t cycles)
 {
@@ -86,7 +113,7 @@ static uint8_t *screenBits(struct LisaMachine *m)
 
 static long pairAt(struct LisaMachine *m, int x, int y)
 {
-    const uint8_t *plane = lisaColourPlane(m, 720, 364);
+    const uint16_t *plane = lisaColourPlane(m, 720, 364);
 
     return plane != 0 ? plane[y * 720 + x] : -1;
 }
@@ -117,7 +144,7 @@ int main(void)
     s->kind = LISA_SEG_RAM_RW;
     s->writable = 1;
 
-    check("level 8", readRegister(m, LISA_CALL_VERSION_LEVEL), 8);
+    check("level 9", readRegister(m, LISA_CALL_VERSION_LEVEL), 9);
     check("not offered without a buffer", readRegister(m, LISA_CALL_COLOUR), 0);
     check("the call not taken without one", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 0);
     check("a buffer too small: refused", lisaSetColour(m, buffer, LISA_COLOUR_BYTES - 1), 0);
@@ -129,8 +156,8 @@ int main(void)
     check("no plane before a colour is used", pairAt(m, 0, 0), -1);
     check("black on white is taken", setPair(m, LISA_COLOUR_DEFAULT), 1);
     check("and starts nothing", pairAt(m, 0, 0), -1);
-    check("a code past 7: not taken", setPair(m, 0x08), 0);
-    check("nor a third nibble", setPair(m, 0x0104), 0);
+    check("level 9: 256 colours", readRegister(m, LISA_CALL_COLOURS), 256);
+    check("a third nibble: not taken", setPair(m, 0x0104), 0);
     check("still nothing", pairAt(m, 0, 0), -1);
 
     /* red on white: the plane starts, every pixel black on white */
@@ -147,9 +174,9 @@ int main(void)
     check("not drawn: pixel 9", pairAt(m, 9, 10), LISA_COLOUR_DEFAULT);
     check("another line untouched", pairAt(m, 0, 11), LISA_COLOUR_DEFAULT);
     check("the line's count moved", lisaColourRow(m, 10) != count, 1);
-    check("red shows for a black pixel", (long)lisaColourOf(0x04, 1), 0xdd0806);
-    check("white for a white one", (long)lisaColourOf(0x04, 0), 0xffffff);
-    check("blue background", (long)lisaColourOf(LISA_COLOUR_PAIR(LISA_COLOUR_BLACK, LISA_COLOUR_BLUE), 0), 0x0000d4);
+    check("red shows for a black pixel", rgbOf(m, 0x04, 1), 0xdd0806);
+    check("white for a white one", rgbOf(m, 0x04, 0), 0xffffff);
+    check("blue background", rgbOf(m, LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_BLUE), 0), 0x0000d4);
 
     /* a retrace scans: blue drawn and left set */
     check("blue on white", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE)), 1);
@@ -206,18 +233,55 @@ int main(void)
     check("a blue pixel", pairAt(m, 7, 40), 0x07);
     memset(bits + 40 * 90, 0xff, 90);
     idle(m, FRAME);
-    check("a pixel that stays black keeps its pair", pairAt(m, 7, 40), 0x07);
+    /* later the same day: under the default pair, a change larger than a pointer takes its lines from the first
+     * change to the last (at first its whole box), so a window or a menu drawn over colours is black and white
+     * where its black meets black too */
+    check("a pixel that stays black, under a line drawn across: black on white", pairAt(m, 7, 40),
+          LISA_COLOUR_DEFAULT);
     check("the line drawn across it: black on white", pairAt(m, 100, 40), LISA_COLOUR_DEFAULT);
     memset(bits + 40 * 90, 0x00, 90);
     idle(m, FRAME);
     check("the line erased: black on white", pairAt(m, 7, 40), LISA_COLOUR_DEFAULT);
+    /* under another pair only what changes takes it */
+    check("blue on white once more", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE)), 1);
+    bits[42 * 90] = 0x01;
+    check("red on white", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 1);
+    memset(bits + 42 * 90, 0xff, 90);
+    check("and black on white again", setPair(m, LISA_COLOUR_DEFAULT), 1);
+    check("drawn across in red, a pixel that stays black keeps blue", pairAt(m, 7, 42), 0x07);
+    check("the red line", pairAt(m, 100, 42), 0x04);
+    memset(bits + 42 * 90, 0x00, 90);
+    idle(m, FRAME);
+    /* a shape that is not a rectangle, erased in black on white over red: only its own lines' extent, so the
+     * red around it in its box stays (the Colours tool's rings) */
+    check("red for a block", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 1);
+    for (int y = 50; y < 66; y++) {
+        memset(bits + y * 90, 0xff, 8);
+    }
+    check("and the default for a diamond", setPair(m, LISA_COLOUR_DEFAULT), 1);
+    for (int y = 50; y < 66; y++) {
+        int w = 2 * (y - 50 < 65 - y ? y - 50 : 65 - y) + 1;
+
+        for (int x = 32 - w; x <= 32 + w; x++) {
+            bits[y * 90 + x / 8] &= (uint8_t)~(0x80u >> (x % 8));
+        }
+    }
+    idle(m, FRAME);
+    check("the diamond erased: black on white", pairAt(m, 32, 57), LISA_COLOUR_DEFAULT);
+    check("in its box, beside its second line: still red", pairAt(m, 20, 51), 0x04);
+    check("in its box, beside its third line: still red", pairAt(m, 45, 52), 0x04);
+    check("outside its box: still red", pairAt(m, 2, 51), 0x04);
+    for (int y = 50; y < 66; y++) {
+        memset(bits + y * 90, 0x00, 8);
+    }
+    idle(m, FRAME);
 
     /* a green background: pixels cleared take it */
     check("black on green", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_BLACK, LISA_COLOUR_GREEN)), 1);
     bits[30 * 90] = 0x0f;
     check("back to the default", setPair(m, LISA_COLOUR_DEFAULT), 1);
-    check("cleared on green", pairAt(m, 0, 30), 0x61);
-    check("the green background", (long)lisaColourOf((uint8_t)pairAt(m, 0, 30), 0), 0x1fb714);
+    check("cleared on green", pairAt(m, 0, 30), LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_GREEN));
+    check("the green background", rgbOf(m, (uint16_t)pairAt(m, 0, 30), 0), 0x1fb714);
     check("still black where it stayed black", pairAt(m, 7, 30), LISA_COLOUR_DEFAULT);
 
     /* the screen moved: the plane starts again */
@@ -227,12 +291,70 @@ int main(void)
     check("still in use", lisaColourPlane(m, 720, 364) != 0, 1);
     check("a plane of another size is not given", lisaColourPlane(m, 1024, 768) == 0, 1);
 
+    /* level 9: codes 8 to 15 in the nibbles, the wide pair, the palette */
+    bits = screenBits(m);
+    check("orange on purple, in nibbles", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_ORANGE, LISA_COLOUR_PURPLE)), 1);
+    bits[50 * 90] = 0xf0;
+    check("a wide pair", setWide(m, LISA_COLOUR_WIDE(200, 17)), 1);
+    check("the nibbles made wide", pairAt(m, 0, 50), LISA_COLOUR_WIDE(LISA_COLOUR_ORANGE, LISA_COLOUR_PURPLE));
+    check("orange", rgbOf(m, (uint16_t)pairAt(m, 0, 50), 1), 0xff6403);
+    check("purple", rgbOf(m, (uint16_t)pairAt(m, 0, 50), 0), 0x4600a5);
+    bits[51 * 90] = 0xff;
+    check("white cannot be set", setPalette(m, 0), 0);
+    check("white on white is a pair", setWide(m, LISA_COLOUR_WIDE(0, 0)), 1);
+    check("the wide pair stamped", pairAt(m, 3, 51), LISA_COLOUR_WIDE(200, 17));
+    check("the cube's colour 200 (5, 0, 4)", rgbOf(m, LISA_COLOUR_WIDE(200, 17), 1), 0xff00cc);
+    check("the cube's colour 17", rgbOf(m, LISA_COLOUR_WIDE(200, 17), 0), 0x000033);
+    check("a grey", rgbOf(m, LISA_COLOUR_WIDE(255, 0), 1), 0xeeeeee);
+    check("dark grey", rgbOf(m, LISA_COLOUR_WIDE(LISA_COLOUR_DARK_GREY, 0), 1), 0x404040);
+    check("one colour both ways", rgbOf(m, LISA_COLOUR_WIDE(4, 4), 0), rgbOf(m, LISA_COLOUR_WIDE(4, 4), 1));
+    count = lisaColourRow(m, 300);
+    check("colour 200 set", setPalette(m, 200u << 24 | 0x123456u), 1);
+    check("is so", rgbOf(m, LISA_COLOUR_WIDE(200, 17), 1), 0x123456);
+    check("every line drawn again", lisaColourRow(m, 300) != count, 1);
+    count = lisaColourRow(m, 300);
+    check("set again the same", setPalette(m, 200u << 24 | 0x123456u), 1);
+    check("draws nothing again", lisaColourRow(m, 300) == count, 1);
+    check("LisaGraf's colours stay", setPalette(m, 7u << 24 | 0x123456u), 0);
+    check("blue is blue", rgbOf(m, LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, 0), 1), 0x0000d4);
+    check("colour 8 may change", setPalette(m, 8u << 24 | 0xabcdefu), 1);
+    check("back to the default", setWide(m, LISA_COLOUR_PLAIN), 1);
+
+    /* the mouse moving: changes in boxes the size of a pointer keep their pairs, two of them (the pointer's old
+     * place and its new), but three are drawing and take the pair (a window dragged, later the same day) */
+    bits = screenBits(m);
+    check("red on white, wide", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 1);
+    for (int y = 200; y < 210; y++) {
+        memset(bits + y * 90 + 20, 0xff, 10);
+    }
+    check("plain", setWide(m, LISA_COLOUR_PLAIN), 1);
+    check("a red block", pairAt(m, 200, 205), LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE));
+    check("green on white", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE)), 1);
+    m->cops.mouse_reports++;
+    bits[201 * 90 + 21] = 0x00;
+    bits[206 * 90 + 27] = 0x00;
+    check("plain again", setWide(m, LISA_COLOUR_PLAIN), 1);
+    check("the mouse moved, two small places: kept", pairAt(m, 168, 201),
+          LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE));
+    check("and the other", pairAt(m, 216, 206), LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE));
+    check("green on white again", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE)), 1);
+    m->cops.mouse_reports++;
+    bits[201 * 90 + 21] = 0xff;
+    bits[204 * 90 + 24] = 0x00;
+    bits[207 * 90 + 28] = 0x00;
+    check("and plain", setWide(m, LISA_COLOUR_PLAIN), 1);
+    check("three small places: green", pairAt(m, 168, 201), LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE));
+    check("all three", pairAt(m, 224, 207), LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE));
+    check("the rest of the block red", pairAt(m, 200, 205), LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE));
+
     /* a reset: black and white until a program sets a pair */
     count = lisaColourRow(m, 0);
     lisaReset(m);
     check("after a reset: no plane", pairAt(m, 0, 0), -1);
     check("the lines' counts moved", lisaColourRow(m, 0) != count, 1);
     check("still offered", m->colour_offered, 1);
+    check("colour 200 set back", rgbOf(m, LISA_COLOUR_WIDE(200, 8), 1), 0xff00cc);
+    check("colour 8 set back", rgbOf(m, LISA_COLOUR_WIDE(200, 8), 0), 0xff6403);
 
     check("withdrawn", lisaSetColour(m, 0, 0), 1);
     check("not offered", m->colour_offered, 0);

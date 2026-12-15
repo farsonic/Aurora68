@@ -9,6 +9,13 @@
  *  - a byte to the 68000 goes 100 us after the last one was taken, and never while CRDY is low or while
  *    the 68000 drives port A;
  *  - the keyboard ID ($80 $BF) and the mouse-plugged code ($87) follow power-on by 50 ms.
+ *
+ * 15 December 2026: the period of CRDY wanders (472-487 us between a rise and the next fall, from a fixed
+ * pseudo-random sequence, so that a run can be repeated). With a strict 500 us beat, Lisa OS hung at start-up
+ * on a ProFile with three more files on it: its command loop waits for CRDY high, then looks 16 times for the
+ * fall, and if the fall comes in the few microseconds before those looks it waits for the next rise and
+ * starts again in the same place. Every period then missed in the same way. A real COPS's loop takes longer
+ * or shorter with what it is doing, and the loop gets its command through on a later try.
  */
 #include "lisa_cops.h"
 
@@ -288,7 +295,8 @@ void lisaCopsAdvance(struct LisaCops *cops, uint64_t now)
         cops->crdy = 1;
         lisaViaSetPortB(cops->via, (uint8_t)(cops->via->pb_in | 0x40));
         cops->sample_end = cops->crdy_rise + US(cops, 12);
-        cops->crdy_fall = cops->crdy_rise + US(cops, 480);
+        cops->wander = cops->wander * 1103515245u + 12345u;
+        cops->crdy_fall = cops->crdy_rise + US(cops, 472 + (cops->wander >> 28));
         cops->crdy_rise = cops->crdy_fall + US(cops, 20);
     }
     if (cops->mouse_enabled && now >= cops->next_mouse && (cops->mouse_dx || cops->mouse_dy)) {
@@ -302,6 +310,7 @@ void lisaCopsAdvance(struct LisaCops *cops, uint64_t now)
             push(cops, (uint8_t)dy);
             cops->mouse_dx -= dx;
             cops->mouse_dy -= dy;
+            cops->mouse_reports++;
         }
         cops->next_mouse = now + US(cops, 4000) * (cops->mouse_interval ? cops->mouse_interval : 1);
     }

@@ -2411,11 +2411,12 @@ static void drawPanel(void)
 
 /* One of the Lisa's rows into the buffer's one or two rows, the panel over it where it is open; pairs, the row's
  * colours (lisaColourPlane), or 0 for black and white */
-static void convertRow(const uint8_t *bits, const uint8_t *pairs, uint32_t y)
+static void convertRow(const uint8_t *bits, const uint16_t *pairs, uint32_t y)
 {
     uint32_t first = view_tall ? y * 3 / 2 : y;
     uint32_t end = view_tall ? (y + 1) * 3 / 2 : y + 1;
     int in_panel = panel_open && y >= PANEL_Y && y < PANEL_Y + PANEL_H;
+    const uint32_t *palette = lisaColourPalette(machine);
 
     for (uint32_t out_y = first; out_y < end; out_y++) {
         uint8_t *row = frame + (size_t)(out_y + frame_y) * frame_pitch + (size_t)frame_x * (frame_depth / 8);
@@ -2427,7 +2428,7 @@ static void convertRow(const uint8_t *bits, const uint8_t *pairs, uint32_t y)
             if (in_panel && x >= PANEL_X && x < PANEL_X + PANEL_W) {
                 rgb = panel_pixels[(y - PANEL_Y) * PANEL_W + x - PANEL_X] ? 0 : 0xffffffu;
             } else if (pairs != 0) {
-                rgb = lisaColourOf(pairs[x], on);
+                rgb = lisaColourOf(palette, pairs[x], on);
             } else {
                 rgb = on ? 0 : 0xffffffu;
             }
@@ -2473,7 +2474,7 @@ static void displayService(void)
         const uint8_t *bits = screen + (size_t)y * view_bytes;
         uint8_t *kept = shown + (size_t)y * view_bytes;
         uint32_t colour = lisaColourRow(machine, y);      /* before the pairs (lisa_board.h) */
-        const uint8_t *plane = lisaColourPlane(machine, (int)view_w, (int)view_h);
+        const uint16_t *plane = lisaColourPlane(machine, (int)view_w, (int)view_h);
 
         if (row_valid[y] && row_colour[y] == colour && memcmp(bits, kept, view_bytes) == 0) {
             continue;
@@ -2591,7 +2592,8 @@ void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t max_width)
 {
     uint32_t row = shot_as_shown ? (2 * y + 1) / 3 : y;     /* convertRow's rows, the other way */
     const uint8_t *bits;
-    const uint8_t *pairs = lisaColourPlane(machine, (int)shot_w, (int)shot_h);
+    const uint16_t *pairs = lisaColourPlane(machine, (int)shot_w, (int)shot_h);
+    const uint32_t *palette = lisaColourPalette(machine);
 
     row = row < shot_h ? row : shot_h - 1;
     bits = shot_rows + (size_t)row * (shot_w / 8);
@@ -2602,7 +2604,7 @@ void psmac_lisa_shot_row(uint32_t y, uint8_t *rgb, uint32_t max_width)
     }
     for (uint32_t x = 0; x < shot_w && x < max_width; x++) {
         int on = (bits[x >> 3] >> (7 - (x & 7))) & 1;
-        uint32_t colour = pairs != 0 ? lisaColourOf(pairs[x], on) : on ? 0 : 0xffffffu;
+        uint32_t colour = pairs != 0 ? lisaColourOf(palette, pairs[x], on) : on ? 0 : 0xffffffu;
 
         rgb[3 * x] = (uint8_t)(colour >> 16);
         rgb[3 * x + 1] = (uint8_t)(colour >> 8);

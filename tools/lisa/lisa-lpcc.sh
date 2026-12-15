@@ -5,7 +5,7 @@
 # instead of the Lisa Workshop in lisarun (tools/lisa/lisa-a68tools.sh, minutes). The objects are the same,
 # byte for byte (docs/28-lisa.md, section 57):
 #
-#   lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]
+#   lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]
 #
 #   --lpcc DIR     a checkout of TorZidan's LisaPascalCrossCompiler (github.com/TorZidan/LisaPascalCrossCompiler,
 #                  GPL-3.0, Python 3 with its standard library only). It is a separate program we run; nothing of
@@ -14,11 +14,15 @@
 #                  from, as lisa-a68tools.sh takes them: Intrinsic.Lib, Sys1Lib.Obj, IOSPasLib.Obj, SysCall.Obj,
 #                  PRLib.Obj and the built kernel's OBJECT/PSYSCALL.OBJ. The checkout carries copies of Apple's
 #                  libraries of its own; they are not used
-#   --out DIR      a68info.obj, a68clock.obj, a68net.obj, a68share.obj, a68color.obj, and lpcc/ with the work
-#   the tools      all five when none is named (colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
-#                  2026). The Mandelbrot, with its ARM half, stays with lisa-a68tools.sh
+#   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj, a68color.obj, and lpcc/ with
+#                  the work
+#   the tools      all six when none is named (colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
+#                  2026). The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled with the AArch64 cross
+#                  compiler lisa-a68tools.sh finds (ARMCC and ARMLD as there); without one it is built without
+#                  it and the 68000 draws
 #
-# The objects go on a disk as before: lisaput.py '{T70}obj=OUT/a68clock.obj' ..., then lisadesk.py --tool.
+# The objects go on a disk as before: lisaput.py '{T70}obj=OUT/a68clock.obj' '{T70}ICON=OUT/a68clock.icon' ...,
+# then lisadesk.py --tool. The icons (tools/lisa/icons, by lisaicon.py) are made beside the objects.
 #
 # Backstory (15 December 2026). The owner found the cross compiler ("discovered this", then "see if that cross
 # compiler can be used to speed up development also"). Tried on our sources as they are: the unit LisaTCP, the
@@ -34,16 +38,16 @@ while [ $# -gt 0 ]; do
     --lpcc) lpcc=$2; shift 2 ;;
     --build) build=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|clock|net|share|colour) tools="$tools $1"; shift ;;
-    *) echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]" >&2
+    info|mand|clock|net|share|colour) tools="$tools $1"; shift ;;
+    *) echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]" >&2
        exit 2 ;;
     esac
 done
 if [ -z "$lpcc" ] || [ -z "$build" ] || [ -z "$out" ]; then
-    echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [clock] [net] [share] [colour]" >&2
+    echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]" >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info clock net share colour"
+[ -n "$tools" ] || tools="info mand clock net share colour"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -117,12 +121,63 @@ case " $tools " in *" clock "*|*" net "*)
     assemble LTCA
     compile LTCP ;;
 esac
+# the Mandelbrot's ARM half, made as lisa-a68tools.sh makes it (15 December 2026, for the picture in colour)
+mandarm() {
+    top=$(cd "$t/../.." && pwd)
+    armcc=${ARMCC:-} armld=${ARMLD:-}
+    if [ -z "$armcc" ]; then
+        armcc=aarch64-linux-gnu-gcc
+        for prefix in aarch64-linux-gnu aarch64-elf aarch64-none-elf aarch64-unknown-linux-gnu; do
+            if command -v "$prefix-gcc" > /dev/null 2>&1 && command -v "$prefix-ld" > /dev/null 2>&1; then
+                armcc=$prefix-gcc
+                [ -n "$armld" ] || armld=$prefix-ld
+                break
+            fi
+        done
+    fi
+    [ -n "$armld" ] || armld=${armcc%gcc}ld
+    mkdir -p "$w/arm"
+    if command -v "$armcc" > /dev/null 2>&1 && command -v "$armld" > /dev/null 2>&1; then
+        flags="-mbig-endian -march=armv8-a -O2 -std=gnu99 -ffreestanding -fno-pic -fno-pie -mcmodel=small"
+        flags="$flags -mno-outline-atomics -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables"
+        flags="$flags -fno-math-errno -Wall -Werror"
+        quiet=
+        if "$armld" --help 2> /dev/null | grep -e --no-warn-rwx-segments > /dev/null; then
+            quiet=--no-warn-rwx-segments
+        fi
+        # shellcheck disable=SC2086 # $flags and $quiet hold options
+        {
+            "$armcc" $flags -I"$top/sdk/native" -I"$t/a68mand" -c "$t/a68mand/mandarm.c" -o "$w/arm/mandarm.o"
+            "$armcc" $flags -fno-builtin -fno-tree-loop-distribute-patterns -I"$top/sdk/native" \
+                -c "$top/sdk/native/a68arm_rt.c" -o "$w/arm/rt.o"
+            "$armld" -EB -T "$top/sdk/native/a68arm.ld" --emit-relocs $quiet -o "$w/arm/mand.elf" \
+                "$w/arm/mandarm.o" "$w/arm/rt.o"
+        }
+        $py "$top/sdk/native/mkblob.py" "$w/arm/mand.elf" -o "$w/arm/mand.armc" > "$w/arm/mkblob.txt"
+        echo "lisa-lpcc: the Mandelbrot's ARM half, $(wc -c < "$w/arm/mand.armc" | tr -d ' ') bytes"
+    else
+        printf '\0\0\0\0' > "$w/arm/mand.armc"
+        echo "lisa-lpcc: no ARM cross compiler ($armcc): the Mandelbrot is built without its ARM half"
+    fi
+    $py "$t/lisaarm.py" "$w/arm/mand.armc" "$w/A68/MARM.TEXT"
+}
+
 for tool in $tools; do
     case $tool in
+    mand)  mandarm; source_file "$t/a68mand/mandrow.asm" MROW; source_file "$t/a68mand/a68mand.pas" MAND
+           assemble MROW; assemble MARM; compile MAND; link a68mand.obj MAND CALL MROW MARM ;;
     info)  source_file "$t/a68info/a68info.pas" INFO; compile INFO; link a68info.obj INFO CALL ;;
     clock) source_file "$t/a68clock/a68clock.pas" CLOK; compile CLOK; link a68clock.obj CLOK CALL LTCP LTCA ;;
     net)   source_file "$t/a68net/a68net.pas" NET; compile NET; link a68net.obj NET CALL LTCP LTCA ;;
     share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     esac
+done
+# each tool's icon beside its object (15 December 2026)
+for tool in $tools; do
+    case $tool in
+    mand) n=a68mand ;; info) n=a68info ;; clock) n=a68clock ;; net) n=a68net ;; share) n=a68share ;;
+    colour) n=a68color ;; *) continue ;;
+    esac
+    [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
 done

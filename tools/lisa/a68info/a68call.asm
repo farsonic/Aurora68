@@ -52,4 +52,18 @@
         AND.W   #1,D0
         MOVE.W  D0,4(SP)        ; the function's result, above the return address
         RTS
+;
+; 15 December 2026, for the palette (register 27, a colour's number and its $RRGGBB in all 32 bits of D1):
+;
+;       FUNCTION A68Long(reg: INTEGER; value: LONGINT): INTEGER; EXTERNAL;
+;
+; as A68Call, with D1 a long. Only after A68There gave 1.
+;
+        .FUNC   A68LONG,3
+        MOVE.L  (SP)+,A0        ; where to return to
+        MOVE.L  (SP)+,D1        ; value
+        MOVE.W  (SP)+,D0        ; reg
+        .WORD   $71A6
+        MOVE.W  D0,(SP)         ; the function's result
+        JMP     (A0)
         .END

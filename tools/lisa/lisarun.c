@@ -43,7 +43,8 @@
  * --seconds (an hour by default with a script) ran out first.
  * --native takes the Lisa's native calls (lisa_board.h, LISA_CALL_NATIVE) with a stand-in, for testing the Lisa
  * side of a program on a PC, which has no ARM: any image loads, and its selector 1 is the Mandelbrot tool's
- * (tools/lisa/a68mand/mandcore.h), run by this computer's own processor. Without it every block is answered
+ * (tools/lisa/a68mand/mandcore.h), run by this computer's own processor (and from 15 December 2026 selector 2,
+ * the same picture a byte a pixel, for colour). Without it every block is answered
  * "no native calls here", as on any host that has none.
  * --card COMMAND runs the network card's program as a process and --net BASE gives it a network through the
  * files BASE.tx and BASE.rx (emu68/src/lisa/lisacard.h; the card's program is Riptide's, built in its tree).
@@ -739,6 +740,14 @@ static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
                         lisaGuestSpan(m, blockLong(block, 16), width / 8 * height, 1, &offset)) {
                     mandRows(m->ram + offset, width, height, (int32_t)blockLong(block, 24),
                              (int32_t)blockLong(block, 28), (int32_t)blockLong(block, 32), blockLong(block, 36));
+                    result = 0;
+                }
+            } else if (blockLong(block, 12) == 2) {         /* 15 December 2026: a byte a pixel, for colour */
+                result = (uint64_t)(int64_t)-1001;
+                if (width != 0 && height != 0 &&
+                        lisaGuestSpan(m, blockLong(block, 16), width * height, 1, &offset)) {
+                    mandCounts(m->ram + offset, width, height, (int32_t)blockLong(block, 24),
+                               (int32_t)blockLong(block, 28), (int32_t)blockLong(block, 32), blockLong(block, 36));
                     result = 0;
                 }
             }

@@ -865,7 +865,8 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
     case CSHOT: {
         int w, h;
         const uint8_t *p = lisaScreen(m, &w, &h);
-        const uint8_t *plane = lisaColourPlane(m, w, h);
+        const uint16_t *plane = lisaColourPlane(m, w, h);
+        const uint32_t *palette = lisaColourPalette(m);
         FILE *f = fopen(line->argv[0], "wb");
 
         if (!f) {
@@ -875,7 +876,7 @@ static int lineStep(struct LisaScript *s, struct LisaMachine *m, struct Line *li
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int bit = (p[y * (w / 8) + x / 8] >> (7 - (x & 7))) & 1;
-                uint32_t rgb = plane != 0 ? lisaColourOf(plane[y * w + x], bit) : bit ? 0 : 0xffffff;
+                uint32_t rgb = plane != 0 ? lisaColourOf(palette, plane[y * w + x], bit) : bit ? 0 : 0xffffff;
 
                 fputc((int)(rgb >> 16), f);
                 fputc((int)(rgb >> 8) & 0xff, f);

@@ -4726,3 +4726,104 @@ What it shows is worth a look for the emulation itself, not yet looked into: mem
 count, where the machine has 15 MB), card ID 4095 in all three slots, and hard disks on ports 2 and 1 of
 slot 1, where the machine has no slot cards. What a real Lisa's empty slot reads is to be checked before any
 change. Its serial number shows as 4200 and its keyboard ID as $0F.
+
+## 60. More colours, colour in the tools, icons, and a stall in the COPS, 15 December 2026
+
+The same night the owner asked for colour in the tools one after another: "update our Aurora clock to have
+colours!", then "might as well update the mandelbrot demo for colour. Can we do more than 8 colours?", then
+"custom icons for our apps", a demonstration of the six-striped logo of 1977 "in the original colours", and
+colour for a Tetris of their own (a ToolKit program they had been sent, not in this repository).
+
+**Level 9: 256 colours.** Each pixel's pair became two bytes, the foreground's colour in the low byte and the
+background's in the high, from a palette of 256 that belongs to the whole screen, as a colour Macintosh's did.
+Register 25 (`LISA_CALL_COLOUR`) takes codes 0 to 15 in its two nibbles: 0 to 7 are LisaGraf's eight as in
+section 58, 8 to 15 the other eight of the sixteen a colour Macintosh had at four bits a pixel (orange, purple,
+dark green, brown, tan, light grey, grey, dark grey). Two registers are new, at level 9:
+
+| Register | Name | Read | Written |
+|---|---|---|---|
+| 26 | `LISA_CALL_COLOURS` | 256 when the plane is offered | D1.W a wide pair, foreground in bits 0-7, background in 8-15 |
+| 27 | `LISA_CALL_PALETTE` | - | D1.L = colour << 24 \| $RRGGBB, for colours 8 to 255 |
+
+A reset sets the palette back: 0 to 15 as above; 16 to 231 a cube of six levels of red, green and blue ($00,
+$33 .. $FF; colour 16 + 36r + 6g + b); 232 to 255 greys from $08 to $EE. Colours 0 to 7 cannot be changed: they
+keep LisaGraf's meaning. A pair whose two colours are the same shows that colour whatever the pixel's bit. So
+the answer to the owner's question is 256 colours on the screen at once, from 16.7 million. The information
+call's D1 was a word until then; a long is passed with a third assembly function, `A68Long` in
+`tools/lisa/a68info/a68call.asm` (the Lisa name A68/CALL.TEXT), as `A68Call` with D1 a long.
+
+**The pointer, again.** Section 58's rule (changes under the default pair that fit in two boxes of 16 by 16
+leave the pairs as they were) was not enough once tools drew in colour while the mouse moved. The first Clock
+in colour showed it: the pointer, moved across the window while the Clock drew its second hand, left marks in
+the face's colour, since its pixels changed while the Clock's pair was set. Three rules were added:
+
+- Lisa OS draws the pointer from the mouse's interrupts. When an interrupt is taken while a pair other than the
+  default is set, what changed so far is given that pair, and what changes until the RTE that brings the
+  supervisor stack back to where it was is looked at as if the pair were the default. An interrupt that does
+  not come back that way (Lisa OS may run another process after it) is ended at the next call or retrace.
+- LisaGraf hides the pointer while a program draws and shows it again in the program's own time, so a pointer
+  that moved meanwhile is drawn with the program's pair. When the mouse has moved within the last tenth of a
+  second (the COPS's count of mouse reports), the changes are gathered into boxes, and a box no bigger than two
+  pointers each way (the old place and the new, overlapping) keeps the pairs under it, whatever pair is set.
+  What a program draws as small as that while the mouse moves keeps its old colour for a scan at worst.
+- Under the default pair, a change larger than a pointer used to give black on white to the whole box around
+  it. A non-rectangular erase (the Colours tool's rings) then left a black rectangle behind the shape, so each
+  row of such a box now gets black on white only from its first changed pixel to its last.
+
+`tools/lisa/colourtest.c` has 154 checks (section 58 had 84), all passing, the new ones for the wide pairs, the
+palette, the interrupt bracket and a diamond erased out of a red block.
+
+**The Clock in colour.** With 256 colours, a cream face in a navy rim, navy figures and hands, red hour marks
+and a red second hand, a navy sky with a pale moon; with sixteen, yellow and blue. The calendar's day names are
+navy, Saturdays and Sundays red, today in a navy box. Everything the second hand can cross is in one ink, which
+the hand gives back as it moves on. Clock's Draw in Colour (Apple-K) draws it in black and white again.
+
+**The Mandelbrot in colour.** Where 256 colours are offered, the 68000's routine (`M68Cnt` in
+`a68mand/mandrow.asm`) and the ARM's (selector 2 in `mandarm.c`) leave a byte a pixel, the number of rounds a
+point stayed, in a data segment of the tool's own (112 KB); each row is then erased and painted colour by colour
+along a ramp through the palette's cube, deep blue through cyan and white to yellow, orange and red, the
+pointer hidden meanwhile. The palette is not changed: it is every program's. The timings shown are of the sums
+alone, as before; View's Draw in Colour goes back to black and white.
+
+**Icons.** Aurora68's tools had shown the desktop's plain tool icon. A tool's icon is a file `{T<n>}ICON`
+beside its object, a LisaGraf font of four characters 48 by 32: the icon, the same again, its mask, and a grey
+square. Its layout was worked out from Lisa TattleTale's icon file (section 59, MIT licence); nothing of
+Apple's is in ours. `tools/lisa/lisaicon.py` makes one from a drawing in text, 32 lines of 48 characters, and
+works out the mask (every pixel not reached from the edge through white ones); `tools/lisa/icons/drawicons.py`
+draws the six (Aurora68, Mandelbrot, Clock, Network, Lagoon, Colours). lisa-lpcc.sh makes the icons beside the
+objects, and lisa-a68tools.sh and build-lisa-os.sh install `{T<n>}ICON` with each tool that has one. The
+drawings mark inks by letter (y yellow, r red, n navy and so on) for a colour desktop later, but the desktop
+draws icons in black and white and the plane cannot tell an icon from anything else on the screen, so for now
+they are black and white. The Mandelbrot's dark ring was a black slab in black and white and became a checker.
+
+**A stall in the COPS.** The first disk with five new icon files did not boot: the boot stopped part way through
+a file. The catalog was not at fault (a simulation of the loader's search found every entry). A trace of the
+blocks read and a look at the stalled loop showed Lisa OS waiting for the COPS: it writes a command, waits for
+the COPS's ready line (CRDY) to rise, and then polls a few times for its fall. Aurora68's COPS raised and dropped
+CRDY on a strict period of 500 µs, and with the disk's timing changed by the extra files the fall came, every
+time, in the gap before the polls began; the loop then waited for the next rise, and the same thing happened
+again. A real COPS's period wanders. `lisa_cops.c` now adds a small pseudo-random wander to the period (a fall
+472 to 487 µs after the rise), and the disk boots.
+
+**Six Stripes.** The owner asked for the six-striped logo of 1977 in its colours as a demonstration ("apple
+doesnt care about a demo of their logo"). The Colours tool has a second view, Colours' Six Stripes (Apple-S;
+Eight Colours, Apple-E, is the first): an apple shape of our own geometry (two ovals and a bite, a leaf), cut
+into six bands of 20 rows, green, yellow, orange, red, purple and blue, with each band's $RRGGBB beside it. The
+values are from memory, not from any reference, and labelled as such. The tool borrows palette colours 250 to
+255 for the six and gives them back (the greys a reset gives them) when it changes view, is put away or ends;
+with sixteen colours only, it uses LisaGraf's nearest (green, yellow, red, red, magenta, cyan). Switching views
+paints the whole window black and then erases it, so that no colour of the other view is left.
+
+**Tetris.** The owner's Tetris draws each block as a framed square, from a few methods of its view. The change
+sent back to the owner (not in this repository: the program is not ours and states no licence) adds three
+calls to its unit of helpers (is the plane there; a piece's pair; black on white), keeps the type of the piece
+each locked cell came from beside the board, and fills each block in its piece's colour before framing it:
+I cyan, J blue, L orange, O yellow, S green, T purple, Z red, the preview too. Where the plane is missing the
+game asks once and draws as before. Its helper unit and the assembly part were compiled with the cross
+compiler; the rest needs the ToolKit's units and was not built here.
+
+**Checked.** In lisarun (68020, 15 MB, the Office System built here): the disk with the six icons boots and shows
+them; the Colours tool's two views, in colour and in black and white, and switching between them; the
+Mandelbrot drawn by the 68000 in colour and its window dragged afterwards with the title bar clean; the Clock in
+colour. colourtest 154 checks, cardtest 135, desktest, datetest, profiletest, scripttest and sonytest pass, and
+the Pi kernel builds. Nothing of this was run on a Pi yet.

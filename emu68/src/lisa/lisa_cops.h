@@ -32,12 +32,14 @@ struct LisaCops {
     uint64_t crdy_fall, crdy_rise;  /* the next CRDY low window, in CPU cycles */
     uint64_t sample_end;            /* the port is read until here, after CRDY rises (0: not listening) */
     uint8_t crdy;                   /* level of CRDY */
+    uint32_t wander;                /* a pseudo-random number for the period of CRDY (lisa_cops.c) */
     uint8_t command_seen;           /* the 68000 drove port A during this window */
     uint8_t command;
     uint8_t keyboard_id;
     uint8_t mouse_enabled, mouse_interval;
     int32_t mouse_dx, mouse_dy;
     uint64_t next_mouse;
+    uint32_t mouse_reports;     /* mouse reports sent, for the colour plane (lisa_board.c, colourScan) */
     uint8_t leds;
     uint8_t nmi_key;
     uint8_t power;                  /* 0 after a power-off command */

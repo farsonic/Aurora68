@@ -17,6 +17,15 @@
 { Points are kept as 32 bits with 28 after the point. The picture is 512 by 224 pixels, a Lisa's       }
 { pixels being half again as tall as wide. What a tool owes the desktop is as in a68info.pas.          }
 {                                                                                                      }
+{ In colour (15 December 2026: the owner, "might as well update the mandelbrot demo for colour. Can we }
+{ do more than 8 colours?"). Where the machine offers the colour plane of 256 colours                  }
+{ (docs/28-lisa.md, sections 58 and 60), the picture is drawn in bands of colour: the 68000 (M68Cnt)   }
+{ and the ARM (selector 2) leave a byte a pixel, the rounds a point stayed, in a data segment of the   }
+{ tool's own, and each row is erased and then painted colour by colour, every pixel black and its pair }
+{ the colour on white, with the pointer hidden meanwhile. View's Draw in Colour (Apple-K) goes back to }
+{ black and white; on a real Lisa the picture is black and white as before. Times are the sums alone,  }
+{ as before.                                                                                           }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh.                                                }
 
@@ -49,6 +58,15 @@ CONST
   viewId    = 3;
   speedId   = 4;
 
+  regLevel  = 0;
+  regColour = 25;         { LISA_CALL_COLOUR: 1 when the colour plane is offered }
+  regWide   = 26;         { LISA_CALL_COLOURS, level 9: a pair of any of 256 colours }
+  cWhite    = 0;
+  cBlack    = 1;
+  colItem   = 4;          { View's Draw in Colour }
+  bandBytes = 114688;     { a byte a pixel: picWide times picHigh }
+  rampLen   = 29;
+  ldsnFree  = 303;        { INFO_LDSN: nothing is bound to that number }
   regCpu    = 1;
   regSpeed  = 2;
   regWanted = 3;
@@ -71,6 +89,8 @@ TYPE
   LineStr  = STRING[100];
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
+  BandRow  = PACKED ARRAY [0..511] OF 0..255;
+  BandPtr  = ^BandRow;
   NatBlock = RECORD
                magic  : LONGINT;
                op     : INTEGER;
@@ -119,6 +139,20 @@ VAR
   winHigh   : INTEGER;
   textTop   : INTEGER;
   everDrew  : BOOLEAN;    { the first picture is drawn when the window first opens }
+  offered   : BOOLEAN;    { the colour plane, 256 colours, and the counts' segment made }
+  inColour  : BOOLEAN;    { View's Draw in Colour }
+  bandBase  : LONGINT;    { the counts' data segment, a byte a pixel; 0 none }
+  bandRef   : INTEGER;
+  bandSeg   : Pathname;
+  ready     : INTEGER;    { the rows of the counts that belong to this picture }
+  drawnAt   : Point;      { where the window was when the colours were painted }
+  ramp      : ARRAY [0..255] OF INTEGER;      { a count's colour }
+  rampCol   : ARRAY [0..rampLen] OF INTEGER;
+  runFrom   : ARRAY [0..511] OF INTEGER;      { a row's runs of one colour }
+  runTo     : ARRAY [0..511] OF INTEGER;
+  runNext   : ARRAY [0..511] OF INTEGER;
+  runHead   : ARRAY [0..255] OF INTEGER;      { each colour's first run, -1 none }
+  usedCol   : ARRAY [0..511] OF INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
@@ -126,6 +160,7 @@ FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
 FUNCTION ArmImage: LONGINT; EXTERNAL;
 FUNCTION ArmBytes: LONGINT; EXTERNAL;
 PROCEDURE M68Row (dst: LONGINT; x0, y0, step, count, most: INTEGER); EXTERNAL;
+PROCEDURE M68Cnt (dst: LONGINT; x0, y0, step, count, most: INTEGER); EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
@@ -333,6 +368,174 @@ BEGIN
   END;
 END;
 
+{ ---------------- colour ---------------- }
+
+{ the pair the next drawing is given: fg on bg, any of the 256 }
+PROCEDURE Pair (fg, bg: INTEGER);
+VAR r, v: INTEGER;
+BEGIN
+  IF offered THEN
+    BEGIN
+      IF bg >= 128 THEN v := fg + (bg - 128) * 256 - 32767 - 1 ELSE v := fg + bg * 256;
+      r := A68Call (regWide - 32767 - 1, v);
+    END;
+END;
+
+PROCEDURE Plain;
+BEGIN
+  Pair (cBlack, cWhite);
+END;
+
+{ the colours, from the plane's cube of 6 by 6 by 6 (colour 16 + 36 red + 6 green + blue): from deep blue
+  through cyan to white, yellow, orange and red, and back down to blue; a point still inside is black. The
+  palette is not changed: it is every program's }
+PROCEDURE SetRamp;
+VAR i, k: INTEGER;
+
+  PROCEDURE Put (r, g, b: INTEGER);
+  BEGIN
+    rampCol[i] := 16 + 36 * r + 6 * g + b;
+    i := i + 1;
+  END;
+
+BEGIN
+  i := 0;
+  FOR k := 1 TO 5 DO Put (0, 0, k);
+  FOR k := 1 TO 5 DO Put (0, k, 5);
+  FOR k := 1 TO 5 DO Put (k, 5, 5);
+  FOR k := 4 DOWNTO 0 DO Put (5, 5, k);
+  FOR k := 4 DOWNTO 0 DO Put (5, k, 0);
+  FOR k := 4 DOWNTO 1 DO Put (k, 0, 1);
+  ramp[0] := cBlack;
+  FOR k := 1 TO 255 DO ramp[k] := rampCol[(k - 1) MOD rampLen];
+  FOR k := 0 TO 255 DO runHead[k] := -1;
+END;
+
+FUNCTION FreeLdsn: INTEGER;
+VAR l, err, ref: INTEGER;
+BEGIN
+  FreeLdsn := 0;
+  l := 16;
+  WHILE l >= 1 DO
+    BEGIN
+      INFO_LDSN (err, l, ref);
+      IF err = ldsnFree THEN
+        BEGIN
+          FreeLdsn := l;
+          l := 0;
+        END
+      ELSE l := l - 1;
+    END;
+END;
+
+PROCEDURE AddHex (n: LONGINT; VAR s: Pathname);
+VAR d: INTEGER;
+    hx: STRING [16];
+BEGIN
+  hx := '0123456789ABCDEF';
+  IF n < 0 THEN n := -n;
+  REPEAT
+    d := n MOD 16;
+    s := CONCAT (s, COPY (hx, d + 1, 1));
+    n := n DIV 16;
+  UNTIL n = 0;
+END;
+
+{ the counts' data segment, named for this process: one a program left behind when it ended is taken away first }
+PROCEDURE MakeBands;
+VAR err, ldsn: INTEGER;
+    ptr: LONGINT;
+BEGIN
+  bandBase := 0;
+  bandSeg := 'A68Mand';
+  AddHex (My_ID, bandSeg);
+  KILL_DATASEG (err, bandSeg);
+  ldsn := FreeLdsn;
+  IF ldsn <> 0 THEN
+    BEGIN
+      MAKE_DATASEG (err, bandSeg, bandBytes, bandBytes, bandRef, ptr, ldsn, ds_private);
+      IF err <= 0 THEN bandBase := ptr;
+    END;
+END;
+
+PROCEDURE FreeBands;
+VAR err: INTEGER;
+BEGIN
+  IF bandBase <> 0 THEN
+    BEGIN
+      CLOSE_DATASEG (err, bandRef);
+      KILL_DATASEG (err, bandSeg);
+      bandBase := 0;
+    END;
+END;
+
+{ one row in its colours: its runs gathered by colour, then each colour's pair set and its runs painted. The
+  row was erased first, so every pixel changes and takes its colour. The pair is the colour on white: every
+  pixel of the picture is black and shows the colour, and the pointer's white edge shows over it }
+PROCEDURE PaintRow (row: INTEGER);
+VAR x, x2, c, k, i, nRuns, nUsed, y: INTEGER;
+    p: BandPtr;
+    r: Rect;
+    more: BOOLEAN;
+BEGIN
+  p := POINTER (bandBase + ORD4 (row) * picWide);
+  nRuns := 0;
+  nUsed := 0;
+  x := 0;
+  WHILE x < picWide DO
+    BEGIN
+      c := ramp[p^[x]];
+      x2 := x + 1;
+      more := TRUE;
+      WHILE more DO
+        IF x2 >= picWide THEN more := FALSE
+        ELSE IF ramp[p^[x2]] <> c THEN more := FALSE
+        ELSE x2 := x2 + 1;
+      IF runHead[c] < 0 THEN
+        BEGIN
+          usedCol[nUsed] := c;
+          nUsed := nUsed + 1;
+        END;
+      runFrom[nRuns] := x;
+      runTo[nRuns] := x2;
+      runNext[nRuns] := runHead[c];
+      runHead[c] := nRuns;
+      nRuns := nRuns + 1;
+      x := x2;
+    END;
+  y := picTop + row;
+  FOR k := 0 TO nUsed - 1 DO
+    BEGIN
+      c := usedCol[k];
+      Pair (c, cWhite);
+      i := runHead[c];
+      WHILE i >= 0 DO
+        BEGIN
+          SetRect (r, picLeft + runFrom[i], y, picLeft + runTo[i], y + 1);
+          PaintRect (r);
+          i := runNext[i];
+        END;
+      runHead[c] := -1;
+    END;
+END;
+
+{ the pointer is taken off the screen while the rows are painted: drawn over them, its pixels would not
+  change while the picture's did beneath it, and would keep the colours they had }
+PROCEDURE ColourRows (first, last: INTEGER);
+VAR r: Rect;
+    row: INTEGER;
+BEGIN
+  Plain;
+  HideCursor;
+  SetRect (r, picLeft, picTop + first, picLeft + picWide, picTop + last + 1);
+  EraseRect (r);
+  FOR row := first TO last DO
+    IF row < ready THEN PaintRow (row);
+  Plain;
+  ShowCursor;
+  drawnAt := myWindow^.portBits.bounds.topLeft;
+END;
+
 { ---------------- the window ---------------- }
 
 PROCEDURE PutLines;
@@ -365,12 +568,16 @@ BEGIN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
-      src.baseAddr := POINTER (ORD4 (@dots));
-      src.rowBytes := rowBytes;
-      SetRect (src.bounds, 0, 0, picWide, picHigh);
-      SetRect (from, 0, first, picWide, last + 1);
-      SetRect (onto, picLeft, picTop + first, picLeft + picWide, picTop + last + 1);
-      CopyBits (src, myWindow^.portBits, from, onto, srcCopy, NIL);
+      IF inColour THEN ColourRows (first, last)
+      ELSE
+        BEGIN
+          src.baseAddr := POINTER (ORD4 (@dots));
+          src.rowBytes := rowBytes;
+          SetRect (src.bounds, 0, 0, picWide, picHigh);
+          SetRect (from, 0, first, picWide, last + 1);
+          SetRect (onto, picLeft, picTop + first, picLeft + picWide, picTop + last + 1);
+          CopyBits (src, myWindow^.portBits, from, onto, srcCopy, NIL);
+        END;
     END;
 END;
 
@@ -381,6 +588,7 @@ BEGIN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
+      IF offered THEN Plain;
       EraseRect (myWindow^.portRect);
       SetRect (r, picLeft - 1, picTop - 1, picLeft + picWide + 1, picTop + picHigh + 1);
       FrameRect (r);
@@ -405,7 +613,8 @@ END;
 PROCEDURE ClearPic;
 VAR i: INTEGER;
 BEGIN
-  FOR i := 1 TO picBytes DO dots[i] := CHR (0);
+  ready := 0;
+  IF NOT inColour THEN FOR i := 1 TO picBytes DO dots[i] := CHR (0);
 END;
 
 { the rounds a point is given: more the closer the view }
@@ -454,8 +663,17 @@ BEGIN
   x0 := (midX - (picWide DIV 2) * step) DIV 65536;
   y0 := (midY + (nextRow - picHigh DIV 2) * step) DIV 65536;
   before := Millis;
-  M68Row (ORD4 (@dots) + ORD4 (nextRow) * rowBytes, x0, y0, step DIV 65536, picWide, Rounds);
-  runMs := runMs + (Millis - before);
+  IF inColour THEN
+    BEGIN
+      M68Cnt (bandBase + ORD4 (nextRow) * picWide, x0, y0, step DIV 65536, picWide, Rounds);
+      runMs := runMs + (Millis - before);
+      ready := nextRow + 1;
+    END
+  ELSE
+    BEGIN
+      M68Row (ORD4 (@dots) + ORD4 (nextRow) * rowBytes, x0, y0, step DIV 65536, picWide, Rounds);
+      runMs := runMs + (Millis - before);
+    END;
   ShowRows (nextRow, nextRow);
   nextRow := nextRow + 1;
   IF nextRow MOD 8 = 0 THEN PutLines;
@@ -480,8 +698,16 @@ BEGIN
   nat.magic := natMagic;
   nat.op := opCall;
   nat.handle := armHandle;
-  nat.sel := 1;
-  nat.arg[0] := ORD4 (@dots) + ORD4 (nextRow) * rowBytes;
+  IF inColour THEN
+    BEGIN
+      nat.sel := 2;
+      nat.arg[0] := bandBase + ORD4 (nextRow) * picWide;
+    END
+  ELSE
+    BEGIN
+      nat.sel := 1;
+      nat.arg[0] := ORD4 (@dots) + ORD4 (nextRow) * rowBytes;
+    END;
   nat.arg[1] := ORD4 (rows) * 65536 + picWide;
   nat.arg[2] := midX - (picWide DIV 2) * step;
   nat.arg[3] := midY + (nextRow - picHigh DIV 2) * step;
@@ -500,6 +726,7 @@ BEGIN
   ELSE
     BEGIN
       runMs := runMs + nat.timeUs;
+      IF inColour THEN ready := nextRow + rows;
       ShowRows (nextRow, nextRow + rows - 1);
       nextRow := nextRow + rows;
       IF nextRow >= picHigh THEN
@@ -668,7 +895,10 @@ BEGIN
   StartMenu (viewMenu, viewId, 'View');
   PutKeyed (viewMenu, 'Step Back', 'O');
   PutKeyed (viewMenu, 'The Whole Set', 'W');
+  PutBytes (viewMenu, '-', TRUE);
+  PutKeyed (viewMenu, 'Draw in Colour', 'K');
   EndMenu (viewMenu);
+  DisableItem (viewMenu, 3);
   StartMenu (speedMenu, speedId, 'Speed');
   PutKeyed (speedMenu, 'A Lisa''s own speed, 5 MHz', '1');
   PutKeyed (speedMenu, '2 times a Lisa''s', '2');
@@ -685,6 +915,7 @@ BEGIN
   InsertMenu (viewMenu, 0);
   IF there THEN InsertMenu (speedMenu, 0);
   ShowSpeed;
+  CheckItem (viewMenu, colItem, inColour);
   DrawMenuBar;
   SetPort (myWindow);
   ClipRect (myWindow^.portRect);
@@ -697,6 +928,17 @@ BEGIN
     BEGIN
       doing := doNone;
       PutLines;
+    END;
+END;
+
+{ Draw in Colour: the picture is drawn again the other way }
+PROCEDURE SwapColour;
+BEGIN
+  IF offered THEN
+    BEGIN
+      inColour := NOT inColour;
+      CheckItem (viewMenu, colItem, inColour);
+      NewView (midX, midY, step, zoom);
     END;
 END;
 
@@ -744,6 +986,7 @@ BEGIN
     CASE item OF
       1: ZoomOut;
       2: NewView (homeX, 0, homeStep, 1);
+      4: SwapColour;
     END
   ELSE IF menu = speedId THEN SetSpeed (item);
   HiliteMenu (0);
@@ -772,7 +1015,8 @@ BEGIN
   ELSE IF (c = 'b') OR (c = 'B') THEN StartPic (do68, TRUE)
   ELSE IF (c = 's') OR (c = 'S') THEN StopPic
   ELSE IF (c = 'o') OR (c = 'O') THEN ZoomOut
-  ELSE IF (c = 'w') OR (c = 'W') THEN NewView (homeX, 0, homeStep, 1);
+  ELSE IF (c = 'w') OR (c = 'W') THEN NewView (homeX, 0, homeStep, 1)
+  ELSE IF (c = 'k') OR (c = 'K') THEN SwapColour;
 END;
 
 PROCEDURE DoFiler;
@@ -854,6 +1098,19 @@ BEGIN
   END;
 END;
 
+{ a window moved on the screen takes its bits with it but not their colours (the machine sees pixels change
+  under the default pair): the colours are painted again where the window now is }
+FUNCTION Moved: BOOLEAN;
+VAR at: Point;
+BEGIN
+  Moved := FALSE;
+  IF inColour AND (myWindow <> NIL) THEN
+    BEGIN
+      at := myWindow^.portBits.bounds.topLeft;
+      IF (at.h <> drawnAt.h) OR (at.v <> drawnAt.v) THEN Moved := TRUE;
+    END;
+END;
+
 { ---------------- the start and the end ---------------- }
 
 FUNCTION HeapOver (hz: THz; bytesNeeded: INTEGER): INTEGER;
@@ -865,6 +1122,7 @@ PROCEDURE LastWishes { (environPtr: P_env_blk; excepDataPtr: P_ex_data) };
 VAR err: INTEGER;
 BEGIN
   FreeArm;
+  FreeBands;
   IF NOT started THEN TellFiler (err, initFailed, internalError, NIL);
   ImDying;
 END;
@@ -897,6 +1155,12 @@ BEGIN
   speedVal[3] := 64;
   speedVal[4] := 128;
   speedVal[5] := 0;
+  offered := FALSE;
+  inColour := FALSE;
+  bandBase := 0;
+  ready := 0;
+  drawnAt.h := 0;
+  drawnAt.v := 0;
   ClearPic;
   Sched_Class (err, TRUE);
   InitGraf (@thePort);
@@ -908,6 +1172,16 @@ BEGIN
   InitHeap (@myHeap[0], @myHeap[heapSize], @HeapOver);
   BuildMenus;
   LoadArm;
+  SetRamp;
+  IF there THEN
+    IF A68Call (regLevel, 0) >= 9 THEN
+      IF A68Call (regColour, 0) = 1 THEN
+        BEGIN
+          MakeBands;
+          offered := bandBase <> 0;
+        END;
+  inColour := offered;
+  IF NOT offered THEN DisableItem (viewMenu, colItem);
   started := TRUE;
 END;
 
@@ -921,6 +1195,7 @@ BEGIN
             GetEvent (theEvent);
             DoEvent;
           END
+        ELSE IF Moved THEN ShowRows (0, picHigh - 1)
         ELSE IF (doing = do68) AND (myWindow <> NIL) THEN Row68
         ELSE IF (doing = doArm) AND (myWindow <> NIL) THEN BandArm
         ELSE LetOthersRun;

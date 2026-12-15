@@ -22,6 +22,17 @@
 { The moon's age is the mean one: days since the new moon of 6 January 2000, 18:14, in months of       }
 { 29.531 days. The true moon runs up to half a day ahead of it or behind.                              }
 {                                                                                                      }
+{ Colour (15 December 2026: the owner, "update our Aurora clock to have colours!"). On an Aurora68 that     }
+{ offers the colour plane (docs/28, section 58) the face is drawn in colour: on one with 256 colours a     }
+{ cream face in a navy rim, navy figures and hands, red hour marks and a red second hand, a navy sky with  }
+{ a pale moon; on one with sixteen, yellow and blue. The day's name and the month are navy, Saturdays and  }
+{ Sundays red, today a navy box. The plane colours the pixels that change while a pair is set, so the     }
+{ rules here are the plane's: a pair is set before anything is drawn and black on white again after; an   }
+{ area whose background is a colour is first painted and then erased in it, with a call between, so that }
+{ every pixel in it changes; and everything the second hand can cross (the figures, the name, the hands)  }
+{ is in one ink, which the hand gives back when it moves on. Clock's Draw in Colour (Apple-K) draws the   }
+{ window in black and white again; on a Lisa as Apple made it everything is as it was.                    }
+{                                                                                                      }
 { What a tool owes the desktop is as in a68info.pas. Lisa Pascal reads the first eight characters of   }
 { a name: every name here differs within them. Built on the Workshop by tools/lisa/lisa-a68tools.sh.   }
 
@@ -53,6 +64,17 @@ CONST
   netItem   = 4;          { Clock's Set the Time from the Network }
   regLevel  = 0;          { lisa_board.h: the information call's registers }
   regZone   = 24;         { LISA_CALL_ZONE, level 7: minutes east of UTC, $8000 not known }
+  regColour = 25;         { LISA_CALL_COLOUR, level 8: 1 if the colour plane is offered; written, a pair }
+  regWide   = 26;         { LISA_CALL_COLOURS, level 9: the same with 256 colours, a byte each }
+  colItem   = 6;          { Clock's Draw in Colour }
+  cWhite    = 0;          { the plane's colours: LisaGraf's eight first }
+  cBlack    = 1;
+  cYellow   = 2;
+  cRed      = 4;
+  cBlue     = 7;
+  cCream    = 230;        { from the 256: the cube's (5, 5, 4), $FFFFCC }
+  cPale     = 229;        { (5, 5, 3), $FFFF99 }
+  cNavy     = 18;         { (0, 0, 2), $000066 }
   zoneNone  = -32768;
 
 TYPE
@@ -103,6 +125,13 @@ VAR
   noteTop   : INTEGER;    { the line across the foot of the window }
   noteText  : LineStr;    { what the network time said last }
   there     : BOOLEAN;    { Aurora68's Lisa: A68Call may be made }
+  offered   : BOOLEAN;    { and it offers the colour plane }
+  wide      : BOOLEAN;    { with 256 colours }
+  inColour  : BOOLEAN;    { Clock's Draw in Colour }
+  cFace     : INTEGER;    { the colours chosen for what the plane offers }
+  cInk      : INTEGER;
+  cSky      : INTEGER;
+  cMoon     : INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
@@ -288,6 +317,43 @@ BEGIN
   Delay_Time (err, span, gmtNow);
 END;
 
+{ ---------------- colour ---------------- }
+
+{ the pair the next drawing is given, when the window is drawn in colour: nothing is drawn differently, and on
+  a Lisa without the plane nothing is asked }
+PROCEDURE Pair (fg, bg: INTEGER);
+VAR r, v: INTEGER;
+BEGIN
+  IF offered AND inColour THEN
+    IF wide THEN
+      BEGIN
+        IF bg >= 128 THEN v := fg + (bg - 128) * 256 - 32767 - 1 ELSE v := fg + bg * 256;
+        r := A68Call (regWide - 32767 - 1, v);
+      END
+    ELSE r := A68Call (regColour - 32767 - 1, fg + 16 * bg);
+END;
+
+PROCEDURE Plain;
+BEGIN
+  Pair (cBlack, cWhite);
+END;
+
+{ every pixel of r black on white again in the plane, whatever it had: painted and then erased, each looked at.
+  When the window opens and when Draw in Colour changes, so that no colour is left from before }
+PROCEDURE Wash (r: Rect);
+VAR n: INTEGER;
+BEGIN
+  IF offered THEN
+    BEGIN
+      n := A68Call (regColour - 32767 - 1, 1);
+      PaintRect (r);
+      n := A68Call (regColour - 32767 - 1, 1);
+      EraseRect (r);
+      n := A68Call (regColour - 32767 - 1, 1);
+    END
+  ELSE EraseRect (r);
+END;
+
 { ---------------- the face ---------------- }
 
 { the sine of a place on the face, sixty to the round, thousandths }
@@ -325,13 +391,16 @@ BEGIN
   LineTo (AcrossAt (p, far) - wide DIV 2, DownAt (p, far) - high DIV 2);
 END;
 
-{ the second hand: drawn a second time it is gone }
-PROCEDURE FlipHand (p: INTEGER);
+{ the second hand: drawn a second time it is gone. In colour, red; taken away, what it crossed is given back in
+  the face's ink }
+PROCEDURE FlipHand (p: INTEGER; on: BOOLEAN);
 BEGIN
+  IF on THEN Pair (cRed, cFace) ELSE Pair (cInk, cFace);
   PenMode (patXor);
   Stroke (p, -18, faceRY - 16, 1, 1);
   PenMode (patCopy);
   PenSize (1, 1);
+  Plain;
 END;
 
 PROCEDURE HandOff;
@@ -340,7 +409,7 @@ BEGIN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
-      FlipHand (handAt);
+      FlipHand (handAt, FALSE);
     END;
   handAt := -1;
 END;
@@ -368,16 +437,35 @@ VAR r: Rect;
     p: INTEGER;
 BEGIN
   SetRect (r, faceCX - faceRX - 7, faceCY - faceRY - 5, faceCX + faceRX + 7, faceCY + faceRY + 5);
+  Plain;
   EraseRect (r);
   PenNormal;
-  PenSize (3, 2);
-  FrameOval (r);
-  InsetRect (r, 6, 4);
-  PenSize (1, 1);
-  FrameOval (r);
-  FOR p := 0 TO 59 DO
-    IF p MOD 5 = 0 THEN Stroke (p, faceRY - 12, faceRY - 4, 3, 2)
-    ELSE Stroke (p, faceRY - 7, faceRY - 4, 1, 1);
+  IF offered AND inColour THEN
+    BEGIN
+      { a rim in the ink, and the face painted and then erased in its colour, so that all of it changes }
+      Pair (cInk, cWhite);
+      PaintOval (r);
+      InsetRect (r, 6, 4);
+      Pair (cInk, cFace);
+      EraseOval (r);
+      Pair (cInk, cFace);
+      FOR p := 0 TO 59 DO
+        IF p MOD 5 <> 0 THEN Stroke (p, faceRY - 7, faceRY - 4, 1, 1);
+      Pair (cRed, cFace);
+      FOR p := 0 TO 11 DO Stroke (p * 5, faceRY - 12, faceRY - 4, 3, 2);
+      Plain;
+    END
+  ELSE
+    BEGIN
+      PenSize (3, 2);
+      FrameOval (r);
+      InsetRect (r, 6, 4);
+      PenSize (1, 1);
+      FrameOval (r);
+      FOR p := 0 TO 59 DO
+        IF p MOD 5 = 0 THEN Stroke (p, faceRY - 12, faceRY - 4, 3, 2)
+        ELSE Stroke (p, faceRY - 7, faceRY - 4, 1, 1);
+    END;
   PenSize (1, 1);
 END;
 
@@ -389,6 +477,7 @@ VAR r: Rect;
 BEGIN
   SetRect (r, faceCX - ((faceRY - 13) * 3) DIV 2, faceCY - (faceRY - 13),
            faceCX + ((faceRY - 13) * 3) DIV 2 + 1, faceCY + (faceRY - 13) + 1);
+  Pair (cInk, cFace);
   EraseOval (r);
   PenNormal;
   FOR n := 1 TO 12 DO
@@ -406,6 +495,7 @@ BEGIN
   SetRect (r, faceCX - 6, faceCY - 4, faceCX + 7, faceCY + 5);
   EraseOval (r);
   FrameOval (r);
+  Plain;
   handAt := -1;
 END;
 
@@ -440,8 +530,11 @@ BEGIN
       IF nowHour < 12 THEN AddText (s, ' am') ELSE AddText (s, ' pm');
     END;
   SetRect (r, panLeft, wordTop + 2 * lineHigh, panLeft + panWide, wordTop + 3 * lineHigh);
+  Plain;
   EraseRect (r);
+  Pair (cRed, cWhite);
   Middle (s, wordTop + 2 * lineHigh);
+  Plain;
 END;
 
 { the square root, rounded down }
@@ -463,7 +556,9 @@ BEGIN
   age := MoonAge;
   place := age * 60 DIV moonDays;
   SetRect (sky, panLeft, moonTop, panLeft + 44, moonTop + 2 * moonR + 7);
+  Pair (cSky, cMoon);
   PaintRect (sky);
+  Pair (cSky, cMoon);
   cx := panLeft + 22;
   cy := moonTop + moonR + 3;
   FOR dy := -moonR TO moonR DO
@@ -479,6 +574,7 @@ BEGIN
           EraseRect (r);
         END;
     END;
+  Plain;
   s := 'The moon: day ';
   AddNum (s, age DIV 1000 + 1, 1);
   MoveTo (panLeft + 52, moonTop + lineBase);
@@ -486,6 +582,14 @@ BEGIN
   PhaseWord (((age * 8 + moonDays DIV 2) DIV moonDays) MOD 8, s);
   MoveTo (panLeft + 52, moonTop + lineHigh + lineBase);
   DrawString (s);
+END;
+
+{ the calendar's column col is a Saturday or a Sunday }
+FUNCTION Weekend (col: INTEGER): BOOLEAN;
+VAR d: INTEGER;
+BEGIN
+  IF sunFirst THEN d := (col + 6) MOD 7 ELSE d := col;
+  Weekend := d >= 5;
 END;
 
 PROCEDURE DrawCal;
@@ -496,6 +600,7 @@ BEGIN
   MonWord (calMonth, s);
   AddChar (s, ' ');
   AddNum (s, calYear, 1);
+  Pair (cInk, cWhite);
   TextFace ([bold]);
   Middle (s, calTop);
   MoveTo (panLeft + 4, calTop + lineBase);
@@ -505,11 +610,13 @@ BEGIN
   TextFace ([]);
   FOR col := 0 TO 6 DO
     BEGIN
+      IF Weekend (col) THEN Pair (cRed, cWhite) ELSE Plain;
       IF sunFirst THEN DayWord ((col + 6) MOD 7, s) ELSE DayWord (col, s);
       s := COPY (s, 1, 2);
       MoveTo (panLeft + col * cellWide + (cellWide - StringWidth (s)) DIV 2, calTop + lineHigh + lineBase);
       DrawString (s);
     END;
+  Pair (cInk, cWhite);
   MoveTo (panLeft, calTop + 2 * lineHigh - 1);
   LineTo (panLeft + panWide - 1, calTop + 2 * lineHigh - 1);
   first := WeekDay (calYear, DaysTo (calYear, calMonth) + 1);
@@ -522,14 +629,17 @@ BEGIN
       y := calTop + (2 + row) * lineHigh + 1;
       s := '';
       AddNum (s, i, 1);
+      IF Weekend (col) THEN Pair (cRed, cWhite) ELSE Plain;
       MoveTo (x + (cellWide - StringWidth (s)) DIV 2, y + lineBase);
       DrawString (s);
       IF (i = nowDate) AND (calMonth = nowMonth) AND (calYear = nowYear) THEN
         BEGIN
+          Pair (cInk, cWhite);
           SetRect (r, x + 1, y, x + cellWide - 1, y + lineHigh - 1);
           InvertRect (r);
         END;
     END;
+  Plain;
 END;
 
 { everything to the right of the face }
@@ -538,12 +648,15 @@ VAR s, t: LineStr;
     r: Rect;
 BEGIN
   SetRect (r, panLeft - 4, 0, winWidth, noteTop);
+  Plain;
   EraseRect (r);
   PenNormal;
   DayWord (WeekDay (nowYear, nowDoy), s);
+  Pair (cInk, cWhite);
   TextFace ([bold]);
   Middle (s, wordTop);
   TextFace ([]);
+  Plain;
   s := '';
   AddNum (s, nowDate, 1);
   AddChar (s, ' ');
@@ -564,14 +677,20 @@ END;
 
 { ---------------- the window ---------------- }
 
-{ the whole window but the second hand, as the time last read has it }
-PROCEDURE DrawAll;
+{ the whole window but the second hand, as the time last read has it; washed: the plane's colours under it
+  taken away first (Wash) }
+PROCEDURE DrawAll (washed: BOOLEAN);
 BEGIN
   IF myWindow <> NIL THEN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
-      EraseRect (myWindow^.portRect);
+      IF washed THEN Wash (myWindow^.portRect)
+      ELSE
+        BEGIN
+          Plain;
+          EraseRect (myWindow^.portRect);
+        END;
       IF NOT turned THEN
         BEGIN
           calYear := nowYear;
@@ -647,7 +766,7 @@ BEGIN
           HandOff;
           SetPort (myWindow);
           ClipRect (myWindow^.portRect);
-          FlipHand (nowSec);
+          FlipHand (nowSec, TRUE);
           handAt := nowSec;
         END;
     END;
@@ -709,6 +828,7 @@ BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
       SetRect (r, 0, noteTop, winWidth, winHigh);
+      Plain;
       EraseRect (r);
       MoveTo (faceLeft, noteTop + lineBase);
       DrawString (noteText);
@@ -977,7 +1097,7 @@ BEGIN
           Note (s);
           ReadNow;
           turned := FALSE;
-          DrawAll;
+          DrawAll (FALSE);
         END;
     END;
 END;
@@ -1051,8 +1171,11 @@ BEGIN
   PutKeyed (clkMenu, '24 Hours', 'H');
   PutBytes (clkMenu, '-', TRUE);
   PutBytes (clkMenu, 'Set the Time from the Network', TRUE);
+  PutBytes (clkMenu, '-', TRUE);
+  PutKeyed (clkMenu, 'Draw in Colour', 'K');
   EndMenu (clkMenu);
   DisableItem (clkMenu, 3);
+  DisableItem (clkMenu, 5);
   StartMenu (calMenu, calId, 'Calendar');
   PutBytes (calMenu, 'The Month Before', TRUE);
   PutBytes (calMenu, 'The Month After', TRUE);
@@ -1067,6 +1190,7 @@ PROCEDURE ShowMarks;
 BEGIN
   CheckItem (clkMenu, 1, wantHand);
   CheckItem (clkMenu, 2, fullDay);
+  CheckItem (clkMenu, colItem, offered AND inColour);
   CheckItem (calMenu, 6, sunFirst);
 END;
 
@@ -1094,6 +1218,17 @@ BEGIN
   fullDay := NOT fullDay;
   ShowMarks;
   onSec := -1;
+END;
+
+PROCEDURE SwapColour;
+BEGIN
+  IF offered THEN
+    BEGIN
+      inColour := NOT inColour;
+      ShowMarks;
+      HandOff;
+      DrawAll (TRUE);
+    END;
 END;
 
 PROCEDURE SwapWeek;
@@ -1147,6 +1282,7 @@ BEGIN
       1: SwapHand;
       2: SwapDay;
       netItem: NtpSet;
+      colItem: SwapColour;
     END
   ELSE IF menu = calId THEN
     CASE item OF
@@ -1184,7 +1320,8 @@ BEGIN
   ELSE IF (c = 't') OR (c = 'T') THEN TurnCal (0)
   ELSE IF (c = 's') OR (c = 'S') THEN SwapHand
   ELSE IF (c = 'h') OR (c = 'H') THEN SwapDay
-  ELSE IF (c = 'w') OR (c = 'W') THEN SwapWeek;
+  ELSE IF (c = 'w') OR (c = 'W') THEN SwapWeek
+  ELSE IF (c = 'k') OR (c = 'K') THEN SwapColour;
 END;
 
 PROCEDURE DoFiler;
@@ -1201,7 +1338,7 @@ BEGIN
         Measure;
         FolderSize (myWindow, winWidth, winHigh, FALSE);
         ReadNow;
-        DrawAll;
+        DrawAll (TRUE);
         IF myWindow = activeFolder THEN ShowMenus;
       END;
     fcClose, fcSuspend:
@@ -1253,7 +1390,7 @@ BEGIN
         { the second hand goes first, while all of the window may be drawn in: the update draws only part }
         IF theEvent.who = myWindow THEN HandOff;
         BeginUpdate (theEvent.who);
-        IF theEvent.who = myWindow THEN DrawAll;
+        IF theEvent.who = myWindow THEN DrawAll (FALSE);
         EndUpdate (theEvent.who);
       END;
     OTHERWISE
@@ -1318,6 +1455,30 @@ BEGIN
   InitHeap (@myHeap[0], @myHeap[heapSize], @HeapOver);
   BuildMenus;
   there := A68There = 1;
+  offered := FALSE;
+  wide := FALSE;
+  inColour := TRUE;
+  IF there THEN
+    IF A68Call (regLevel, 0) >= 8 THEN
+      BEGIN
+        offered := A68Call (regColour, 0) = 1;
+        wide := offered AND (A68Call (regLevel, 0) >= 9);
+      END;
+  IF wide THEN
+    BEGIN
+      cFace := cCream;
+      cInk := cNavy;
+      cSky := cNavy;
+      cMoon := cPale;
+    END
+  ELSE
+    BEGIN
+      cFace := cYellow;
+      cInk := cBlue;
+      cSky := cBlue;
+      cMoon := cYellow;
+    END;
+  IF NOT offered THEN DisableItem (clkMenu, colItem);
   noteText := '';
   noteTop := 0;
   ReadNow;

@@ -42,12 +42,15 @@
 # an image the Pi refuses, and draws with the 68000 alone.
 #
 # The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj and a68color.obj, and tools.txt, a line for each: the
-# tool's number, its object and its name on the desktop. With --office FILE --installed FILE they are also
+# tool's number, its object and its name on the desktop. Beside each object is its icon (a68mand.icon and so
+# on, since 15 December 2026: the drawings in tools/lisa/icons made into icon files by lisaicon.py), which goes
+# on the disk as {TN}ICON with the program. With --office FILE --installed FILE they are also
 # put on a copy of the Office System ProFile FILE, written as the second FILE: each program as {TN}obj with
 # the desktop's label on it, and an entry in the desktop's list, so that its icon is in the disk's window at
 # the next start. By hand that is, for each:
 #
-#   python3 -I tools/lisa/lisaput.py lisa-profile.dc42 step.dc42 '{T69}obj=DIR/a68mand.obj'
+#   python3 -I tools/lisa/lisaput.py lisa-profile.dc42 step.dc42 '{T69}obj=DIR/a68mand.obj' \
+#       '{T69}ICON=DIR/a68mand.icon'
 #   python3 -I tools/lisa/lisadesk.py step.dc42 new-profile.dc42 --tool 69 Mandelbrot
 #
 # The tools ask the emulated machine through an instruction only Aurora68's 68000 has ($71A6), which on a
@@ -350,6 +353,9 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
         exit 1
     fi
     $py "$t/lisafs.py" "$out/a68tools-profile.dc42" get "A68/${1}L.OBJ" "$out/$2"
+    if [ -e "$t/icons/${2%.obj}.txt" ]; then
+        $py "$t/lisaicon.py" "$t/icons/${2%.obj}.txt" "$out/${2%.obj}.icon"
+    fi
     printf '%s\t%s\t%s\n' "$3" "$out/$2" "$4" >> "$out/tools.txt"
     echo "lisa-a68tools: $out/$2 ($(wc -c < "$out/$2" | tr -d ' ') bytes): tool $3, $4"
 }
@@ -365,7 +371,10 @@ rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
 if [ -n "$office" ]; then
     cp "$office" "$out/a68tools-step.dc42"
     while IFS="$(printf '\t')" read -r number object name; do
-        $py "$t/lisaput.py" "$out/a68tools-step.dc42" "$out/a68tools-step2.dc42" "{T$number}obj=$object" | tail -1
+        icon=
+        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
+        $py "$t/lisaput.py" "$out/a68tools-step.dc42" "$out/a68tools-step2.dc42" "{T$number}obj=$object" \
+            ${icon:+"$icon"} | tail -1
         $py "$t/lisadesk.py" "$out/a68tools-step2.dc42" "$out/a68tools-step.dc42" --tool "$number" "$name"
     done < "$out/tools.txt"
     mv "$out/a68tools-step.dc42" "$installed"
