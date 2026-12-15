@@ -1137,7 +1137,8 @@ void psmac_native_guest_set(const struct psmac_native_guest *g, int on, uint32_t
 /* the guest's RAM where EL0 reads and writes it and runs nothing: its address there, or 0 */
 uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes)
 {
-    if (bytes > (128u << 20) || (phys & 0xfffu) || !arena_init()) return 0;   /* 16 MiB until 14 December 2026 */
+    /* 16 MiB until 14 December 2026; and since 15 December the Lisa's network card's block after its RAM */
+    if (bytes > (128u << 20) + (64u << 10) || (phys & 0xfffu) || !arena_init()) return 0;
     mmu_map(phys, NATIVE_VA + ARENA_GUEST, (bytes + 0xfffu) & ~0xfffu, EL0_RWX, HI_PXN | HI_UXN);
     __asm__ volatile("dsb ishst\n\ttlbi vmalle1is\n\tdsb ish\n\tisb" ::: "memory");
     return NATIVE_VA + ARENA_GUEST;

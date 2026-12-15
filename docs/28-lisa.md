@@ -2318,6 +2318,10 @@ character (Apple-] leaves a telnet session), and **Apple-period** stops a runnin
 until the change of section 43.3; the menu's command did). The Network
 menu has Stop the Command, Clear the Window and Start the Card Again.
 
+(Section 53, later the same day: the tool no longer shows the card's terminal. Its commands are its own, on
+LisaTCP, and the menu's last item is Start the Network Again. The kernel keeps the card running from a
+program's first exchange, so frames are received whether a tool is open or not.)
+
 Building the card's program, in Riptide's tree:
 
     make -f Makefile.lisa arm AURORA68=/path/to/Aurora68
@@ -4256,3 +4260,102 @@ is 3.21 MiB of the 4 MiB the kernel gives native images.
 - A Lisa program using it: that needs the LisaTCP unit in Lisa Pascal (the plan's step 3), with Aurora68
   Network's ping and telnet moved onto it and `ping` for IPv6.
 - IPv6 to another machine: the PC had no IPv6; IPv6 was tried inside the card only.
+
+## 53. LisaTCP for every Lisa program: the kernel's card and the unit, 15 December 2026
+
+### 53.1 What was asked
+
+After the first step of LisaTCP's plan (section 52) the owner asked to "start steps 2 and 3": the card's
+program kept by the kernel and run on its own, with an exchange call any number of Lisa programs may use
+(the standard's transport T1), and the LisaTCP unit in Lisa Pascal, built on the Workshop, with Aurora68
+Network's ping and telnet moved onto it and `ping` for IPv6 coming with it.
+
+### 53.2 The kernel's card
+
+`emu68/src/lisa/lisa_board.c` and `lisa_board.h`, with `lisacard.h`, `emu68/src/psmac/psmac_lisa.c`,
+`psmac_native.c` and `tools/lisa/lisarun.c`:
+
+- **Room the Lisa cannot see.** Both hosts keep 16 KB after the Lisa's RAM (`LISACARD_SERVICE_BYTES`) and map
+  it for native calls with the RAM. The card is told its block is at `LISACARD_SERVICE` (0xA6800000), an
+  address no Lisa memory has; `lisaGuestSpan` turns that address into the hidden block only while the
+  kernel runs the card's own turns (`service_reach`). To the card's program it is a version-3 tool's block
+  like any other, so Riptide's card needed no change.
+- **The call.** Information register 22, `LISA_CALL_LTCP`, at level 5 (`LISA_CALL_LEVEL`). Read, it says 1
+  when the kernel can run a card (native calls on, the room kept, and the card's program: `lisa-net.a68` on
+  the Pi, `--card` in lisarun).
+  Written with `D0.W = $8016`, `A0` the exchange and `D1.W` its length (64 to 4160), it carries one LisaTCP
+  exchange: at the first, the card is loaded and started (LOAD of `LISACARD_ROM`, CALL with the block); the
+  exchange is copied into the block's extension and `req_seq` moved on; RESUME turns run (at most 8) until
+  the card's `ans_seq` matches; the header and the data the answer carries come back. `D0.L` is 0, or -1 (not
+  offered), -2 (a bad address or length), -3 (a tool has the card), -4 (the card did not answer or stopped;
+  it is started afresh at the next exchange).
+- **Turns while nobody asks.** `lisaCardIdle` runs a turn every 10 ms, or at once while the card says it
+  has more (`LISACARD_C_MORE`) or frames wait (`LISACARD_H_MORE`): on the Pi from core 0's loop after
+  each slice of 68000 time, in lisarun from its loop. Connections, echoes and lookups go on between a
+  program's calls.
+- **A tool's own card.** Lagoon's tool still loads the card for itself. When a Lisa program's native LOAD
+  names the card, the kernel stops its own copy first (RESUME END, FREE); LisaTCP's calls then answer -3
+  until the tool frees its card, and its clients find themselves forgotten (`neGone`). A Lisa program's
+  native calls on the kernel's handle are refused (-5). A reset stops the kernel's copy (`lisaCardStop`).
+- The network time and the remote control (sections 49 and 50) use whichever copy of the card is running;
+  the log says which.
+
+`tools/lisa/cardtest.c` (built by `tools/lisa/build.sh`) runs 68000 code, the same instructions a Lisa
+program uses, against a stand-in card in C: the register's levels, the call refused before a card exists
+and with bad lengths or addresses, the first call loading the card, the answer copied back to the caller's
+length, idle turns at 10 ms and at once with more waiting, a tool's LOAD stopping the kernel's card and
+the -3 that follows, the card's handle refused to a program, a card that stops (-4, then a fresh start),
+and a reset. 67 checks, all passed.
+
+### 53.3 The unit
+
+`tools/lisa/lisatcp/lisatcp.pas` is UNIT LisaTCP with the interface of Riptide's `docs/LISATCP.md`, section 5,
+word for word; `ltcpcall.asm` holds the call (`LTCPXCHG`), the register's probe and a byte copy. The
+implementation builds each exchange in a 4160-byte record, maps the call's answers to the standard's
+results (-3 to `neBusy`, -4 to `neGone`), splits sends and receives into the provider's data size, sleeps
+20 ms at a time in NetWait (Lisa OS's `Delay_Time`) until the provider's event count moves, and parses and
+writes addresses (IPv4, IPv6 with `::`, `[v6]:port`) without asking anyone. Only T1 is there; NetStart says
+`neNoProv` on a Lisa that is not Aurora68's. Every name differs within eight characters (295 names).
+
+A program says `USES {$U A68/LTCP.OBJ} LisaTCP` after SysCall and is linked with `LTCP` and `LTCA`;
+`lisa-a68tools.sh` assembles `LTCA`, compiles `LTCP` before the tool and links the three.
+
+### 53.4 Aurora68 Network on the unit
+
+`tools/lisa/a68net/a68net.pas` keeps its window, menus and screen (80 by 24 in the 15-pitch type), and its
+commands are now its own:
+
+| Command | What it does |
+|---|---|
+| `ping NAME [COUNT]` | echoes over either family, one a second, 4 unless COUNT says; the time and the hop limit of each answer, then the count |
+| `ping6 NAME [COUNT]` | the same over IPv6 only |
+| `telnet NAME [PORT]` | a session, port 23 unless PORT says; the far end's offers to echo and to suppress go-ahead are accepted, everything else refused, its escape sequences left out; Apple with a letter sends that control character |
+| `lookup NAME` | the addresses a name has |
+| `info` | the provider's name, the address, mask, router, name server and IPv6 addresses |
+| `clear`, `help` | |
+
+Apple-period stops a ping or a lookup and ends a session. The Network menu has Stop the Command, Clear the
+Window and Start the Network Again (NetStop and NetStart). When the window is opened the tool becomes a
+LisaTCP client and shows `info`; when it ends it says BYE. While a command runs, NetWait sleeps between
+looks, so the other processes run.
+
+### 53.5 What was run
+
+- `cardtest`: 67 checks passed. The Pi kernel builds (`make -C psmac-build`).
+- The Workshop (the built 68020 OS with 15 MB) assembled `LTCA`, compiled `LTCP` (7,076 bytes of code) and
+  the tool, and linked them: no errors; the tool is 19,456 bytes.
+- In lisarun, the Office System on the built kernel with the tool installed, Riptide's card as a process
+  and a TAP interface with DHCP (`lisanet.py`), and a telnet line server on the PC: the tool opened; `ping`
+  of the PC, 3 sent, 3 answered; `ping6 ::1`, 2 answered; a literal address looked up; an unknown command
+  answered; `telnet` to the line server: the server's WILL ECHO and WILL SGA answered DO and its DO TTYPE
+  answered WONT, its bold escape sequences left out, a line sent and echoed back in capitals, the server's
+  close reported, and the prompt back. Twice, the second time after two small changes (a hint when the
+  address has not come yet; no hop limit for this machine's own echoes).
+
+### 53.6 Not run
+
+- The Pi kernel with `lisa-net.a68` and a real network (QEMU's Pi neither).
+- IPv6 to another machine: the PC had no IPv6.
+- Two Lisa programs using LisaTCP at once (the provider's eight clients were tested in section 52, through
+  the block), and Lagoon's tool taking the card while Aurora68 Network has it.
+- A name looked up: the test network had no name server. Apple-period during a ping.

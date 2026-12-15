@@ -1,21 +1,25 @@
 { SPDX-License-Identifier: MPL-2.0 }
 {                                                                                                      }
-{ a68net.pas - Aurora68's network terminal for the Lisa Office System (the Lisa name: A68/NET.TEXT):   }
-{ a window of 24 lines of 80 characters that is the screen and keyboard of the Lisa's network card.    }
+{ a68net.pas - Aurora68's network tool for the Lisa Office System (the Lisa name: A68/NET.TEXT): a      }
+{ window of 24 lines of 80 characters with a command line of its own: ping and ping6, telnet, lookup   }
+{ and the network's addresses.                                                                         }
 {                                                                                                      }
-{ Backstory (14 December 2026). The owner asked for "a basic TCP stack based on Riptide working in     }
-{ this system, telnet, ping etc." Riptide, the owner's own TCP/IP stack, is too much for a 68000 and   }
-{ Lisa OS's segments, so it runs as a network card's own program on the Pi's ARM, as the cards of the  }
-{ Lisa's time ran their protocols on a processor of their own (emu68/src/lisa/lisacard.h tells it in   }
-{ full). This program is the Lisa's side and knows nothing of networks: it loads the card's program    }
-{ through the native call, then takes turns with it. Each turn hands the card what was typed, in an    }
-{ exchange block in this program's memory, and shows the bytes the card left there. The prompt, the    }
-{ commands (ping, telnet and the rest) and their words all come from the card.                         }
+{ Backstory. 14 December 2026: the owner asked for "a basic TCP stack based on Riptide working in this  }
+{ system, telnet, ping etc." Riptide runs as a network card's own program on the Pi's ARM              }
+{ (emu68/src/lisa/lisacard.h), and this window was first that card's terminal: every command and word  }
+{ came from the card. 15 December 2026: the owner asked for a standard way for Lisa programs to use     }
+{ TCP/IP (Riptide's docs/LISATCP.md), and then that the kernel carry it and that this tool's ping and   }
+{ telnet move onto it. So the commands are now this program's own, written in Pascal on the LisaTCP     }
+{ unit (tools/lisa/lisatcp): the card is a provider any number of Lisa programs share, and this is one  }
+{ of them, the way a program for a real or an FPGA Lisa with another card would be written. ping6       }
+{ pings over IPv6 only.                                                                                }
 {                                                                                                      }
 { The screen is a glass teletype in the Lisa's 15-pitch type: return, line feed, backspace, tab and    }
-{ form feed (clear) are obeyed, printable characters are shown, the rest is dropped. A Lisa has no     }
-{ Control key: the Apple key with a letter sends that control character, and Apple-period stops the    }
-{ card's running command. The card is given turns while this window is the active one.                 }
+{ form feed (clear) are obeyed, printable characters are shown, the rest is dropped; a telnet server's  }
+{ escape sequences are left out and its option offers answered as a plain terminal's. A Lisa has no    }
+{ Control key: in a telnet session the Apple key with a letter sends that control character. Apple-     }
+{ period stops a ping or a lookup and ends a telnet session. The network is looked after while this    }
+{ window is the active one; NetWait sleeps between looks, so other processes run.                      }
 {                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
@@ -27,7 +31,8 @@ USES UnitStd, UnitHz, Storage,
      {$U SysCall.Obj} SysCall,
      {$U OBJECT/PSYSCALL.OBJ} PSysCall,
      QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
-     PrStdInfo, PrPublic, FilerComm, International;
+     PrStdInfo, PrPublic, FilerComm, International,
+     {$U A68/LTCP.OBJ} LisaTCP;
 
 CONST
   heapSize  = 3000;       { the menus' texts live here }
@@ -38,64 +43,24 @@ CONST
   scrBytes  = 1920;       { nCols times nRows }
   leftEdge  = 4;
   topEdge   = 4;
-  keyMax    = 64;
-  maxTurns  = 4;          { turns in one pass of the event loop }
   fileId    = 1;
   netId     = 2;
+  rxMax     = 1024;
+  txMax     = 256;
 
-  regNative = 16;
-  regCard   = 19;
+  { what the window is doing }
+  mdLine    = 0;          { the command line: keys are edited here }
+  mdLook    = 1;          { a name being looked up, for lookup or ping }
+  mdPing    = 2;
+  mdConn    = 3;          { telnet: connecting }
+  mdTel     = 4;          { telnet: a session; keys go to the far end }
 
-  natMagic  = $4136384E;
-  opLoad    = 1;
-  opCall    = 2;
-  opFree    = 3;
-  opResume  = 4;
-  asks      = 1;          { the native call's answer while the card waits for its next turn }
-
-  cbMagic   = $4C4E4554;  { 'LNET' }
-  cbVersn   = 1;
-  cbBytes   = 7264;
-  selRun    = 1;
-  romAddr   = -1500774400;  { $A68C0000 as a signed number: lisacard.h's LISACARD_ROM }
-  endNow    = 1;
+  regMillis = 17;         { lisa_board.h, LISA_CALL_MILLIS: milliseconds the machine has run, low and high }
 
 TYPE
   LineStr  = STRING[100];
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
-  NatBlock = RECORD
-               magic  : LONGINT;
-               op     : INTEGER;
-               status : INTEGER;
-               handle : LONGINT;
-               sel    : LONGINT;
-               arg    : ARRAY [0..5] OF LONGINT;
-               resHi  : LONGINT;
-               resLo  : LONGINT;
-               timeUs : LONGINT;
-               spare  : ARRAY [0..2] OF LONGINT;
-             END;
-  { the exchange block, emu68/src/lisa/lisacard.h's struct lisacard_block field for field }
-  CardBlk  = RECORD
-               magic   : LONGINT;
-               version : INTEGER;
-               tFlags  : INTEGER;
-               cols    : INTEGER;
-               rows    : INTEGER;
-               inLen   : INTEGER;
-               hFlags  : INTEGER;
-               hwAddr  : PACKED ARRAY [0..5] OF CHAR;
-               rxLen   : INTEGER;
-               cFlags  : INTEGER;
-               outLen  : INTEGER;
-               txLen   : INTEGER;
-               unused  : INTEGER;
-               keysIn  : PACKED ARRAY [0..63] OF CHAR;
-               bytesOut: PACKED ARRAY [0..1023] OF CHAR;
-               framesIn: PACKED ARRAY [0..3071] OF CHAR;
-               framesTx: PACKED ARRAY [0..3071] OF CHAR;
-             END;
 
 VAR
   asideName: Str255;      { the title File/Print's Set Aside names }
@@ -109,17 +74,14 @@ VAR
   fileMenu  : MenuInfo;
   netMenu   : MenuInfo;
   menuUsed  : INTEGER;
-  nat       : NatBlock;
-  cb        : CardBlk;
-  there     : BOOLEAN;    { Aurora68's Lisa: A68Call and A68Nativ may be made (a68call.asm, A68There) }
-  cardOn    : BOOLEAN;    { the card's program runs and waits for its next turn }
-  cardHand  : LONGINT;    { its handle, 0 not loaded }
+  there     : BOOLEAN;    { Aurora68's Lisa: A68Call may be made (a68call.asm, A68There) }
+  netUp     : BOOLEAN;    { NetStart has made this program LisaTCP's client }
+  mode      : INTEGER;    { md... }
+  cmdText   : LineStr;    { the command line as typed so far }
   curRow    : INTEGER;
   curCol    : INTEGER;    { nCols: the line is full, the next character starts a new one }
   topRow    : INTEGER;    { which of the rows in scr is the screen's first }
   anyDirty  : BOOLEAN;
-  keyBuf    : PACKED ARRAY [0..keyMax] OF CHAR;
-  keyCount  : INTEGER;
   breakNow  : BOOLEAN;
   everOpen  : BOOLEAN;
   cellWide  : INTEGER;
@@ -127,10 +89,31 @@ VAR
   lineBase  : INTEGER;
   winWide   : INTEGER;
   winHigh   : INTEGER;
+  { lookup and ping }
+  lookQ     : INTEGER;
+  lookName  : NetText;
+  lookFor   : INTEGER;    { mdLine: show the addresses; mdPing: ping the first }
+  pingFam   : INTEGER;    { nfAny, or nfIPv6 for ping6 }
+  pingTo    : NetAddr;
+  pingQ     : INTEGER;
+  pingOut   : BOOLEAN;    { an echo is on its way }
+  pingLeft  : INTEGER;
+  pingSent  : INTEGER;
+  pingGot   : INTEGER;
+  pingNext  : LONGINT;    { the machine's milliseconds at which the next one goes }
+  { telnet }
+  telSock   : INTEGER;
+  telName   : LineStr;
+  telEcho   : BOOLEAN;    { the far end echoes what is typed }
+  iacState  : INTEGER;
+  iacCmd    : INTEGER;
+  escState  : INTEGER;
+  rxBuf     : PACKED ARRAY [0..rxMax] OF CHAR;
+  txBuf     : PACKED ARRAY [0..txMax] OF CHAR;
+  txLen     : INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
-FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
@@ -319,146 +302,576 @@ BEGIN
   winHigh := topEdge * 2 + nRows * lineHigh;
 END;
 
-{ ---------------- the card ---------------- }
+{ ---------------- the network, through LisaTCP ---------------- }
 
-{ 14 December 2026, for real Lisas: A68Call is an instruction only Aurora68's Lisa has, and Lisa OS ends a }
-{ program that runs it anywhere else. A68There says which Lisa this is; on another one every register     }
-{ reads 0, the card is never started, and the window says why.                                             }
-FUNCTION Reg (r: INTEGER): INTEGER;
+FUNCTION Millis: LONGINT;
+VAR lo, hi: LONGINT;
 BEGIN
-  IF there THEN Reg := A68Call (r, 0) ELSE Reg := 0;
+  Millis := 0;
+  IF there THEN
+    BEGIN
+      lo := A68Call (regMillis, 0);
+      hi := A68Call (regMillis + 1, 0);
+      IF lo < 0 THEN lo := lo + 65536;
+      Millis := hi * 65536 + lo;
+    END;
 END;
 
-{ what the terminal writes in the block before a turn }
-PROCEDURE FillTurn;
-VAR i: INTEGER;
+PROCEDURE Prompt;
 BEGIN
-  cb.magic := cbMagic;
-  cb.version := cbVersn;
-  cb.tFlags := 0;
-  IF breakNow THEN cb.tFlags := 1;
-  breakNow := FALSE;
-  cb.cols := nCols;
-  cb.rows := nRows;
-  FOR i := 0 TO keyCount - 1 DO cb.keysIn[i] := keyBuf[i];
-  cb.inLen := keyCount;
-  keyCount := 0;
-  cb.outLen := 0;
-  cb.cFlags := 0;
+  mode := mdLine;
+  cmdText := '';
+  IF curCol > 0 THEN
+    BEGIN
+      TermOut (CHR (13));
+      TermOut (CHR (10));
+    END;
+  TermOut ('>');
+  TermOut (' ');
 END;
 
-{ the answer to a CALL or a RESUME: the card's bytes shown, or the card gone }
-PROCEDURE AfterTurn (err: INTEGER);
-VAR i, n: INTEGER;
+{ LisaTCP's results in words (docs/LISATCP.md, section 7) }
+PROCEDURE ErrWords (VAR s: LineStr; err: INTEGER);
+BEGIN
+  CASE err OF
+    neNoProv:  s := CONCAT (s, 'there is no network here');
+    neNoSock:  s := CONCAT (s, 'no more connections for this program');
+    neBadAddr: s := CONCAT (s, 'not an address this network can use');
+    neRefused: s := CONCAT (s, 'the far end refused');
+    neReset:   s := CONCAT (s, 'the far end broke the connection');
+    neTimeout: s := CONCAT (s, 'no answer in time');
+    neUnreach: s := CONCAT (s, 'no way there');
+    neNoName:  s := CONCAT (s, 'no such name');
+    neNoDNS:   s := CONCAT (s, 'no name server answered');
+    neNoCap:   s := CONCAT (s, 'the network cannot do that');
+    neBusy:    s := CONCAT (s, 'the network card is taken by another tool');
+    neNoNet:   s := CONCAT (s, 'no link, or no address yet');
+    neGone:    s := CONCAT (s, 'the network card started again');
+    OTHERWISE
+      BEGIN
+        s := CONCAT (s, 'error ');
+        AddNum (s, err);
+      END;
+  END;
+END;
+
+PROCEDURE SayErr (what: LineStr; err: INTEGER);
+VAR s: LineStr;
+BEGIN
+  s := CONCAT (what, ': ');
+  ErrWords (s, err);
+  s := CONCAT (s, '.');
+  Say (s);
+  IF err = neGone THEN netUp := FALSE;
+END;
+
+PROCEDURE AddAddr (VAR s: LineStr; a: NetAddr);
+VAR t: NetShort;
+BEGIN
+  NetForm (a, t);
+  s := CONCAT (s, t);
+END;
+
+PROCEDURE NetOpen;
+VAR err: INTEGER;
+    st: NetStatus;
     s: LineStr;
+    i: INTEGER;
 BEGIN
-  IF err = asks THEN
+  IF NOT netUp THEN
     BEGIN
-      n := cb.outLen;
-      IF n > 1024 THEN n := 1024;
-      FOR i := 0 TO n - 1 DO TermOut (cb.bytesOut[i]);
-    END
-  ELSE
+      NetStart (err, 'Aurora68 Network');
+      IF err = 0 THEN netUp := TRUE
+      ELSE IF NOT there THEN
+        BEGIN
+          Say ('No network: this Lisa is not Aurora68''s.');
+          Say ('LisaTCP reaches a network card through Aurora68''s Pi, or a card''s own driver.');
+        END
+      ELSE IF err = neNoProv THEN
+        BEGIN
+          Say ('No network: the network card''s program is not here.');
+          Say ('On the Pi it is the file lisa-net.a68 on the SD card, from Riptide.');
+        END
+      ELSE SayErr ('No network', err);
+    END;
+  IF netUp THEN
     BEGIN
-      cardOn := FALSE;
-      IF err = 0 THEN Say ('The network card''s program has ended.')
+      NetInfo (err, st);
+      IF err <> 0 THEN SayErr ('The network', err)
       ELSE
         BEGIN
-          s := 'The network card''s program was stopped by the Pi (';
-          AddNum (s, err);
-          s := CONCAT (s, ').');
+          s := 'Network: ';
+          s := CONCAT (s, st.provider);
           Say (s);
+          IF (st.link = 0) OR (st.v4.family = nfNone) THEN
+            Say ('No link or no address yet: info shows them when they come.')
+          ELSE
+            BEGIN
+              s := 'Address ';
+              AddAddr (s, st.v4);
+              s := CONCAT (s, ', mask ');
+              AddAddr (s, st.mask);
+              s := CONCAT (s, ', router ');
+              AddAddr (s, st.router);
+              Say (s);
+            END;
+          IF st.dns.family <> nfNone THEN
+            BEGIN
+              s := 'Name server ';
+              AddAddr (s, st.dns);
+              Say (s);
+            END;
+          FOR i := 1 TO st.nv6 DO
+            BEGIN
+              s := 'IPv6 ';
+              AddAddr (s, st.v6[i]);
+              Say (s);
+            END;
         END;
-      Say ('Network > Start the Card Again starts it afresh.');
     END;
 END;
 
-PROCEDURE CardShut;
-VAR err: INTEGER;
+PROCEDURE Help;
 BEGIN
-  IF cardOn THEN
-    BEGIN
-      nat.magic := natMagic;
-      nat.op := opResume;
-      nat.handle := cardHand;
-      nat.arg[0] := endNow;
-      err := A68Nativ (ORD4 (@nat));
-      cardOn := FALSE;
-    END;
-  IF cardHand <> 0 THEN
-    BEGIN
-      nat.magic := natMagic;
-      nat.op := opFree;
-      nat.handle := cardHand;
-      err := A68Nativ (ORD4 (@nat));
-      cardHand := 0;
-    END;
+  Say ('ping NAME [COUNT]   an echo to NAME, over IPv4 or IPv6, COUNT times (4)');
+  Say ('ping6 NAME [COUNT]  the same over IPv6 only');
+  Say ('telnet NAME [PORT]  a terminal on NAME (port 23); Apple-period ends it');
+  Say ('lookup NAME         the addresses NAME has');
+  Say ('info                this Lisa''s addresses');
+  Say ('clear               an empty window');
+  Say ('Apple-period stops a ping or a lookup.');
 END;
 
-PROCEDURE CardOpen;
-VAR err: INTEGER;
-    s: LineStr;
+{ the first word of line, taken off it }
+PROCEDURE NextWord (VAR line, w: LineStr);
+VAR i: INTEGER;
 BEGIN
-  CardShut;
-  IF NOT there THEN
+  WHILE (LENGTH (line) > 0) AND (line[1] = ' ') DO DELETE (line, 1, 1);
+  i := POS (' ', line);
+  IF i = 0 THEN
     BEGIN
-      Say ('No network card: this Lisa is not Aurora68''s.');
-      Say ('The card is a program on a Raspberry Pi; a Lisa of its own has none.');
-    END
-  ELSE IF Reg (regNative) <> 1 THEN
-    Say ('No network card: this computer does not run programs on a Pi''s ARM.')
-  ELSE IF NOT ODD (Reg (regCard)) THEN
-    BEGIN
-      Say ('No network card: its program is not here.');
-      Say ('On the Pi it is the file lisa-net.a68 on the SD card, from Riptide.');
+      w := line;
+      line := '';
     END
   ELSE
     BEGIN
-      nat.magic := natMagic;
-      nat.op := opLoad;
-      nat.handle := 0;
-      nat.arg[0] := romAddr;
-      nat.arg[1] := 0;
-      err := A68Nativ (ORD4 (@nat));
-      IF err <> 0 THEN
+      w := COPY (line, 1, i - 1);
+      DELETE (line, 1, i);
+    END;
+END;
+
+FUNCTION Number (w: LineStr; dflt: LONGINT): LONGINT;
+VAR i: INTEGER;
+    v: LONGINT;
+BEGIN
+  v := 0;
+  IF LENGTH (w) = 0 THEN v := dflt;
+  FOR i := 1 TO LENGTH (w) DO
+    IF (v >= 0) AND (w[i] >= '0') AND (w[i] <= '9') AND (v < 100000) THEN v := v * 10 + ORD (w[i]) - ORD ('0')
+    ELSE v := -1;
+  Number := v;
+END;
+
+PROCEDURE PingStart;
+VAR s: LineStr;
+BEGIN
+  s := 'Pinging ';
+  s := CONCAT (s, lookName);
+  IF lookName <> '' THEN s := CONCAT (s, ' (');
+  AddAddr (s, pingTo);
+  IF lookName <> '' THEN s := CONCAT (s, ')');
+  s := CONCAT (s, ':');
+  Say (s);
+  pingOut := FALSE;
+  pingSent := 0;
+  pingGot := 0;
+  pingNext := Millis;
+  mode := mdPing;
+END;
+
+PROCEDURE PingEnd;
+VAR s: LineStr;
+BEGIN
+  s := '';
+  AddNum (s, pingSent);
+  s := CONCAT (s, ' sent, ');
+  AddNum (s, pingGot);
+  s := CONCAT (s, ' answered.');
+  Say (s);
+  Prompt;
+END;
+
+{ a name to look up, or an address as it is }
+PROCEDURE LookStart (name: LineStr; family, after: INTEGER);
+VAR err: INTEGER;
+    a: NetAddr;
+BEGIN
+  lookFor := after;
+  NetParse (err, name, a);
+  IF (err = 0) AND ((family = nfAny) OR (family = a.family)) THEN
+    BEGIN
+      lookName := '';
+      IF after = mdPing THEN
         BEGIN
-          s := 'The network card''s program could not be loaded (';
-          AddNum (s, err);
-          s := CONCAT (s, ').');
-          Say (s);
+          pingTo := a;
+          PingStart;
         END
       ELSE
         BEGIN
-          cardHand := nat.handle;
-          FillTurn;
-          nat.magic := natMagic;
-          nat.op := opCall;
-          nat.handle := cardHand;
-          nat.sel := selRun;
-          nat.arg[0] := ORD4 (@cb);
-          nat.arg[1] := cbBytes;
-          cardOn := TRUE;
-          AfterTurn (A68Nativ (ORD4 (@nat)));
+          Say (name);
+          Prompt;
         END;
+    END
+  ELSE IF err = 0 THEN
+    BEGIN
+      Say ('ping6 takes an IPv6 address or a name.');
+      Prompt;
+    END
+  ELSE
+    BEGIN
+      lookName := name;
+      NetLookup (err, lookName, family, lookQ);
+      IF err <> 0 THEN
+        BEGIN
+          SayErr (name, err);
+          Prompt;
+        END
+      ELSE mode := mdLook;
     END;
-  IF anyDirty THEN Repaint;
 END;
 
-PROCEDURE CardTurn;
-VAR rounds: INTEGER;
-    more: BOOLEAN;
+PROCEDURE LookNow;
+VAR err, n, i: INTEGER;
+    list: NetAList;
+    s: LineStr;
 BEGIN
-  rounds := 0;
-  REPEAT
-    FillTurn;
-    nat.magic := natMagic;
-    nat.op := opResume;
-    nat.handle := cardHand;
-    nat.arg[0] := 0;
-    AfterTurn (A68Nativ (ORD4 (@nat)));
-    rounds := rounds + 1;
-    more := cardOn AND (ODD (cb.cFlags) OR ODD (cb.hFlags DIV 4));
-  UNTIL (NOT more) OR (rounds >= maxTurns);
+  NetFound (err, lookQ, list, n);
+  IF err = nwWait THEN
+    BEGIN
+      IF breakNow THEN
+        BEGIN
+          Say ('Stopped.');
+          Prompt;
+        END;
+    END
+  ELSE IF (err <> 0) OR (n = 0) THEN
+    BEGIN
+      IF err = 0 THEN err := neNoName;
+      SayErr (lookName, err);
+      Prompt;
+    END
+  ELSE IF lookFor = mdPing THEN
+    BEGIN
+      pingTo := list[1];
+      PingStart;
+    END
+  ELSE
+    BEGIN
+      FOR i := 1 TO n DO
+        BEGIN
+          s := '  ';
+          AddAddr (s, list[i]);
+          Say (s);
+        END;
+      Prompt;
+    END;
+END;
+
+PROCEDURE PingNow;
+VAR err, ttl: INTEGER;
+    ms: LONGINT;
+    s: LineStr;
+BEGIN
+  IF breakNow THEN PingEnd
+  ELSE IF pingOut THEN
+    BEGIN
+      NetPingRes (err, pingQ, ms, ttl);
+      IF err <> nwWait THEN
+        BEGIN
+          pingOut := FALSE;
+          pingNext := Millis + 1000;
+          IF err = 0 THEN
+            BEGIN
+              pingGot := pingGot + 1;
+              s := 'Answer from ';
+              AddAddr (s, pingTo);
+              s := CONCAT (s, ': ');
+              AddNum (s, ms);
+              s := CONCAT (s, ' ms');
+              IF ttl > 0 THEN                   { 0: the provider did not see it (this machine's own) }
+                BEGIN
+                  s := CONCAT (s, ', hop limit ');
+                  AddNum (s, ttl);
+                END;
+              Say (s);
+            END
+          ELSE IF err = neTimeout THEN Say ('No answer.')
+          ELSE SayErr ('ping', err);
+        END;
+    END
+  ELSE IF pingLeft <= 0 THEN PingEnd
+  ELSE IF Millis - pingNext >= 0 THEN
+    BEGIN
+      NetPing (err, pingTo, 56, pingQ);
+      IF err <> 0 THEN
+        BEGIN
+          SayErr ('ping', err);
+          PingEnd;
+        END
+      ELSE
+        BEGIN
+          pingOut := TRUE;
+          pingSent := pingSent + 1;
+          pingLeft := pingLeft - 1;
+        END;
+    END;
+END;
+
+{ ---- telnet ---- }
+
+PROCEDURE TelEnd (why: LineStr);
+VAR err: INTEGER;
+BEGIN
+  NetClose (err, telSock, FALSE);
+  telSock := 0;
+  IF why <> '' THEN Say (why);
+  Prompt;
+END;
+
+PROCEDURE TelPut (n: INTEGER);
+BEGIN
+  IF txLen < txMax THEN
+    BEGIN
+      txBuf[txLen] := CHR (n);
+      txLen := txLen + 1;
+    END;
+END;
+
+{ an option the far end offers or asks for: a plain terminal's answers. The far end may echo and may stop
+  waiting for go-aheads (options 1 and 3); this end does nothing more. }
+PROCEDURE TelOpt (cmd, opt: INTEGER);
+BEGIN
+  IF cmd = 251 THEN                                       { WILL }
+    BEGIN
+      TelPut (255);
+      IF (opt = 1) OR (opt = 3) THEN TelPut (253) ELSE TelPut (254);
+      TelPut (opt);
+      IF opt = 1 THEN telEcho := TRUE;
+    END
+  ELSE IF cmd = 253 THEN                                  { DO }
+    BEGIN
+      TelPut (255);
+      TelPut (252);
+      TelPut (opt);
+    END
+  ELSE IF (cmd = 252) AND (opt = 1) THEN telEcho := FALSE;   { WONT echo }
+END;
+
+{ a byte for the screen, with the far end's escape sequences left out }
+PROCEDURE TelShow (n: INTEGER);
+BEGIN
+  IF escState = 0 THEN
+    BEGIN
+      IF n = 27 THEN escState := 1 ELSE TermOut (CHR (n));
+    END
+  ELSE IF escState = 1 THEN
+    BEGIN
+      IF n = 91 THEN escState := 2 ELSE escState := 0;     { ESC [ ... a letter; ESC and one more }
+    END
+  ELSE IF (n >= 64) AND (n <= 126) THEN escState := 0;
+END;
+
+PROCEDURE TelByte (n: INTEGER);
+BEGIN
+  CASE iacState OF
+    0: IF n = 255 THEN iacState := 1 ELSE TelShow (n);
+    1: IF (n >= 251) AND (n <= 254) THEN
+         BEGIN
+           iacCmd := n;
+           iacState := 2;
+         END
+       ELSE IF n = 250 THEN iacState := 3
+       ELSE iacState := 0;
+    2: BEGIN
+         TelOpt (iacCmd, n);
+         iacState := 0;
+       END;
+    3: IF n = 255 THEN iacState := 4;                     { inside SB ... IAC SE }
+    4: IF n = 240 THEN iacState := 0 ELSE iacState := 3;
+  END;
+END;
+
+PROCEDURE TelSend;
+VAR err, i: INTEGER;
+    done: LONGINT;
+BEGIN
+  IF txLen > 0 THEN
+    BEGIN
+      NetSend (err, telSock, ORD4 (@txBuf), txLen, done);
+      IF (err = 0) AND (done > 0) THEN
+        BEGIN
+          FOR i := done TO txLen - 1 DO txBuf[i - done] := txBuf[i];
+          txLen := txLen - done;
+        END;
+    END;
+END;
+
+PROCEDURE TelStart (name: LineStr; port: LONGINT);
+VAR err: INTEGER;
+    s: LineStr;
+BEGIN
+  NetSocket (err, nkTCP, nfAny, telSock);
+  IF err = 0 THEN NetConnName (err, telSock, name, port, nfAny);
+  IF (err <> 0) AND (err <> nwWait) THEN
+    BEGIN
+      SayErr (name, err);
+      IF telSock <> 0 THEN NetClose (err, telSock, TRUE);
+      telSock := 0;
+      Prompt;
+    END
+  ELSE
+    BEGIN
+      telName := name;
+      s := 'Trying ';
+      s := CONCAT (s, name);
+      s := CONCAT (s, '...');
+      Say (s);
+      telEcho := FALSE;
+      iacState := 0;
+      escState := 0;
+      txLen := 0;
+      mode := mdConn;
+    END;
+END;
+
+PROCEDURE TelNow;
+VAR err, i: INTEGER;
+    got: LONGINT;
+    st: NetSock;
+    s: LineStr;
+BEGIN
+  IF breakNow THEN TelEnd ('Connection closed.')
+  ELSE IF mode = mdConn THEN
+    BEGIN
+      NetState (err, telSock, st);
+      IF err <> 0 THEN
+        BEGIN
+          SayErr (telName, err);
+          TelEnd ('');
+        END
+      ELSE IF st.state = nsFailed THEN
+        BEGIN
+          SayErr (telName, st.error);
+          TelEnd ('');
+        END
+      ELSE IF st.state = nsOpen THEN
+        BEGIN
+          s := 'Connected to ';
+          AddAddr (s, st.peer);
+          s := CONCAT (s, '. Apple-period ends the session.');
+          Say (s);
+          mode := mdTel;
+        END;
+    END
+  ELSE
+    BEGIN
+      NetRecv (err, telSock, ORD4 (@rxBuf), rxMax, got);
+      FOR i := 0 TO got - 1 DO TelByte (ORD (rxBuf[i]));
+      TelSend;
+      IF err = nwClosed THEN TelEnd ('Connection closed by the far end.')
+      ELSE IF (err <> 0) AND (err <> nwWait) THEN
+        BEGIN
+          SayErr (telName, err);
+          TelEnd ('Connection closed.');
+        END;
+    END;
+END;
+
+{ ---- the command line ---- }
+
+PROCEDURE RunLine;
+VAR line, w, a1, a2: LineStr;
+    n: LONGINT;
+BEGIN
+  line := cmdText;
+  NextWord (line, w);
+  NextWord (line, a1);
+  NextWord (line, a2);
+  IF w = '' THEN Prompt
+  ELSE IF w = 'help' THEN
+    BEGIN
+      Help;
+      Prompt;
+    END
+  ELSE IF w = 'clear' THEN
+    BEGIN
+      ClearScr;
+      Prompt;
+    END
+  ELSE IF NOT netUp THEN
+    BEGIN
+      NetOpen;
+      IF netUp AND (w <> 'info') THEN Say ('The network is back: type the command again.');
+      Prompt;
+    END
+  ELSE IF w = 'info' THEN
+    BEGIN
+      NetOpen;
+      Prompt;
+    END
+  ELSE IF (w = 'ping') OR (w = 'ping6') OR (w = 'lookup') THEN
+    BEGIN
+      n := Number (a2, 4);
+      IF a1 = '' THEN
+        BEGIN
+          Say ('Which name or address?');
+          Prompt;
+        END
+      ELSE IF (n < 1) OR (n > 1000) THEN
+        BEGIN
+          Say ('The count is a number from 1 to 1000.');
+          Prompt;
+        END
+      ELSE IF w = 'lookup' THEN LookStart (a1, nfAny, mdLine)
+      ELSE
+        BEGIN
+          pingLeft := n;
+          IF w = 'ping6' THEN pingFam := nfIPv6 ELSE pingFam := nfAny;
+          LookStart (a1, pingFam, mdPing);
+        END;
+    END
+  ELSE IF w = 'telnet' THEN
+    BEGIN
+      n := Number (a2, 23);
+      IF a1 = '' THEN
+        BEGIN
+          Say ('Which name or address?');
+          Prompt;
+        END
+      ELSE IF (n < 1) OR (n > 65535) THEN
+        BEGIN
+          Say ('The port is a number from 1 to 65535.');
+          Prompt;
+        END
+      ELSE TelStart (a1, n);
+    END
+  ELSE
+    BEGIN
+      Say ('Not a command here: help lists them.');
+      Prompt;
+    END;
+END;
+
+{ what the window does while nothing else happens }
+PROCEDURE NetTurn;
+VAR err: INTEGER;
+    changed: BOOLEAN;
+BEGIN
+  NetWait (err, 100, changed);
+  IF mode = mdLook THEN LookNow
+  ELSE IF mode = mdPing THEN PingNow
+  ELSE IF (mode = mdConn) OR (mode = mdTel) THEN TelNow;
+  breakNow := FALSE;
   IF anyDirty THEN Repaint;
 END;
 
@@ -529,7 +942,7 @@ BEGIN
   StartMenu (netMenu, netId, 'Network');
   PutKeyed (netMenu, 'Stop the Command', '.');
   PutBytes (netMenu, 'Clear the Window', TRUE);
-  PutBytes (netMenu, 'Start the Card Again', TRUE);
+  PutBytes (netMenu, 'Start the Network Again', TRUE);
   EndMenu (netMenu);
 END;
 
@@ -569,6 +982,7 @@ BEGIN
 END;
 
 PROCEDURE DoMenu (menu, item: INTEGER);
+VAR err: INTEGER;
 BEGIN
   IF menu = fileId THEN
     BEGIN
@@ -581,37 +995,81 @@ BEGIN
       1: breakNow := TRUE;
       2: BEGIN
            ClearScr;
-           keyBuf[0] := CHR (13);       { a fresh prompt from the card }
-           keyCount := 1;
-           IF NOT cardOn THEN Repaint;
+           IF mode = mdLine THEN Prompt;
+           Repaint;
          END;
-      3: CardOpen;
+      3: BEGIN
+           { the provider forgets this program and every socket it had; NetOpen makes it a client again }
+           IF mode <> mdLine THEN Say ('Stopped.');
+           IF netUp THEN NetStop (err);
+           netUp := FALSE;
+           telSock := 0;
+           NetOpen;
+           Prompt;
+           Repaint;
+         END;
     END;
   HiliteMenu (0);
 END;
 
 { ---------------- events ---------------- }
 
-PROCEDURE AddKey (c: CHAR);
-BEGIN
-  IF keyCount < keyMax THEN
-    BEGIN
-      keyBuf[keyCount] := c;
-      keyCount := keyCount + 1;
-    END;
-END;
-
 PROCEDURE DoKey (c: CHAR; apple: BOOLEAN);
 VAR n: INTEGER;
 BEGIN
   n := ORD (c);
-  IF apple THEN
+  IF apple AND (c = '.') THEN breakNow := TRUE
+  ELSE IF mode = mdTel THEN
     BEGIN
-      IF c = '.' THEN breakNow := TRUE
-      ELSE IF (n >= 97) AND (n <= 122) THEN AddKey (CHR (n - 96))       { a to z }
-      ELSE IF (n >= 64) AND (n <= 95) THEN AddKey (CHR (n - 64));       { @ A to Z [ \ ] ^ _ }
+      IF apple THEN
+        BEGIN
+          IF (n >= 97) AND (n <= 122) THEN TelPut (n - 96)          { a to z }
+          ELSE IF (n >= 64) AND (n <= 95) THEN TelPut (n - 64);     { @ A to Z [ \ ] ^ _ }
+        END
+      ELSE IF n = 13 THEN
+        BEGIN
+          TelPut (13);
+          TelPut (10);
+          IF NOT telEcho THEN
+            BEGIN
+              TermOut (CHR (13));
+              TermOut (CHR (10));
+            END;
+        END
+      ELSE IF n < 128 THEN
+        BEGIN
+          TelPut (n);
+          IF n = 255 THEN TelPut (255);
+          IF NOT telEcho THEN TermOut (c);
+        END;
+      TelSend;
     END
-  ELSE IF n < 128 THEN AddKey (c);
+  ELSE IF (mode = mdLine) AND NOT apple THEN
+    BEGIN
+      IF n = 8 THEN
+        BEGIN
+          IF LENGTH (cmdText) > 0 THEN
+            BEGIN
+              DELETE (cmdText, LENGTH (cmdText), 1);
+              TermOut (CHR (8));
+              TermOut (' ');
+              TermOut (CHR (8));
+            END;
+        END
+      ELSE IF n = 13 THEN
+        BEGIN
+          TermOut (CHR (13));
+          TermOut (CHR (10));
+          RunLine;
+        END
+      ELSE IF (n >= 32) AND (n < 127) AND (LENGTH (cmdText) < 76) THEN
+        BEGIN
+          cmdText := CONCAT (cmdText, ' ');
+          cmdText[LENGTH (cmdText)] := c;
+          TermOut (c);
+        END;
+    END;
+  IF anyDirty THEN Repaint;
 END;
 
 PROCEDURE DoFiler;
@@ -632,7 +1090,10 @@ BEGIN
         IF NOT everOpen THEN
           BEGIN
             everOpen := TRUE;
-            CardOpen;
+            Say ('Aurora68 Network. Type help for the commands.');
+            NetOpen;
+            Prompt;
+            Repaint;
           END;
       END;
     fcClose, fcSuspend:
@@ -661,7 +1122,7 @@ BEGIN
       IF myWindow <> NIL THEN
         BEGIN
           { Apple-period is the Network menu's Stop the Command; the other Apple keys are the far end's
-            control characters and go to DoKey }
+            control characters in a telnet session and go to DoKey }
           menu := 0;
           IF theEvent.appleKey THEN MenuKey (theEvent.ascii, menu, item);
           IF menu <> 0 THEN DoMenu (menu, item)
@@ -700,7 +1161,9 @@ END;
 PROCEDURE LastWishes { (environPtr: P_env_blk; excepDataPtr: P_ex_data) };
 VAR err: INTEGER;
 BEGIN
-  CardShut;
+  { the provider would see this program gone by itself in time; telling it frees the sockets now }
+  IF netUp THEN NetStop (err);
+  netUp := FALSE;
   IF NOT started THEN TellFiler (err, initFailed, internalError, NIL);
   ImDying;
 END;
@@ -713,10 +1176,12 @@ BEGIN
   toldToDie := FALSE;
   everOpen := FALSE;
   myWindow := NIL;
-  cardOn := FALSE;
-  cardHand := 0;
+  netUp := FALSE;
+  mode := mdLine;
+  cmdText := '';
+  telSock := 0;
+  txLen := 0;
   there := A68There = 1;
-  keyCount := 0;
   breakNow := FALSE;
   cellWide := 6;
   lineHigh := 8;
@@ -746,11 +1211,7 @@ BEGIN
             GetEvent (theEvent);
             DoEvent;
           END
-        ELSE IF cardOn AND (myWindow <> NIL) THEN
-          BEGIN
-            CardTurn;
-            LetOthersRun;
-          END
+        ELSE IF (mode <> mdLine) AND (myWindow <> NIL) THEN NetTurn   { NetWait lets the others run }
         ELSE LetOthersRun;
       END
     ELSE

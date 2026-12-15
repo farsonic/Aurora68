@@ -661,6 +661,8 @@ static uint16_t callText(const char *text, unsigned word)
                       (word * 2 + 1 < n ? (uint8_t)text[word * 2 + 1] : 0));
 }
 
+static int ltcpOffered(const struct LisaMachine *m);
+
 static uint16_t callRegister(struct LisaMachine *m, unsigned r)
 {
     uint32_t seconds = (uint32_t)(now(m) / LISA_CPU_HZ);
@@ -700,6 +702,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->native != 0 && m->host_native ? 1 : 0;
     case LISA_CALL_CARD:
         return m->native != 0 && m->host_native ? m->host_card : 0;
+    case LISA_CALL_LTCP:
+        return ltcpOffered(m) ? 1 : 0;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -729,6 +733,13 @@ int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int wri
 
     if (len == 0) {
         len = 1;
+    }
+    /* the host's own card's block (lisacard.h, LISACARD_SERVICE): past the Lisa's RAM, and only for that card's
+     * turns, so that no Lisa program reaches it */
+    if (m->service_reach && m->service_room && logical >= LISACARD_SERVICE && len <= LISACARD_SERVICE_BYTES &&
+            logical - LISACARD_SERVICE <= LISACARD_SERVICE_BYTES - len) {
+        *offset = m->ram_size + (logical - LISACARD_SERVICE);
+        return 1;
     }
     if (len > m->ram_size) {
         return 0;
@@ -818,6 +829,19 @@ static void blockWord(uint8_t *p, uint32_t v)
     p[1] = (uint8_t)v;
 }
 
+static void blockPutLong(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static uint32_t blockWordAt(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 8 | p[1];
+}
+
 /* the card's exchange block as the Lisa's MMU has it now, or 0 if it is not RAM in one run */
 static uint8_t *cardBlock(struct LisaMachine *m)
 {
@@ -904,19 +928,13 @@ static void cardAfter(struct LisaMachine *m, int status)
     }
 }
 
-/* the native call (lisa_board.h): the block at A0 to the host and back; the block's status */
-static int nativeCall(struct LisaMachine *m)
+/* A block (the 68000's order, in the kernel's memory) to the host and back, with the card's errands around it;
+ * the block's status */
+static int nativeRun(struct LisaMachine *m, uint8_t *block)
 {
-    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
-    uint8_t block[LISA_NATIVE_BLOCK];
-    uint32_t offset;
     int status, card, card_load;
     unsigned op;
 
-    if (!lisaGuestSpan(m, at, sizeof(block), 1, &offset) || !lisaGuestCopy(m, at, block, sizeof(block), 0)) {
-        return LISA_NATIVE_BAD_BLOCK;
-    }
-    m->native_calls++;
     op = (unsigned)block[NB_OP] << 8 | block[NB_OP + 1];
     card_load = op == NB_OP_LOAD && blockLong(block + NB_ARG0) == LISACARD_ROM;
     if (op == NB_OP_FREE && m->card_handle != 0 && blockLong(block + NB_HANDLE) == m->card_handle) {
@@ -937,6 +955,187 @@ static int nativeCall(struct LisaMachine *m)
     if (card_load && status == 0) {
         m->card_handle = blockLong(block + NB_HANDLE);
         m->card_block = 0;
+    }
+    return status;
+}
+
+/* ---------------- the host's own card: LisaTCP's T1 (lisa_board.h, LISA_CALL_LTCP) ---------------- */
+
+#define A68N_BLOCK_MAGIC 0x4136384Eu    /* 'A68N' (psmac_native.h) */
+#define NB_HANDLE_E (-5)                /* A68N_E_HANDLE: no such image, as a Lisa program is told */
+
+/* one operation on the host's card, its block reachable; the status */
+static int serviceOp(struct LisaMachine *m, unsigned op, uint32_t sel, uint32_t a0, uint32_t a1)
+{
+    uint8_t block[LISA_NATIVE_BLOCK];
+    int status;
+
+    memset(block, 0, sizeof(block));
+    blockPutLong(block, A68N_BLOCK_MAGIC);
+    blockWord(block + NB_OP, op);
+    blockPutLong(block + NB_HANDLE, op == NB_OP_LOAD ? 0 : m->card_handle);
+    blockPutLong(block + NB_SEL, sel);
+    blockPutLong(block + NB_ARG0, a0);
+    blockPutLong(block + NB_ARG0 + 4, a1);
+    m->service_reach = 1;
+    status = nativeRun(m, block);
+    m->service_reach = 0;
+    return status;
+}
+
+/* the host's card let go after it ended or failed */
+static void serviceForget(struct LisaMachine *m)
+{
+    if (m->card_handle != 0) {
+        serviceOp(m, NB_OP_FREE, 0, 0, 0);
+    }
+    m->card_handle = 0;
+    m->card_block = 0;
+    m->card_service = 0;
+    m->service_more = 0;
+}
+
+/* one turn of the host's card; 0, or -1 if it has stopped */
+static int serviceTurn(struct LisaMachine *m)
+{
+    const uint8_t *svc = m->ram + m->ram_size;
+    int status = serviceOp(m, NB_OP_RESUME, 0, LISACARD_GO, 0);
+
+    if (status != NB_ASKS) {
+        logf_(m, "lisa: LisaTCP: the card stopped (status %d); it starts again at the next exchange", status, 0);
+        serviceForget(m);
+        return -1;
+    }
+    m->service_more = (blockWordAt(svc + CB_CARD_FLAGS) & LISACARD_C_MORE) != 0 ||
+                      (blockWordAt(svc + CB_HOST_FLAGS) & LISACARD_H_MORE) != 0;
+    return 0;
+}
+
+/* the card's program loaded and started on the hidden block; 0, or -1 */
+static int serviceStart(struct LisaMachine *m)
+{
+    uint8_t *svc = m->ram + m->ram_size;
+    uint8_t *ext = svc + LISACARD_BYTES;
+    int status;
+
+    memset(svc, 0, LISACARD_SERVICE_BYTES);
+    blockPutLong(svc, LISACARD_MAGIC);
+    blockWord(svc + 4, LISACARD_VERSION_LTCP);
+    blockWord(svc + 8, 80);         /* a terminal's size, which a version-3 card does not use */
+    blockWord(svc + 10, 24);
+    blockPutLong(ext, LISACARD_LTCP_MAGIC);
+    status = serviceOp(m, NB_OP_LOAD, 0, LISACARD_ROM, 0);
+    if (status != 0 || m->card_handle == 0) {
+        logf_(m, "lisa: LisaTCP: the card's program could not be loaded (status %d)", status, 0);
+        return -1;
+    }
+    m->card_service = 1;
+    m->service_starts++;
+    status = serviceOp(m, NB_OP_CALL, LISACARD_SEL_RUN, LISACARD_SERVICE, LISACARD_FILES_BYTES);
+    if (status != NB_ASKS) {
+        logf_(m, "lisa: LisaTCP: the card did not start (status %d)", status, 0);
+        serviceForget(m);
+        return -1;
+    }
+    return 0;
+}
+
+static int ltcpOffered(const struct LisaMachine *m)
+{
+    return m->service_room && m->native != 0 && m->host_native && (m->host_card & LISA_CARD_PROGRAM) != 0;
+}
+
+/* the exchange call: the exchange at A0 (D1.W bytes) to the host's card and its answer back; LISA_LTCP_* */
+static int ltcpCall(struct LisaMachine *m)
+{
+    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint32_t len = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
+    uint8_t *ext = m->ram + m->ram_size + LISACARD_BYTES;
+    uint8_t *exch = ext + 12;
+    uint32_t seq, back;
+
+    m->ltcp_calls++;
+    if (!ltcpOffered(m)) {
+        return LISA_LTCP_NONE;
+    }
+    if (len < 64 || len > LISACARD_LTCP_EXCH) {
+        return LISA_LTCP_BAD;
+    }
+    if (m->card_handle != 0 && !m->card_service) {
+        return LISA_LTCP_TAKEN;
+    }
+    if (!m->card_service && serviceStart(m) != 0) {
+        m->ltcp_fails++;
+        return LISA_LTCP_FAILED;
+    }
+    if (!lisaGuestCopy(m, at, exch, len, 0)) {
+        return LISA_LTCP_BAD;
+    }
+    memset(exch + len, 0, LISACARD_LTCP_EXCH - len);
+    seq = (blockWordAt(ext + 4) + 1) & 0xffffu;
+    blockWord(ext + 4, seq);
+    for (int turn = 0; turn < LISA_LTCP_TURNS && blockWordAt(ext + 6) != seq; turn++) {
+        if (serviceTurn(m) != 0) {
+            m->ltcp_fails++;
+            return LISA_LTCP_FAILED;
+        }
+    }
+    if (blockWordAt(ext + 6) != seq) {
+        m->ltcp_fails++;
+        return LISA_LTCP_FAILED;
+    }
+    back = 64 + blockWordAt(exch + 18);
+    if (back > len) {
+        back = len;
+    }
+    if (!lisaGuestCopy(m, at, exch, back, 1)) {
+        return LISA_LTCP_BAD;
+    }
+    return LISA_LTCP_DONE;
+}
+
+void lisaCardIdle(struct LisaMachine *m, uint32_t ms)
+{
+    if (!m->card_service || (!m->service_more && ms - m->service_last_ms < LISA_LTCP_EVERY_MS)) {
+        return;
+    }
+    m->service_last_ms = ms;
+    serviceTurn(m);
+}
+
+void lisaCardStop(struct LisaMachine *m)
+{
+    if (!m->card_service) {
+        return;
+    }
+    if (m->card_block != 0) {
+        serviceOp(m, NB_OP_RESUME, 0, LISACARD_END, 0);    /* the card closes its connections and returns */
+    }
+    serviceForget(m);
+}
+
+/* the native call (lisa_board.h): the block at A0 to the host and back; the block's status */
+static int nativeCall(struct LisaMachine *m)
+{
+    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint8_t block[LISA_NATIVE_BLOCK];
+    uint32_t offset;
+    int status;
+    unsigned op;
+
+    if (!lisaGuestSpan(m, at, sizeof(block), 1, &offset) || !lisaGuestCopy(m, at, block, sizeof(block), 0)) {
+        return LISA_NATIVE_BAD_BLOCK;
+    }
+    m->native_calls++;
+    op = (unsigned)block[NB_OP] << 8 | block[NB_OP + 1];
+    if (m->card_service && op == NB_OP_LOAD && blockLong(block + NB_ARG0) == LISACARD_ROM) {
+        lisaCardStop(m);        /* a tool takes the card from the host's copy (lisacard.h) */
+    }
+    if (m->card_service && op != NB_OP_LOAD && op != 0 && blockLong(block + NB_HANDLE) == m->card_handle) {
+        status = NB_HANDLE_E;   /* the host's card is not a Lisa program's to call */
+        blockWord(block + NB_STATUS, (uint32_t)status);
+    } else {
+        status = nativeRun(m, block);
     }
     lisaGuestCopy(m, at, block, sizeof(block), 1);
     m68k_end_timeslice();       /* the host's time went by: let it look */
@@ -971,6 +1170,10 @@ static int illegalInstruction(int opcode)
             m68k_end_timeslice();
         } else if (r == LISA_CALL_NATIVE) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)nativeCall(m) & 0xffffu);
+            return 1;
+        } else if (r == LISA_CALL_LTCP) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)ltcpCall(m) & 0xffffu);
+            m68k_end_timeslice();
             return 1;
         }
     }
@@ -1103,6 +1306,7 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags)
  * SCC. The COPS is not on it: it keeps the time and the keyboard through a reset. */
 static void resetLine(struct LisaMachine *m)
 {
+    lisaCardStop(m);            /* LisaTCP's clients went with the programs */
     if (m->cpu_compat & LISA_COMPAT_LOADER) {
         cpuCompatNow(m, m->cpu_compat & LISA_COMPAT_ALL);   /* the ROM and the boot loader again */
     }

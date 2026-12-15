@@ -1513,7 +1513,8 @@ static void netService(void)
     if (unit->cmd_done == unit->cmd_seq && (unit->rx_on != 0) != wanted) {
         unit->cmd = wanted ? AN_CMD_RXON : AN_CMD_RXOFF;
         unit->cmd_seq = unit->cmd_seq + 1;
-        kprintf("[LISA] network card: %s takes frames from the %s\n", wanted ? "a terminal's card" : "nobody now",
+        kprintf("[LISA] network card: %s takes frames from the %s\n",
+                !wanted ? "nobody now" : machine->card_service ? "the kernel's card (LisaTCP)" : "a tool's card",
                 net_unit == 0 ? "WiFi" : "wired port");
     }
     for (int i = 0; i < 6; i++) {
@@ -1830,7 +1831,7 @@ static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t 
     guest.ptr = nativePointer;
     guest.ram = ram_bytes;
     psmac_native_guest_set(&guest, 1, limit);
-    native_ram_at = psmac_native_guest_map(ram_physical, ram_bytes);
+    native_ram_at = psmac_native_guest_map(ram_physical, ram_bytes + LISACARD_SERVICE_BYTES);
     if (native_ram_at == 0) {
         psmac_native_guest_set(&guest, 0, limit);
         kprintf("[LISA] native ARM calls from Lisa programs: off (no room for the arena)\n");
@@ -1838,6 +1839,7 @@ static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t 
     }
     m->native = nativeBlock;
     m->host_native = 1;
+    m->service_room = 1;        /* LisaTCP's exchange call runs the card on the block after the RAM */
     if (limit != 0) {
         kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0, the Lisa waits; calls stopped after "
                 "%u ms)\n", limit);
@@ -2151,6 +2153,7 @@ static void run(void)
             lisaProfileSetSpeed(&machine->profile, disk_wanted);
         }
         lisaRun(machine, SLICE_CYCLES);
+        lisaCardIdle(machine, (uint32_t)(psmac_counter() * 1000 / frequency));     /* LisaTCP's card, between calls */
         floppyService();
         clockService();
 
@@ -3351,12 +3354,14 @@ int psmac_lisa_boot(void *image, uint32_t size)
     }
     uint32_t ram_bytes = ram_megabytes << 20;
     uintptr_t state_size = (sizeof(struct LisaMachine) + 0xfff) & ~(uintptr_t)0xfff;
-    uintptr_t base = carve(ram_bytes + state_size);
+    /* 15 December 2026: the network card's own block after the Lisa's RAM (lisacard.h, LISACARD_SERVICE), where
+     * no Lisa program reaches it and the card's turns do, mapped for EL0 with the RAM (nativeStart) */
+    uintptr_t base = carve(ram_bytes + LISACARD_SERVICE_BYTES + state_size);
     if (base == 0) {
         park("Not enough memory on this Pi for a Lisa");
     }
     uint8_t *ram = (uint8_t *)(KERNEL_ALIAS + base);
-    machine = (struct LisaMachine *)(ram + ram_bytes);
+    machine = (struct LisaMachine *)(ram + ram_bytes + LISACARD_SERVICE_BYTES);
     memset(ram, 0, ram_bytes);
     for (int i = 0; i < 8192; i++) {
         rom[2 * i] = roms.hi[i];

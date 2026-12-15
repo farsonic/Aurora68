@@ -45,6 +45,8 @@
  * "no native calls here", as on any host that has none.
  * --card COMMAND runs the network card's program as a process and --net BASE gives it a network through the
  * files BASE.tx and BASE.rx (emu68/src/lisa/lisacard.h; the card's program is Riptide's, built in its tree).
+ * 15 December 2026: with --card, LisaTCP's exchange call (lisa_board.h, LISA_CALL_LTCP) runs the card as the
+ * host's own when a Lisa program first makes it, as the Pi kernel does.
  * 14 December 2026, for the owner's "simulation of original Lisa speeds": --ram-speed X keeps the memory to X
  * times a Lisa's own however fast the 68000 is (lisa_board.h, lisaSetRamSpeed) and --disk-speed X the ProFile to
  * X times a ProFile's own seeks and turning (lisa_profile.h, lisaProfileSetSpeed); "max", the default of both,
@@ -875,7 +877,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "lisarun: --stock is a Lisa as Apple made it: not with --ram, --cpu, --native, --card or --net\n");
         return 2;
     }
-    ram = calloc(1, (size_t)ram_mb << 20);
+    /* 15 December 2026: and the host's own card's block after the Lisa's RAM (lisacard.h, LISACARD_SERVICE) */
+    ram = calloc(1, ((size_t)ram_mb << 20) + LISACARD_SERVICE_BYTES);
     if (!ram) {
         return 1;
     }
@@ -1058,6 +1061,7 @@ int main(int argc, char **argv)
     if (native_on) {
         m.native = nativeStandIn;
         m.host_native = 1;
+        m.service_room = 1;     /* LisaTCP's exchange call (lisa_board.h, LISA_CALL_LTCP) with --card */
     }
     if (script && !seconds_given) {
         seconds = 3600;
@@ -1066,6 +1070,12 @@ int main(int argc, char **argv)
     next_shot = (uint64_t)(every * LISA_CPU_HZ);
     while (m.cycles < total) {
         lisaRun(&m, LISA_CPU_HZ / 100);
+        if (m.card_service) {
+            struct timespec now_ts;
+
+            clock_gettime(CLOCK_MONOTONIC, &now_ts);
+            lisaCardIdle(&m, (uint32_t)(now_ts.tv_sec * 1000 + now_ts.tv_nsec / 1000000));
+        }
         if (m.speed_asks != speed_asks) {
             /* a Lisa program asked for a speed through the information call (lisa_board.h); "the host's best"
                is 16 times the Lisa's here, where nothing keeps the Lisa to the wall clock */

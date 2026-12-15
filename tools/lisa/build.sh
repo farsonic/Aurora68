@@ -9,6 +9,7 @@
 # (with lisascript.c, its script mode) and sonytest, the floppy drive's own test (BUILD_DIR/sonytest [IMAGE]), and datetest, the date mapping's.
 # 14 December 2026: and profiletest, the ProFile's own pace (lisa_profile.h).
 # The same day: and desktest, the larger screen's words (lisa_board.h, lisaSetDesktop).
+# 15 December 2026: and cardtest, the host's own network card and LisaTCP's exchange call.
 # Then: BUILD_DIR/lisarun --hi 341-0175-H --lo 341-0176-H --io 341-0290-B --seconds 60 --screen out.pbm
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -40,5 +41,8 @@ $cc $flags -Wall -Wextra -Werror -I"$top/tools/lisa" -o scripttest "$top/tools/l
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 # the larger screen's four words in I/O space (lisaSetDesktop); it too links the whole board
 $cc $flags -Wall -Wextra -Werror -o desktest "$top/tools/lisa/desktest.c" lisa_board.o lisa_mmu.o \
+    lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
+# 15 December 2026: the host's own network card and LisaTCP's exchange call (LISA_CALL_LTCP)
+$cc $flags -Wall -Wextra -Werror -o cardtest "$top/tools/lisa/cardtest.c" lisa_board.o lisa_mmu.o \
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 echo "lisarun: $out/lisarun"

@@ -11,8 +11,8 @@
 #   mand    Mandelbrot      the Mandelbrot set drawn by the 68000 at the speed it is set to, or by the Pi's ARM,
 #                           with the time each took (tools/lisa/a68mand)
 #   clock   Aurora68 Clock  a clock face, the date with its real year, a calendar, the moon (tools/lisa/a68clock)
-#   net     Aurora68 Network  the terminal of the Lisa's network card, which is Riptide on the Pi's ARM: ping,
-#                           telnet and the rest in a window (tools/lisa/a68net, emu68/src/lisa/lisacard.h)
+#   net     Aurora68 Network  ping, ping6, telnet and lookup in a window, on the LisaTCP unit (tools/lisa/lisatcp,
+#                           Riptide's docs/LISATCP.md) that any Lisa program may use (tools/lisa/a68net)
 #   share   Lagoon          network shares (SMB, AFP, NFS) through the same card, built with Lagoon: servers,
 #                           shares and folders in a window, files copied to and from the Lisa (tools/lisa/a68share)
 #
@@ -291,9 +291,14 @@ if [ -n "$want_clock" ]; then
     link CLOK
 fi
 if [ -n "$want_net" ]; then
+    # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the tool uses it
+    source_file "$t/lisatcp/ltcpcall.asm" LTCA
+    source_file "$t/lisatcp/lisatcp.pas" LTCP
     source_file "$t/a68net/a68net.pas" NET
+    assemble LTCA
+    compile LTCP
     compile NET
-    link NET CALL
+    link NET CALL LTCP LTCA
 fi
 if [ -n "$want_share" ]; then
     source_file "$t/a68share/a68share.pas" SHAR

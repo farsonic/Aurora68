@@ -114,6 +114,15 @@ struct LisaMachine {
     uint32_t (*net_recv)(struct LisaMachine *m, uint8_t *frame, uint32_t max);          /* a frame's length, or 0 */
     int (*net_send)(struct LisaMachine *m, const uint8_t *frame, uint32_t len);         /* 1 taken */
     uint32_t card_turns, card_frames_in, card_frames_out;
+    /* LisaTCP's T1 (below, LISA_CALL_LTCP): the host's own card. service_room is set by a host whose ram has
+     * LISACARD_SERVICE_BYTES after the Lisa's RAM for it; card_service is 1 while the card running is that one;
+     * service_reach lets the card's turns reach the hidden block by LISACARD_SERVICE (only during them). */
+    uint16_t service_room;
+    uint16_t card_service;
+    uint16_t service_reach;
+    uint16_t service_more;          /* the last turn said there is more to do at once */
+    uint32_t service_last_ms;       /* the host's clock at the last turn (lisaCardIdle) */
+    uint32_t service_starts, ltcp_calls, ltcp_fails;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -159,7 +168,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 4u
+#define LISA_CALL_LEVEL 5u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -170,6 +179,23 @@ struct LisaMachine {
  * block is, puts the frames the host's network received into the block before the card runs, and sends the
  * frames the card left there afterwards. A host offers the card by setting host_card and the three net_
  * functions; register LISA_CALL_CARD tells a program what is there. */
+/* 15 December 2026, level 5: LisaTCP's T1. The owner asked for "the card program kept by the kernel and run on
+ * its own, and an exchange call for any number of Lisa programs" (Riptide's docs/LISATCP.md, section 9.1). With
+ * D0.W = LISA_CALL_WRITE | LISA_CALL_LTCP, A0 is a LisaTCP exchange in the program's memory (the 64-byte header
+ * and its data) and D1.W its length, 64 to LISACARD_LTCP_EXCH bytes: the board starts the host's own card if it
+ * is not running (lisacard.h, LISACARD_SERVICE), hands it the exchange, runs its turns until it has answered
+ * (it answers in the turn that sees the request, and never waits for the network: section 6.3) and copies the
+ * answer back, at most the length given. D0.W is LISA_LTCP_DONE or one of the faults below; LisaTCP's own
+ * result is in the answer's header. Read, the register is 1 when the call is offered. Between calls the host
+ * calls lisaCardIdle so that the card's connections go on. A program that loads the card itself takes it from
+ * the host's copy (lisacard.h); while it holds it the call answers LISA_LTCP_TAKEN. */
+#define LISA_LTCP_DONE 0
+#define LISA_LTCP_NONE (-1)         /* no card's program here, or no native calls */
+#define LISA_LTCP_BAD (-2)          /* the exchange is not in RAM, or its length is not 64 to LISACARD_LTCP_EXCH */
+#define LISA_LTCP_TAKEN (-3)        /* a tool has loaded the card itself */
+#define LISA_LTCP_FAILED (-4)       /* the card could not be started, or stopped (the Pi's log says why) */
+#define LISA_LTCP_TURNS 8           /* turns the board waits for an answer */
+#define LISA_LTCP_EVERY_MS 10u      /* lisaCardIdle: a turn at least this often while the host's card runs */
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
 #define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
@@ -197,6 +223,8 @@ enum {
                                        CPU; written to ask */
     LISA_CALL_DISK_SPEED = 21,      /* level 4: the ProFile's in 16ths of a ProFile's own, 0 no mechanism to
                                        wait for; written to ask */
+    LISA_CALL_LTCP = 22,            /* level 5: 1 if LisaTCP's exchange call is offered; written (A0 the
+                                       exchange, D1 its length), it makes one */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
@@ -248,6 +276,11 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags);
  * RAM (nothing is copied otherwise). Neither changes the machine: no bus error, nothing paged in. */
 int lisaGuestSpan(struct LisaMachine *m, uint32_t logical, uint32_t len, int write, uint32_t *offset);
 int lisaGuestCopy(struct LisaMachine *m, uint32_t logical, void *buf, uint32_t len, int to_lisa);
+/* 15 December 2026: the host's own card (LISA_CALL_LTCP). lisaCardIdle, between calls of lisaRun with the host's
+ * clock in milliseconds: a turn of that card if it runs and it is time (LISA_LTCP_EVERY_MS, or at once when it
+ * has more to do). lisaCardStop: that card is ended and let go (a reset of the Lisa does the same). */
+void lisaCardIdle(struct LisaMachine *m, uint32_t ms);
+void lisaCardStop(struct LisaMachine *m);
 /* 14 December 2026: a larger screen than a Lisa had. The owner: "Let's try the larger desktop". The Lisa's
  * video is its state ROM's 720 by 364 and nothing else, at one of 64 places 32 KiB apart; a larger screen is
  * memory the video cannot count through, so it is Aurora68's alone, and a kernel built for it (the rules of
