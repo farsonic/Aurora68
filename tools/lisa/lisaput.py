@@ -26,15 +26,18 @@
 #    characters, the kind of object, two flags (a tool without documents; several documents at once), the
 #    window's rectangle, three more fields. The Clock's and the Calculator's on an installed disk show it;
 # Nothing is taken from Apple's source, LisaEm or the community build. Floppies (12-byte tags) are read by
-# lisafs.py; here one thing is done to them (the evening of 14 December 2026, to put a rebuilt ProFile driver
-# on a copy of the Office System's first disk): --replace with new contents of the same length, which rewrites
-# the file's own data blocks and nothing else. A floppy's tags hold no check of the data.
+# lisafs.py; --replace was the first thing done to them (the evening of 14 December 2026, to put a rebuilt ProFile
+# driver on a copy of the Office System's first disk): new contents of the same length, which rewrites the
+# file's own data blocks and nothing else. A floppy's tags hold no check of the data. Since 15 December 2026
+# files are added to a floppy as to a ProFile (the 12-byte tag is described at make_tag), for the LisaTCP test
+# diskette (docs/28-lisa.md, section 56.3): to a volume Lisa OS initialised and put away itself.
 #
 #   lisaput.py IMAGE OUT NAME=FILE ...        IMAGE with the files added, as OUT (IMAGE is not changed)
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
 #   lisaput.py IMAGE OUT --replace NAME=FILE  new contents for a file already there (in place when the length is
 #                                             the same; otherwise in new pages, the old ones freed; on a
 #                                             floppy image only when the length is the same)
+#   ... --volume-name NAME                    the volume's name (up to 32 characters)
 #   ... --tool-label NAME=TITLE               after the files: the desktop's label on a tool's program file
 #                                             ({Tn}obj), which is where the Office System's desktop reads the
 #                                             name of a tool it has no name of its own for
@@ -75,8 +78,7 @@ def key_order(key):
 class Volume(lisafs.LisaVolume):
     def __init__(self, path):
         super().__init__(path)
-        if self.tag_bytes != 20:
-            raise PutError('%s: only ProFile volumes (20-byte tags) can be written so far' % path)
+        self.tb = self.tag_bytes                # 20 on a ProFile, 12 on a floppy (15 December 2026)
         with open(path, 'rb') as f:
             self.image = bytearray(f.read())
         self.data_at = 84
@@ -102,26 +104,34 @@ class Volume(lisafs.LisaVolume):
 
     def page_tag(self, p):
         b = self.page_block[p]
-        return bytearray(self.image[self.tags_at + b * 20:self.tags_at + (b + 1) * 20])
+        return bytearray(self.image[self.tags_at + b * self.tb:self.tags_at + (b + 1) * self.tb])
 
     def write_page(self, p, data, tag=None):
         if len(data) != 512:
             raise PutError('a page is 512 bytes')
         b = self.page_block[p]
         tag = bytearray(tag if tag is not None else self.page_tag(p))
-        tag[8:11] = p.to_bytes(3, 'big')
-        check = 0
-        for c in data:
-            check ^= c
-        for i, c in enumerate(tag):
-            if i != 11:
+        if self.tb == 20:
+            tag[8:11] = p.to_bytes(3, 'big')
+            check = 0
+            for c in data:
                 check ^= c
-        tag[11] = check
+            for i, c in enumerate(tag):
+                if i != 11:
+                    check ^= c
+            tag[11] = check
         self.image[self.data_at + b * 512:self.data_at + (b + 1) * 512] = data
-        self.image[self.tags_at + b * 20:self.tags_at + (b + 1) * 20] = tag
+        self.image[self.tags_at + b * self.tb:self.tags_at + (b + 1) * self.tb] = tag
 
-    @staticmethod
-    def make_tag(version, kind, file_id, used, relpage, fwd, back):
+    def make_tag(self, version, kind, file_id, used, relpage, fwd, back):
+        if self.tb == 12:
+            # a floppy's (15 December 2026, from volumes Lisa OS initialised in lisarun): the page within the
+            # file, then the next and the previous page in eleven bits each ($7FF none), the bytes used split
+            # over the five bits above them (the top five bits of the count above the next page, the low five
+            # above the previous one); no check byte, and a page's block is its number plus the first block
+            return bytearray(struct.pack('>HHhHHH', version, kind, file_id, relpage,
+                                         ((used >> 5) & 0x1f) << 11 | (fwd & 0x7ff),
+                                         (used & 0x1f) << 11 | (back & 0x7ff)))
         return bytearray(struct.pack('>HHhH', version, kind, file_id, 0x8000 | used) + bytes(4) +
                          struct.pack('>H', relpage) + (fwd & 0xffffff).to_bytes(3, 'big') +
                          (back & 0xffffff).to_bytes(3, 'big'))
@@ -455,11 +465,28 @@ class Volume(lisafs.LisaVolume):
                     return
         raise PutError('file %d has no catalog record' % sfile)
 
+    def set_volume_name(self, name):
+        """The volume's name (15 December 2026, for the LisaTCP test floppy): the MDDF's volname, a length byte
+        at 12 and up to 32 characters after it, where lisafs.py reads it."""
+        raw = name.encode('mac_roman')
+        if not 0 < len(raw) <= 32:
+            raise PutError('a volume name is 1 to 32 characters')
+        m = bytearray(self.page_bytes(0))
+        m[12:45] = bytes([len(raw)]) + raw.ljust(32, b'\0')
+        self.write_page(0, bytes(m))
+        self.name = name
+
     def save(self, path):
         # DiskCopy 4.2's two checksums: each a sum of big-endian words, rotated right a bit after each
         checksum = checksum42
+        if self.tb == 12:
+            # a floppy goes out as one put away (15 December 2026): Lisa OS keeps a "left mounted" flag in the
+            # MDDF's last field (byte 312, set while the disk is in use, cleared when it is put away), and a disk
+            # found with it set brings the "was in use when the Lisa failed" alert. A floppy initialised in
+            # lisarun is saved with the emulator still running, so the flag is cleared here
+            self.image[self.data_at + self.page_block[0] * 512 + 312] = 0
         data = self.image[self.data_at:self.tags_at]
-        tags = self.image[self.tags_at:self.tags_at + self.blocks * 20]
+        tags = self.image[self.tags_at:self.tags_at + self.blocks * self.tb]
         struct.pack_into('>II', self.image, 72, checksum(data), checksum(tags[12:]))
         with open(path + '.part', 'wb') as f:
             f.write(self.image)
@@ -471,7 +498,7 @@ class Volume(lisafs.LisaVolume):
             if hasattr(self, 'image') else super().block(b)
 
     def tag(self, b):
-        return bytes(self.image[self.tags_at + b * 20:self.tags_at + (b + 1) * 20]) \
+        return bytes(self.image[self.tags_at + b * self.tb:self.tags_at + (b + 1) * self.tb]) \
             if hasattr(self, 'image') else super().tag(b)
 
 
@@ -535,6 +562,14 @@ def main(argv):
             return 2
         labels.append(rest[at + 1].split('=', 1))
         del rest[at:at + 2]
+    volname = None
+    if '--volume-name' in rest:
+        at = rest.index('--volume-name')
+        if at + 1 >= len(rest):
+            sys.stderr.write('lisaput: --volume-name NAME\n')
+            return 2
+        volname = rest[at + 1]
+        del rest[at:at + 2]
     if not rest:
         rest = ['--list', os.devnull]
     replace = rest[0] == '--replace'
@@ -565,6 +600,9 @@ def main(argv):
         for name, title in labels:
             vol.set_tool_label(name, title)
             print('%-32s labelled "%s"' % (name, title))
+        if volname is not None:
+            vol.set_volume_name(volname)
+            print('volume named "%s"' % volname)
         vol.save(argv[2])
     except (PutError, OSError) as e:
         print('lisaput: %s' % e, file=sys.stderr)

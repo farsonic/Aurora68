@@ -954,7 +954,7 @@ BEGIN
           AddText (s, from);
           AddText (s, ' (');
           ZoneWords (s, zone);
-          IF kept THEN AddText (s, ', kept from the clock')
+          IF kept THEN AddText (s, ', own zone')     { 15 December 2026: shorter, to fit the window on a stock Lisa }
           ELSE IF NOT asked THEN AddText (s, ', zone not known');
           IF old THEN AddText (s, ', Apple''s years');
           AddChar (s, ')');
@@ -963,7 +963,7 @@ BEGIN
             BEGIN
               moved := ((d * 24 + rec.hour - was.hour) * 60 + rec.minute - was.minute) * 60 +
                        rec.second - was.second;
-              AddText (s, ': moved ');
+              AddText (s, ': ');
               IF moved < 0 THEN
                 BEGIN
                   AddChar (s, '-');

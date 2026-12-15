@@ -51,6 +51,7 @@ struct LisaSony {
     uint8_t dskchg;             /* 1: a disk went in (the "disk switched" status), until cleared */
     uint8_t lines;              /* CA0 CA1 CA2 LSTRB in bits 0-3 */
     uint8_t sel;
+    uint8_t one_side;           /* 1: the drive is a single-sided 400 KB one (a Lisa 2/5's, 2/10's); 0: double */
     uint8_t track_dirty;        /* the cached track's bits were written */
     int16_t cached;             /* the track in bits[], -1 none */
     uint8_t cached_head;        /* and its side */

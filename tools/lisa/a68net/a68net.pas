@@ -13,6 +13,10 @@
 { unit (tools/lisa/lisatcp): the card is a provider any number of Lisa programs share, and this is one  }
 { of them, the way a program for a real or an FPGA Lisa with another card would be written. ping6       }
 { pings over IPv6 only.                                                                                }
+{ The same day, for the owner's SLIP to "a linux machine with serial interface": the serial command     }
+{ (and Network's Serial Line Settings, which puts it on the command line to be edited) keeps the       }
+{ settings of LisaTCP's serial line in the file LisaTCP.slip beside LisaTCP.n68, and starts the        }
+{ network again with them; see the LisaTCP unit, LtSlRead.                                             }
 {                                                                                                      }
 { The screen is a glass teletype in the Lisa's 15-pitch type: return, line feed, backspace, tab and    }
 { form feed (clear) are obeyed, printable characters are shown, the rest is dropped; a telnet server's  }
@@ -56,9 +60,15 @@ CONST
   mdTel     = 4;          { telnet: a session; keys go to the far end }
 
   regMillis = 17;         { lisa_board.h, LISA_CALL_MILLIS: milliseconds the machine has run, low and high }
+  slFile    = 'LisaTCP.slip';
+  slMagic   = $4C534C50;  { 'LSLP' }
 
 TYPE
   LineStr  = STRING[100];
+  { LisaTCP.slip: nine longs (the LisaTCP unit reads it) }
+  SlSet    = RECORD
+               magic, version, on, port, baud, local, peer, dns, mtu: LONGINT;
+             END;
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
 
@@ -116,6 +126,7 @@ FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
+FUNCTION SlRead (VAR c: SlSet): BOOLEAN; FORWARD;
 
 { ---------------- the screen's characters ---------------- }
 
@@ -304,10 +315,12 @@ END;
 
 { ---------------- the network, through LisaTCP ---------------- }
 
+{ 15 December 2026: without Aurora68 (a real Lisa, or lisarun --stock) this was 0 for ever, and an echo
+  never sent its second packet; there the library's clock is used }
 FUNCTION Millis: LONGINT;
 VAR lo, hi: LONGINT;
 BEGIN
-  Millis := 0;
+  Millis := NetMillis;
   IF there THEN
     BEGIN
       lo := A68Call (regMillis, 0);
@@ -378,6 +391,7 @@ VAR err: INTEGER;
     st: NetStatus;
     s: LineStr;
     i: INTEGER;
+    c: SlSet;
 BEGIN
   IF NOT netUp THEN
     BEGIN
@@ -390,6 +404,17 @@ BEGIN
           ELSE Say ('No network: this Lisa has no LisaTCP.n68 on its startup disk.');
           Say ('Both come from Riptide: lisa-net.a68 on the Pi''s SD card, LisaTCP.n68 on the Lisa''s disk.');
         END
+      ELSE IF (err = neNoNet) AND SlRead (c) THEN
+        BEGIN
+          IF c.on = 1 THEN
+            BEGIN
+              s := 'No network: the serial port would not open (Lisa OS error ';
+              AddNum (s, NetLinkOS);
+              s := CONCAT (s, ').');
+              Say (s);
+            END
+          ELSE SayErr ('No network', err);
+        END
       ELSE SayErr ('No network', err);
     END;
   IF netUp THEN
@@ -400,6 +425,7 @@ BEGIN
         BEGIN
           s := 'Network: ';
           s := CONCAT (s, st.provider);
+          IF st.medium = 3 THEN s := CONCAT (s, ', over SLIP');
           Say (s);
           IF (st.link = 0) OR (st.v4.family = nfNone) THEN
             Say ('No link or no address yet: info shows them when they come.')
@@ -436,6 +462,7 @@ BEGIN
   Say ('telnet NAME [PORT]  a terminal on NAME (port 23); Apple-period ends it');
   Say ('lookup NAME         the addresses NAME has');
   Say ('info                this Lisa''s addresses');
+  Say ('serial              the serial line (SLIP), when there is no other network');
   Say ('clear               an empty window');
   Say ('Apple-period stops a ping or a lookup.');
 END;
@@ -787,6 +814,224 @@ END;
 
 { ---- the command line ---- }
 
+{ ---------------- the serial line's settings ---------------- }
+
+{ LisaTCP.slip read: TRUE if it is there and sound }
+FUNCTION SlRead { (VAR c: SlSet): BOOLEAN };
+VAR err, e2, ref: INTEGER;
+    got: LONGINT;
+    path: Pathname;
+BEGIN
+  SlRead := FALSE;
+  path := slFile;
+  OPEN (err, path, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, ORD4 (@c), 36, got, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (got = 36) AND (c.magic = slMagic) AND (c.version = 1) THEN SlRead := TRUE;
+    END;
+END;
+
+{ written, made first if it is not there: 0, or Lisa OS's error }
+FUNCTION SlWrite (VAR c: SlSet): INTEGER;
+VAR err, e2, ref: INTEGER;
+    put: LONGINT;
+    path: Pathname;
+BEGIN
+  path := slFile;
+  MAKE_FILE (err, path, 0);                 { an error if it is there already: then it is opened }
+  OPEN (err, path, ref, [dwrite]);
+  IF err <= 0 THEN
+    BEGIN
+      WRITE_DATA (err, ref, ORD4 (@c), 36, put, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (put <> 36) THEN err := 1;
+    END;
+  IF err < 0 THEN err := 0;
+  SlWrite := err;
+END;
+
+{ an IPv4 address as written, as a long; FALSE if it is not one }
+FUNCTION SlAddr (w: LineStr; VAR v: LONGINT): BOOLEAN;
+VAR err, hi: INTEGER;
+    a: NetAddr;
+    t: NetText;
+BEGIN
+  t := w;
+  NetParse (err, t, a);
+  SlAddr := FALSE;
+  IF (err = 0) AND (a.family = nfIPv4) THEN
+    BEGIN
+      hi := a.bytes[0];
+      IF hi >= 128 THEN hi := hi - 256;
+      v := ((ORD4 (hi) * 256 + a.bytes[1]) * 256 + a.bytes[2]) * 256 + a.bytes[3];
+      SlAddr := TRUE;
+    END;
+END;
+
+PROCEDURE SlAdd (VAR s: LineStr; v: LONGINT);
+VAR a: NetAddr;
+    i, b: INTEGER;
+    t: NetShort;
+BEGIN
+  a.family := nfIPv4;
+  a.port := 0;
+  FOR i := 0 TO 15 DO a.bytes[i] := 0;
+  FOR i := 3 DOWNTO 0 DO
+    BEGIN
+      b := v MOD 256;
+      IF b < 0 THEN b := b + 256;
+      a.bytes[i] := b;
+      v := (v - b) DIV 256;
+    END;
+  NetForm (a, t);
+  s := CONCAT (s, t);
+END;
+
+{ the settings as the serial command that makes them }
+PROCEDURE SlLine (VAR c: SlSet; VAR s: LineStr);
+BEGIN
+  s := 'serial ';
+  IF c.port = 1 THEN s := CONCAT (s, 'a ') ELSE s := CONCAT (s, 'b ');
+  AddNum (s, c.baud);
+  s := CONCAT (s, ' ');
+  SlAdd (s, c.local);
+  s := CONCAT (s, ' ');
+  SlAdd (s, c.peer);
+  IF c.dns <> 0 THEN
+    BEGIN
+      s := CONCAT (s, ' ');
+      SlAdd (s, c.dns);
+    END;
+END;
+
+PROCEDURE SlHelp;
+BEGIN
+  Say ('serial a|b BAUD LISA PEER [DNS]  the network over Serial A or B, SLIP to PEER');
+  Say ('serial off                       the network as before (Aurora68''s, or none)');
+END;
+
+PROCEDURE SlShow;
+VAR c: SlSet;
+    s: LineStr;
+BEGIN
+  IF NOT SlRead (c) THEN Say ('No serial line is set.')
+  ELSE
+    BEGIN
+      SlLine (c, s);
+      IF c.on = 1 THEN Say (CONCAT ('The serial line: ', s))
+      ELSE Say (CONCAT ('The serial line is off; it was: ', s));
+    END;
+END;
+
+{ the network again with what was just saved }
+PROCEDURE SlAgain;
+VAR err: INTEGER;
+BEGIN
+  IF netUp THEN NetStop (err);
+  netUp := FALSE;
+  telSock := 0;
+  NetOpen;
+END;
+
+{ serial, serial off, serial a|b BAUD LISA PEER [DNS] }
+PROCEDURE SlCmd (line: LineStr);
+VAR c: SlSet;
+    w, a3, a4, a5: LineStr;
+    baud, local, peer, dns: LONGINT;
+    ok: BOOLEAN;
+    err: INTEGER;
+BEGIN
+  NextWord (line, w);
+  IF w = '' THEN
+    BEGIN
+      SlShow;
+      SlHelp;
+    END
+  ELSE IF w = 'off' THEN
+    BEGIN
+      IF NOT SlRead (c) THEN Say ('No serial line is set.')
+      ELSE
+        BEGIN
+          c.on := 0;
+          err := SlWrite (c);
+          IF err <> 0 THEN SayErr ('LisaTCP.slip was not written', err)
+          ELSE
+            BEGIN
+              Say ('The serial line is off.');
+              SlAgain;
+            END;
+        END;
+    END
+  ELSE
+    BEGIN
+      NextWord (line, a3);
+      baud := Number (a3, 0);
+      NextWord (line, a3);
+      NextWord (line, a4);
+      NextWord (line, a5);
+      dns := 0;
+      ok := TRUE;
+      IF (w <> 'a') AND (w <> 'b') THEN ok := FALSE
+      ELSE IF (baud <> 300) AND (baud <> 600) AND (baud <> 1200) AND (baud <> 2400) AND (baud <> 4800)
+              AND (baud <> 9600) AND (baud <> 19200) THEN
+        BEGIN
+          Say ('The baud rate is one of 300, 600, 1200, 2400, 4800, 9600 and 19200.');
+          ok := FALSE;
+          w := '';
+        END
+      ELSE IF NOT SlAddr (a3, local) THEN ok := FALSE
+      ELSE IF NOT SlAddr (a4, peer) THEN ok := FALSE
+      ELSE IF a5 <> '' THEN IF NOT SlAddr (a5, dns) THEN ok := FALSE;
+      IF NOT ok THEN
+        BEGIN
+          IF w <> '' THEN SlHelp;
+        END
+      ELSE
+        BEGIN
+          c.magic := slMagic;
+          c.version := 1;
+          c.on := 1;
+          IF w = 'a' THEN c.port := 1 ELSE c.port := 2;
+          c.baud := baud;
+          c.local := local;
+          c.peer := peer;
+          c.dns := dns;
+          c.mtu := 0;
+          err := SlWrite (c);
+          IF err <> 0 THEN SayErr ('LisaTCP.slip was not written', err)
+          ELSE
+            BEGIN
+              SlShow;
+              SlAgain;
+            END;
+        END;
+    END;
+END;
+
+{ Network's Serial Line Settings: the settings now, and the command that makes them on the command line,
+  to be changed and sent with Return }
+PROCEDURE SlMenu;
+VAR c: SlSet;
+    s: LineStr;
+    i: INTEGER;
+BEGIN
+  IF mode = mdLine THEN
+    BEGIN
+      SlShow;
+      IF NOT SlRead (c) THEN
+        BEGIN
+          SlHelp;
+          s := 'serial b 19200 10.68.76.2 10.68.76.1';
+        END
+      ELSE SlLine (c, s);
+      Prompt;
+      cmdText := s;
+      FOR i := 1 TO LENGTH (s) DO TermOut (s[i]);
+    END;
+END;
+
 PROCEDURE RunLine;
 VAR line, w, a1, a2: LineStr;
     n: LONGINT;
@@ -804,6 +1049,13 @@ BEGIN
   ELSE IF w = 'clear' THEN
     BEGIN
       ClearScr;
+      Prompt;
+    END
+  ELSE IF w = 'serial' THEN
+    BEGIN
+      line := cmdText;
+      NextWord (line, w);
+      SlCmd (line);
       Prompt;
     END
   ELSE IF NOT netUp THEN
@@ -941,6 +1193,7 @@ BEGIN
   PutKeyed (netMenu, 'Stop the Command', '.');
   PutBytes (netMenu, 'Clear the Window', TRUE);
   PutBytes (netMenu, 'Start the Network Again', TRUE);
+  PutBytes (netMenu, 'Serial Line Settings', TRUE);
   EndMenu (netMenu);
 END;
 
@@ -1004,6 +1257,10 @@ BEGIN
            telSock := 0;
            NetOpen;
            Prompt;
+           Repaint;
+         END;
+      4: BEGIN
+           SlMenu;
            Repaint;
          END;
     END;

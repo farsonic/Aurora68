@@ -151,6 +151,23 @@ int main(int argc, char **argv)
         pattern(819200);
         fails += run(84 + 819200 + 19200);
     }
+    {
+        /* 15 December 2026: the sides sense (register 6) says double-sided unless the drive is a single-sided
+         * one (one_side, lisarun --drive-400k), which is what makes the Office System format a 400 KB disk */
+        static struct LisaSony d;
+
+        lisaSonyInit(&d);
+        lisaSonyLines(&d, 0x6, 0, 0);
+        if (lisaSonySense(&d, 0) != 1) {
+            printf("sides: a double-sided drive says %d\n", lisaSonySense(&d, 0));
+            fails++;
+        }
+        d.one_side = 1;
+        if (lisaSonySense(&d, 0) != 0) {
+            printf("sides: a single-sided drive says %d\n", lisaSonySense(&d, 0));
+            fails++;
+        }
+    }
     if (lisaSonyFirstSector(79) + lisaSonySectorsOnTrack(79) != LISA_SONY_SECTORS) {
         printf("geometry: %d sectors\n", lisaSonyFirstSector(79) + lisaSonySectorsOnTrack(79));
         fails++;

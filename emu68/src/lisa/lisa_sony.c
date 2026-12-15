@@ -559,7 +559,10 @@ int lisaSonySense(struct LisaSony *s, uint64_t now)
     case 0xe:
         return !(s->inserted && s->motor && now - s->motor_since >= READY_AFTER);
     case 0x6:
-        return 1;                       /* a double-sided drive */
+        /* 1: a double-sided drive. 15 December 2026: a single-sided one on request (one_side), because the
+         * Office System formats a blank disk for the drive it finds, and a disk for a Lisa 2/5 or 2/10 must
+         * be the 400 KB kind its own drive reads */
+        return !s->one_side;
     default:
         return 0;                       /* 4, c: read data; 5 no SuperDrive; 7 drive there; d GCR; f */
     }

@@ -4502,3 +4502,125 @@ sees, whether the stack behind it is the Pi's (T1) or Riptide in the program on 
   which ran through T1 on the owner's Pi (section 53).
 - Apple's own Lisa OS (years 1981 to 1995), where the Clock sets the year with the same four bits: written, not
   run. A real Lisa.
+
+## 56. SLIP, and a diskette for a real Lisa, 15 December 2026
+
+### 56.1 What was asked
+
+The owner: "might need to add SLIP to riptide I guess", then "can we back this up to a linux machine with serial
+interface to test SLIP also. might need a menu option or settings for this", and "test 68000 builds also". Then:
+"create a Lisa floppy image I can share with someone with a real 68000 Lisa for testing with SLIP", "include the
+clock and instructions".
+
+### 56.2 SLIP
+
+Riptide's side (the framing, the point-to-point interface, the image's serial entry) and the unit's (the
+settings file `LisaTCP.slip`, Lisa OS's serial driver, `NetLinkOS`, `NetMillis`) are described in Riptide's
+docs/LISATCP.md, section 11.2. Here:
+
+- **Aurora68 Network** has the command `serial a|b BAUD LISA PEER [DNS]`, `serial off`, and Serial Line Settings
+  in its Network menu, which puts the command on the line to be edited. The command writes `LisaTCP.slip` and
+  starts the network again.
+- **lisarun** `--serial-b pty` puts Serial B on a pseudo-terminal of the PC and prints its name;
+  `--serial-b DEVICE` a terminal device such as a USB serial adapter; `--serial-baud N` the rate the bytes come
+  in at (19,200 by default), one at a time as the Lisa's time goes by.
+- **The SCC's second address.** Nothing went out at first. The Lisa's SCC answers anywhere in $FCD200 to
+  $FCD2FF and looks only at address lines A1 and A2: the boot ROM uses $FCD241 to $FCD247, Lisa OS's serial
+  driver the copy at $FCD201 to $FCD207. Only the ROM's eight bytes had been decoded, so every write of the OS's
+  driver was lost. `lisa_board.c` now decodes the whole page, in lisarun and on the Pi alike.
+- **Time on a Lisa without Aurora68.** On the stock 68000, ping answered "0 ms" and never sent its second echo.
+  Lisa OS's `Get_Time` keeps whole seconds (its milliseconds are always 0), and Aurora68 Network's own timer was
+  0 for ever where Aurora68's registers are missing. The unit now takes Lisa OS's millisecond counter, `Timer`,
+  and gives it to programs as `NetMillis`; Aurora68 Network uses it where there is no Aurora68.
+- **The Clock's message** at the foot of its window was too long for a stock Lisa's window. Since this
+  section it reads "Set from pool.ntp.org (UTC+10:00, own zone): +3 s." ("own zone" where section 55.2 said
+  "kept from the clock", and the seconds without "moved").
+
+### 56.3 The diskette
+
+A Lisa with no network gets programs from a diskette, so the test for a real Lisa is a 400 KB diskette with
+Aurora68 Clock and Aurora68 Network on it, made with the tools here and tried in lisarun the way its user will
+use it.
+
+- **The stack goes with the tool.** The Office System's desktop copies a tool together with every file whose
+  name begins with the tool's prefix (`{T71}` for Aurora68 Network), and shows nothing else (read from Apple's
+  Desktop Manager source, not copied). So the stack is `{T71}LisaTCP.n68` on the diskette, and the unit loads that
+  name when there is no plain `LisaTCP.n68`.
+- **A single-sided drive.** A Lisa 2/5's and 2/10's drive is a 400 KB single-sided one. lisarun's drive said it
+  was double-sided, so the Office System formatted both sides of a blank disk and failed on a 400 KB image.
+  `--drive-400k` makes it say single-sided (`lisa_sony.c`, the sides sense; `sonytest` checks both answers).
+- **Files on a floppy.** `lisaput.py` wrote only ProFile volumes (20-byte tags). Volumes Lisa OS initialised in
+  lisarun showed a floppy's 12-byte tag: version, kind, file number (the hint page's negative), the page within
+  the file, then the next and the previous page in eleven bits each ($7FF none), with the bytes used split over
+  the five bits above them, the top five above the next page and the low five above the previous one; no check
+  byte; a page's block is its number plus the first block (28 on a 400 KB disk). lisaput now writes either kind,
+  and `--volume-name` sets the volume's name.
+- **A disk left in use.** The first blank was saved by lisarun while the Office System still had it, and the next
+  Lisa said it "was in use when the Lisa failed". The MDDF's last field (byte 312) is Lisa OS's "left mounted"
+  flag; clearing it alone was not enough (the Office System then called the disk "not in the standard Lisa Office
+  System format"), because a disk is put away with more than that flag: the desktop's own list `{!CATALOG}` grew
+  from one page to five. So the blank is made by Lisa OS from start to finish: initialised, then put away with the
+  power switch (`power` in a lisarun script), which ejects it. lisaput still clears the flag on a floppy it writes.
+- **On the desktop.** A file the desktop's list does not name is not shown: `lisadesk.py --tool 70` and `--tool 71`
+  add the two tools' entries (section 26).
+
+The diskette was made so:
+
+```
+lisarun --stock --drive-400k ... --script (insert a blank DiskCopy 4.2 image, Initialize, power, off)
+lisaput.py blank.dc42 a.dc42 '{T70}obj=a68clock.obj' '{T71}obj=a68net.obj' \
+    '{T71}LisaTCP.n68=LisaTCP.n68' --tool-label '{T70}obj=Aurora68 Clock' \
+    --tool-label '{T71}obj=Aurora68 Network' --volume-name 'Aurora68 LisaTCP'
+lisadesk.py a.dc42 b.dc42 --tool 70 'Aurora68 Clock'
+lisadesk.py b.dc42 c.dc42 --tool 71 'Aurora68 Network'
+```
+
+It is not in this repository: the two tools are linked with the Workshop's libraries.
+
+### 56.4 What was run
+
+All in lisarun, Serial B on a pseudo-terminal at 19,200 baud, joined on the PC to a TUN by a small SLIP peer of
+our own (RFC 1055), with a line server and a name and SNTP server on the PC's end:
+
+- the Office System on the built 68020 kernel (15 MB): ping 3 of 3 at about 95 ms, a telnet session, and the
+  Clock's time from `pool.ntp.org` (one name lookup, one SNTP exchange);
+- the Office System as Apple made it, `--stock` (68000, 2 MB): ping 3 of 3 at 132 to 158 ms, telnet, the Clock's
+  time ("Apple's years");
+- the diskette on a stock Lisa with an Office System ProFile that had never had Aurora68's tools: the disk taken
+  without a question, its window showing the two tools, both dragged to the ProFile (the stack came with
+  Aurora68 Network), the computer turned off and started again, then Aurora68 Network: `serial b 19200
+  10.68.76.2 10.68.76.1`, ping 3 of 3, telnet; Aurora68 Clock: Set the Time from the Network, which with no name
+  server asked the Linux end and set the time;
+- `cardtest` (135 checks), `sonytest`, `desktest`, `datetest`; Riptide's `make -f Makefile.lisa check` with
+  `t_slip` (15,243 checks) and the native image through n68run (83,570 turns); the Pi kernel builds.
+
+### 56.5 Not run
+
+Linux's own `slattach` (the peer was ours), a real Lisa, the diskette written to a real disk, a 1 MB Lisa.
+
+## 57. Building the tools without the Workshop, 15 December 2026
+
+The owner found a Lisa Pascal cross compiler, TorZidan's LisaPascalCrossCompiler
+(github.com/TorZidan/LisaPascalCrossCompiler: Python 3 with its standard library only, a compiler, an
+assembler, a linker and disk tools, GPL-3.0), and asked whether it "can be used to speed up development also".
+
+Tried on our own sources as they are, with the Workshop's libraries taken from our own kernel build's disk:
+
+| Source | Compiled | Linked | Against the Workshop's object |
+|---|---|---|---|
+| LisaTCP (unit), a68call.asm, ltcpcall.asm | no errors | | |
+| Aurora68 Clock | no errors | 21,504 bytes | identical |
+| Aurora68 Network | no errors | 25,088 bytes | identical |
+| Lagoon | no errors | 17,920 bytes | identical |
+| Aurora68 (Info) | no errors | 14,336 bytes | no Workshop object at hand to compare |
+
+All four take about 3 s on the PC; a Workshop run in lisarun takes about four and a half minutes of the Lisa's
+time. `tools/lisa/lisa-lpcc.sh --lpcc CHECKOUT --build os-profile.dc42 --out DIR [info] [clock] [net] [share]`
+does it; the objects go on a disk with lisaput.py and lisadesk.py as before. The Mandelbrot, with its ARM half,
+stays with lisa-a68tools.sh, and so does everything that needs the Workshop's own run (the kernel, the system
+library).
+
+The compiler is a separate program we run, not part of Aurora68: GPL-3.0 code is never copied or linked here.
+Its checkout carries copies of Apple's Workshop libraries; the script does not use them and takes the
+libraries from the build disk, as lisa-a68tools.sh does. Its compiler has no extended, double or comp types
+(SANE), which none of our tools uses.

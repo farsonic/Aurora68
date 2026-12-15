@@ -266,7 +266,10 @@ static void cpuLatch(struct LisaMachine *m, uint32_t a)
     }
 }
 
-/* $D241/$D245 channel B control/data, $D243/$D247 channel A control/data */
+/* $D241/$D245 channel B control/data, $D243/$D247 channel A control/data. The SCC decodes only A1 and A2 within
+ * $D200-$D2FF: the boot ROM uses $D241-$D247, Lisa OS's serial driver the copy at $D201-$D207. Until 15 Dec 2026
+ * only the ROM's eight bytes were decoded and every write of the OS's driver was lost (found when SLIP sent
+ * nothing). */
 static uint8_t sccRead(struct LisaMachine *m, uint32_t a)
 {
     return lisaSccRead(&m->scc, (a & 2) ? LISA_SCC_A : LISA_SCC_B, (a & 4) != 0);
@@ -312,7 +315,7 @@ static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
         return (a & 1) ? lisaFdcRamRead(&m->fdc, a - 0xc000) : 0xff;
     }
     syncNow(m);
-    if (a >= 0xd240 && a < 0xd248) {
+    if ((a & 0xff00) == 0xd200) {
         return (a & 1) ? sccRead(m, a) : 0xff;
     }
     if ((a & 0xfc00) == 0xd800) {
@@ -380,7 +383,7 @@ static void ioWrite8(struct LisaMachine *m, uint32_t a, uint8_t v)
         return;
     }
     syncNow(m);
-    if (a >= 0xd240 && a < 0xd248) {
+    if ((a & 0xff00) == 0xd200) {
         if (a & 1) {
             sccWrite(m, a, v);
         }

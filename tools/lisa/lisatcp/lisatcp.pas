@@ -15,6 +15,10 @@
 { On a Lisa that is not Aurora68's (LtcpHere says so first, ltcpcall.asm), or on one whose kernel has   }
 { no card program to carry T1, the unit loads the native provider instead (15 December 2026, below):    }
 { Riptide built for the 68000, the file LisaTCP.n68, in a data segment of the program's own.           }
+{ Later the same day, for the owner's "back this up to a linux machine with serial interface to test   }
+{ SLIP": with the file LisaTCP.slip beside LisaTCP.n68 (Aurora68 Network's Serial Line dialog writes    }
+{ it) the native provider's link is a serial port, SLIP to a PC, and this unit moves the bytes through  }
+{ Lisa OS's serial driver before and after every exchange (Riptide's docs/LISATCP.md, section 11.2).    }
 {                                                                                                      }
 { A program USES SysCall before LisaTCP, and is linked with A68/LTCP and A68/LTCA. Lisa Pascal reads   }
 { the first eight characters of a name: every name here differs within them.                           }
@@ -62,7 +66,7 @@ TYPE
   NetAList = ARRAY [1..8] OF NetAddr;
   NetStatus = RECORD
                 link     : INTEGER;              { 0 no link, 1 up }
-                medium   : INTEGER;              { 0 unknown, 1 Ethernet, 2 WiFi }
+                medium   : INTEGER;              { 0 unknown, 1 Ethernet, 2 WiFi, 3 serial }
                 hw       : PACKED ARRAY [0..5] OF 0..255;
                 v4, mask, router, dns : NetAddr;
                 nv6      : INTEGER;              { 0..4 IPv6 addresses in v6 }
@@ -123,6 +127,11 @@ PROCEDURE NetSecure (VAR err: INTEGER; s: INTEGER; serverName: NetText; flags: L
 { text, in the library alone }
 PROCEDURE NetParse  (VAR err: INTEGER; text: NetText; VAR a: NetAddr);
 PROCEDURE NetForm   (a: NetAddr; VAR text: NetShort);
+{ Lisa OS's error when the library last failed to open the serial line it was set to use (section 11.2),
+  0 if it did not }
+FUNCTION  NetLinkOS : INTEGER;
+{ milliseconds, never going back: the library's own clock, for a program's timeouts and intervals }
+FUNCTION  NetMillis : LONGINT;
 
 IMPLEMENTATION
 
@@ -140,6 +149,7 @@ CONST
   opMyAddr = 26;
   { the native provider (15 December 2026): Riptide built for the 68000 (Riptide's src/lisa/lisa68.c) }
   ltN68    = 'LisaTCP.n68';
+  ltN68T   = '{T71}LisaTCP.n68';  { the same file as Aurora68 Network's own (below, in LtLoad) }
   ltN68Mag = $4C36384E;   { 'L68N' }
   ltLdsnFree = 303;       { INFO_LDSN: nothing is bound to that number }
   ltFrames = 23;          { the information register of the frame call (lisa_board.h, LISA_CALL_FRAME) }
@@ -147,11 +157,21 @@ CONST
   nXchg    = 16;
   nIdle    = 24;
   nStop    = 32;
+  nSerial  = 40;          { the serial line's bytes both ways: only where the file's flags have bit 0 }
+  ltSlFile = 'LisaTCP.slip';
+  ltSlMag  = $4C534C50;   { 'LSLP' }
+  ltSKey   = $4C53504F;   { the serial port is open }
+  ltSRoom  = 512;         { bytes moved each way in one go; the driver's buffer is as big }
   mdNone   = 0;           { which provider NetStart found }
   mdT1     = 1;
   mdNative = 2;
 
 TYPE
+  { LisaTCP.slip (LtSlRead); local, peer, dns and mtu in this order are what the provider's start takes }
+  LtSlip = RECORD
+             magic, version, on, port, baud, local, peer, dns, mtu: LONGINT;
+           END;
+
   { the exchange, section 8 }
   LtExch = RECORD
              magic   : LONGINT;
@@ -184,6 +204,14 @@ VAR
   ltLast   : LONGINT;     { LtNow's last reading of the clock, and what it adds so that time never goes back }
   ltAdd    : LONGINT;
   ltNFr    : BOOLEAN;     { the native provider has a frame source (Aurora68's register 23) }
+  ltSerOn  : LONGINT;     { ltSKey while the serial port is open for SLIP }
+  ltSerRef : INTEGER;
+  ltSerPth : Pathname;
+  ltSerErr : INTEGER;     { NetLinkOS }
+  ltSerDev : e_name;      { the port's device, mounted as LisaTerminal mounts it }
+  ltSerMnt : BOOLEAN;     { this program mounted it, so unmounts it }
+  ltSIn    : PACKED ARRAY [0..511] OF 0..255;
+  ltSOut   : PACKED ARRAY [0..511] OF 0..255;
 
 FUNCTION LtcpHere: INTEGER; EXTERNAL;
 FUNCTION LtcpReg (reg: INTEGER): INTEGER; EXTERNAL;
@@ -193,11 +221,16 @@ FUNCTION LtNCall (entry, a, b, c, d: LONGINT): LONGINT; EXTERNAL;
 
 { ---------------- the native provider ---------------- }
 
-{ milliseconds, never going back: Aurora68's own count where there is one, else Lisa OS's clock }
+{ the hardware library's count of milliseconds since the Lisa started (its unit HwInt; declared here
+  so that a program does not have to USE HwInt itself) }
+FUNCTION Timer: LONGINT; EXTERNAL;
+
+{ milliseconds, never going back: Aurora68's own count where there is one, else the hardware library's.
+  15 December 2026: it was Lisa OS's clock, Get_Time, until a stock 68000 showed every echo as 0 ms and a
+  Network tool that never sent its second echo: Get_Time's msec is always 0, so the count only moved a
+  second at a time; Lisa OS's own timed waits use the hardware library's count. }
 FUNCTION LtNow: LONGINT;
 VAR lo, hi, t: LONGINT;
-    err: INTEGER;
-    tr: Time_Rec;
 BEGIN
   IF ltAur THEN
     BEGIN
@@ -209,8 +242,7 @@ BEGIN
     END
   ELSE
     BEGIN
-      Get_Time (err, tr);
-      t := ((ORD4 (tr.day MOD 20) * 24 + tr.hour) * 60 + tr.minute) * 60000 + ORD4 (tr.second) * 1000 + tr.msec;
+      t := Timer;
     END;
   IF t < ltLast THEN ltAdd := ltAdd + (ltLast - t);     { the clock was set back, or went round }
   ltLast := t;
@@ -231,9 +263,115 @@ BEGIN
   UNTIL n = 0;
 END;
 
+{ ---------------- the serial line (SLIP) ---------------- }
+
+{ LisaTCP.slip, as Aurora68 Network writes it: nine longs, 'LSLP', the version (1), on (1) or off (0), the
+  port (1 Serial A, 2 Serial B), the baud rate, the Lisa's IPv4 address, the other end's, a name server
+  (or 0) and the MTU (or 0). TRUE if it is there, sound, and on. }
+FUNCTION LtSlRead (VAR c: LtSlip): BOOLEAN;
+VAR err, e2, ref: INTEGER;
+    got: LONGINT;
+    path: Pathname;
+BEGIN
+  LtSlRead := FALSE;
+  path := ltSlFile;
+  OPEN (err, path, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, ORD4 (@c), 36, got, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (got = 36) AND (c.magic = ltSlMag) AND (c.version = 1) AND (c.on = 1)
+         AND (c.port >= 1) AND (c.port <= 2) THEN LtSlRead := TRUE;
+    END;
+END;
+
+{ one of the serial driver's settings (Lisa OS's DEVICE_CONTROL) }
+PROCEDURE LtSerCtl (VAR err: INTEGER; code: INTEGER; d0, d1, d2: LONGINT);
+VAR dc: dctype;
+    i: INTEGER;
+BEGIN
+  dc.dcversion := 2;
+  dc.dccode := code;
+  FOR i := 0 TO 9 DO dc.dcdata[i] := 0;
+  dc.dcdata[0] := d0;
+  dc.dcdata[1] := d1;
+  dc.dcdata[2] := d2;
+  DEVICE_CONTROL (err, ltSerPth, dc);
+END;
+
+{ the port opened for SLIP: 8 data bits with nothing stripped, no handshake out, reads that never wait,
+  and a buffer of 512 bytes for what comes in between calls. 0, or Lisa OS's error. }
+FUNCTION LtSerOpn (VAR c: LtSlip): INTEGER;
+VAR err, e2: INTEGER;
+    vn, pw: e_name;
+BEGIN
+  IF c.port = 1 THEN ltSerDev := '#10#1' ELSE ltSerDev := '#10#2';
+  ltSerPth := CONCAT ('-', ltSerDev, '-xxx');
+  { a serial port is a device to be mounted first (Lisa OS answers 946, no such device, otherwise); 1052
+    is "mounted already", by another program }
+  vn := '';
+  pw := '';
+  MOUNT (err, vn, pw, ltSerDev);
+  ltSerMnt := err <= 0;
+  IF err = 1052 THEN err := 0;
+  IF err <= 0 THEN OPEN (err, ltSerPth, ltSerRef, [dread, dwrite, private]);
+  IF err <= 0 THEN
+    BEGIN
+      { dvParity 0, not LisaTerminal's 6: 6 clears every byte's top bit as it comes in, which SLIP's
+        END and ESC have set }
+      LtSerCtl (err, 1, 0, 0, 0);
+      IF err <= 0 THEN LtSerCtl (err, 11, 0, 0, 0);             { dvOutNoHS }
+      IF err <= 0 THEN LtSerCtl (err, 5, c.baud, 0, 0);         { dvBaud }
+      IF err <= 0 THEN LtSerCtl (err, 6, 1, 0, 0);              { dvInWait: never wait }
+      IF err <= 0 THEN LtSerCtl (err, 9, ltSRoom, -1, ltSRoom + 1);   { dvTypeahd, no handshake in }
+      IF err > 0 THEN CLOSE_OBJECT (e2, ltSerRef)
+      ELSE ltSerOn := ltSKey;
+    END;
+  IF (err > 0) AND ltSerMnt THEN
+    BEGIN
+      UNMOUNT (e2, ltSerDev);
+      ltSerMnt := FALSE;
+    END;
+  IF err < 0 THEN err := 0;
+  ltSerErr := err;
+  LtSerOpn := err;
+END;
+
+PROCEDURE LtSerCls;
+VAR err: INTEGER;
+BEGIN
+  IF ltSerOn = ltSKey THEN
+    BEGIN
+      CLOSE_OBJECT (err, ltSerRef);
+      IF ltSerMnt THEN UNMOUNT (err, ltSerDev);
+    END;
+  ltSerOn := 0;
+  ltSerMnt := FALSE;
+END;
+
+{ what the line brought, to the provider; what it gives back, to the line. A few rounds while bytes
+  keep coming, so that a packet's answer goes out in the same call. }
+PROCEDURE LtPump;
+VAR err, round: INTEGER;
+    got, n, put: LONGINT;
+BEGIN
+  round := 0;
+  WHILE round < 4 DO
+    BEGIN
+      got := 0;
+      READ_DATA (err, ltSerRef, ORD4 (@ltSIn), ltSRoom, got, sequential, 0);
+      IF (err > 0) OR (got < 0) THEN got := 0;
+      n := LtNCall (ltBase + nSerial, ORD4 (@ltSIn), got, ORD4 (@ltSOut), ltSRoom);
+      IF n > 0 THEN WRITE_DATA (err, ltSerRef, ORD4 (@ltSOut), n, put, sequential, 0);
+      IF (got < ltSRoom) AND (n < ltSRoom) THEN round := 4
+      ELSE round := round + 1;
+    END;
+END;
+
 PROCEDURE LtUnload;
 VAR err: INTEGER;
 BEGIN
+  LtSerCls;
   IF ltLoaded = ltNKey THEN
     BEGIN
       CLOSE_DATASEG (err, ltSegRef);
@@ -278,21 +416,39 @@ VAR path: Pathname;
     ref, err, e2, ldsn: INTEGER;
     head: ARRAY [0..7] OF LONGINT;
     got, image, need, ptr, r, flags: LONGINT;
+    sl: LtSlip;
+    slip, sound: BOOLEAN;
+    k: INTEGER;
 BEGIN
   LtLoad := neNoProv;
+  ltSerOn := 0;
+  ltSerErr := 0;
   ltLast := 0;
   ltAdd := 0;
-  path := ltN68;
-  OPEN (err, path, ref, [dread]);
-  IF err <= 0 THEN
+  { 15 December 2026, for a floppy to pass on to people with a real Lisa: the Desktop Manager copies a tool
+    with every file whose name begins with the tool's own prefix (a T and its number, in braces), and shows
+    no other file. Shipped under Aurora68 Network's prefix (ltN68T), the stack goes onto the ProFile when the
+    Network tool is dragged there, and every program with this unit (the Clock among them) finds it there.
+    The plain name is tried first; the second is tried when the first is missing or not sound. }
+  sound := FALSE;
+  k := 1;
+  WHILE (k <= 2) AND NOT sound DO
     BEGIN
-      READ_DATA (err, ref, ORD4 (@head), 32, got, absolute, 0);
-      image := head[2];
-      need := head[5];
-      IF (err > 0) OR (got <> 32) OR (head[0] <> ltN68Mag) OR (head[1] DIV 65536 <> 1)
-         OR (need > 393216) OR (image + head[4] > need) THEN
-        CLOSE_OBJECT (e2, ref)
-      ELSE
+      IF k = 1 THEN path := ltN68 ELSE path := ltN68T;
+      OPEN (err, path, ref, [dread]);
+      IF err <= 0 THEN
+        BEGIN
+          READ_DATA (err, ref, ORD4 (@head), 32, got, absolute, 0);
+          image := head[2];
+          need := head[5];
+          IF (err > 0) OR (got <> 32) OR (head[0] <> ltN68Mag) OR (head[1] DIV 65536 <> 1)
+             OR (need > 393216) OR (image + head[4] > need) THEN CLOSE_OBJECT (e2, ref)
+          ELSE sound := TRUE;
+        END;
+      k := k + 1;
+    END;
+  IF sound THEN
+    BEGIN
         BEGIN
           ltSeg := 'LisaTCP';
           LtHex (My_ID, ltSeg);
@@ -317,13 +473,21 @@ BEGIN
                   r := LtNCall (ptr, ptr, ptr + image, image, head[3]);     { relocate, clear }
                   flags := 0;
                   IF ltAur THEN IF LtcpReg (ltFrames) = 1 THEN flags := 1;
+                  { the serial line, when LisaTCP.slip says so and the image has the entry for it }
+                  slip := FALSE;
+                  IF ODD (head[1] MOD 65536) THEN slip := LtSlRead (sl);
+                  IF slip THEN
+                    IF LtSerOpn (sl) <> 0 THEN r := -2
+                    ELSE flags := 2;
                   ltNFr := flags = 1;
-                  r := LtNCall (ptr + nStart, flags, LtNow, My_ID, 0);
+                  IF r <> -2 THEN r := LtNCall (ptr + nStart, flags, LtNow, My_ID, ORD4 (@sl.local));
                   IF r = 0 THEN LtLoad := 0
                   ELSE
                     BEGIN
                       LtUnload;
-                      IF r = 1 THEN LtLoad := neBusy ELSE LtLoad := neNoMem;
+                      IF r = 1 THEN LtLoad := neBusy
+                      ELSE IF r = -2 THEN LtLoad := neNoNet       { the serial port would not open }
+                      ELSE LtLoad := neNoMem;
                     END;
                 END;
             END;
@@ -357,7 +521,9 @@ BEGIN
   IF (ltMode = mdNative) AND (ltLoaded = ltNKey) THEN
     BEGIN
       board := 0;
+      IF ltSerOn = ltSKey THEN LtPump;
       IF LtNCall (ltBase + nXchg, ORD4 (@ex), ltLen, LtNow, 0) <> 0 THEN board := -1;
+      IF ltSerOn = ltSKey THEN LtPump;
     END
   ELSE board := LtcpXchg (ORD4 (@ex), ltLen);
   IF board = -3 THEN LtDo := neBusy                       { a tool has the card to itself }
@@ -1101,6 +1267,16 @@ BEGIN
           LtAddN (text, a.port, 10);
         END;
     END;
+END;
+
+FUNCTION NetLinkOS;
+BEGIN
+  NetLinkOS := ltSerErr;
+END;
+
+FUNCTION NetMillis;
+BEGIN
+  NetMillis := LtNow;
 END;
 
 END.

@@ -7,6 +7,8 @@
  *   lisarun --hi 341-0175-H --lo 341-0176-H [--io 341-0290-B] [--vsrom FILE] [--seconds S] [--screen out.pbm]
  *           [--speed X] [--trace N] [--log]     (--speed: the 68000 at X times the Lisa's own, the rest as it was)
  *           [--prom 342-0172-A] [--floppy IMAGE [--insert-at S]] [--every S] [--key S:CODE[+CODE...]]...
+ * --drive-400k (15 December 2026): the drive says it is single-sided, as a Lisa 2/5's or 2/10's, so that the
+ * Office System initialises a blank disk as the 400 KB kind those read (it formats for the drive it finds).
  * The disk is writable in memory (--floppy-ro: write-protected); --save FILE writes it out at the end if it
  * changed, the image given is never written.
  * (--key: at S seconds press the keys, codes in hex as the Hardware Reference Manual numbers them, e.g. 7f+71 for
@@ -62,7 +64,13 @@
  * has the Lisa's 720 by 364. The pictures lisarun writes are then of that size, a pixel of the Lisa's a pixel
  * of the picture; WxH,tall says that the pixels are the Lisa's shape, half as tall again as wide (which is how
  * a screen should then show them, and how fast the Lisa's drivers move the pointer down them).
+ * 15 December 2026, for the owner's SLIP to "a linux machine with serial interface": --serial-b pty gives
+ * the Lisa's Serial B a pseudo-terminal (its name is printed; slattach or a test's peer opens it), and
+ * --serial-b PATH a terminal device of the host's, such as a USB serial adapter. Bytes come in at the rate
+ * --serial-baud says (19200 by default), one at a time as the Lisa's time goes by, since the SCC holds only
+ * three; what the Lisa sends goes out at once. Lisa OS's own serial driver does the rest.
  */
+#define _GNU_SOURCE                     /* posix_openpt and ptsname (--serial-b pty) */
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -71,6 +79,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -587,6 +596,91 @@ static int netOpen(const char *base)
     return 1;
 }
 
+/* --serial-b: the Lisa's Serial B on a host terminal (above) */
+static int ser_fd = -1;
+static int ser_hold = -1;              /* a pty's other side, held open so that reads see no hang-up */
+static uint8_t ser_in[512], ser_out[4096];
+static size_t ser_in_at, ser_in_n, ser_out_n;
+static unsigned long ser_bytes_in, ser_bytes_out;
+
+static void serTransmit(struct LisaScc *scc, int channel, uint8_t byte)
+{
+    (void)scc;
+    if (channel == LISA_SCC_B && ser_out_n < sizeof(ser_out)) {
+        ser_out[ser_out_n++] = byte;
+    }
+}
+
+static void serRaw(int fd, unsigned baud)
+{
+    struct termios t;
+
+    if (tcgetattr(fd, &t) == 0) {
+        cfmakeraw(&t);
+        t.c_cflag |= CLOCAL | CREAD;
+        cfsetspeed(&t, baud == 9600 ? B9600 : baud == 4800 ? B4800 : baud == 2400 ? B2400 :
+                   baud == 1200 ? B1200 : baud == 38400 ? B38400 : B19200);
+        tcsetattr(fd, TCSANOW, &t);
+    }
+}
+
+static int serOpen(const char *what, unsigned baud)
+{
+    if (!strcmp(what, "pty")) {
+        const char *name;
+
+        ser_fd = posix_openpt(O_RDWR | O_NOCTTY);
+        if (ser_fd < 0 || grantpt(ser_fd) || unlockpt(ser_fd) || (name = ptsname(ser_fd)) == 0) {
+            return 0;
+        }
+        ser_hold = open(name, O_RDWR | O_NOCTTY);
+        if (ser_hold >= 0) {
+            serRaw(ser_hold, baud);
+        }
+        printf("lisarun: Serial B is %s\n", name);
+        fflush(stdout);
+    } else {
+        ser_fd = open(what, O_RDWR | O_NOCTTY);
+        if (ser_fd < 0) {
+            return 0;
+        }
+        serRaw(ser_fd, baud);
+    }
+    fcntl(ser_fd, F_SETFL, fcntl(ser_fd, F_GETFL) | O_NONBLOCK);
+    return 1;
+}
+
+/* one byte to Serial B's receiver, if one is waiting and the SCC has room */
+static void serFeed(struct LisaMachine *m)
+{
+    if (ser_in_at == ser_in_n) {
+        ssize_t n = read(ser_fd, ser_in, sizeof(ser_in));
+
+        ser_in_at = 0;
+        ser_in_n = n > 0 ? (size_t)n : 0;
+    }
+    if (ser_in_at < ser_in_n && lisaSccReceive(&m->scc, LISA_SCC_B, ser_in[ser_in_at])) {
+        ser_in_at++;
+        ser_bytes_in++;
+    }
+}
+
+static void serFlush(void)
+{
+    size_t at = 0;
+
+    while (at < ser_out_n) {
+        ssize_t n = write(ser_fd, ser_out + at, ser_out_n - at);
+
+        if (n <= 0) {
+            break;                      /* nobody reads the other side: the bytes are lost, as on a line */
+        }
+        at += (size_t)n;
+    }
+    ser_bytes_out += ser_out_n;
+    ser_out_n = 0;
+}
+
 static int nativeStandIn(struct LisaMachine *m, uint8_t *block)
 {
     static uint32_t loaded;
@@ -694,6 +788,7 @@ int main(int argc, char **argv)
     uint8_t *profile_file = 0;
     size_t profile_size = 0;
     int floppy_ro = 0;
+    int drive_400k = 0;
     const char *save_path = 0;
     static uint8_t hi[8192], lo[8192], rom[16384], io[4096], vs[256];
     static struct LisaMachine m;
@@ -718,6 +813,8 @@ int main(int argc, char **argv)
     long ram_speed = 0, disk_speed = 0;
     struct LisaScript *script = 0;
     const char *net_base = 0;
+    const char *serial_b = 0;
+    unsigned serial_baud = 19200;
     int seconds_given = 0, status = 0, native_on = 0, stock = 0;
     unsigned desk_w = 0, desk_h = 0;
     int desk_tall = 0;
@@ -820,6 +917,8 @@ int main(int argc, char **argv)
             halt_watch = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--floppy-ro")) {
             floppy_ro = 1;
+        } else if (!strcmp(argv[i], "--drive-400k")) {
+            drive_400k = 1;
         } else if (!strcmp(argv[i], "--script") && i + 1 < argc) {
             script = lisaScriptLoad(argv[++i]);
             if (!script) {
@@ -852,6 +951,10 @@ int main(int argc, char **argv)
             native_on = 1;
         } else if (!strcmp(argv[i], "--net") && i + 1 < argc) {
             net_base = argv[++i];
+        } else if (!strcmp(argv[i], "--serial-b") && i + 1 < argc) {
+            serial_b = argv[++i];
+        } else if (!strcmp(argv[i], "--serial-baud") && i + 1 < argc) {
+            serial_baud = (unsigned)atoi(argv[++i]);
         } else {
             fprintf(stderr, "lisarun: unknown argument %s\n", argv[i]);
             return 2;
@@ -863,8 +966,8 @@ int main(int argc, char **argv)
     }
     if (!hi_path || !lo_path || load(hi_path, hi, sizeof(hi)) || load(lo_path, lo, sizeof(lo))) {
         fprintf(stderr, "usage: lisarun --hi HI --lo LO [--io IOROM] [--vsrom VSROM] [--seconds S]\n");
-        fprintf(stderr, "       [--native] [--card COMMAND] [--net BASE]\n");
-        fprintf(stderr, "       [--speed X] [--ram-speed X|max] [--disk-speed X|max]\n");
+        fprintf(stderr, "       [--native] [--card COMMAND] [--net BASE] [--serial-b pty|DEVICE] [--serial-baud N]\n");
+        fprintf(stderr, "       [--speed X] [--ram-speed X|max] [--disk-speed X|max] [--drive-400k]\n");
         return 2;
     }
     for (i = 0; i < 8192; i++) {
@@ -895,6 +998,7 @@ int main(int argc, char **argv)
         return 1;
     }
     lisaInit(&m, ram, rom, io_path ? io : 0, vs_path ? vs : 0);
+    m.fdc.drive.one_side = (uint8_t)drive_400k;
     m.stock = (uint8_t)stock;
     if (desk_w != 0 && !lisaSetDesktop(&m, desk_w, desk_h, desk_tall)) {
         fprintf(stderr, "lisarun: --desktop %ux%u: the width is a multiple of 16 from 736 to 2048, the height 365 to "
@@ -1080,13 +1184,32 @@ int main(int argc, char **argv)
         m.host_native = 1;
         m.service_room = 1;     /* LisaTCP's exchange call (lisa_board.h, LISA_CALL_LTCP) with --card */
     }
+    if (serial_b != 0) {
+        if (serial_baud < 300 || serial_baud > 38400 || !serOpen(serial_b, serial_baud)) {
+            fprintf(stderr, "lisarun: --serial-b %s cannot be opened (or --serial-baud is not 300 to 38400)\n",
+                    serial_b);
+            return 1;
+        }
+        m.scc.transmit = serTransmit;
+    }
     if (script && !seconds_given) {
         seconds = 3600;
     }
     total = (uint64_t)(seconds * LISA_CPU_HZ);
     next_shot = (uint64_t)(every * LISA_CPU_HZ);
     while (m.cycles < total) {
-        lisaRun(&m, LISA_CPU_HZ / 100);
+        if (ser_fd >= 0) {
+            /* 10 ms of the Lisa's time in steps of one character's time (ten bits), a byte offered at each */
+            uint32_t step = LISA_CPU_HZ * 10u / serial_baud, done;
+
+            for (done = 0; done < LISA_CPU_HZ / 100; done += step) {
+                serFeed(&m);
+                lisaRun(&m, step);
+            }
+            serFlush();
+        } else {
+            lisaRun(&m, LISA_CPU_HZ / 100);
+        }
         if (m.card_service) {
             struct timespec now_ts;
 
@@ -1246,6 +1369,9 @@ int main(int argc, char **argv)
     printf("lisarun: %.2f s emulated, PC %06x, SETUP %d, bus errors %u (last %06x), halt resets %u, 6504 cycles %llu, COPS commands %u\n",
            (double)m.cycles / LISA_CPU_HZ, lisaCpuPc(), m.mmu.setup, m.bus_errors, m.last_bus_error_address, m.halt_resets,
            (unsigned long long)m.fdc.cycles, m.cops.commands);
+    if (ser_fd >= 0) {
+        printf("lisarun: Serial B: %lu bytes in, %lu out\n", ser_bytes_in, ser_bytes_out);
+    }
     if (m.cops.clock_unset) {
         printf("lisarun: COPS clock: never set\n");
     } else {
