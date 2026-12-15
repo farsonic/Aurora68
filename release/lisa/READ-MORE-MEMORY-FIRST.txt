@@ -13,7 +13,9 @@ and the kernel lisa.ram= up to 128: from 16 MB the Lisa OS kernel is built with 
 lisa.ram= from 3 to 128. It needs a Pi kernel built from the source of 14 December 2026 or later
 (the Aurora68 tool on the Lisa shows which the card has). Tested on a PC at 128 MB on the 68000,
 68020 and 68030, and on QEMU's model of the Pi 3 with the 68020 and 128 MB; not on a Pi.
-docs/28-lisa.md, section 34.
+docs/28-lisa.md, section 34. On 15 December 2026 --ram 128 was built in one command together with
+the 100 MB disk and the larger screen (--disk 100 --desktop 1440x720,tall) for the 68000, and
+started on a PC and on QEMU's Pi 3 (section 47).
 
 What more memory needs
 ----------------------

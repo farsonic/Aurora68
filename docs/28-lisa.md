@@ -3814,7 +3814,7 @@ Desktop Manager built as above put on it. Every run ended at the Lisa's power sw
 ### 45.6 Not run
 
 - The whole one-command build with the new step in it, from its first line: the step's lines were run
-  by themselves.
+  by themselves. (It was run later the same day, with more memory besides: section 47.)
 - Anything in QEMU or on a Pi. The Pi's kernel is not touched by any of this: the disk of section 44
   built again is all a card needs.
 - A system for the 68020 or 68030, or with more memory. The Desktop Manager is built on the Workshop's
@@ -3906,4 +3906,61 @@ In the emulator on a PC, the tool built on the Workshop at the first try:
 
 Not run: on a Pi or in QEMU's Pi 3; with the 68020 or 68030; with so many programs open that the sixth
 line counts the rest; with a program whose data Lisa OS has swapped out (2 MB was never full in these
-runs); from a diskette.
+runs); from a diskette. The 100 MB disk on the larger screen with 128 MB came later the same day
+(section 47).
+
+## 47. The three together: 128 MB, the 100 MB disk and the larger screen from one command, 15 December 2026
+
+### 47.1 What was asked
+
+The owner, with the 100 MB disk and the larger desktop built on their own computer (section 44), wrote that
+the build had only 2 MB of memory. That is what the command gives when it is not told otherwise: `--ram N`
+(section 34) is the option, and `lisa.ram=N` the word for the Pi's `cmdline.txt`, which the command prints
+at its end. Each of the three options had been run, and the disk and the screen together (section 44); more
+memory had not been built together with the two, on a PC or under the Pi's kernel. And the Desktop
+Manager's step (section 45) had not yet been run from the command's first line. The owner was
+told the combination would be run here before they spent the time on it.
+
+### 47.2 What was run
+
+- **The one command,** for the 68000, with `--disk 100 --years 2037 --osversion 13.4.0 --desktop
+  1440x720,tall --ram 128` and the seven applications, into the folder of section 44's build. The Workshop's
+  disk and the Office System's installation on the 100 MB ProFile were found there and kept (neither depends
+  on the memory); the kernel, the Clock, the four tools, the applications' copying, the first system
+  library, the Desktop Manager and the two starts at the end were all done again. No step failed. The
+  command's last lines name the 68000 with 128 MB, the library and the Desktop Manager from source, the
+  seven applications, and `lisa.floppy=none lisa.years=2037 lisa.ram=128 lisa.screen=1440x720,tall` for the
+  card. Its check (`--check`) with the same options passed before.
+- **In `lisarun` with 128 MB at 1440 by 720 of the Lisa's shape.** The disk's window, dragged by its tab
+  to row 400 and column 700, stood there whole (its lower edge at row 658, its right at column 1052: below
+  and right of anything the Lisa's own screen has) and was scrolled there. After the power switch and a new
+  start it was in the same place; a folder opened from it got its own window. On a fresh copy the Aurora68
+  tool was opened from the window: Motorola 68000, Lisa OS 13.4.0, 128 megabytes, 349 K held by Lisa OS
+  and 127.7 megabytes for programs, the four programs of 46.4, and the ProFile at 100 megabytes with 3.3
+  used by 130 files and 96.7 free. The tool's window, dragged by its title to row 450 and column 900,
+  followed the pointer there, its lower part beyond the screen's bottom edge; after the power switch and a
+  new start its window was at that place again, with the Office System's line asking for a click in it.
+- **The Pi's kernel in QEMU's Raspberry Pi 3** (the kernel of commit `63dcb97`: nothing in the kernel
+  has changed since), with a card holding the four ROMs and this disk, and `lisa.ram=128
+  lisa.screen=1440x720,tall lisa.years=2037 lisa.floppy=none`: 204,800 blocks, RAM 128 MiB, and the
+  desktop at 1440 by 720 with the disk's window, the tools and the applications in it.
+
+### 47.3 A stop that was none
+
+The first run in QEMU ended at its limit of 800 seconds with the log's last line the one that names the
+ProFile's image file, and looked like a kernel that had stopped. It had not. The kernel reads the whole
+image into the Pi's memory before the Lisa's first instruction, and QEMU's card reader gives it about 0.14
+MB a second: some twelve minutes for 104 MB, which the limit cut short. A look at core 0 every thirty
+seconds showed the reading routine moving on through the card's cache; with a limit of half an hour the
+Lisa started 708 seconds into the kernel's own count and reached the desktop. The run of section 44 with 2
+MB had needed 705 and had just fitted. Nothing was changed for this. What a real card gives was not
+measured here. With this much memory the Pi holds the Lisa's 128 MB, the image's 104 and the kernel's own
+together: by the numbers that fits a Pi 3 with 512 MB as well as one with 1 GB, and QEMU's has 1 GB.
+
+### 47.4 Not run
+
+- On a Pi.
+- The 68020 or the 68030 with the 100 MB disk and the larger screen.
+- The applications' windows on the larger screen: none was opened (as 45.6 says).
+- Keys and the mouse under the Pi's kernel in this run: the QEMU run was looked at, not worked.
+- The same build on the owner's computer.
