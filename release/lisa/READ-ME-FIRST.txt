@@ -420,7 +420,9 @@ Pi's ARM: Riptide (github.com/farsonic/riptide, GPL-2.0, not part of this archiv
 in the SD card's root, beside the ROMs. Set the WiFi up as for Aurora68 on the Macintosh
 (docs/13-remote-control.md in the source) and leave wifi=off out of cmdline.txt; a Pi with a
 wired port uses that when its cable is in. lisa.net=wifi or lisa.net=ether chooses, lisa.net=off
-leaves the card out.
+leaves the card out. The WiFi's firmware is the wifi-firmware/ folder get-firmware.sh made on the
+card; kernels before 15 December 2026 did not read it in the Lisa mode, so their WiFi never started
+(docs/28-lisa.md, section 48).
 With a Lisa OS built from its source (above), open "Aurora68 Network" in the disk's window: a
 terminal to the card. It asks for an address by DHCP; help lists the commands (ping, telnet,
 host, ifconfig and others). The Lisa has no Control key: Apple with a letter is that control

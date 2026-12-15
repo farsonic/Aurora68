@@ -2347,6 +2347,10 @@ static void card_start(void)
     macip_load();
     { extern int psmac_ppc_active(void);               /* AuroraPPC: no 68k Macintosh to load disk images for; the PowerPC machine's files are served in place (psmac_card_ppc_file) */
       extern int psmac_lisa_active(void);                /* nor in the Lisa mode (psmac_lisa.c) */
+      /* 15 December 2026: the Lisa's WiFi had no firmware on the owner's Pi. The Lisa package's container is
+         empty on purpose and its get-firmware.sh leaves the files in wifi-firmware/, which this return skipped,
+         so the Lisa mode reads them here (the network card of docs/28-lisa.md section 33, and Bluetooth's) */
+      if (psmac_lisa_active()) wifi_fw_from_card();
       if (psmac_ppc_active() || psmac_lisa_active()) { fl.img = -1; return; } }
     if (psmac_recovery_on()) {
         /* Aurora68 Setup and Recovery: no disk image loaded, nothing of the Mac's written, and aurora68.log left as

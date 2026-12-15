@@ -3964,3 +3964,49 @@ together: by the numbers that fits a Pi 3 with 512 MB as well as one with 1 GB, 
 - The applications' windows on the larger screen: none was opened (as 45.6 says).
 - Keys and the mouse under the Pi's kernel in this run: the QEMU run was looked at, not worked.
 - The same build on the owner's computer.
+
+## 48. The Lisa's WiFi had no firmware on the Pi, 15 December 2026
+
+### 48.1 What was reported
+
+With the 128 MB build of section 47 running on their Pi 3, the owner wrote that everything worked except the
+WiFi and the network.
+
+### 48.2 Why
+
+The WiFi chip and the Bluetooth chip need their firmware from the Pi's side before they start. For the
+Macintosh the files go into the container, `aurora68.cpio`, or, since a 3A+ card was made for a 3B, are read
+from the card's `wifi-firmware/` folder and its root (`wifi_fw_from_card()` in `psmac_card.c`). The Lisa's
+package ships an empty container on purpose, and its read-me says to leave it so: `get-firmware.sh` leaves
+the firmware in `wifi-firmware/` on the card. But `card_start()` returns early in the Lisa mode, before the
+Macintosh's disk images are looked for, and the reading of `wifi-firmware/` came after that return. So in
+the Lisa mode no firmware ever arrived: the kernel said `waiting for the firmware files` and `status: no
+firmware`, and the network card of section 33 had nothing to send through. No run here had shown it: the
+tests of section 33 used QEMU's file bridge, and QEMU has no WiFi chip.
+
+### 48.3 The change
+
+`card_start()` now calls `wifi_fw_from_card()` before the Lisa mode's return. The files it reads are the same
+ones, chosen for the board in the same way (`fw_wanted()`), and the WiFi tries again when they come
+(`fw_gen` in `alice_net.c`), so the order against the network's start does not matter. AuroraPPC's return
+is as it was.
+
+### 48.4 What was run
+
+The Pi 3 kernel in QEMU, Lisa mode, with a card holding the four Lisa ROMs, a `wifi-firmware/` folder of
+four stand-in files with the 3B's names (not firmware: a line of text each), Riptide's `lisa-net.a68` and
+the WiFi words in the command line:
+
+- **The new kernel:** `[CARD] 4 WiFi/Bluetooth firmware files read from the card (wifi-firmware/ and the
+  root)`, each file `preloaded`; the WiFi then went on to start the chip (`starting the WiFi chip`, the
+  board's power line, the SD host's clock) and stopped where QEMU's model ends, with no SDIO card to answer.
+- **The kernel before it (`63dcb97`), the same card:** `the container has no WiFi firmware`, `waiting for
+  the firmware files`, `status: no firmware`, and nothing after.
+
+### 48.5 What was not run
+
+- The WiFi on a Pi: whether the chip starts, joins and gets an address there is still to be seen (section
+  33.6).
+- The wired port of a Pi 3B (its LAN9514), which never needed the firmware and has no Lisa test either.
+- A kernel without the change can be helped by putting the firmware into the container instead, as for the
+  Macintosh (`tools/mkcontainer.py -o aurora68.cpio wifi-firmware/*` in the card's root); that was not run.
