@@ -72,6 +72,8 @@ kernel on a Pi, 06 the SE, 07 Mac OS 9, 08 the translator's speed, 09 the displa
 - `RELEASE-NOTES.md`: what is new, and what has been checked on real hardware.
 - `docs/00-overview.md`: the story of the project, with links to the working documents.
 - `CLAUDE.md`: building everything from source and running the QEMU/MAME testbed.
+- `docs/31-lisa-build.md` (on the `lisa` branch): the Apple Lisa mode, built from source step by step: the kernel,
+  the SD card, and Lisa OS compiled from Apple's source release with Aurora68's patches.
 
 ## Licences
 
