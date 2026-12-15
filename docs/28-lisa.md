@@ -4938,3 +4938,49 @@ The first of those runs showed the Aurora68 tool's icon, the first drawn, in bla
 was older than the board's level 10, and the scripts rebuilt it only when `lisarun.c` or `lisascript.c` had
 changed. `tools/lisa/build.sh --if-old` now rebuilds it when it is older than any of its sources, and every script
 that runs lisarun asks that way, as `build-lisa-os.sh` does before its last start.
+
+## 63. Colour on an FPGA Lisa, 15 December 2026
+
+The owner asked: "See if you can create a patch for Lisa FPGA for colour". LisaFPGA (github.com/alexthecat123/LisaFPGA)
+is a Lisa 2 built in an Artix-7 100T from the schematics: the CPU board, the I/O board and the memory board in
+SystemVerilog, ijor's fx68k as the 68000, and an HDMI output that takes the Lisa's video signal into a frame buffer
+of its own and shows it at 1080p. Section 58 had said that such a machine could offer the same register through the
+same instruction and stamp the pair on each write to the screen. `tools/lisa/fpga/` now does that, in two modules
+of Aurora68's own (MPL-2.0) and a model of them in Python; its README says how they are wired in.
+
+**Nothing in the CPU changes.** fx68k is meant to be exact, and is not ours to change. Everything happens on the
+bus beside it:
+
+- The probe: the three words of `MOVE.L #'A68?',D0` fetched in a row; the CPU is given `$3821` for the third, so the
+  immediate it loads is `'A68!'`. Every tool asks this way.
+- The call: `$71A6` is illegal on a 68000, so the CPU takes the illegal-instruction exception as it always would.
+  When the logic has seen the word fetched at B, then a frame with PC B written to the supervisor stack, then vector
+  4 read, it answers the fetches from the handler's address with nine words of its own: push D1 and D0, pop D0 (that
+  read gets the register's value), drop D1, add 2 to the PC in the frame, RTE. A `$71A6` that is an immediate or a
+  displacement is left alone, since nothing happens before the exception; the system's own handler is only read,
+  never run; the condition codes come back as they were. A first design gave the CPU a `JSR` in place of the
+  `$71A6` when it was fetched; it was dropped, as the bus cannot tell an opcode from an extension word, and on a
+  68000 the address of the next fetch does not tell whether the instruction before branched over the word.
+- Interrupts: from the CPU's interrupt acknowledge to the RTE that reads that interrupt's frame back (or 2 ms),
+  writes are not stamped, as on the Pi (`colour_in_int`), and the call does not answer data reads, so an
+  interrupt in the middle of the call (whose frame lands where the call's pushes are) is served as usual.
+
+**The plane** is 720 by 364 entries of 9 bits, a colour and the pixel's bit when it was stamped: 64 of the chip's
+135 block RAMs, with 8 more for a shadow of the screen. The memory board's SRAM pins show every write; a write to
+the screen's page is compared with the shadow, and the pixels it changes are stamped with the pair that is set then.
+Under the default pair the changed pixels, and the black ones of the bytes written, become plain. Shown, a pixel
+whose bit is still the one stamped has its colour; any other is black or white as the Lisa draws it, so the pointer
+uncovers what it covered. The Pi keeps a whole pair for each pixel and compares the screen at each retrace; the FPGA
+keeps one colour and is exact to the write. The palette is the Pi's (the first sixteen, the cube, the greys), reset
+with the machine. Register 6 answers 3 for an FPGA (`LISA_HOST_FPGA`, now in `lisa_board.h`), and the name is
+"LisaFPGA".
+
+**Tested only as a model.** No HDL simulator or synthesis tool was at hand, and none was installed. `a68fpga.py`
+is the reference and `fpgatest.py` runs it against a small 68000 of its own, with a two-word prefetch, the
+illegal-instruction exception and interrupts (96 checks: the probe; the call with every register, in three orders
+of the frame's writes; a `$71A6` as an immediate and one branched over; another illegal instruction reaching the
+real handler; an interrupt at each step of the call; the stamping rules; the tables in the Verilog against the
+model's). The modules follow the model state for state and were checked by reading only. Nothing has been
+synthesised, timed or run on a board: the plane is read at 148.5 MHz from 64 block RAMs in a row, which may need a
+register more. LisaFPGA has no licence, so none of its code is in this repository; the change to its three files
+(`CPU_board.sv`, `HDMI_Interface.sv`, `top.sv`, about 125 lines) was given to the owner as a diff.

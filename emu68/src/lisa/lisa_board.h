@@ -356,6 +356,7 @@ enum {
 #define LISA_HOST_UNKNOWN 0
 #define LISA_HOST_PC 1              /* lisarun */
 #define LISA_HOST_PI 2              /* the Pi kernel */
+#define LISA_HOST_FPGA 3            /* an FPGA Lisa with tools/lisa/fpga/ (15 December 2026); no board here */
 
 /* rom: 16 KiB, interleaved (even bytes from the "hi" chip); io_rom: 4 KiB or 0; vsrom: 256 bytes or 0 */
 int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom);
