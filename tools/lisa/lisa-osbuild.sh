@@ -14,7 +14,7 @@
 # (--years real, tools/lisa/edits/years.edits), and in the evening to build a kernel for the 68020 and 68030
 # (--cpu, tools/lisa/edits/cpu020.edits).
 #
-#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--bigdisk] [--desktop] [--edits RULES]...
+#   tools/lisa/lisa-osbuild.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--lpcc DIR --libs DIR] [--speed N] [--years real|YYYY] [--osversion A.B.C] [--cpu 68020|68030] [--ram N] [--switches source] [--names off] [--bigdisk] [--desktop] [--edits RULES]...
 #
 # --years real builds with the rules in tools/lisa/edits/years.edits, which read the clock's year as 2021 to 2036,
 # and runs the Lisa with lisarun --years real, the clock such a system expects (lisa.years=real on the Pi).
@@ -55,9 +55,19 @@
 # linked kernel), plan.txt, missing.txt, the logs and the screens. The source and everything built from it stay
 # on the owner's computer: Apple's licence allows neither to be passed on. Exit status 0 when the kernel built
 # from source has booted the Workshop and turned the Lisa off.
+#
+# --lpcc DIR --libs DIR (15 December 2026, the owner's request): compile, assemble and link on this computer with
+# the Lisa Pascal cross compiler (DIR a checkout from tools/lisa/lisa-lpcc-get.sh; the libraries' folder from
+# tools/lisa/lisahost.py boot, out of the owner's Workshop disks) instead of on the Workshop in lisarun: seconds
+# instead of the longest step of the build, and the same objects and the same SYSTEM.OS, SYSTEM.LLD and
+# SYSTEM.CD_PROFILE, byte for byte (docs/29-lisa-source.md, section 11). The work is in DIR/host (the source
+# under its Lisa names, OBJECT/ and logs/), and DIR/psyscall.obj is left for the programs built after the kernel.
+# --roms, --profile and --pm are then needed only for the boot test (step 5), which is made when they are given:
+# the new kernel and drivers in place of the Workshop ProFile's own on a copy of it (os-profile.dc42), started
+# as before. Without them nothing of the Lisa runs here; the one-command build starts the finished disk at its end.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= profile= pm= out= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion= bigdisk=0 desktop=0
+roms= src= profile= pm= out= lpcc= libs= speed=16 years=stand-in edits= cpu=68000 names=on switches=release ram=2 osversion= bigdisk=0 desktop=0
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -65,6 +75,8 @@ while [ $# -gt 0 ]; do
     --profile) profile=$2; shift 2 ;;
     --pm) pm=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
+    --lpcc) lpcc=$2; shift 2 ;;
+    --libs) libs=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
     --osversion) osversion=$2; shift 2 ;;
@@ -78,9 +90,22 @@ while [ $# -gt 0 ]; do
     *) echo "lisa-osbuild: unknown argument $1" >&2; exit 2 ;;
     esac
 done
-if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$out" ]; then
+usage() {
     sed -n '/^#   tools\/lisa\/lisa-osbuild.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
+}
+boottest=1
+if [ -n "$lpcc" ] || [ -n "$libs" ]; then
+    # the cross compiler: the Lisa runs only for the boot test, when its ROMs and a Workshop ProFile are given
+    [ -n "$lpcc" ] && [ -n "$libs" ] && [ -n "$src" ] && [ -n "$out" ] || usage
+    if [ -z "$roms" ] && [ -z "$profile" ] && [ -z "$pm" ]; then
+        boottest=0
+    elif [ -z "$roms" ] || [ -z "$profile" ] || [ -z "$pm" ]; then
+        echo "lisa-osbuild: the boot test needs --roms, --profile and --pm together (or none of them, for no test)" >&2
+        exit 2
+    fi
+elif [ -z "$roms" ] || [ -z "$src" ] || [ -z "$profile" ] || [ -z "$pm" ] || [ -z "$out" ]; then
+    usage
 fi
 # rules with words to fill in are written into OUT with the words filled, and applied from there
 filled=
@@ -156,18 +181,32 @@ rom() {
     found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
     [ -n "$found" ] && echo "$roms/$found"
 }
-hi=$(rom '341-?0175') || true
-lo=$(rom '341-?0176') || true
-io=$(rom '341-?0290') || true
-prom=$(rom '342-?0172') || true
-if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
-    echo "lisa-osbuild: the ROMs 341-0175, 341-0176, 341-0290 and 342-0172 are needed in $roms" >&2
-    exit 2
+if [ "$boottest" = 1 ]; then
+    hi=$(rom '341-?0175') || true
+    lo=$(rom '341-?0176') || true
+    io=$(rom '341-?0290') || true
+    prom=$(rom '342-?0172') || true
+    if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
+        echo "lisa-osbuild: the ROMs 341-0175, 341-0176, 341-0290 and 342-0172 are needed in $roms" >&2
+        exit 2
+    fi
+    lisarun=$top/build/lisa/lisarun
+    if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
+            [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
+        sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
+    fi
 fi
-lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
-        [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
-    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
+if [ -n "$lpcc" ]; then
+    for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
+        if [ ! -f "$lpcc/$f" ]; then
+            echo "lisa-osbuild: $lpcc has no $f: --lpcc is a checkout of the cross compiler (tools/lisa/lisa-lpcc-get.sh)" >&2
+            exit 2
+        fi
+    done
+    if [ ! -f "$libs/Intrinsic.Lib" ]; then
+        echo "lisa-osbuild: $libs has no Intrinsic.Lib: --libs is the folder tools/lisa/lisahost.py boot made" >&2
+        exit 2
+    fi
 fi
 py="python3 -I"
 mkdir -p "$out/shots"
@@ -202,25 +241,35 @@ run() {
 # shellcheck disable=SC2086 # $edits holds --edits FILE pairs (file names without spaces)
 $py "$top/tools/lisa/lisasrc.py" prepare "$out/src" $edits "$L/BUILD" "$L/OS exec files" "$L/OS" "$L/LIBS/LIBHW"
 $py "$top/tools/lisa/lisasrc.py" plan "$L/OS" "$L/LIBS/LIBHW" > "$out/plan.txt"
-$py "$top/tools/lisa/lisasrc.py" script "$out/plan.txt" "$out/oscompile.lsc"
-$py "$top/tools/lisa/lisaput.py" "$profile" "$out/os-profile.dc42" --list "$out/src/list.txt" | tail -1
-cp "$pm" "$out/os-pm.bin"
+host=$out/host
+if [ -n "$lpcc" ]; then
+    # 2. compile and assemble here, with the cross compiler, in OUT/host (an object made again replaces the old)
+    echo "lisa-osbuild: compiling and assembling $(wc -l < "$out/plan.txt") units with the cross compiler (the logs in $host/logs)"
+    $py "$top/tools/lisa/lisahost.py" tree "$out/src/list.txt" "$host" > /dev/null
+    $py "$top/tools/lisa/lisahost.py" make "$lpcc" "$libs" "$host" "$out/plan.txt" "$out/missing.txt" |
+        sed 's/^lisahost: /lisa-osbuild: /'
+    (cd "$host" && ls OBJECT) | sed 's,^,OBJECT/,' | LC_ALL=C tr 'a-z' 'A-Z' > "$out/files.txt"
+else
+    $py "$top/tools/lisa/lisasrc.py" script "$out/plan.txt" "$out/oscompile.lsc"
+    $py "$top/tools/lisa/lisaput.py" "$profile" "$out/os-profile.dc42" --list "$out/src/list.txt" | tail -1
+    cp "$pm" "$out/os-pm.bin"
 
-# 2. compile and assemble
-echo "lisa-osbuild: compiling and assembling $(wc -l < "$out/plan.txt") units (the log in $out/oscompile.log)"
-run oscompile "$out/oscompile.lsc"
-$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" | awk '{print toupper($NF)}' > "$out/files.txt"
-made=0 missing=0
-: > "$out/missing.txt"
-while read -r kind source obj; do
-    if grep -q -x "$obj.OBJ" "$out/files.txt"; then
-        made=$((made + 1))
-    else
-        missing=$((missing + 1))
-        echo "$kind $source $obj" >> "$out/missing.txt"
-    fi
-done < "$out/plan.txt"
-echo "lisa-osbuild: $made objects made, $missing not (listed in $out/missing.txt)"
+    # 2. compile and assemble
+    echo "lisa-osbuild: compiling and assembling $(wc -l < "$out/plan.txt") units (the log in $out/oscompile.log)"
+    run oscompile "$out/oscompile.lsc"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" | awk '{print toupper($NF)}' > "$out/files.txt"
+    made=0 missing=0
+    : > "$out/missing.txt"
+    while read -r kind source obj; do
+        if grep -q -x "$obj.OBJ" "$out/files.txt"; then
+            made=$((made + 1))
+        else
+            missing=$((missing + 1))
+            echo "$kind $source $obj" >> "$out/missing.txt"
+        fi
+    done < "$out/plan.txt"
+    echo "lisa-osbuild: $made objects made, $missing not (listed in $out/missing.txt)"
+fi
 
 # 3. every object the kernel's link list names must be there (units outside the kernel may fail to build)
 need=0 lacking=
@@ -246,48 +295,97 @@ fi
 #    assembly files not listed stay in the unnamed segment; FSASM names its segments itself.
 segments='CDCONFIGASM:fs4 DBGASM:debugRes PROCASM:kr_prims INITRAP:kr_prims EXCEPASM:kr_prims MMASM:kr_prims
     NMIHANDLER:kr_prims MOVER:krgenio STARASM2:init STARASM3:initcd'
-mkdir -p "$out/seg"
-replace=
-for pair in $segments; do
-    obj=${pair%%:*}
-    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get "OBJECT/$obj.OBJ" "$out/seg/$obj.obj"
-    $py "$top/tools/lisa/lisaobj.py" chseg "$out/seg/$obj.obj" "$out/seg/$obj.new" "${pair##*:}"
-    replace="$replace OBJECT/$obj.OBJ=$out/seg/$obj.new"
-done
-# shellcheck disable=SC2086 # $replace holds NAME=FILE pairs (names without spaces)
-$py "$top/tools/lisa/lisaput.py" "$out/os-profile.dc42" "$out/os-profile.new" --replace $replace > /dev/null
-mv "$out/os-profile.new" "$out/os-profile.dc42"
-echo "lisa-osbuild: linking the kernel from $need objects and the low-level drivers (the log in $out/oslink.log)"
-run oslink "$top/tools/lisa/scripts/os-link.lsc"
-$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.OS.OBJ "$out/system.os.obj"
-$py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
-# 502 entries, each into the same segment as in Apple's 3.0 kernels (lisaobj.py jumps: the count and a hash of
-# the segment names in entry order, taken from the kernel on Apple's Workshop 3.0 disk)
-if [ "$($py "$top/tools/lisa/lisaobj.py" jumps "$out/system.os.obj")" = "502 3a5f6007ce3344d9" ]; then
-    echo "lisa-osbuild: the jump table is laid out as in Apple's 3.0 kernels: this kernel runs the Office System too"
+if [ -n "$lpcc" ]; then
+    for pair in $segments; do
+        obj=${pair%%:*}
+        $py "$top/tools/lisa/lisaobj.py" chseg "$host/OBJECT/$obj.OBJ" "$host/OBJECT/$obj.new" "${pair##*:}"
+        mv "$host/OBJECT/$obj.new" "$host/OBJECT/$obj.OBJ"
+    done
+    # the link list as the build has it (its own copy, with any rules made), the objects in its order
+    objects=$($py "$top/tools/lisa/lisahost.py" linklist "$host/BUILD/LINKLIST.TEXT")
+    echo "lisa-osbuild: linking the kernel from $need objects and the low-level drivers with the cross linker (the log in $out/oslink.log)"
+    {
+        # shellcheck disable=SC2086 # $objects holds Lisa names (without spaces)
+        $py "$top/tools/lisa/lisahost.py" link "$lpcc" "$libs" "$host" OBJECT/SYSTEM.OS --no-osdata --domain0 \
+            -m "$out/system.os.map" $objects
+        $py "$top/tools/lisa/lisahost.py" link "$lpcc" "$libs" "$host" OBJECT/SYSTEM.LLD --no-osdata \
+            OBJECT/DRIVERS OBJECT/DRVRMAIN IOSPASLIB
+        if [ "$bigdisk" = 1 ]; then
+            $py "$top/tools/lisa/lisahost.py" link "$lpcc" "$libs" "$host" OBJECT/CDPROFILE --no-osdata --domain0 \
+                OBJECT/DRIVERASM OBJECT/PROFILEASM OBJECT/DRIVERMAIN OBJECT/PROFILE OBJECT/OSINTPASLIB
+        fi
+    } > "$out/oslink.log" 2>&1 || {
+        tail -n 20 "$out/oslink.log" >&2
+        echo "lisa-osbuild: the link did not succeed (the log in $out/oslink.log)" >&2
+        exit 1
+    }
+    cp "$host/OBJECT/SYSTEM.OS.OBJ" "$out/system.os.obj"
+    cp "$host/OBJECT/SYSTEM.LLD.OBJ" "$out/system.lld.obj"
+    cdname= cdput=
+    if [ "$bigdisk" = 1 ]; then
+        cp "$host/OBJECT/CDPROFILE.OBJ" "$out/system.cd_profile.obj"
+        cdname=", system.cd_profile.obj" cdput="SYSTEM.CD_PROFILE=$out/system.cd_profile.obj"
+    fi
+    # the interface of the privileged system calls, which the Clock and Aurora68's tools are compiled against
+    cp "$host/OBJECT/PSYSCALL.OBJ" "$out/psyscall.obj"
+    $py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
+    if [ "$($py "$top/tools/lisa/lisaobj.py" jumps "$out/system.os.obj")" = "502 3a5f6007ce3344d9" ]; then
+        echo "lisa-osbuild: the jump table is laid out as in Apple's 3.0 kernels: this kernel runs the Office System too"
+    else
+        echo "lisa-osbuild: the jump table is not laid out as in Apple's 3.0 kernels: this kernel runs the Workshop only"
+    fi
+    if [ "$boottest" = 0 ]; then
+        echo "lisa-osbuild: built with the cross compiler, in $out: system.os.obj, system.lld.obj$cdname"
+        exit 0
+    fi
+    # for the boot test: the Workshop's ProFile with the new kernel and drivers in place of its own
+    $py "$top/tools/lisa/lisaput.py" "$profile" "$out/os-profile.dc42" --replace "SYSTEM.OS=$out/system.os.obj" \
+        "SYSTEM.LLD=$out/system.lld.obj" ${cdput:+"$cdput"} > /dev/null
+    cp "$pm" "$out/os-pm.bin"
 else
-    echo "lisa-osbuild: the jump table is not laid out as in Apple's 3.0 kernels: this kernel runs the Workshop only"
-fi
-$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.OS "$out/installed.os"
-$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.LLD.OBJ "$out/system.lld.obj"
-$py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.LLD "$out/installed.lld"
-if ! cmp -s "$out/system.os.obj" "$out/installed.os" || ! cmp -s "$out/system.lld.obj" "$out/installed.lld"; then
-    echo "lisa-osbuild: SYSTEM.OS or SYSTEM.LLD on the ProFile is not the one just linked" >&2
-    exit 1
-fi
-rm -f "$out/installed.os" "$out/installed.lld"
-if [ "$bigdisk" = 1 ]; then
-    echo "lisa-osbuild: linking the ProFile driver (the log in $out/osdriver.log)"
-    # (this run starts from the kernel just linked, so on the machine that kernel is for)
-    # shellcheck disable=SC2086 # $bootcpu and $bootram hold lisarun options (words without spaces)
-    run osdriver "$top/tools/lisa/scripts/os-link-profile.lsc" $bootcpu $bootram
-    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/CDPROFILE.OBJ "$out/system.cd_profile.obj"
-    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.CD_PROFILE "$out/installed.cd"
-    if ! cmp -s "$out/system.cd_profile.obj" "$out/installed.cd"; then
-        echo "lisa-osbuild: SYSTEM.CD_PROFILE on the ProFile is not the driver just linked" >&2
+    mkdir -p "$out/seg"
+    replace=
+    for pair in $segments; do
+        obj=${pair%%:*}
+        $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get "OBJECT/$obj.OBJ" "$out/seg/$obj.obj"
+        $py "$top/tools/lisa/lisaobj.py" chseg "$out/seg/$obj.obj" "$out/seg/$obj.new" "${pair##*:}"
+        replace="$replace OBJECT/$obj.OBJ=$out/seg/$obj.new"
+    done
+    # shellcheck disable=SC2086 # $replace holds NAME=FILE pairs (names without spaces)
+    $py "$top/tools/lisa/lisaput.py" "$out/os-profile.dc42" "$out/os-profile.new" --replace $replace > /dev/null
+    mv "$out/os-profile.new" "$out/os-profile.dc42"
+    echo "lisa-osbuild: linking the kernel from $need objects and the low-level drivers (the log in $out/oslink.log)"
+    run oslink "$top/tools/lisa/scripts/os-link.lsc"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.OS.OBJ "$out/system.os.obj"
+    $py "$top/tools/lisa/lisaobj.py" check "$out/system.os.obj"
+    # 502 entries, each into the same segment as in Apple's 3.0 kernels (lisaobj.py jumps: the count and a hash of
+    # the segment names in entry order, taken from the kernel on Apple's Workshop 3.0 disk)
+    if [ "$($py "$top/tools/lisa/lisaobj.py" jumps "$out/system.os.obj")" = "502 3a5f6007ce3344d9" ]; then
+        echo "lisa-osbuild: the jump table is laid out as in Apple's 3.0 kernels: this kernel runs the Office System too"
+    else
+        echo "lisa-osbuild: the jump table is not laid out as in Apple's 3.0 kernels: this kernel runs the Workshop only"
+    fi
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.OS "$out/installed.os"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/SYSTEM.LLD.OBJ "$out/system.lld.obj"
+    $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.LLD "$out/installed.lld"
+    if ! cmp -s "$out/system.os.obj" "$out/installed.os" || ! cmp -s "$out/system.lld.obj" "$out/installed.lld"; then
+        echo "lisa-osbuild: SYSTEM.OS or SYSTEM.LLD on the ProFile is not the one just linked" >&2
         exit 1
     fi
-    rm -f "$out/installed.cd"
+    rm -f "$out/installed.os" "$out/installed.lld"
+    if [ "$bigdisk" = 1 ]; then
+        echo "lisa-osbuild: linking the ProFile driver (the log in $out/osdriver.log)"
+        # (this run starts from the kernel just linked, so on the machine that kernel is for)
+        # shellcheck disable=SC2086 # $bootcpu and $bootram hold lisarun options (words without spaces)
+        run osdriver "$top/tools/lisa/scripts/os-link-profile.lsc" $bootcpu $bootram
+        $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get OBJECT/CDPROFILE.OBJ "$out/system.cd_profile.obj"
+        $py "$top/tools/lisa/lisafs.py" "$out/os-profile.dc42" get SYSTEM.CD_PROFILE "$out/installed.cd"
+        if ! cmp -s "$out/system.cd_profile.obj" "$out/installed.cd"; then
+            echo "lisa-osbuild: SYSTEM.CD_PROFILE on the ProFile is not the driver just linked" >&2
+            exit 1
+        fi
+        rm -f "$out/installed.cd"
+    fi
 fi
 
 # 5. boot it

@@ -4855,3 +4855,34 @@ them; the Colours tool's two views, in colour and in black and white, and switch
 Mandelbrot drawn by the 68000 in colour and its window dragged afterwards with the title bar clean; the Clock in
 colour. colourtest 154 checks, cardtest 135, desktest, datetest, profiletest, scripttest and sonytest pass, and
 the Pi kernel builds. Nothing of this was run on a Pi yet.
+
+## 61. The build on the cross compiler, 15 December 2026
+
+Late on the same day the owner asked: "Can we change our build process to use the cross computer for the OS
+patching and disk image creation, installing the cross computer also if needed". The cross compiler of section 57
+had until then built only Aurora68's tools, against libraries taken from a disk the Workshop had made.
+
+`build-lisa-os.sh` now builds on the cross compiler by default (`--compiler lpcc`; `--compiler workshop` keeps the
+old way). Its first step fetches the compiler when it is not there (`tools/lisa/lisa-lpcc-get.sh`: a sparse git
+checkout of its compiler, assembler and linker, about 2 MB, into `build/lpcc`, at the commit the build was checked
+with; `--lpcc DIR` names a checkout of one's own) and takes the Workshop's eleven libraries straight off the
+owner's Workshop disks 2, 4 and 6, with no Workshop installed. Then the kernel (92 objects, the segment table,
+the links of `SYSTEM.OS`, `SYSTEM.LLD` and, with `--bigdisk`, `SYSTEM.CD_PROFILE`), the Clock and Aurora68's six
+tools are compiled and linked on the computer itself, by a new helper, `tools/lisa/lisahost.py`. The emulated
+Lisa still runs Apple's installer for the Office System, the copying of applications (so that their protection is
+left as Apple made it), the system library's last step with `--desktop`, and the start of the finished disk that
+tests it. docs/29-lisa-source.md, section 11, has the reasons and the checks.
+
+**Checked.** Every object the cross compiler made was compared with the Workshop's for the same sources and
+options: the kernel's 92 objects and its three linked files with the plain options and with every option at once,
+the Clock for 2037 and as the release has it, and the tools Aurora68, Clock, Network and Lagoon. All are the same,
+byte for byte. The Mandelbrot and Colours were not compared: a Workshop run on their present sources stopped with
+its exec file's commands refused, a fault of that run's script, and was not repeated. Then the build was run as
+the owner would run it, `--home` with only the ROMs, the source zip and the disks, and no compiler on the
+computer. It fetched the compiler, built everything above, installed the Office System, and the finished disk
+started to its desktop with the six tools in the disk's window.
+
+The first of those runs found a fault in the build script: a step whose output went through a pipe (the kernel's
+build through `tee`, the installation through `sed`) ended with the pipe's status, not its own, so a failed
+kernel build was reported two steps later as a Python error, and its `made.txt` was written as if it had
+succeeded. The step's own status is now kept and looked at, and a failed step stops the build there.

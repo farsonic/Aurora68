@@ -21,8 +21,14 @@
 # On 15 December 2026 the owner, with the larger screen of --desktop, could not drag windows below a certain
 # point: half of that was the Desktop Manager, Apple's program from the disks, which holds 720 by 364 as two
 # constants. With --desktop it is now built from source as well (lisa-filer.sh), after the library.
+# Later on 15 December 2026 the owner asked for the build to use the Lisa Pascal cross compiler for the kernel
+# and the disk, and to install it when it is missing: the kernel, its drivers, the Clock and Aurora68's tools are
+# now compiled, assembled and linked on this computer (tools/lisa/lisahost.py), the same files byte for byte as
+# the Workshop makes, in well under a minute where the Workshop's install and runs took the longest part of the
+# build; the Workshop is installed only for --desktop's library, whose last step is Apple's IUManager
+# (docs/29-lisa-source.md, section 11). --compiler workshop builds as before.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--compiler lpcc|workshop] [--lpcc DIR] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -104,6 +110,14 @@
 #                   real machine's. For an image that is to go to a real Lisa (docs/30-lisa-patches.md,
 #                   section 7); with it --cpu and --ram should be left alone, a real Lisa being a 68000
 #                   with at most 2 MB. Without it the Lisa has the number lisarun and the Pi give it
+#   --compiler      lpcc (the default) compiles, assembles and links on this computer with the Lisa Pascal
+#                   cross compiler (TorZidan's LisaPascalCrossCompiler, GPL-3.0, Python 3.10 or later), fetched
+#                   by tools/lisa/lisa-lpcc-get.sh into build/lpcc at the commit the build was checked with when
+#                   it is not there (git is then needed), against the libraries on the owner's Workshop disks
+#                   2, 4 and 6. workshop does it all on the Lisa Workshop in lisarun, as before: much slower,
+#                   the same results
+#   --lpcc DIR      a checkout of the cross compiler to use in place of build/lpcc (the owner's own, used as
+#                   it is)
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
@@ -114,12 +128,14 @@
 # Nothing of Apple's is in this repository, and
 # nothing made here may be passed on: the ROMs, the source and the disks are the owner's, and what is built
 # from them stays on the owner's computer.
-# Needs a C compiler and Python 3 (3.6 or later), and about 100 MB of disk (15 MB more with applications;
+# Needs a C compiler (for lisarun, which installs the Office System, copies the applications and starts the
+# finished disk) and Python 3 (3.10 or later for the cross compiler, 3.6 with --compiler workshop), git the
+# first time the cross compiler is fetched, and about 100 MB of disk (15 MB more with applications;
 # with --disk above 15, five times the disk's size more);
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -150,7 +166,9 @@ while [ $# -gt 0 ]; do
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
     --native-net) nativenet=$2; shift 2 ;;
-    -h|--help) sed -n '3,85p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --compiler) compiler=$2; shift 2 ;;
+    --lpcc) lpccdir=$2; shift 2 ;;
+    -h|--help) sed -n '3,100p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
 done
@@ -257,6 +275,7 @@ off) ;;
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
+case "$compiler" in lpcc|workshop) ;; *) miss "--compiler is lpcc or workshop" ;; esac
 case "$switches" in release|source) ;; *) miss "--switches is release or source" ;; esac
 
 for tool in "${CC:-cc}" python3 awk sed grep cmp; do
@@ -272,6 +291,17 @@ py="python3 -I"
 if command -v python3 > /dev/null 2>&1 &&
         ! $py -c 'import sys; sys.exit(sys.version_info < (3, 6))' 2> /dev/null; then
     miss "python3 is $($py -c 'import sys; print(sys.version.split()[0])' 2> /dev/null): 3.6 or later is needed"
+fi
+# the cross compiler: there already, or fetched by the first step (which needs git)
+if [ "$compiler" = lpcc ] && command -v python3 > /dev/null 2>&1; then
+    if ! $py -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2> /dev/null; then
+        miss "python3 is $($py -c 'import sys; print(sys.version.split()[0])' 2> /dev/null): the cross compiler needs 3.10 or later (or build with --compiler workshop)"
+    elif [ -n "$lpccdir" ] && ! sh "$top/tools/lisa/lisa-lpcc-get.sh" --dir "$lpccdir" --check > /dev/null 2>&1; then
+        miss "--lpcc $lpccdir is not a checkout of the cross compiler (pascal/lpc.py, assembler/assembler.py, linker/lisalinker.py)"
+    elif [ -z "$lpccdir" ] && ! sh "$top/tools/lisa/lisa-lpcc-get.sh" --check > /dev/null 2>&1 &&
+            ! command -v git > /dev/null 2>&1; then
+        miss "git is needed to fetch the cross compiler into build/lpcc (or give --lpcc DIR, or build with --compiler workshop)"
+    fi
 fi
 
 if [ ! -d "$roms" ]; then
@@ -465,6 +495,20 @@ stamp() {   # stamp FILE... : sizes and dates of the step's inputs
 done_already() {   # done_already STEP LINE
     [ "$fresh" = 0 ] && [ -f "$out/$1/made.txt" ] && [ "$(cat "$out/$1/made.txt")" = "$2" ]
 }
+# a step whose output goes through a pipe (tee, sed) ends with the pipe's status, which is the last command's:
+# the step's own is kept in a file by kept and looked at by passed, so that a step that failed stops the build
+# and its made.txt is not written (15 December 2026: a kernel whose link list was missing came out as a
+# Python error two steps later, and the step would have been skipped as done on the next run)
+kept() {   # kept COMMAND... : runs it, its status into OUT/status.txt
+    if "$@"; then echo 0 > "$out/status.txt"; else echo "$?" > "$out/status.txt"; fi
+}
+passed() {   # passed WHAT : stops the build when the step kept last did not succeed
+    st=$(cat "$out/status.txt" 2> /dev/null || echo 1)
+    rm -f "$out/status.txt"
+    [ "$st" = 0 ] && return 0
+    echo "build-lisa-os: $1 did not succeed (status $st). Stopped here." >&2
+    exit 1
+}
 t=$top/tools/lisa
 # ---- --vsrom (14 December 2026, for images that go to a real Lisa): lisarun takes the file from the
 # environment in every step, and the two steps the others follow are done again when it changes
@@ -481,19 +525,41 @@ if [ -n "$vsrom" ]; then
 else
     unset LISA_VSROM
 fi
-# ---- 1. the Workshop on a 10 MB ProFile
-line="workshop$vsline $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
-if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
-    echo "build-lisa-os: 1 of 7: the Workshop's ProFile is already in $out/workshop"
-else
-    echo "build-lisa-os: 1 of 7: installing the Lisa Workshop on a new ProFile"
-    rm -f "$out/workshop/made.txt"
-    sh "$top/tools/lisa/lisa-workshop.sh" --roms "$roms" --out "$out/workshop" --size 10 ${speed:+--speed "$speed"} \
-        "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6"
-    echo "$line" > "$out/workshop/made.txt"
+# ---- 1. the cross compiler and the Workshop's libraries from its disks; the Workshop itself on a 10 MB ProFile
+#         only for --compiler workshop and for --desktop's library
+lpcc= basis=
+if [ "$compiler" = lpcc ]; then
+    lpcc=$(sh "$t/lisa-lpcc-get.sh" ${lpccdir:+--dir "$lpccdir"})
+    lpccrev=$(git -C "$lpcc" rev-parse HEAD 2> /dev/null ||
+        stamp "$lpcc"/pascal/*.py "$lpcc"/assembler/*.py "$lpcc"/linker/*.py)
+    line="libs $(stamp "$t/lisahost.py" "$t/lisafs.py" "$WS2" "$WS4" "$WS6")"
+    if done_already libs "$line" && [ -f "$out/libs/Intrinsic.Lib" ]; then
+        echo "build-lisa-os: 1 of 7: the cross compiler is in $lpcc; the Workshop's libraries are already in $out/libs"
+    else
+        echo "build-lisa-os: 1 of 7: the cross compiler is in $lpcc; the Workshop's libraries from its disks"
+        mkdir -p "$out/libs"
+        rm -f "$out/libs/made.txt"
+        kept $py "$t/lisahost.py" boot "$out/libs" "$WS2" "$WS4" "$WS6" | sed 's/^lisahost: /  /'
+        passed "taking the Workshop's libraries from its disks"
+        echo "$line" > "$out/libs/made.txt"
+    fi
+    basis="lpcc $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(stamp "$t/lisahost.py")"
+fi
+if [ "$compiler" = workshop ] || [ -n "$desktop" ]; then
+    line="workshop$vsline $(stamp "$t/lisa-workshop.sh" "$t/scripts/install-workshop.lsc" "$roms"/* "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6")"
+    if done_already workshop "$line" && [ -f "$out/workshop/workshop-profile.dc42" ]; then
+        echo "build-lisa-os: ${lpcc:+for --desktop: }1 of 7: the Workshop's ProFile is already in $out/workshop"
+    else
+        echo "build-lisa-os: ${lpcc:+for --desktop: }1 of 7: installing the Lisa Workshop on a new ProFile"
+        rm -f "$out/workshop/made.txt"
+        sh "$top/tools/lisa/lisa-workshop.sh" --roms "$roms" --out "$out/workshop" --size 10 ${speed:+--speed "$speed"} \
+            "$WS1" "$WS2" "$WS3" "$WS4" "$WS5" "$WS6"
+        echo "$line" > "$out/workshop/made.txt"
+    fi
+    [ "$compiler" = lpcc ] || basis=$(cksum < "$out/workshop/made.txt" | awk '{print $1}')
 fi
 
-# ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the Workshop
+# ---- 2. the kernel and the low-level drivers, compiled, assembled and linked by the cross compiler or the Workshop
 source=$(find "$top_src/LISA_OS/OS" "$top_src/LISA_OS/LIBS/LIBHW" "$top_src/LISA_OS/BUILD" \
     "$top_src/LISA_OS/OS exec files" -type f -exec ls -l {} + | awk '{print $5, $NF}' | cksum | awk '{print $1}')
 bigopt= driver= deskopt=
@@ -501,8 +567,8 @@ if [ "$bigdisk" = 1 ]; then
     bigopt=--bigdisk driver=$out/kernel/system.cd_profile.obj
 fi
 [ -z "$desktop" ] || deskopt=--desktop
-line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion}${bigopt:+ bigdisk}${deskopt:+ desktop} $source $(cksum < "$out/workshop/made.txt" | awk '{print $1}') $(stamp \
-    "$t/lisa-osbuild.sh" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisatext.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisaobj.py" \
+line="kernel $cpu $ram $years $names $switches$edits${osversion:+ os $osversion}${bigopt:+ bigdisk}${deskopt:+ desktop} $source $basis $(stamp \
+    "$t/lisa-osbuild.sh" "$t/lisahost.py" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisatext.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisaobj.py" \
     "$t"/scripts/os-*.lsc "$t"/edits/years.edits "$t"/edits/cpu020.edits "$t"/edits/mem.edits \
     "$t"/edits/mem128.edits "$t"/edits/release.edits "$t"/edits/years-from.edits "$t"/edits/osversion.edits \
     "$t"/edits/bigdisk.edits "$t"/edits/desktop.edits)"
@@ -510,17 +576,27 @@ if done_already kernel "$line" && [ -f "$out/kernel/system.os.obj" ] && [ -f "$o
         { [ -z "$driver" ] || [ -f "$driver" ]; }; then
     echo "build-lisa-os: 2 of 7: the kernel built from source is already in $out/kernel"
 else
-    echo "build-lisa-os: 2 of 7: building the Lisa OS kernel from source on the Workshop (the longest step)"
     mkdir -p "$out/kernel"
     rm -f "$out/kernel/made.txt"
     cpuopt=
     [ "$cpu" = 68000 ] || cpuopt="--cpu $cpu"
     [ "$ram" = 2 ] || cpuopt="$cpuopt --ram $ram"
-    # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
-    sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
-        --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
-        --switches "$switches" $cpuopt $edits $bigopt $deskopt ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
-        tee "$out/kernel/build.txt"
+    if [ "$compiler" = lpcc ]; then
+        # (no boot test on the Workshop's disk here: the finished disk is started at the end)
+        echo "build-lisa-os: 2 of 7: building the Lisa OS kernel from source with the cross compiler"
+        # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
+        kept sh "$top/tools/lisa/lisa-osbuild.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" --out "$out/kernel" \
+            --years "$years" --names "$names" --switches "$switches" $cpuopt $edits $bigopt $deskopt \
+            ${osversion:+--osversion "$osversion"} | tee "$out/kernel/build.txt"
+    else
+        echo "build-lisa-os: 2 of 7: building the Lisa OS kernel from source on the Workshop (the longest step)"
+        # shellcheck disable=SC2086 # $edits and $cpuopt hold option pairs (file names without spaces)
+        kept sh "$top/tools/lisa/lisa-osbuild.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
+            --pm "$out/workshop/workshop-pm.bin" --out "$out/kernel" --years "$years" --names "$names" \
+            --switches "$switches" $cpuopt $edits $bigopt $deskopt ${osversion:+--osversion "$osversion"} ${speed:+--speed "$speed"} |
+            tee "$out/kernel/build.txt"
+    fi
+    passed "building the kernel"
     echo "$line" > "$out/kernel/made.txt"
 fi
 if ! $py "$top/tools/lisa/lisaobj.py" jumps "$out/kernel/system.os.obj" | grep -q -x "502 3a5f6007ce3344d9"; then
@@ -537,9 +613,10 @@ if done_already office "$line" && [ -f "$out/office/lisa-profile.dc42" ] && [ -f
 else
     echo "build-lisa-os: 3 of 7: installing the Lisa Office System on a new ProFile"
     rm -f "$out/office/made.txt"
-    sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" --size "$disk" ${speed:+--speed "$speed"} \
+    kept sh "$top/tools/lisa/lisa-install.sh" --roms "$roms" --out "$out/office" --size "$disk" ${speed:+--speed "$speed"} \
         ${driver:+--driver "$driver"} \
         "$OF1" "$OF2" "$OF3" "$OF4" "$OF5" | sed '/^lisa-install: done/,$d'
+    passed "installing the Office System"
     echo "$line" > "$out/office/made.txt"
 fi
 
@@ -547,17 +624,22 @@ fi
 #         kernel's sixteen years (21 to 36 with --years real)
 clock=
 if [ "$years" != stand-in ]; then
-    line="clock $years $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-clock.sh" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
+    line="clock $compiler $years $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(cksum < "$out/office/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-clock.sh" "$t/lisahost.py" "$t/scripts/clock-build.lsc" "$t"/edits/clock*.edits "$top_src"/APPS/APCL/*)"
     if done_already clock "$line" && [ -f "$out/clock/clock.obj" ] && [ -f "$out/clock/clock.phrase" ]; then
         echo "build-lisa-os: 4 of 7: the Clock built from source is already in $out/clock"
     else
         echo "build-lisa-os: 4 of 7: building the Office System's Clock from source, for this century's years"
         mkdir -p "$out/clock"
         rm -f "$out/clock/made.txt"
-        sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
-            --pm "$out/kernel/os-pm.bin" --office "$out/office/lisa-profile.dc42" --out "$out/clock" \
-            --years "$years" --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
+        if [ "$compiler" = lpcc ]; then
+            sh "$top/tools/lisa/lisa-clock.sh" --lpcc "$lpcc" --libs "$out/libs" --psyscall "$out/kernel/psyscall.obj" \
+                --src "$top_src" --office "$out/office/lisa-profile.dc42" --out "$out/clock" --years "$years"
+        else
+            sh "$top/tools/lisa/lisa-clock.sh" --roms "$roms" --src "$top_src" --build "$out/kernel/os-profile.dc42" \
+                --pm "$out/kernel/os-pm.bin" --office "$out/office/lisa-profile.dc42" --out "$out/clock" \
+                --years "$years" --cpu "$cpu" --ram "$ram" ${speed:+--speed "$speed"}
+        fi
         rm -f "$out/clock/clock-profile.dc42"
         echo "$line" > "$out/clock/made.txt"
     fi
@@ -566,11 +648,13 @@ else
     echo "build-lisa-os: 4 of 7: the Clock stays Apple's (its years are the kernel's: 81 to 95)"
 fi
 
-# ---- 5. Aurora68's own tool for the Office System, built by the Workshop on the kernel build's ProFile
+# ---- 5. Aurora68's own tools for the Office System, built by the cross compiler (or the Workshop on the kernel
+#         build's ProFile)
 a68tools=
 if [ "$owntool" != off ]; then
-    line="a68tools $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-a68tools.sh" "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t/lisatext.py" "$t/lisaarm.py" \
+    line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t"/icons/* \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -579,9 +663,20 @@ if [ "$owntool" != off ]; then
         echo "build-lisa-os: 5 of 7: building Aurora68's tools for the Office System"
         mkdir -p "$out/a68tools"
         rm -f "$out/a68tools/made.txt"
-        sh "$top/tools/lisa/lisa-a68tools.sh" --roms "$roms" --build "$out/kernel/os-profile.dc42" \
-            --pm "$out/kernel/os-pm.bin" --out "$out/a68tools" --tools "$owntool" --cpu "$cpu" --ram "$ram" \
-            ${speed:+--speed "$speed"}
+        if [ "$compiler" = lpcc ]; then
+            # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
+            wanted=
+            for tool in info mand clock net share colour; do
+                case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
+            done
+            # shellcheck disable=SC2086 # $wanted holds the tools' words
+            sh "$top/tools/lisa/lisa-lpcc.sh" --lpcc "$lpcc" --libs "$out/libs" --psyscall "$out/kernel/psyscall.obj" \
+                --out "$out/a68tools" $wanted
+        else
+            sh "$top/tools/lisa/lisa-a68tools.sh" --roms "$roms" --build "$out/kernel/os-profile.dc42" \
+                --pm "$out/kernel/os-pm.bin" --out "$out/a68tools" --tools "$owntool" --cpu "$cpu" --ram "$ram" \
+                ${speed:+--speed "$speed"}
+        fi
         echo "$line" > "$out/a68tools/made.txt"
     fi
     a68tools=$out/a68tools/tools.txt

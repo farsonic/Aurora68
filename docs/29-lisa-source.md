@@ -324,3 +324,57 @@ two memory kernels work, what each asks of the machine, and whether the Workshop
 The same night one more rule joined them, `bigdisk`, for ProFile drives of up to 128 MB, and with it the
 build learnt to link a configurable driver, `SYSTEM.CD_PROFILE`, from source (docs/30, section 8). And two
 more after it, `desktop` and `desktop-lib`, for a screen larger than the Lisa's (docs/30, section 9).
+
+## 11. The cross compiler
+
+*15 December 2026.* The owner asked for the build to use the Lisa Pascal cross compiler for the kernel's patching
+and for making the disk, and to install it when it is missing. The compiler is TorZidan's LisaPascalCrossCompiler
+(GPL-3.0, Python 3.10 or later, nothing to compile): a Pascal compiler and code generator, an assembler and a linker
+for the Lisa's object files, written from the Workshop's behaviour. It is a separate program the build starts; none
+of it is in this repository. `tools/lisa/lisa-lpcc-get.sh` fetches it when it is not there, into `build/lpcc`, as a
+sparse checkout of its compiler, assembler and linker only (about 2 MB), at the commit the build was checked with.
+
+What was checked, on the kernel exactly as `lisa-osbuild.sh` prepares it (the release's files under their Lisa names,
+our rules made):
+
+| | The Workshop in lisarun | The cross compiler |
+|---|---|---|
+| 62 units compiled, 34 files assembled | the longest step of the build | 16 seconds |
+| the 92 objects, after the segment table | | the same, byte for byte |
+| the four units that do not compile (LDLFS, LOADER, CDCONFIG, KEYBOARD, none part of the kernel) | fail | fail |
+| `SYSTEM.OS`, `SYSTEM.LLD`, `SYSTEM.CD_PROFILE` | | the same, byte for byte; the jump table 502 3a5f6007ce3344d9 |
+| the Clock (`APCL/CLOCK`), for 2037 and as the release has it | | the same; as the release has it, the same code as Apple's Clock |
+| Aurora68's tools | | Aurora68, the Clock, Network and Lagoon the same (docs/28, section 57); the Mandelbrot and Colours not compared, since a Workshop build of their present sources was not at hand |
+
+The whole build was then run as an owner would, `build-lisa-os.sh --home DIR --software off` with nothing but the
+owner's ROMs, source zip and disks and no compiler on the computer: it fetched the compiler, took the libraries from the
+disks, built the kernel, the Clock and the six tools here, installed the Office System, and the finished disk started
+to the desktop with the six tools in its window.
+
+The kernel check was made twice: once with the plain build's options, once with every option at once (128 MB, the
+years from 2037, version 13.4.0, `--bigdisk`, `--desktop`), against the Workshop's results for the same options.
+
+The compiler needs the Workshop's libraries as its "boot volume" (`Intrinsic.Lib`, `IOSPasLib`, `Sys1Lib`, `PRLib`,
+`SysCall` and the others). They are plain files on the owner's Workshop disks 2, 4 and 6, and `tools/lisa/lisahost.py
+boot` takes them from there; they are the files the Workshop's installation leaves on its ProFile, byte for byte.
+The checkout carries copies of its own, which are not used: what the build is made from stays what the owner has.
+The interface of the privileged system calls (`OBJECT/PSYSCALL`), which the Clock and the tools are compiled against,
+comes from the kernel's own build.
+
+`tools/lisa/lisahost.py` is the build's side of it: it lays the prepared files out under their Lisa names
+(`SOURCE/FSINIT.TEXT` as a folder and a file), compiles and assembles a plan, and links, each with the compiler's
+programs started under Python's `-I`. `lisa-osbuild.sh --lpcc DIR --libs DIR`, `lisa-clock.sh --lpcc` and
+`lisa-lpcc.sh --libs` use it, and `build-lisa-os.sh` does so by default (`--compiler workshop` builds as before).
+
+What still runs on the emulated Lisa, and why:
+
+- The Office System's installation (step 3): Apple's own installer, from the owner's disks, which also lays out the
+  disk as the Office System expects. A disk written by our own tools in its place is possible (`lisaput.py` writes
+  files, labels and the catalog) but would need the installer's work on the desktop's files done by hand.
+- The applications (step 7): the Office System copies them itself, so that Apple's protection treats them as any
+  Lisa's owner's copies; nothing here touches that protection.
+- With `--desktop`, the first system library: its compilation and link could move too, but its last step is Apple's
+  IUManager, which puts the library into the library directory, and the cross compiler has no such program. The
+  Workshop is installed only for this, and only with `--desktop`.
+- The start of the finished disk at the end, which is the build's test. The Workshop's own boot test of the new
+  kernel (`lisa-osbuild.sh`, step 5) is made only when that script is given the Workshop's ProFile.

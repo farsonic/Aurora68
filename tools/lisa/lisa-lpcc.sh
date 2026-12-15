@@ -5,7 +5,8 @@
 # instead of the Lisa Workshop in lisarun (tools/lisa/lisa-a68tools.sh, minutes). The objects are the same,
 # byte for byte (docs/28-lisa.md, section 57):
 #
-#   lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]
+#   lisa-lpcc.sh --lpcc DIR (--build os-profile.dc42 | --libs DIR --psyscall FILE) --out DIR [info] [mand] [clock]
+#                [net] [share] [colour]
 #
 #   --lpcc DIR     a checkout of TorZidan's LisaPascalCrossCompiler (github.com/TorZidan/LisaPascalCrossCompiler,
 #                  GPL-3.0, Python 3 with its standard library only). It is a separate program we run; nothing of
@@ -14,8 +15,11 @@
 #                  from, as lisa-a68tools.sh takes them: Intrinsic.Lib, Sys1Lib.Obj, IOSPasLib.Obj, SysCall.Obj,
 #                  PRLib.Obj and the built kernel's OBJECT/PSYSCALL.OBJ. The checkout carries copies of Apple's
 #                  libraries of its own; they are not used
+#   --libs DIR --psyscall FILE   (15 December 2026, when the whole build moved to the cross compiler) the same
+#                  libraries from the folder tools/lisa/lisahost.py boot made of the owner's Workshop disks, and the
+#                  interface lisa-osbuild.sh --lpcc left (psyscall.obj), in place of --build
 #   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj, a68color.obj, and lpcc/ with
-#                  the work
+#                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
 #   the tools      all six when none is named (colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
 #                  2026). The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled with the AArch64 cross
 #                  compiler lisa-a68tools.sh finds (ARMCC and ARMLD as there); without one it is built without
@@ -32,19 +36,21 @@
 # assembly parts (a68call.asm, ltcpcall.asm) too. Its compiler is started on its own here and not through its
 # --link, which starts the linker as a child process without Python's -I.
 set -e
-lpcc= build= out= tools=
+lpcc= build= libs= psyscall= out= tools=
 while [ $# -gt 0 ]; do
     case "$1" in
     --lpcc) lpcc=$2; shift 2 ;;
     --build) build=$2; shift 2 ;;
+    --libs) libs=$2; shift 2 ;;
+    --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     info|mand|clock|net|share|colour) tools="$tools $1"; shift ;;
-    *) echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]" >&2
+    *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
 done
-if [ -z "$lpcc" ] || [ -z "$build" ] || [ -z "$out" ]; then
-    echo "usage: lisa-lpcc.sh --lpcc DIR --build os-profile.dc42 --out DIR [info] [mand] [clock] [net] [share] [colour]" >&2
+if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [ -z "$psyscall" ]; }; }; then
+    sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
 [ -n "$tools" ] || tools="info mand clock net share colour"
@@ -56,7 +62,7 @@ for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
 done
 t=$(cd "$(dirname "$0")" && pwd)
 lpcc=$(cd "$lpcc" && pwd)
-build=$(cd "$(dirname "$build")" && pwd)/$(basename "$build")
+[ -z "$build" ] || build=$(cd "$(dirname "$build")" && pwd)/$(basename "$build")
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 w=$out/lpcc
@@ -70,12 +76,24 @@ get() {
         exit 2
     }
 }
-get Intrinsic.Lib "$w/boot/Intrinsic.Lib"
-get Sys1Lib.Obj "$w/boot/Sys1Lib.Obj"
-get IOSPasLib.Obj "$w/boot/iospaslib.obj"
-get SysCall.Obj "$w/boot/SysCall.Obj"
-get PRLib.Obj "$w/boot/PRLib.Obj"
-get OBJECT/PSYSCALL.OBJ "$w/OBJECT/PSYSCALL.OBJ"
+if [ -n "$build" ]; then
+    get Intrinsic.Lib "$w/boot/Intrinsic.Lib"
+    get Sys1Lib.Obj "$w/boot/Sys1Lib.Obj"
+    get IOSPasLib.Obj "$w/boot/iospaslib.obj"
+    get SysCall.Obj "$w/boot/SysCall.Obj"
+    get PRLib.Obj "$w/boot/PRLib.Obj"
+    get OBJECT/PSYSCALL.OBJ "$w/OBJECT/PSYSCALL.OBJ"
+else
+    for f in Intrinsic.Lib Sys1Lib.Obj IOSPasLib.Obj SysCall.Obj PRLib.Obj; do
+        if [ ! -f "$libs/$f" ]; then
+            echo "lisa-lpcc: $libs has no $f: --libs is the folder tools/lisa/lisahost.py boot made" >&2
+            exit 2
+        fi
+    done
+    cp "$libs/Intrinsic.Lib" "$libs/Sys1Lib.Obj" "$libs/SysCall.Obj" "$libs/PRLib.Obj" "$w/boot/"
+    cp "$libs/IOSPasLib.Obj" "$w/boot/iospaslib.obj"
+    cp "$psyscall" "$w/OBJECT/PSYSCALL.OBJ"
+fi
 LISA_BOOT=$w/boot
 export LISA_BOOT
 
@@ -173,11 +191,19 @@ for tool in $tools; do
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     esac
 done
-# each tool's icon beside its object (15 December 2026)
+# each tool's icon beside its object (15 December 2026), and its line in tools.txt: the tool's number and its name
+# on the desktop, as lisa-a68tools.sh gives them
+: > "$out/tools.txt"
 for tool in $tools; do
     case $tool in
-    mand) n=a68mand ;; info) n=a68info ;; clock) n=a68clock ;; net) n=a68net ;; share) n=a68share ;;
-    colour) n=a68color ;; *) continue ;;
+    info) n=a68info number=68 name='Aurora68' ;;
+    mand) n=a68mand number=69 name='Mandelbrot' ;;
+    clock) n=a68clock number=70 name='Aurora68 Clock' ;;
+    net) n=a68net number=71 name='Aurora68 Network' ;;
+    share) n=a68share number=72 name='Lagoon' ;;
+    colour) n=a68color number=73 name='Aurora68 Colours' ;;
+    *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
+    printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
 done
