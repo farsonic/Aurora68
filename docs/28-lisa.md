@@ -4984,3 +4984,28 @@ model's). The modules follow the model state for state and were checked by readi
 synthesised, timed or run on a board: the plane is read at 148.5 MHz from 64 block RAMs in a row, which may need a
 register more. LisaFPGA has no licence, so none of its code is in this repository; the change to its three files
 (`CPU_board.sv`, `HDMI_Interface.sv`, `top.sv`, about 125 lines) was given to the owner as a diff.
+
+## 64. The Tetris preview, 15 December 2026
+
+The owner asked for the two flaws of section 60 to be fixed: a cell of Tetris's NEXT preview that now and then
+kept the colour of the piece before, and cells shown black at the end of a game. Both had the cause suspected
+there. A Tetris cell (15 by 12 pixels in the preview, 18 by 15 on the board) is smaller than the pointer, so a
+cell drawn within a tenth of a second of the mouse moving fell under the board's pointer rule and kept the pair
+its pixels had: the colour of the piece before, or the default pair, which shows black.
+
+The first try only told the board, through register 28 (section 62), that the game had hidden the pointer.
+Played with the mouse moving all the time, the board and the game's end came out right, but coloured outlines
+of the pointer stayed behind on the black around the preview: the game had not hidden the pointer, LisaGraf drew
+it meanwhile, and its pixels took the piece's pair, as the rule is there to stop. So the game now does what
+register 28 says: it hides the pointer (HideCursor) around each coloured cell, sets the pair, writes register
+28, paints, sets black on white and shows the pointer again. One flaw was then left: a preview cell painted
+back to black, under the default pair, still kept its colour near the pointer, since register 28 is refused
+under the default pair. Those cells are now painted under a pair that looks the same and is not the default:
+colour 16, the colour cube's black, on white (a wide pair, register 26, section 60).
+
+Checked in lisarun (68020, 15 MB, the board rebuilt from this tree) with a script that moves the mouse between
+every key: before, a dozen board cells black and the preview's cells white or in the old colour; after, every
+cell on the board and in the preview in its colour, no pointer outlines left, and the colour screen showing
+the same picture as the black-and-white one. The change went to the owner only, as before; nothing of the game is in
+this repository. On a board without register 28 (colour level 8 or 9) the game draws as it did after section
+60, and on a real Lisa as it always did. Not run on a Raspberry Pi.
