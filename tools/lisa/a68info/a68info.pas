@@ -40,6 +40,18 @@
 { the window's title, Save & Put Away), the keys are shown in the menus as Apple-key equivalents, and  }
 { Apple-period, which Lisa OS hands over as an event of its own and never as a key, stops what can be  }
 { stopped. The same in the other three tools; docs/28-lisa.md, section 43.                             }
+{                                                                                                      }
+{ 15 December 2026: the owner asked that the tool "show app usage/memory consumption as well as        }
+{ Profile size/usage", Lisa-centric, with ideas from the Macintosh's About window. The window has two  }
+{ pages since then, chosen in a Show menu. "This Lisa" is the first: the memory with a bar (what Lisa  }
+{ OS holds for itself, this tool's own data, what programs can have), the programs Lisa OS is running  }
+{ with what it says of each (at work, waiting or suspended; in memory or swapped out), and the         }
+{ disk the tool was started from with a bar (used, free). "The Speeds" is the window as it was. Lisa   }
+{ OS tells a program how much data it has itself and how much there is for programs in all (Mem_Info), }
+{ and of another program its name and its state (Info_Process), never its size: so one program's size  }
+{ is shown, this one's, and the tool says no more than it is told. Process numbers are given out in    }
+{ order from 0, so the programs are found by asking about each number in turn. docs/28-lisa.md,        }
+{ section 46.                                                                                          }
 
 PROGRAM A68Info;
 
@@ -52,16 +64,22 @@ USES UnitStd, UnitHz, Storage,
 CONST
   heapSize  = 6000;       { the menus' texts live here }
   menuRoom  = 300;
-  nLines    = 9;
+  maxProg   = 6;          { the programs listed }
+  nLines    = 18;         { 12 lines and maxProg programs }
+  firstPrg  = 13;         { the first program's line }
+  barHigh   = 9;
+  tabAt     = 290;        { a program's state, beside its name }
+  scanPast  = 100;        { process numbers asked about beyond the highest one seen }
   nSpeeds   = 5;
   nRows     = 3;          { the processor, the memory, the ProFile }
   leftEdge  = 12;
   valueAt   = 112;
-  winWidth  = 490;
+  winWidth  = 520;
   fileId    = 1;
   speedId   = 2;
   ramId     = 3;
   diskId    = 4;
+  viewId    = 5;
 
   { A68Call's registers (lisa_board.h) }
   regLevel  = 0;
@@ -112,6 +130,23 @@ VAR
   lineHigh  : INTEGER;
   lineBase  : INTEGER;
   winHigh   : INTEGER;
+  viewMenu  : MenuInfo;
+  whichPg   : INTEGER;        { 1 This Lisa, 2 The Speeds }
+  rowY      : ARRAY [1..nLines] OF INTEGER;     { a line's top on this page, -1 when it is not on it }
+  barY      : ARRAY [1..2] OF INTEGER;          { the memory's bar and the disk's, 0 for none }
+  barOne    : ARRAY [1..2] OF INTEGER;          { as drawn: where the black part ends, }
+  barTwo    : ARRAY [1..2] OF INTEGER;          { and the grey }
+  tickLit   : ARRAY [1..nRows] OF INTEGER;      { the menu item ticked, -1 before the first look }
+  memAll    : LONGINT;        { K: the memory Lisa OS has, 0 when not known }
+  memProg   : LONGINT;        { K: what programs and their data can have, -1 when not known }
+  memMine   : LONGINT;        { K: this tool's own data }
+  progStr   : ARRAY [1..maxProg] OF LineStr;
+  progTop   : LONGINT;        { the highest process number seen }
+  progInfo  : ProcInfoRec;
+  diskInfo  : Fs_Info;
+  diskOk    : BOOLEAN;
+  diskErr   : INTEGER;
+  looks     : INTEGER;        { counts the window's refreshes: the programs and the disk are asked every third }
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
@@ -203,6 +238,192 @@ BEGIN
     END;
 END;
 
+{ a size given in K: in K below 1024, in megabytes to a tenth from there }
+PROCEDURE AddSize (VAR s: LineStr; k: LONGINT);
+VAR tenths: LONGINT;
+BEGIN
+  IF k < 0 THEN k := 0;
+  IF k < 1024 THEN
+    BEGIN
+      AddNum (s, k, 1);
+      AddText (s, ' K');
+    END
+  ELSE
+    BEGIN
+      tenths := (k * 10 + 512) DIV 1024;
+      AddNum (s, tenths DIV 10, 1);
+      IF tenths MOD 10 <> 0 THEN
+        BEGIN
+          AddChar (s, '.');
+          AddNum (s, tenths MOD 10, 1);
+        END;
+      AddText (s, ' megabytes');
+    END;
+END;
+
+{ ---------------- what Lisa OS tells: the memory, the programs, the disk ---------------- }
+
+{ Mem_Info gives the room there is for this program beyond the data it has, and that data: the two together
+  are what programs and their data can have, and the rest of the memory is what Lisa OS keeps for itself }
+PROCEDURE AskMem;
+VAR err: INTEGER;
+    swap, data, code, most, a: LONGINT;
+BEGIN
+  memAll := 0;
+  memProg := -1;
+  memMine := 0;
+  Mem_Info (err, swap, data, code, most);
+  IF err = 0 THEN
+    BEGIN
+      memProg := (swap + data) DIV 1024;
+      memMine := data DIV 1024;
+    END;
+  IF there THEN
+    BEGIN
+      a := Reg (regRam);                    { in eighths of a megabyte }
+      IF (a > 16) AND (Reg (regWide) <> 1) THEN a := 16;
+      memAll := a * 128;
+    END;
+END;
+
+{ the names the tools' numbers go by: Apple's own, and Aurora68's four as tools/lisa/lisa-a68tools.sh numbers them }
+PROCEDURE ToolName (n: INTEGER; VAR s: LineStr);
+BEGIN
+  IF n = 1 THEN s := 'LisaWrite'
+  ELSE IF n = 2 THEN s := 'LisaGraph'
+  ELSE IF n = 3 THEN s := 'LisaCalc'
+  ELSE IF n = 4 THEN s := 'LisaDraw'
+  ELSE IF n = 5 THEN s := 'LisaList'
+  ELSE IF n = 8 THEN s := 'LisaProject'
+  ELSE IF n = 10 THEN s := 'LisaTerminal'
+  ELSE IF n = 11 THEN s := 'Preferences'
+  ELSE IF n = 12 THEN s := 'Calculator'
+  ELSE IF n = 13 THEN s := 'Clock'
+  ELSE IF n = 68 THEN s := 'Aurora68'
+  ELSE IF n = 69 THEN s := 'Mandelbrot'
+  ELSE IF n = 70 THEN s := 'Aurora68 Clock'
+  ELSE IF n = 71 THEN s := 'Aurora68 Network'
+  ELSE
+    BEGIN
+      s := 'Tool ';
+      AddNum (s, n, 1);
+    END;
+END;
+
+{ where a path's second hyphen is: the disk's name ends before it and the file's begins after it; 0 for none }
+FUNCTION CutAt (VAR path: Pathname): INTEGER;
+VAR i, cut: INTEGER;
+BEGIN
+  cut := 0;
+  FOR i := 2 TO LENGTH (path) DO
+    IF (cut = 0) AND (path[i] = '-') THEN cut := i;
+  CutAt := cut;
+END;
+
+{ a program's name for the list, from the path of its file: a tool by its number, the Office System's own
+  program by what it is, anything else by its file's name }
+PROCEDURE ProgName (VAR path: Pathname; VAR s: LineStr);
+VAR i, n, cut, long: INTEGER;
+    name: LineStr;
+BEGIN
+  cut := CutAt (path);
+  long := LENGTH (path) - cut;
+  IF long > 40 THEN long := 40;
+  name := COPY (path, cut + 1, long);
+  s := name;
+  IF LENGTH (name) >= 6 THEN
+    BEGIN
+      IF (name[1] = '{') AND ((name[2] = 'T') OR (name[2] = 't')) THEN
+        BEGIN
+          n := 0;
+          i := 3;
+          WHILE (i <= LENGTH (name)) AND (name[i] >= '0') AND (name[i] <= '9') AND (n < 1000) DO
+            BEGIN
+              n := n * 10 + ORD (name[i]) - ORD ('0');
+              i := i + 1;
+            END;
+          IF i > 3 THEN ToolName (n, s);
+        END
+      ELSE IF ((name[1] = 's') OR (name[1] = 'S')) AND ((name[2] = 'h') OR (name[2] = 'H'))
+              AND ((name[3] = 'e') OR (name[3] = 'E')) AND ((name[4] = 'l') OR (name[4] = 'L'))
+              AND ((name[5] = 'l') OR (name[5] = 'L')) AND (name[6] = '.') THEN
+        s := 'The desktop';
+    END;
+END;
+
+{ every process number from 0 to well past the highest one seen: Lisa OS answers for those that are programs.
+  A line is the name, a bar that DrawAll takes for the second column, and what Lisa OS says of the program }
+PROCEDURE ScanProg;
+VAR err, n, more, i: INTEGER;
+    id, top, me: LONGINT;
+    s: LineStr;
+BEGIN
+  me := My_ID;
+  IF me > progTop THEN progTop := me;
+  top := progTop + scanPast;
+  n := 0;
+  more := 0;
+  id := 0;
+  WHILE id <= top DO
+    BEGIN
+      Info_Process (err, id, progInfo);
+      IF err = 0 THEN
+        BEGIN
+          IF id > progTop THEN progTop := id;
+          IF n < maxProg THEN
+            BEGIN
+              n := n + 1;
+              ProgName (progInfo.progpathname, s);
+              AddChar (s, '|');
+              IF progInfo.state = pactive THEN AddText (s, 'at work')
+              ELSE IF progInfo.state = psuspended THEN AddText (s, 'suspended')
+              ELSE AddText (s, 'waiting');
+              IF id = me THEN
+                BEGIN
+                  AddText (s, ', ');
+                  AddSize (s, memMine);
+                  AddText (s, ' of data');
+                END
+              ELSE IF progInfo.data_in THEN AddText (s, ', in memory')
+              ELSE AddText (s, ', swapped out');
+              progStr[n] := s;
+            END
+          ELSE more := more + 1;
+        END;
+      id := id + 1;
+    END;
+  IF more > 0 THEN
+    BEGIN
+      s := 'and ';
+      AddNum (s, more + 1, 1);
+      AddText (s, ' more');
+      progStr[maxProg] := s;
+    END;
+  FOR i := n + 1 TO maxProg DO progStr[i] := '';
+END;
+
+{ the disk this tool's own file is on, by the first part of the file's path }
+PROCEDURE AskDisk;
+VAR err, cut: INTEGER;
+    path: Pathname;
+BEGIN
+  diskOk := FALSE;
+  Info_Process (err, My_ID, progInfo);
+  IF err = 0 THEN
+    BEGIN
+      path := progInfo.progpathname;
+      cut := CutAt (path);
+      IF cut > 2 THEN
+        BEGIN
+          path := COPY (path, 1, cut - 1);
+          Lookup (err, path, diskInfo);
+          diskOk := err <= 0;               { a warning is below 0 }
+        END
+      ELSE err := 1;
+    END;
+  diskErr := err;
+END;
+
 PROCEDURE MakeLine (n: INTEGER; VAR s: LineStr);
 VAR err: INTEGER;
     a, b: LONGINT;
@@ -210,6 +431,8 @@ VAR err: INTEGER;
     parts: Vers_Info;
 BEGIN
   s := '';
+  IF n >= firstPrg THEN s := progStr[n - firstPrg + 1]
+  ELSE
   IF (NOT there) AND (n IN [3, 5, 6, 7, 8]) THEN
     BEGIN
       CASE n OF
@@ -225,6 +448,18 @@ BEGIN
     1: BEGIN
          AddText (s, 'Motorola ');
          AddNum (s, 68000 + Reg (regCpu), 1);
+         IF there THEN
+           BEGIN
+             a := Reg (regSpeed);
+             IF Reg (regWanted) = 0 THEN AddText (s, ', as fast as it goes')
+             ELSE IF a = 16 THEN AddText (s, ', at a Lisa''s own speed')
+             ELSE
+               BEGIN
+                 AddText (s, ', at ');
+                 AddTimes (s, a);
+                 AddText (s, ' times a Lisa''s speed');
+               END;
+           END;
        END;
     2: BEGIN
          a := Reg (regSpeed);
@@ -255,7 +490,7 @@ BEGIN
              AddText (s, ' K');
            END;
          IF a > 16 THEN
-           IF Reg (regWide) = 1 THEN AddText (s, ', all of it in use by Lisa OS')
+           IF Reg (regWide) = 1 THEN AddText (s, ', all of it open to Lisa OS')
            ELSE AddText (s, ', of which Lisa OS uses 2');
        END;
     4: BEGIN
@@ -305,6 +540,45 @@ BEGIN
          AddChar (s, '.');
          AddNum (s, a MOD 10, 1);
        END;
+    10: BEGIN
+          IF memProg < 0 THEN AddText (s, 'Lisa OS does not say')
+          ELSE IF (memAll > 0) AND (memProg <= memAll) THEN
+            BEGIN
+              AddSize (s, memAll - memProg);
+              AddText (s, ' held by Lisa OS, ');
+              AddSize (s, memProg);
+              AddText (s, ' for programs');
+            END
+          ELSE
+            BEGIN
+              AddSize (s, memProg);
+              AddText (s, ' for programs and their data');
+            END;
+        END;
+    11: BEGIN
+          IF diskOk THEN
+            BEGIN
+              AddChar (s, '"');
+              AddText (s, diskInfo.volname);
+              AddText (s, '", ');
+              AddSize (s, diskInfo.fs_size DIV 2);
+            END
+          ELSE
+            BEGIN
+              AddText (s, 'Lisa OS does not say (error ');
+              AddNum (s, diskErr, 1);
+              AddChar (s, ')');
+            END;
+        END;
+    12: IF diskOk THEN
+          BEGIN
+            AddSize (s, (diskInfo.fs_size - diskInfo.freecount) DIV 2);
+            AddText (s, ' used by ');
+            AddNum (s, diskInfo.filecount, 1);
+            AddText (s, ' files, ');
+            AddSize (s, diskInfo.freecount DIV 2);
+            AddText (s, ' free');
+          END;
   END;
 END;
 
@@ -320,6 +594,9 @@ BEGIN
     7: s := 'ProFile';
     8: s := 'Switched on';
     9: s := 'Lisa OS';
+    11: IF there THEN s := 'ProFile' ELSE s := 'Disk';
+    13: s := 'Programs';
+    OTHERWISE s := '';
   END;
 END;
 
@@ -362,6 +639,17 @@ VAR i, row, now: INTEGER;
     r: Rect;
     s: LineStr;
 BEGIN
+  { the menus' ticks follow on either page; the boxes are on the second }
+  FOR row := 1 TO rowsOn DO
+    BEGIN
+      now := BoxChosen (row);
+      IF now <> tickLit[row] THEN
+        BEGIN
+          FOR i := 1 TO nSpeeds DO TickMenu (row, i, i = now);
+          tickLit[row] := now;
+        END;
+    END;
+  IF whichPg = 2 THEN
   FOR row := 1 TO rowsOn DO
     BEGIN
       now := BoxChosen (row);
@@ -389,11 +677,10 @@ BEGIN
                 InsetRect (r, 1, 1);
                 InvertRect (r);
               END;
-          FOR i := 1 TO nSpeeds DO TickMenu (row, i, i = now);
           boxLit[row] := now;
         END;
     END;
-  IF all AND (rowsOn > 1) THEN
+  IF all AND (rowsOn > 1) AND (whichPg = 2) THEN
     BEGIN
       RowLabel (4, s);
       MoveTo (leftEdge, presetBx[1].bottom - 5);
@@ -409,9 +696,72 @@ BEGIN
     END;
 END;
 
+{ a bar in three parts: black, grey, white. The memory's: what Lisa OS holds, this tool's data, the rest that
+  programs can have. The disk's: used, and free }
+PROCEDURE DrawBar (which: INTEGER; all: BOOLEAN);
+VAR r, part: Rect;
+    whole, one, two: LONGINT;
+    wide, x1, x2: INTEGER;
+BEGIN
+  IF barY[which] > 0 THEN
+    BEGIN
+      whole := 0;
+      one := 0;
+      two := 0;
+      IF which = 1 THEN
+        BEGIN
+          IF (memAll > 0) AND (memProg >= 0) AND (memProg <= memAll) THEN
+            BEGIN
+              whole := memAll;
+              one := memAll - memProg;
+              two := memMine;
+            END;
+        END
+      ELSE IF diskOk THEN
+        BEGIN
+          whole := diskInfo.fs_size;
+          one := whole - diskInfo.freecount;
+        END;
+      SetRect (r, valueAt, barY[which], winWidth - 14, barY[which] + barHigh);
+      wide := r.right - r.left - 2;
+      x1 := 0;
+      x2 := 0;
+      IF whole > 0 THEN
+        BEGIN
+          { the least that is there shows as a line }
+          x1 := (one * wide + whole - 1) DIV whole;
+          IF x1 > wide THEN x1 := wide;
+          x2 := x1 + (two * wide) DIV whole;
+          IF (two > 0) AND (x2 = x1) THEN x2 := x1 + 1;
+          IF x2 > wide THEN x2 := wide;
+        END
+      ELSE x1 := -1;
+      IF all OR (x1 <> barOne[which]) OR (x2 <> barTwo[which]) THEN
+        BEGIN
+          IF whole > 0 THEN
+            BEGIN
+              FrameRect (r);
+              InsetRect (r, 1, 1);
+              part := r;
+              part.right := r.left + x1;
+              FillRect (part, black);
+              part.left := part.right;
+              part.right := r.left + x2;
+              FillRect (part, gray);
+              part.left := part.right;
+              part.right := r.right;
+              FillRect (part, white);
+            END
+          ELSE EraseRect (r);
+          barOne[which] := x1;
+          barTwo[which] := x2;
+        END;
+    END;
+END;
+
 PROCEDURE DrawAll (all: BOOLEAN);
-VAR i, y: INTEGER;
-    s: LineStr;
+VAR i, y, cut, j: INTEGER;
+    s, t: LineStr;
     r: Rect;
 BEGIN
   IF myWindow <> NIL THEN
@@ -419,28 +769,68 @@ BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
       IF all THEN EraseRect (myWindow^.portRect);
-      FOR i := 1 TO nLines DO
+      IF whichPg = 1 THEN
         BEGIN
-          y := 6 + (i - 1) * lineHigh;
-          IF all THEN
+          { the memory at every look; the programs and the disk at every third, which is every third second }
+          AskMem;
+          IF all OR (looks MOD 3 = 0) THEN
             BEGIN
-              LineName (i, s);
-              MoveTo (leftEdge, y + lineBase);
-              DrawString (s);
+              ScanProg;
+              AskDisk;
             END;
-          MakeLine (i, s);
-          IF all OR (s <> shown[i]) THEN
-            BEGIN
-              SetRect (r, valueAt, y, winWidth, y + lineHigh);
-              EraseRect (r);
-              MoveTo (valueAt, y + lineBase);
-              DrawString (s);
-              shown[i] := s;
-            END;
+          looks := looks + 1;
+          IF looks > 30000 THEN looks := 1;
+        END;
+      FOR i := 1 TO nLines DO
+        IF rowY[i] >= 0 THEN
+          BEGIN
+            y := rowY[i];
+            IF all THEN
+              BEGIN
+                LineName (i, s);
+                MoveTo (leftEdge, y + lineBase);
+                DrawString (s);
+              END;
+            MakeLine (i, s);
+            IF all OR (s <> shown[i]) THEN
+              BEGIN
+                SetRect (r, valueAt, y, winWidth, y + lineHigh);
+                EraseRect (r);
+                { a bar in the text: what follows it starts at the second column }
+                cut := 0;
+                FOR j := 1 TO LENGTH (s) DO
+                  IF (cut = 0) AND (s[j] = '|') THEN cut := j;
+                IF cut = 0 THEN
+                  BEGIN
+                    MoveTo (valueAt, y + lineBase);
+                    DrawString (s);
+                  END
+                ELSE
+                  BEGIN
+                    t := COPY (s, 1, cut - 1);
+                    MoveTo (valueAt, y + lineBase);
+                    DrawString (t);
+                    t := COPY (s, cut + 1, LENGTH (s) - cut);
+                    MoveTo (tabAt, y + lineBase);
+                    DrawString (t);
+                  END;
+                shown[i] := s;
+              END;
+          END;
+      IF whichPg = 1 THEN
+        BEGIN
+          DrawBar (1, all);
+          DrawBar (2, all);
         END;
       DrawBoxes (all);
       lastSecs := Reg2 (regSecs);
     END;
+END;
+
+PROCEDURE PutRow (id: INTEGER; VAR y: INTEGER);
+BEGIN
+  rowY[id] := y;
+  y := y + lineHigh;
 END;
 
 { the sizes that follow from the window's font, and the window's own size }
@@ -460,7 +850,41 @@ BEGIN
       wide := leftEdge + StringWidth (s) + 10;
       IF wide > boxesAt THEN boxesAt := wide;
     END;
-  y := 6 + nLines * lineHigh + 8;
+  FOR i := 1 TO nLines DO rowY[i] := -1;
+  barY[1] := 0;
+  barY[2] := 0;
+  y := 6;
+  IF whichPg = 1 THEN
+    BEGIN
+      PutRow (1, y);
+      PutRow (9, y);
+      PutRow (5, y);
+      PutRow (6, y);
+      y := y + 6;
+      PutRow (3, y);
+      IF there THEN
+        BEGIN
+          barY[1] := y + 1;
+          y := y + barHigh + 4;
+        END;
+      PutRow (10, y);
+      y := y + 6;
+      FOR i := 1 TO maxProg DO PutRow (firstPrg + i - 1, y);
+      y := y + 6;
+      PutRow (11, y);
+      barY[2] := y + 1;
+      y := y + barHigh + 4;
+      PutRow (12, y);
+      winHigh := y + 6;
+    END
+  ELSE
+    BEGIN
+      PutRow (2, y);
+      PutRow (7, y);
+      PutRow (8, y);
+      y := y + 8;
+    END;
+  IF whichPg = 2 THEN
   FOR row := 1 TO rowsOn DO
     BEGIN
       x := boxesAt;
@@ -472,7 +896,7 @@ BEGIN
         END;
       y := y + lineHigh + 6 + 6;
     END;
-  IF rowsOn > 1 THEN
+  IF (rowsOn > 1) AND (whichPg = 2) THEN
     BEGIN
       x := boxesAt;
       FOR i := 1 TO 2 DO
@@ -483,7 +907,22 @@ BEGIN
         END;
       y := y + 4 + lineHigh + 6 + 6;
     END;
-  winHigh := y + 4;
+  IF whichPg = 2 THEN winHigh := y + 4;
+END;
+
+{ the other page: the window takes that page's height }
+PROCEDURE SetPage (n: INTEGER);
+BEGIN
+  IF (n <> whichPg) AND (n >= 1) AND (n <= 2) AND (rowsOn > 0) AND (myWindow <> NIL) THEN
+    BEGIN
+      whichPg := n;
+      CheckItem (viewMenu, 1, n = 1);
+      CheckItem (viewMenu, 2, n = 2);
+      SetPort (myWindow);
+      Measure;
+      FolderSize (myWindow, winWidth, winHigh, FALSE);
+      DrawAll (TRUE);
+    END;
 END;
 
 { ---------------- the speeds ---------------- }
@@ -594,6 +1033,11 @@ BEGIN
   EndMenu (fileMenu);
   DisableItem (fileMenu, 3);
   asideName := '';
+  StartMenu (viewMenu, viewId, 'Show');
+  PutKeyed (viewMenu, 'This Lisa', 'L');
+  PutKeyed (viewMenu, 'The Speeds', 'S');
+  EndMenu (viewMenu);
+  CheckItem (viewMenu, 1, TRUE);
   StartMenu (speedMenu, speedId, 'Speed');
   PutKeyed (speedMenu, 'A Lisa''s own speed, 5 MHz', '1');
   PutKeyed (speedMenu, '2 times a Lisa''s', '2');
@@ -625,7 +1069,11 @@ END;
 PROCEDURE ShowMenus;
 BEGIN
   InsertMenu (fileMenu, 0);
-  IF rowsOn > 0 THEN InsertMenu (speedMenu, 0);
+  IF rowsOn > 0 THEN
+    BEGIN
+      InsertMenu (viewMenu, 0);
+      InsertMenu (speedMenu, 0);
+    END;
   IF rowsOn > 1 THEN
     BEGIN
       InsertMenu (ramMenu, 0);
@@ -677,7 +1125,8 @@ BEGIN
       ELSE SetAll (nSpeeds);
     END
   ELSE IF menu = ramId THEN SetPace (2, item)
-  ELSE IF menu = diskId THEN SetPace (3, item);
+  ELSE IF menu = diskId THEN SetPace (3, item)
+  ELSE IF menu = viewId THEN SetPage (item);
   HiliteMenu (0);
 END;
 
@@ -688,6 +1137,7 @@ VAR i, row, hit, hitRow: INTEGER;
 BEGIN
   hit := 0;
   hitRow := 0;
+  IF whichPg = 2 THEN
   FOR row := 1 TO rowsOn DO
     FOR i := 1 TO nSpeeds DO
       IF PtInRect (pt, speedBox[row, i]) THEN
@@ -696,7 +1146,7 @@ BEGIN
           hitRow := row;
         END;
   IF hit <> 0 THEN SetPace (hitRow, hit)
-  ELSE IF rowsOn > 1 THEN
+  ELSE IF (rowsOn > 1) AND (whichPg = 2) THEN
     BEGIN
       IF PtInRect (pt, presetBx[1]) THEN SetAll (1)
       ELSE IF PtInRect (pt, presetBx[2]) THEN SetAll (nSpeeds);
@@ -704,10 +1154,12 @@ BEGIN
 END;
 
 { 1 2 4 8 F: the processor; M and D: the memory's and the ProFile's next choice; O: all three as an }
-{ original Lisa; A: all three the fastest }
+{ original Lisa; A: all three the fastest; L and S: the page with this Lisa, the page with the speeds }
 PROCEDURE DoKey (c: CHAR);
 BEGIN
-  IF c = '1' THEN SetPace (1, 1)
+  IF (c = 'l') OR (c = 'L') THEN SetPage (1)
+  ELSE IF (c = 's') OR (c = 'S') THEN SetPage (2)
+  ELSE IF c = '1' THEN SetPace (1, 1)
   ELSE IF c = '2' THEN SetPace (1, 2)
   ELSE IF c = '4' THEN SetPace (1, 3)
   ELSE IF c = '8' THEN SetPace (1, 4)
@@ -817,6 +1269,22 @@ BEGIN
   toldToDie := FALSE;
   myWindow := NIL;
   FOR i := 1 TO nRows DO boxLit[i] := 0;
+  FOR i := 1 TO nRows DO tickLit[i] := -1;
+  whichPg := 1;
+  looks := 0;
+  progTop := 0;
+  memAll := 0;
+  memProg := -1;
+  memMine := 0;
+  diskOk := FALSE;
+  diskErr := 0;
+  FOR i := 1 TO maxProg DO progStr[i] := '';
+  FOR i := 1 TO 2 DO
+    BEGIN
+      barY[i] := 0;
+      barOne[i] := 0;
+      barTwo[i] := 0;
+    END;
   rowReg[1] := regWanted;
   rowReg[2] := regRamSp;
   rowReg[3] := regDiskSp;
