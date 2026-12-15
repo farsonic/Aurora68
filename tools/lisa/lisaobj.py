@@ -22,6 +22,9 @@
 #   lisaobj.py chseg FILE OUT SEGMENT [all]   FILE with every module that names no segment put in SEGMENT;
 #                                with all, every module whatever segment it names (the system library's
 #                                build needs that for one file, tools/lisa/lisa-syslib.sh)
+#   lisaobj.py merge FILE OUT OLD=NEW...   FILE with the modules of segment OLD put in segment NEW, for each
+#                                pair: what the Workshop Linker's +M OLD NEW does, done before the link for a
+#                                linker that does not take it (the Desktop Manager, tools/lisa/lisa-filer.sh)
 #   lisaobj.py code FILE [TABLE] each code segment's name, length and a mark of its code (a hash); TABLE is the
 #                                system's unpacking table (the file SYSTEM.UNPACK), for a file with packed code
 #
@@ -37,6 +40,10 @@
 # the end, flag bits say for each word whether it is in the file as it is or as a one-byte index into a table of
 # common words that the system keeps in a file of its own. The marks of two files are the same when their code
 # is, packed or not.
+# `merge` came on 15 December 2026, when the Desktop Manager moved to the cross compiler: its link puts ten
+# segments into others with +M, which the cross compiler's linker takes only for an intrinsic library. The
+# old names are compared without regard to case; the new name is written as given, since the cross
+# compiler's linker tells flrAll from FLRALL.
 import hashlib
 import sys
 
@@ -124,6 +131,19 @@ def chseg(data, name, every=False):
     return bytes(out), moved
 
 
+def merge(data, pairs):
+    """data with the modules of each pair's old segment moved to its new one; the number of modules moved."""
+    table = {old.upper().strip(): new[:8].ljust(8) for old, new in pairs}
+    out, moved = bytearray(data), 0
+    for at, kind, size in blocks(data):
+        if kind == NAME and size >= 20:
+            old = data[at + 12:at + 20].decode('latin-1').upper().strip()
+            if old in table:
+                out[at + 12:at + 20] = table[old].encode('latin-1')
+                moved += 1
+    return bytes(out), moved
+
+
 def unpack(packed, size, table):
     """The size bytes of code that packed holds; table is the unpacking table's words (bytes)."""
     out = bytearray(size)
@@ -198,6 +218,14 @@ def main(argv):
         with open(argv[3], 'wb') as f:
             f.write(data)
         return 0
+    if len(argv) >= 5 and argv[1] == 'merge' and all(a.count('=') == 1 for a in argv[4:]):
+        with open(argv[2], 'rb') as f:
+            data = f.read()
+        data, moved = merge(data, [a.split('=') for a in argv[4:]])
+        with open(argv[3], 'wb') as f:
+            f.write(data)
+        print('lisaobj: %s: %d modules moved' % (argv[3], moved))
+        return 0
     if len(argv) == 3 and argv[1] in ('blocks', 'segments', 'check', 'jumps'):
         with open(argv[2], 'rb') as f:
             data = f.read()
@@ -219,7 +247,8 @@ def main(argv):
             print('lisaobj: %s: %d code segments in MMU segments %d to %d, %d bytes' %
                   (argv[2], len(segs), min(s[1] for s in segs), max(s[1] for s in segs), len(data)))
         return 0
-    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT [all] | code FILE [TABLE]\n')
+    sys.stderr.write('usage: lisaobj.py blocks|segments|check|jumps FILE | chseg FILE OUT SEGMENT [all] |\n'
+                     '       merge FILE OUT OLD=NEW... | code FILE [TABLE]\n')
     return 2
 
 

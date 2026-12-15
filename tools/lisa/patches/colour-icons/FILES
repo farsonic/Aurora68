@@ -1,0 +1,3 @@
+# script, the file of Apple's release it changes, that file's lines and its SHA-256
+APDM-ASM.TEXT.ed	APPS/APDM/APDM-ASM.TEXT.unix.txt	15	259beddd58bf225a0ad178489fc2998303b21ca3cdce2838a187a18eca333627
+APDM-DESK.TEXT.ed	APPS/APDM/APDM-DESK.TEXT.unix.txt	7346	1906b058ed4952775cdd2c404e31f8817439ac7d27205e56338498ce88db4da8

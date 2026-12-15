@@ -14,7 +14,8 @@
 # release (APPS/APDM); what it needs of the libraries is their interfaces, which the Workshop's own copies
 # carry, and three small units that are in no library, which are compiled first.
 #
-#   tools/lisa/lisa-filer.sh --roms DIR --src DIR --build FILE --pm FILE --out DIR [--desktop] [--office FILE] [--speed N]
+#   tools/lisa/lisa-filer.sh --roms DIR --src DIR --build FILE --pm FILE --out DIR [--desktop] [--colour] [--office FILE] [--speed N]
+#   tools/lisa/lisa-filer.sh --lpcc DIR --libs DIR --src DIR --out DIR [--desktop] [--colour] [--office FILE]
 #
 # --src is the top of the release (the folder holding APPS and LISA_OS). --build is a Workshop ProFile with the
 # release's exec files that compile and assemble on it, as the library's build leaves one (lib-profile.dc42 from
@@ -34,9 +35,20 @@
 # the release's byte for byte and nine are a few bytes longer or shorter.) With --desktop it is built with
 # tools/lisa/edits/desktop-filer.edits and takes the screen's size from LisaGraf. Like everything built from
 # Apple's source, the result stays on the owner's computer.
+#
+# Later on 15 December 2026, when the build moved to the cross compiler (docs/29-lisa-source.md, section 11):
+# with --lpcc (a checkout of the cross compiler) and --libs (the Workshop's libraries, tools/lisa/lisahost.py boot)
+# the Desktop Manager is compiled and linked on this computer, in seconds, with no ROMs and no Workshop. Its link
+# merges ten segments into others (the Linker's +M), which the cross compiler's linker does only for intrinsic
+# libraries, so the objects' segments are renamed first (lisaobj.py merge); and the Workshop's Linker numbers the
+# merged segments first, in the order of its +M lines, where the cross compiler's numbers every segment in the
+# order it first appears, so six modules of one RTS each, in those six segments and never linked, are put first.
+# Built so, the program is the Workshop's byte for byte, as the release has it and with --desktop. --colour adds
+# tools/lisa/edits/colour-icons.edits: a tool's own icon drawn in colour where the colour plane is offered
+# (docs/28-lisa.md, section 62).
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= build= pm= office= out= speed=16 desktop=0
+roms= src= build= pm= office= out= speed=16 desktop=0 colour=0 lpcc= libs=
 while [ $# -gt 0 ]; do
     case "$1" in
     --roms) roms=$2; shift 2 ;;
@@ -47,15 +59,22 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --desktop) desktop=1; shift ;;
+    --colour) colour=1; shift ;;
+    --lpcc) lpcc=$2; shift 2 ;;
+    --libs) libs=$2; shift 2 ;;
     *) echo "lisa-filer: unknown argument $1" >&2; exit 2 ;;
     esac
 done
-if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$build" ] || [ -z "$pm" ] || [ -z "$out" ]; then
+if [ -z "$src" ] || [ -z "$out" ] || { [ -n "$lpcc" ] && [ -z "$libs" ]; } ||
+        { [ -z "$lpcc" ] && { [ -z "$roms" ] || [ -z "$build" ] || [ -z "$pm" ]; }; }; then
     sed -n '/^#   tools\/lisa\/lisa-filer.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
 edits="--edits $top/tools/lisa/edits/filer.edits"
 [ "$desktop" = 0 ] || edits="$edits --edits $top/tools/lisa/edits/desktop-filer.edits"
+[ "$colour" = 0 ] || edits="$edits --edits $top/tools/lisa/edits/colour-icons.edits"
+changed=0
+[ "$desktop" = 0 ] && [ "$colour" = 0 ] || changed=1
 # a file of the release by its folder and its name, whatever case the copy has it in
 rel() {
     found=$(ls "$src/$1" 2> /dev/null | grep -i -x "$2" | head -n 1)
@@ -70,12 +89,85 @@ if [ -z "$(rel APPS/APDM 'apdm-desk\.text\.unix\.txt')" ] || [ -z "$syscall" ] |
     echo "  LISA_OS (OS/source-syscall, LIBS/LIBOS/libos-psyscall, LIBS/LIBPL/libpl-ppaslibc)" >&2
     exit 2
 fi
-for f in "$build" "$pm" ${office:+"$office"}; do
+py="python3 -I"
+fs="$py $top/tools/lisa/lisafs.py"
+for f in ${build:+"$build"} ${pm:+"$pm"} ${office:+"$office"}; do
     if [ ! -f "$f" ]; then
         echo "lisa-filer: $f is not there" >&2
         exit 2
     fi
 done
+mkdir -p "$out/pick"
+rm -f "$out/filer.obj" "$out/map.txt"
+rm -f "$out"/pick/*.unix.txt
+cp "$src"/APPS/APDM/*.unix.txt "$syscall" "$psyscall" "$ppaslibc" "$out/pick/"
+# shellcheck disable=SC2086 # $edits holds --edits FILE pairs (file names without spaces)
+$py "$top/tools/lisa/lisasrc.py" prepare "$out/src" $edits "$out/pick"
+
+if [ -n "$lpcc" ]; then
+    # 1 and 2 on this computer: the files under their Lisa names in a folder, compiled and assembled in the
+    # Workshop's order, the merged segments renamed, the six order modules first, and the link
+    for f in "$libs/$(ls "$libs" 2> /dev/null | grep -i -x intrinsic.lib)" "$lpcc/pascal/lpc.py"; do
+        if [ ! -f "$f" ]; then
+            echo "lisa-filer: $f is not there (or no Intrinsic.Lib in $libs): --lpcc is the cross compiler's checkout (tools/lisa/lisa-lpcc-get.sh)," >&2
+            echo "  --libs the Workshop's libraries (tools/lisa/lisahost.py boot)" >&2
+            exit 2
+        fi
+    done
+    host="$py $top/tools/lisa/lisahost.py"
+    work=$out/host
+    if [ -d "$work" ]; then
+        mkdir -p "$out/old"
+        mv "$work" "$out/old/host.$(date +%s)"
+    fi
+    $host tree "$out/src/list.txt" "$work" > /dev/null
+    cat > "$out/plan.txt" << 'EOF2'
+comp SOURCE/SYSCALL LIBOS/SYSCALL
+comp SOURCE/SYSCALL OBJECT/SYSCALL
+comp LIBOS/PSYSCALL LIBOS/PSYSCALL
+comp LIBPL/PPASLIBC LIBPL/PPASLIBC
+comp APDM/GLOBALS APDM/GLOBALS
+comp APDM/TIME APDM/TIME
+comp APDM/ENTRY APDM/ENTRY
+comp APDM/CAT APDM/CAT
+comp APDM/DOC APDM/DOC
+comp APDM/VOL APDM/VOL
+comp APDM/DESK APDM/DESK
+asm APDM/ASM APDM/ASM
+EOF2
+    echo "lisa-filer: compiling and linking the Desktop Manager with the cross compiler (the logs in $work/logs)"
+    if ! $host make "$lpcc" "$libs" "$work" "$out/plan.txt" "$out/missing.txt" || [ -s "$out/missing.txt" ]; then
+        echo "lisa-filer: not made: $(awk '{print $3}' "$out/missing.txt" | tr '\n' ' ')(the logs in $work/logs)" >&2
+        exit 1
+    fi
+    # the Linker's +M lines, as the release's link list has them
+    merges="dmMain=flrAll flrDraw=flrAll flrDm1=flrDm flrOpen=flrDm flrUtil=flrMisc flrDskOu=flrCat flrDskIn=flrCat"
+    merges="$merges flrAtt=flrDiBox DmBkTrak=DmBackup DmBkRstr=DmBackup"
+    for o in ASM GLOBALS TIME ENTRY CAT DOC VOL DESK; do
+        # shellcheck disable=SC2086 # $merges holds OLD=NEW words
+        $py "$top/tools/lisa/lisaobj.py" merge "$work/APDM/$o.OBJ" "$work/APDM/$o.new" $merges > /dev/null
+        mv "$work/APDM/$o.new" "$work/APDM/$o.OBJ"
+    done
+    mkdir -p "$work/ORDER"
+    n=0 order=
+    for seg in flrAll flrDm flrMisc flrCat flrDiBox DmBackup; do
+        n=$((n + 1))
+        printf '        .PROC   A68ORD%d\n        RTS\n        .END\n' "$n" > "$work/ORDER/O$n.TEXT"
+        $host assemble "$lpcc" "$libs" "$work" "ORDER/O$n" "ORDER/O$n" > /dev/null
+        $py "$top/tools/lisa/lisaobj.py" chseg "$work/ORDER/O$n.OBJ" "$work/ORDER/O$n.new" "$seg" > /dev/null
+        mv "$work/ORDER/O$n.new" "$work/ORDER/O$n.OBJ"
+        order="$order ORDER/O$n"
+    done
+    # shellcheck disable=SC2086 # $order holds Lisa names without spaces
+    if ! $host link "$lpcc" "$libs" "$work" APDM/FILER -m APDM/MAP.TXT $order APDM/ASM APDM/GLOBALS APDM/TIME \
+            APDM/ENTRY APDM/CAT APDM/DOC APDM/VOL APDM/DESK IOSPASLIB SYS1LIB PRLIB SYS2LIB > "$out/link.log" 2>&1; then
+        tail -n 5 "$out/link.log" >&2
+        echo "lisa-filer: the link did not succeed (the log in $out/link.log)" >&2
+        exit 1
+    fi
+    cp "$work/APDM/FILER.OBJ" "$out/filer.obj"
+    cp "$work/APDM/MAP.TXT" "$out/map.txt"
+else
 rom() {
     found=$(ls "$roms" 2> /dev/null | grep -i -E "$1" | sort | tail -1)
     [ -n "$found" ] && echo "$roms/$found"
@@ -89,21 +181,11 @@ if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
     exit 2
 fi
 lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
-        [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
-    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
-fi
-py="python3 -I"
-fs="$py $top/tools/lisa/lisafs.py"
-mkdir -p "$out/shots" "$out/pick"
-rm -f "$out/filer.obj" "$out/map.txt"
+sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
+mkdir -p "$out/shots"
 
 # 1. the Desktop Manager's source and the three units', under their Lisa names and with our rules, on a copy of
 #    the build's ProFile
-rm -f "$out"/pick/*.unix.txt
-cp "$src"/APPS/APDM/*.unix.txt "$syscall" "$psyscall" "$ppaslibc" "$out/pick/"
-# shellcheck disable=SC2086 # $edits holds --edits FILE pairs (file names without spaces)
-$py "$top/tools/lisa/lisasrc.py" prepare "$out/src" $edits "$out/pick"
 $fs "$build" > "$out/build-files.txt"
 for name in BUILD/COMP.TEXT BUILD/ASSEMB.TEXT Intrinsic.Lib iospaslib.obj Sys1Lib.Obj PRLib.Obj Sys2Lib.Obj; do
     if ! grep -q -i " $name\$" "$out/build-files.txt"; then
@@ -142,19 +224,24 @@ $fs "$out/filer-profile.dc42" get APDM/FILER.OBJ "$out/filer.obj"
 $fs "$out/filer-profile.dc42" get APDM/MAP.TEXT "$out/map.text"
 $py "$top/tools/lisa/lisatext.py" from-lisa "$out/map.text" "$out/map.txt" > /dev/null
 rm -f "$out/map.text"
+fi
 
 # 3. the segments' lengths beside the ones the release's own link map gives: the same, built as the release
 #    has it; with our rules, the ones that hold a changed routine or a call of one are a few bytes longer
 if [ -n "$linkmap" ]; then
-    $py - "$out/map.txt" "$linkmap" "$desktop" << 'EOF'
+    $py - "$out/map.txt" "$linkmap" "$changed" << 'EOF'
 import re
 import sys
 
 
 def sizes(path):
     text = open(path, 'rb').read().decode('mac_roman').replace('\r', '\n')
-    return [(m.group(1) or '(none)', int(m.group(2))) for m in
-            re.finditer(r'Linking segment:[ \t]*(\S*)[ \t]+file.*?size:\s*(\d+)', text)]
+    workshop = [(m.group(1) or '(none)', int(m.group(2))) for m in
+                re.finditer(r'Linking segment:[ \t]*(\S*)[ \t]+file.*?size:\s*(\d+)', text)]
+    # the cross linker's map: "segment 'flrAll' MMU 2 $040000 31928 bytes"
+    host = [(m.group(1) or '(none)', int(m.group(2))) for m in
+            re.finditer(r"^segment '([^']*)' MMU \d+ \$[0-9A-Fa-f]+ (\d+) bytes", text, re.M)]
+    return workshop or host
 
 
 ours, theirs = sizes(sys.argv[1]), sizes(sys.argv[2])
@@ -177,7 +264,7 @@ fi
 
 # 4. built as the release has it: beside the Desktop Manager on an Office System's disk (Apple's is packed, so
 #    through the system's unpacking table). With our rules every segment differs, by the two routines added
-if [ -n "$office" ] && [ "$desktop" = 0 ]; then
+if [ -n "$office" ] && [ "$changed" = 0 ]; then
     $fs "$office" get 'shell.Office System' "$out/shell.apple"
     $fs "$office" get system.unpack "$out/unpack.apple"
     $py "$top/tools/lisa/lisaobj.py" code "$out/filer.obj" > "$out/code-ours.txt"

@@ -378,3 +378,8 @@ What still runs on the emulated Lisa, and why:
   Workshop is installed only for this, and only with `--desktop`.
 - The start of the finished disk at the end, which is the build's test. The Workshop's own boot test of the new
   kernel (`lisa-osbuild.sh`, step 5) is made only when that script is given the Workshop's ProFile.
+
+Later the same day the Desktop Manager joined them: `lisa-filer.sh --lpcc` builds it here, the Workshop's program
+byte for byte (as the release has it and with `--desktop`), once its merged segments are renamed in the objects and
+six empty modules give its segments the Workshop's numbers. `build-lisa-os.sh` builds it so by default, with the
+colour icons (docs/28-lisa.md, section 62).

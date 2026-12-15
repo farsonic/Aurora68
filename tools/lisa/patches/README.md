@@ -65,6 +65,7 @@ python3 tools/lisa/lisapatch.py list
 | `desktop-lib` | 15 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
 | `filer` | 1 | The Office System's Desktop Manager: what it needs to be compiled on the Workshop |
 | `desktop-filer` | 4 | The Desktop Manager takes the screen's size from LisaGraf: windows and icons go anywhere on a larger screen |
+| `colour-icons` | 4 | The Desktop Manager draws a tool's icon in its colours where the colour plane is offered |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
@@ -79,6 +80,11 @@ apart from the kernel (`tools/lisa/lisa-syslib.sh`); its scripts are for files u
 that is the Office System's desktop, which is built by itself (`tools/lisa/lisa-filer.sh`);
 their scripts are for files under `APPS/APDM`. Like the other two for the larger screen,
 `desktop-filer` changes nothing on a machine that offers none.
+`colour-icons` (later that day) is for the Desktop Manager too: an icon whose font carries
+colour layers (`tools/lisa/lisaicon.py`) is drawn again, layer by layer, in each layer's
+colour, through Aurora68's information call (register 26 for the colour, register 28 to
+say the pointer is hidden: docs/28-lisa.md, section 62). On a machine that does not answer
+the call, a real Lisa among them, and for every icon of Apple's, nothing changes.
 
 ## Applying them
 

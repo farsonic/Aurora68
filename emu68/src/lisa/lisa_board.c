@@ -721,6 +721,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->colour_offered;
     case LISA_CALL_COLOURS:
         return m->colour_offered ? 256 : 0;
+    case LISA_CALL_COLOUR_HIDDEN:
+        return m->colour_offered;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -1563,7 +1565,8 @@ static void colourScan(struct LisaMachine *m)
         m->colour_mouse = m->cops.mouse_reports;
         m->colour_mouse_at = m->cycles;
     }
-    moved = m->colour_mouse_at != 0 && m->cycles - m->colour_mouse_at < LISA_CPU_HZ / 10;
+    /* (level 10: not while the program says the pointer is hidden, lisa_board.h, LISA_CALL_COLOUR_HIDDEN) */
+    moved = m->colour_mouse_at != 0 && m->cycles - m->colour_mouse_at < LISA_CPU_HZ / 10 && !m->colour_hidden;
     if (!keep && (moved || pair == LISA_COLOUR_PLAIN)) {
         found = colourBoxes(m, screen, line, (uint32_t)height, box);
         found = found < 0 ? 0 : found;
@@ -1665,6 +1668,7 @@ static void colourRetrace(struct LisaMachine *m)
     colourScan(m);
     if (m->colour_pair != LISA_COLOUR_PLAIN && m->cycles >= m->colour_until) {
         m->colour_pair = LISA_COLOUR_PLAIN;
+        m->colour_hidden = 0;
     }
 }
 
@@ -1693,6 +1697,33 @@ static int colourCall(struct LisaMachine *m, uint32_t value, int wide)
     }
     m->colour_pair = pair;
     m->colour_until = m->cycles + (uint64_t)LISA_COLOUR_LEASE * LISA_CPU_HZ;
+    if (pair == LISA_COLOUR_PLAIN) {
+        m->colour_hidden = 0;   /* level 10: the program shows the pointer again after this */
+    }
+    return 1;
+}
+
+/* level 10: the pointer hidden by the program (lisa_board.h, LISA_CALL_COLOUR_HIDDEN); 1 taken, 0 not. What
+ * changed before the call is scanned first, under the rules that held while it was drawn. */
+static int colourHidden(struct LisaMachine *m, uint32_t value)
+{
+    m->colour_calls++;
+    if (!m->colour_offered || value > 1) {
+        return 0;
+    }
+    if (value == 0) {
+        m->colour_hidden = 0;
+        return 1;
+    }
+    if (!m->colour_on || m->colour_pair == LISA_COLOUR_PLAIN) {
+        return 0;
+    }
+    if (m->colour_in_int) {
+        colourInterruptEnd(m);
+    } else {
+        colourScan(m);
+    }
+    m->colour_hidden = 1;
     return 1;
 }
 
@@ -1719,6 +1750,7 @@ static void colourReset(struct LisaMachine *m)
 {
     colourPaletteDefault(m);
     m->colour_pair = LISA_COLOUR_PLAIN;
+    m->colour_hidden = 0;
     m->colour_in_int = 0;
     if (m->colour_on) {
         m->colour_on = 0;
@@ -1735,6 +1767,7 @@ int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
         m->colour_offered = 0;
         m->colour_on = 0;
         m->colour_pair = LISA_COLOUR_PLAIN;
+        m->colour_hidden = 0;
         m->colour_plane = 0;
         m->colour_last = 0;
         m->colour_rows = 0;
@@ -1750,6 +1783,7 @@ int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
     colourPaletteDefault(m);
     m->colour_on = 0;
     m->colour_pair = LISA_COLOUR_PLAIN;
+    m->colour_hidden = 0;
     m->colour_screen = 0;
     m->colour_offered = 1;
     return 1;
@@ -1822,6 +1856,9 @@ static int illegalInstruction(int opcode)
             return 1;
         } else if (r == LISA_CALL_PALETTE) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourPalette(m, m68k_get_reg(NULL, M68K_REG_D1)));
+            return 1;
+        } else if (r == LISA_CALL_COLOUR_HIDDEN) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)colourHidden(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
         }
     }

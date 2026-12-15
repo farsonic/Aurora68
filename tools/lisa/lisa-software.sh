@@ -138,9 +138,7 @@ if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
     exit 2
 fi
 lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$t/lisascript.c" ] || [ "$lisarun" -ot "$t/lisarun.c" ]; then
-    sh "$t/build.sh" "$top/build/lisa" > /dev/null
-fi
+sh "$t/build.sh" --if-old "$top/build/lisa" > /dev/null
 mkdir -p "$out/disks"
 out=$(cd "$out" && pwd)
 case "$out" in

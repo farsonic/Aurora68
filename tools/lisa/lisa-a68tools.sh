@@ -163,10 +163,7 @@ if [ -z "$hi" ] || [ -z "$lo" ] || [ -z "$io" ] || [ -z "$prom" ]; then
     exit 2
 fi
 lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ] ||
-        [ "$lisarun" -ot "$top/tools/lisa/lisarun.c" ]; then
-    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
-fi
+sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"

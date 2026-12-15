@@ -107,10 +107,7 @@ done
 [ "$missing" = 0 ] || exit 2
 
 lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ]; then
-    echo "lisa-install: building lisarun"
-    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
-fi
+sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 mkdir -p "$out"
 for f in lisa-profile.dc42 lisa-pm.bin; do
     if [ -e "$out/$f" ]; then

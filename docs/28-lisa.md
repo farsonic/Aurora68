@@ -4886,3 +4886,55 @@ The first of those runs found a fault in the build script: a step whose output w
 build through `tee`, the installation through `sed`) ended with the pipe's status, not its own, so a failed
 kernel build was reported two steps later as a Python error, and its `made.txt` was written as if it had
 succeeded. The step's own status is now kept and looked at, and a failed step stops the build there.
+
+## 62. The colour icons in the system, 15 December 2026
+
+After the build moved to the cross compiler the owner asked: "Once done see if we can patch the colour icons into
+the OS". Section 60 had drawn the six tools' icons in colour, but only in a picture made on this computer: on the
+Lisa the Desktop Manager, the program that is the Office System's desktop, drew them in black, as it draws every
+icon.
+
+**The Desktop Manager from source, on this computer.** It is built by `tools/lisa/lisa-filer.sh`, until now on the
+Workshop and only for `--desktop` (section 45). With `--lpcc DIR --libs DIR` it is now compiled, assembled and
+linked by the cross compiler, against the Workshop's libraries taken off its disks (section 61). Two things of the
+Workshop's Linker had to be done another way. Its link list merges ten segments into six others (`dmMain` into
+`flrAll`, and so on), which the cross compiler's linker does only for intrinsic libraries, so the objects'
+segments are renamed before the link (`lisaobj.py merge`). And the Workshop's Linker numbers the six merged
+segments first, in the order of the list, where the cross compiler's numbers every segment in the order it first
+meets it; six modules of one instruction each, one in each of those segments and never linked, put first, give the
+same numbering. Built so, the Desktop Manager is the Workshop's byte for byte: 162,304 bytes as the release has it
+(each of its sixteen segments the length the release's own link map gives), and the same as the Workshop's with
+`--desktop`.
+
+**The icons.** `tools/lisa/edits/colour-icons.edits` (published as the patch `colour-icons`) adds a procedure to
+the Desktop Manager, called where it draws an icon and where it draws one again after selecting it. When the icon's
+font is one of `lisaicon.py`'s new ones, it draws each colour layer of the icon twice, exclusive-or, with the layer's
+colour set through the information call: the pixels end as they were, and the colour plane gives the ones that
+changed the layer's colour. Apple's icons, an icon font of the old form, and a machine that does not answer the call
+(a real Lisa) are drawn as before. A selected icon is drawn inverted, black and white, as always: its colour pixels
+are the white ones then. The Desktop Manager with the colours is 162,816 bytes; only `flrAll` is longer, by 426.
+
+`lisaicon.py` makes the font: Apple's four characters as before (the icon, its mask and the grey square), then a
+signature of two empty characters, a count, and one character per colour of the drawing, its width the colour's
+number in the palette. A drawing in black alone gives the old 1,024-byte font, byte for byte.
+
+**Level 10 of the information call.** Register 28 lets a program say that it has hidden the pointer. The plane's
+rule for a moving mouse (section 60) keeps the old colours of small pieces that change while the mouse moves, since
+the pointer itself is drawn into the screen; an icon's pins and figures are pieces that small. Written with 1 while
+the plane is on and a pair other than black on white is set, it is taken (D0 1) and the rule is set aside until the
+pair is set back to black on white, the pair's lease ends, the machine is reset, or 0 is written. Read, it gives 1
+where the plane is offered. `colourtest` checks it (186 checks).
+
+**Built and tested.** `build-lisa-os.sh` builds the Desktop Manager with the colours by default when it builds with
+the cross compiler and the release has its source (`--filer colour`), and puts it on the disk as
+`shell.Office System` in place of Apple's; `--filer apple` keeps Apple's, which is a somewhat later build than the
+source (section 45). With `--desktop` both changes go in. The whole build was run with `--home`, as the owner
+runs it: the Desktop Manager was built in the same step as the tools, and the finished disk started to
+its desktop. In lisarun the disk's window then showed the six tools' icons in their colours; an icon selected was
+black and white, inverted, and in its colours again when no longer selected; an icon dragged to another place was
+drawn there.
+
+The first of those runs showed the Aurora68 tool's icon, the first drawn, in black. The board was right: lisarun
+was older than the board's level 10, and the scripts rebuilt it only when `lisarun.c` or `lisascript.c` had
+changed. `tools/lisa/build.sh --if-old` now rebuilds it when it is older than any of its sources, and every script
+that runs lisarun asks that way, as `build-lisa-os.sh` does before its last start.

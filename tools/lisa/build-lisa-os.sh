@@ -28,7 +28,11 @@
 # build; the Workshop is installed only for --desktop's library, whose last step is Apple's IUManager
 # (docs/29-lisa-source.md, section 11). --compiler workshop builds as before.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--compiler lpcc|workshop] [--lpcc DIR] [--check] [--fresh]
+# Later the same day the owner asked for the colour icons in the system itself: the Desktop Manager draws a
+# tool's icon in its colours where the colour plane is offered (tools/lisa/edits/colour-icons.edits). With the
+# cross compiler it is built from source by default, on this computer, in place of Apple's (--filer).
+#
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--compiler lpcc|workshop] [--lpcc DIR] [--filer colour|apple] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -118,13 +122,21 @@
 #                   the same results
 #   --lpcc DIR      a checkout of the cross compiler to use in place of build/lpcc (the owner's own, used as
 #                   it is)
+#   --filer         colour (the default with the cross compiler, when the source release has the Desktop
+#                   Manager's source, APPS/APDM) builds the Desktop Manager from source on this computer with
+#                   tools/lisa/edits/colour-icons.edits, so that the desktop draws Aurora68's tools' icons in
+#                   their colours where the Pi offers the colour plane (black and white as before on a real
+#                   Lisa), and puts it on the disk in place of Apple's. apple (the default with --compiler
+#                   workshop) keeps the one on the Office System's disks, a somewhat later build than the
+#                   source; the icons are then drawn in black. With --desktop the Desktop Manager is built
+#                   from source either way, and colour adds the colours to it
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
 #
 # The results are OUT/lisa-profile.dc42 and OUT/lisa-pm.bin, the two files the Pi's card takes, and the words
 # for cmdline.txt, printed at the end. OUT/workshop, OUT/kernel, OUT/office, OUT/clock, OUT/a68tools and
-# OUT/software (and, with --desktop, OUT/syslib and OUT/filer) hold each step's own files, logs and screens.
+# OUT/software (and, with --desktop, OUT/syslib; OUT/filer with --desktop or --filer colour) hold each step's own files, logs and screens.
 # Nothing of Apple's is in this repository, and
 # nothing made here may be passed on: the ROMs, the source and the disks are the owner's, and what is built
 # from them stays on the owner's computer.
@@ -135,7 +147,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -168,6 +180,7 @@ while [ $# -gt 0 ]; do
     --native-net) nativenet=$2; shift 2 ;;
     --compiler) compiler=$2; shift 2 ;;
     --lpcc) lpccdir=$2; shift 2 ;;
+    --filer) filer=$2; shift 2 ;;
     -h|--help) sed -n '3,100p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
@@ -276,6 +289,9 @@ off) ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
 case "$compiler" in lpcc|workshop) ;; *) miss "--compiler is lpcc or workshop" ;; esac
+case "$filer" in ''|colour|apple) ;; *) miss "--filer is colour or apple" ;; esac
+[ "$filer" != colour ] || [ "$compiler" = lpcc ] || [ -n "$desktop" ] ||
+    miss "--filer colour builds the Desktop Manager with the cross compiler: not with --compiler workshop (unless with --desktop)"
 case "$switches" in release|source) ;; *) miss "--switches is release or source" ;; esac
 
 for tool in "${CC:-cc}" python3 awk sed grep cmp; do
@@ -363,6 +379,8 @@ case "$src" in
             miss "the source release is not whole: the Clock's source (APPS/APCL) is missing"
         [ -z "$desktop" ] || [ -f "$top_src/APPS/APDM/APDM-DESK.TEXT.unix.txt" ] ||
             miss "the source release is not whole: the Desktop Manager's source (APPS/APDM), which --desktop builds, is missing"
+        [ "$filer" != colour ] || [ -f "$top_src/APPS/APDM/APDM-DESK.TEXT.unix.txt" ] ||
+            miss "the source release is not whole: the Desktop Manager's source (APPS/APDM), which --filer colour builds, is missing"
     fi ;;
 esac
 
@@ -473,6 +491,11 @@ if [ -n "$unzip_src" ]; then
         echo "build-lisa-os: no LISA_OS/OS folder came out of $unzip_src" >&2
         exit 2
     fi
+fi
+# the Desktop Manager: built with the colours where it can be, unless asked otherwise
+if [ -z "$filer" ]; then
+    filer=apple
+    [ "$compiler" != lpcc ] || [ ! -f "$top_src/APPS/APDM/APDM-DESK.TEXT.unix.txt" ] || filer=colour
 fi
 
 # the patches as they are published (tools/lisa/patches, ed scripts) are the rules the steps below change the
@@ -683,6 +706,26 @@ if [ "$owntool" != off ]; then
 else
     echo "build-lisa-os: 5 of 7: Aurora68's tools are left out (--tool off)"
 fi
+# ---- and the Desktop Manager from source with the colour icons (15 December 2026), on this computer; with
+#      --desktop it is built at the end, after the library
+filerobj=
+if [ "$filer" = colour ] && [ -z "$desktop" ]; then
+    line="filer colour $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/lisahost.py" \
+        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/colour-icons.edits "$top_src"/APPS/APDM/*)"
+    if done_already filer "$line" && [ -f "$out/filer/filer.obj" ]; then
+        echo "build-lisa-os: 5 of 7: the Desktop Manager with the colour icons is already in $out/filer"
+    else
+        echo "build-lisa-os: 5 of 7: building the Desktop Manager with the colour icons"
+        mkdir -p "$out/filer"
+        rm -f "$out/filer/made.txt" "$out/filer/filer.obj"
+        kept sh "$t/lisa-filer.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" --out "$out/filer" --colour \
+            > "$out/filer/build.txt" 2>&1
+        grep -e '^lisa-filer: [0-9]* segments' -e '^lisa-filer: each of' "$out/filer/build.txt" | sed 's/^lisa-filer: /  /' || true
+        passed "building the Desktop Manager (its log: $out/filer/build.txt)"
+        echo "$line" > "$out/filer/made.txt"
+    fi
+    filerobj=$out/filer/filer.obj
+fi
 
 # ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and
 #         Aurora68's tools beside them
@@ -693,7 +736,7 @@ done
 # shellcheck disable=SC2086 # $clock holds NAME=FILE pairs (OUT was checked for spaces)
 $py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-profile.dc42" \
     --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" \
-    ${driver:+"SYSTEM.CD_PROFILE=$driver"} $clock > "$out/put.log"
+    ${driver:+"SYSTEM.CD_PROFILE=$driver"} ${filerobj:+"shell.Office System=$filerobj"} $clock > "$out/put.log"
 if [ -n "$a68tools" ]; then
     # each program under a tool number no Apple tool has, its icon (when lisa-a68tools.sh made one beside
     # the object), and its entry in the desktop's list
@@ -721,7 +764,8 @@ rm -f "$out/check.os"
 #         puts their results together, the same way every time) and the disks
 softnames= softleft=
 if [ -n "$softplan" ]; then
-    made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" "$out/a68tools/made.txt" 2> /dev/null |
+    made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" "$out/a68tools/made.txt" \
+        ${filerobj:+"$out/filer/made.txt"} 2> /dev/null |
         cksum | awk '{print $1}')
     # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh copies those that do)
     line="software $cpu $ram $years $owntool $made $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
@@ -779,17 +823,31 @@ if [ -n "$desktop" ]; then
     #      2026: the owner could not drag windows below a certain point on the larger screen, and Apple's
     #      Desktop Manager keeps every window it has moved within 720 by 364). Built on the Workshop's disk
     #      the library's build leaves, on Apple's own kernel; the two starts below are its test on this disk
-    line="filer $(cksum < "$out/syslib/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/scripts/filer-build.lsc" \
-        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisatext.py" "$t/lisascript.c" \
-        "$t"/edits/filer.edits "$t"/edits/desktop-filer.edits "$top_src"/APPS/APDM/*)"
+    #      With the cross compiler (15 December 2026) it is built on this computer from the Workshop's libraries
+    #      instead, the same program byte for byte, and with --filer colour the colour icons are added
+    colouropt=
+    [ "$filer" != colour ] || colouropt=--colour
+    line="filer $compiler $filer $lpccrev $(cksum < "$out/syslib/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/scripts/filer-build.lsc" \
+        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisatext.py" "$t/lisascript.c" "$t/lisahost.py" \
+        "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/desktop-filer.edits "$t"/edits/colour-icons.edits "$top_src"/APPS/APDM/*)"
     if done_already filer "$line" && [ -f "$out/filer/filer.obj" ]; then
         echo "build-lisa-os: for --desktop: the Desktop Manager built from source is already in $out/filer"
     else
-        echo "build-lisa-os: for --desktop: building the Desktop Manager from source on the Workshop"
         mkdir -p "$out/filer"
         rm -f "$out/filer/made.txt" "$out/filer/filer.obj"
-        sh "$top/tools/lisa/lisa-filer.sh" --roms "$roms" --src "$top_src" --build "$out/syslib/lib-profile.dc42" \
-            --pm "$out/syslib/lib-pm.bin" --out "$out/filer" --desktop ${speed:+--speed "$speed"} > "$out/filer/build.txt"
+        if [ "$compiler" = lpcc ]; then
+            echo "build-lisa-os: for --desktop: building the Desktop Manager from source${colouropt:+ with the colour icons}"
+            # shellcheck disable=SC2086 # $colouropt is one word or none
+            kept sh "$top/tools/lisa/lisa-filer.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" --out "$out/filer" \
+                --desktop $colouropt > "$out/filer/build.txt" 2>&1
+        else
+            echo "build-lisa-os: for --desktop: building the Desktop Manager from source on the Workshop"
+            # shellcheck disable=SC2086 # $colouropt is one word or none
+            kept sh "$top/tools/lisa/lisa-filer.sh" --roms "$roms" --src "$top_src" --build "$out/syslib/lib-profile.dc42" \
+                --pm "$out/syslib/lib-pm.bin" --out "$out/filer" --desktop $colouropt ${speed:+--speed "$speed"} \
+                > "$out/filer/build.txt" 2>&1
+        fi
+        passed "building the Desktop Manager (its log: $out/filer/build.txt)"
         grep -e '^lisa-filer: [0-9]* segments' -e '^lisa-filer: each of' "$out/filer/build.txt" | sed 's/^lisa-filer: /  /'
         echo "$line" > "$out/filer/made.txt"
     fi
@@ -810,7 +868,9 @@ if [ -n "$nativenet" ] && [ "$nativenet" != off ]; then
     echo "build-lisa-os: LisaTCP.n68 is on the disk: LisaTCP's programs run Riptide themselves where no card answers"
 fi
 
-# ---- a start from the finished disk
+# ---- a start from the finished disk (on lisarun as its sources are now: with the cross compiler no step before
+#      this one may have run it)
+sh "$t/build.sh" --if-old "$top/build/lisa" > /dev/null
 rom() {
     echo "$roms/$(ls "$roms" | grep -i -E "$1" | sort | tail -1)"
 }

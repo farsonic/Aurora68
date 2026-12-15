@@ -36,9 +36,7 @@ hi=$(rom '341-?0175') && lo=$(rom '341-?0176') && io=$(rom '341-?0290') && prom=
     exit 2
 }
 lisarun=$top/build/lisa/lisarun
-if [ ! -x "$lisarun" ] || [ "$lisarun" -ot "$top/tools/lisa/lisascript.c" ]; then
-    sh "$top/tools/lisa/build.sh" "$top/build/lisa" > /dev/null
-fi
+sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 mkdir -p "$out"
 failed=0
 for cpu in 68000 68010 68020 68030; do

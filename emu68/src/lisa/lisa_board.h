@@ -151,6 +151,7 @@ struct LisaMachine {
     uint64_t colour_vint;
     uint64_t colour_until;
     uint32_t colour_calls;
+    uint8_t colour_hidden;      /* level 10: the program has hidden the pointer (LISA_CALL_COLOUR_HIDDEN) */
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -196,7 +197,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 9u
+#define LISA_CALL_LEVEL 10u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -303,6 +304,15 @@ struct LisaMachine {
 #define LISA_COLOUR_DARK_GREY 15
 #define LISA_COLOUR_WIDE(fg, bg) ((uint16_t)((fg) | (bg) << 8))
 #define LISA_COLOUR_PLAIN LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_WHITE)
+/* 15 December 2026, level 10: the pointer hidden. The owner asked for colour icons on the desktop. The Desktop
+ * Manager's icons are small, and a layer of one colour drawn within a tenth of a second of the mouse moving fell
+ * under the pointer's rule (lisa_board.c, colourBoxes): a change no bigger than two pointers keeps the pairs it had,
+ * whatever pair is set, since LisaGraf may draw the pointer meanwhile. A program that has hidden the pointer
+ * (LisaGraf's HideCursor) knows better: with D0.W = LISA_CALL_WRITE | LISA_CALL_COLOUR_HIDDEN and D1.W 1, while a
+ * pair other than the default is set, every change takes the pair until the default is set again (or the pair's
+ * time is over); D1.W 0 ends it sooner. D0 comes back 1 when taken, 0 when not (no plane, or the default pair set).
+ * Read, the register is 1 when the plane is offered. The Tetris preview's flaw (docs/28-lisa.md, section 60) has
+ * the same cause; a program that hides the pointer around its colour can use this too. */
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
@@ -339,6 +349,7 @@ enum {
     LISA_CALL_COLOUR = 25,          /* level 8: 1 if the colour plane is offered; written (D1 a pair), 1 taken */
     LISA_CALL_COLOURS = 26,         /* level 9: 256 if offered; written (D1 a wide pair), 1 taken */
     LISA_CALL_PALETTE = 27,         /* level 9: written (D1 colour << 24 | $RRGGBB), 1 taken */
+    LISA_CALL_COLOUR_HIDDEN = 28,   /* level 10: 1 if offered; written (D1 1: the pointer is hidden), 1 taken */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

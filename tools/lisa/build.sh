@@ -13,10 +13,28 @@
 # 15 December 2026: and colourtest, the colour plane.
 # 15 December 2026: and n68run, Riptide's LisaTCP.n68 on the board's 68000 for Riptide's LisaTCP tests.
 # Then: BUILD_DIR/lisarun --hi 341-0175-H --lo 341-0176-H --io 341-0290-B --seconds 60 --screen out.pbm
+#   tools/lisa/build.sh --if-old [BUILD_DIR]   only when lisarun is not there or is older than any of its sources
+# (15 December 2026: the scripts that run lisarun looked only at lisarun.c and lisascript.c, and a board changed
+# since, the colour plane's level 10, went on being run in its old form; every script now asks this way)
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
+ifold=0
+if [ "$1" = --if-old ]; then
+    ifold=1
+    shift
+fi
 out=${1:-$top/build/lisa}
 src=$top/emu68/src/lisa
+if [ "$ifold" = 1 ] && [ -x "$out/lisarun" ]; then
+    old=0
+    for f in "$src"/*.c "$src"/*.h "$src"/musashi/*.c "$src"/musashi/*.h "$top"/tools/lisa/*.c "$top"/tools/lisa/*.h "$0"; do
+        if [ -f "$f" ] && [ "$out/lisarun" -ot "$f" ]; then
+            old=1
+            break
+        fi
+    done
+    [ "$old" = 1 ] || exit 0
+fi
 cc=${CC:-cc}
 mkdir -p "$out/gen"
 $cc -O1 -w -o "$out/m68kmake" "$src/musashi/m68kmake.c"

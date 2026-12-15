@@ -83,6 +83,14 @@ static long setWide(struct LisaMachine *m, unsigned value)
     return runFor(m, code, 5, 2000);
 }
 
+/* level 10: the pointer hidden, D1.W */
+static long setHidden(struct LisaMachine *m, unsigned value)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_COLOUR_HIDDEN, 0x323c, (uint16_t)value, 0x71a6 };
+
+    return runFor(m, code, 5, 2000);
+}
+
 /* level 9: a colour of the palette, D1.L (MOVE.L #value,D1) */
 static long setPalette(struct LisaMachine *m, uint32_t value)
 {
@@ -144,7 +152,7 @@ int main(void)
     s->kind = LISA_SEG_RAM_RW;
     s->writable = 1;
 
-    check("level 9", readRegister(m, LISA_CALL_VERSION_LEVEL), 9);
+    check("level 10", readRegister(m, LISA_CALL_VERSION_LEVEL), 10);
     check("not offered without a buffer", readRegister(m, LISA_CALL_COLOUR), 0);
     check("the call not taken without one", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 0);
     check("a buffer too small: refused", lisaSetColour(m, buffer, LISA_COLOUR_BYTES - 1), 0);
@@ -346,6 +354,34 @@ int main(void)
     check("three small places: green", pairAt(m, 168, 201), LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE));
     check("all three", pairAt(m, 224, 207), LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE));
     check("the rest of the block red", pairAt(m, 200, 205), LISA_COLOUR_WIDE(LISA_COLOUR_RED, LISA_COLOUR_WHITE));
+
+    /* level 10: a program that has hidden the pointer says so, and two small changes while the mouse moves take
+     * the pair (a desktop icon's colour layer drawn just after it was dropped) */
+    check("offered", readRegister(m, LISA_CALL_COLOUR_HIDDEN), 1);
+    check("not under the default pair", setHidden(m, 1), 0);
+    check("blue on white", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE)), 1);
+    check("the pointer hidden", setHidden(m, 1), 1);
+    check("not a value past 1", setHidden(m, 2), 0);
+    m->cops.mouse_reports++;
+    bits[201 * 90 + 21] = 0x00;
+    bits[206 * 90 + 27] = 0xff;
+    check("blue on white again", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE)), 1);
+    check("hidden still", m->colour_hidden, 1);
+    check("plain, and the pointer shown", setWide(m, LISA_COLOUR_PLAIN), 1);
+    check("hidden ends with the default pair", m->colour_hidden, 0);
+    check("the mouse moved, the pointer hidden: blue", pairAt(m, 168, 201),
+          LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE));
+    check("and the other place", pairAt(m, 216, 206), LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE));
+    check("cyan on white", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_CYAN, LISA_COLOUR_WHITE)), 1);
+    m->cops.mouse_reports++;
+    bits[201 * 90 + 21] = 0xff;
+    check("plain once more", setWide(m, LISA_COLOUR_PLAIN), 1);
+    check("not said: the old rule, kept", pairAt(m, 168, 201), LISA_COLOUR_WIDE(LISA_COLOUR_BLUE, LISA_COLOUR_WHITE));
+    check("green on white, hidden, and ended", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_GREEN, LISA_COLOUR_WHITE)), 1);
+    check("hidden", setHidden(m, 1), 1);
+    check("ended sooner", setHidden(m, 0), 1);
+    check("not hidden", m->colour_hidden, 0);
+    check("back to plain", setWide(m, LISA_COLOUR_PLAIN), 1);
 
     /* a reset: black and white until a program sets a pair */
     count = lisaColourRow(m, 0);
