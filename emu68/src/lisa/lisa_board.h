@@ -105,6 +105,19 @@ struct LisaMachine {
     int (*native)(struct LisaMachine *m, uint8_t *block);
     uint16_t host_native;           /* 1 while the host takes native calls */
     uint32_t native_calls;
+    /* 15 December 2026: a call the host set aside part-way (LISA_NATIVE_SLICED, below) so that the Lisa takes its
+     * interrupts. native_more goes on with it, block 0 forgets it; the host may set it aside only while
+     * native_slice is 1, and tells in native_us how long the ARM ran, which the board counts as the 68000's
+     * time (native_charge, in the CPU's cycles). The parked call's block is the board's copy. */
+    int (*native_more)(struct LisaMachine *m, uint8_t *block);
+    uint8_t native_slice;
+    uint8_t native_parked;
+    uint32_t native_us;
+    uint32_t native_parked_at;      /* A0 and the instruction's address when it was set aside */
+    uint32_t native_parked_pc;
+    uint8_t native_parked_block[64];    /* LISA_NATIVE_BLOCK */
+    uint32_t native_slices;         /* turns the Lisa took in the middle of calls, all told */
+    uint64_t native_charge;
     /* the network card (below, and lisacard.h): what the host has of it, the card's image and its block in the
      * Lisa's memory while a terminal runs it, the host's network, and counts */
     uint16_t host_card;             /* LISA_CARD_* */
@@ -202,6 +215,10 @@ struct LisaMachine {
  * that is in RAM now: nothing is paged in for the call. Read, the register is 1 while the host takes such
  * calls. A host with no ARM (lisarun) answers every block with LISA_NATIVE_OFF, and a program then runs its own
  * 68000 code, as a Macintosh program built for both does.
+ * 15 December 2026: the Pi's kernel runs a call in turns of lisa.native.slice ms; between them the instruction is
+ * run again, the 68000 having taken its interrupts first, and the board goes on with the same call (native_more,
+ * LISA_NATIVE_SLICED). A program sees nothing of it but a call that takes as long as before while the pointer,
+ * the keys and the clock go on.
  *
  * 14 December 2026, level 4: the memory's and the disk's speed. The owner asked that Aurora68's tool "also set
  * the RAM speed and disk speed to allow simulation of original Lisa speeds". LISA_CALL_RAM_SPEED and
@@ -345,6 +362,8 @@ struct LisaMachine {
 #define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
 #define LISA_NATIVE_OFF (-7)        /* no native calls here (A68N_E_OFF) */
+#define LISA_NATIVE_SLICED 2        /* the host's own (psmac_native.h, A68N_SLICED), never given to a program: the
+                                     * call was set aside, and the program's instruction runs again to go on */
 #define LISA_CALL_WRITE 0x8000u
 #define LISA_CALL_UNKNOWN 0xffffu
 #define LISA_CALL_TEXT 62

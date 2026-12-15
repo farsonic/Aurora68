@@ -1401,7 +1401,9 @@ static void describeHost(struct LisaMachine *m)
  * LISA_CALL_NATIVE); the Macintosh's machinery loads and runs the image at EL0 on this core while the Lisa stands
  * still. The Lisa's RAM is mapped once where EL0 reads and writes it, and a program's address is found in it
  * through the Lisa's MMU as the CPU has it at the call. lisa.native=off leaves all of it out;
- * lisa.native.limit=MS is how long one call may run (2000 unless given, 0 for no limit). */
+ * lisa.native.limit=MS is how long one call may run (2000 unless given, 0 for no limit). Since 15 December 2026 a
+ * call runs in turns of lisa.native.slice=MS (10 unless given, 0 for the whole call at once), between which the
+ * Lisa takes its interrupts (lisa_board.c, nativeCall). */
 static uint64_t native_ram_at;      /* the Lisa's RAM as EL0 sees it, or 0 */
 
 /* ---------------- the network card ---------------- */
@@ -1678,8 +1680,31 @@ static int nativeBlock(struct LisaMachine *m, uint8_t *block)
         }
         b.arg[1] = net_program_bytes;
     }
-    status = psmac_native_block(&b);
-    b.status = (int16_t)status;
+    status = psmac_native_block_sliced(&b, m->native_slice);
+    m->native_us = psmac_native_run_us();
+    if (status != A68N_SLICED) {
+        b.status = (int16_t)status;
+    }
+    memcpy(block, &b, sizeof(b));
+    return status;
+}
+
+/* the next slice of the call set aside (lisa_board.c, nativeCall); block 0: forget it */
+static int nativeMore(struct LisaMachine *m, uint8_t *block)
+{
+    struct a68n_block b;
+    int status;
+
+    if (block == 0) {
+        psmac_native_drop();
+        return 0;
+    }
+    memcpy(&b, block, sizeof(b));
+    status = psmac_native_more(&b);
+    m->native_us = psmac_native_run_us();
+    if (status == A68N_SLICED) {
+        b.status = 0;
+    }
     memcpy(block, &b, sizeof(b));
     return status;
 }
@@ -1845,8 +1870,9 @@ static void ntpTake(void)
 static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t ram_bytes)
 {
     static struct psmac_native_guest guest;
-    uint32_t limit = 2000;
+    uint32_t limit = 2000, slice = 10;
     const char *limit_option = psmac_option("lisa.native.limit");
+    const char *slice_option = psmac_option("lisa.native.slice");
 
     if (optionIs("lisa.native", "off")) {
         kprintf("[LISA] native ARM calls from Lisa programs: off (lisa.native=off)\n");
@@ -1858,6 +1884,13 @@ static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t 
             limit = limit * 10 + (uint32_t)(*c - '0');
         }
     }
+    if (slice_option != 0 && slice_option[0] >= '0' && slice_option[0] <= '9') {
+        slice = 0;
+        for (const char *c = slice_option; *c >= '0' && *c <= '9' && slice < 100000u; c++) {
+            slice = slice * 10 + (uint32_t)(*c - '0');
+        }
+    }
+    psmac_native_slice_set(slice);
     guest.copy = nativeCopy;
     guest.ptr = nativePointer;
     guest.ram = ram_bytes;
@@ -1869,14 +1902,12 @@ static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t 
         return;
     }
     m->native = nativeBlock;
+    m->native_more = nativeMore;
     m->host_native = 1;
     m->service_room = 1;        /* LisaTCP's exchange call runs the card on the block after the RAM */
-    if (limit != 0) {
-        kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0, the Lisa waits; calls stopped after "
-                "%u ms)\n", limit);
-    } else {
-        kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0, the Lisa waits; no time limit)\n");
-    }
+    kprintf("[LISA] native ARM calls from Lisa programs: on (core 0 at EL0; the Lisa takes its interrupts every %u ms "
+            "of a call, lisa.native.slice, 0 never; a call is stopped after %u ms of ARM time, lisa.native.limit, "
+            "0 never)\n", slice, limit);
 }
 
 /* The panel's keys: left and right (or 1 to 5) choose, F12, Escape and Return close; M and D step the memory's
@@ -2123,6 +2154,17 @@ static void run(void)
     uint32_t asks_seen = machine->speed_asks;
 
     startEventStream();
+    if (machine->host_native && psmac_option("lisa.native.selftest") != 0) {
+        /* 15 December 2026: the native calls' slices checked with real ARM code before the Lisa starts
+         * (psmac_native.c); lisa.native.selftest=ROUNDS, 20000000 unless given */
+        const char *t = psmac_option("lisa.native.selftest");
+        uint32_t rounds = 0;
+
+        while (*t >= '0' && *t <= '9' && rounds < 400000000u) {
+            rounds = rounds * 10 + (uint32_t)(*t++ - '0');
+        }
+        psmac_native_selftest(rounds != 0 ? rounds : 20000000u);
+    }
     for (;;) {
         /* a Lisa program asked for a speed through the information call (lisa_board.h) */
         if (machine->speed_asks != asks_seen) {

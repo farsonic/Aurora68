@@ -948,8 +948,8 @@ static void cardAfter(struct LisaMachine *m, int status)
 }
 
 /* A block (the 68000's order, in the kernel's memory) to the host and back, with the card's errands around it;
- * the block's status */
-static int nativeRun(struct LisaMachine *m, uint8_t *block)
+ * the block's status. With may_slice the host may set a call aside (LISA_NATIVE_SLICED), never the card's. */
+static int nativeRun(struct LisaMachine *m, uint8_t *block, int may_slice)
 {
     int status, card, card_load;
     unsigned op;
@@ -962,7 +962,9 @@ static int nativeRun(struct LisaMachine *m, uint8_t *block)
     }
     card = cardBefore(m, block);
     if (m->native != 0) {
+        m->native_slice = (uint8_t)(may_slice && !card && m->native_more != 0);
         status = m->native(m, block);
+        m->native_slice = 0;
     } else {
         status = LISA_NATIVE_OFF;
         block[6] = (uint8_t)((unsigned)status >> 8);    /* the block's status word, the 68000's order */
@@ -997,7 +999,7 @@ static int serviceOp(struct LisaMachine *m, unsigned op, uint32_t sel, uint32_t 
     blockPutLong(block + NB_ARG0, a0);
     blockPutLong(block + NB_ARG0 + 4, a1);
     m->service_reach = 1;
-    status = nativeRun(m, block);
+    status = nativeRun(m, block, 0);
     m->service_reach = 0;
     return status;
 }
@@ -1219,15 +1221,73 @@ void lisaCardStop(struct LisaMachine *m)
     serviceForget(m);
 }
 
-/* the native call (lisa_board.h): the block at A0 to the host and back; the block's status */
+/* 15 December 2026: the owner, "W[e] need to fix using the ARM CPU stopping the 68K". A call used to keep the
+ * 68000 from its interrupts for as long as the ARM ran, so the pointer, the keys and the clock stood still. The
+ * host now runs a program's call in slices (lisa.native.slice, psmac_native.c) and sets it aside between them;
+ * the board puts the program's PC back on its instruction, so that the 68000 takes what interrupts are waiting
+ * and runs the instruction again, and then goes on with the call (native_more) instead of making a new one. The
+ * ARM's time is counted as the 68000's, so that the Lisa's own time (its VIA timers, the vertical retrace, the
+ * clock) keeps up with the real one through a long call. Lisa OS switches processes only when one waits, so the
+ * other programs still wait for the call; the Lisa's interrupts do not. */
+
+/* the ARM's time as the 68000's: the CPU's cycles for us microseconds, at most a second's */
+static void nativeCharge(struct LisaMachine *m, uint32_t us)
+{
+    if (us > 1000000u) {
+        us = 1000000u;
+    }
+    m->native_charge += (uint64_t)us * LISA_CPU_HZ / 1000000u * m->speed16 / 16;
+}
+
+/* the call set aside is not to be gone on with */
+static void nativeForget(struct LisaMachine *m)
+{
+    if (m->native_parked && m->native_more != 0) {
+        m->native_more(m, 0);
+    }
+    m->native_parked = 0;
+}
+
+/* a call's end, or the end of a slice (status LISA_NATIVE_SLICED: the instruction at pc runs again) */
+static int nativeDone(struct LisaMachine *m, uint32_t at, uint32_t pc, uint8_t *block, int status)
+{
+    nativeCharge(m, m->native_us);
+    if (status == LISA_NATIVE_SLICED) {
+        if (block != m->native_parked_block) {
+            memcpy(m->native_parked_block, block, LISA_NATIVE_BLOCK);
+        }
+        m->native_parked = 1;
+        m->native_parked_at = at;
+        m->native_parked_pc = pc;
+        m->native_slices++;
+        m68k_set_reg(M68K_REG_PC, pc);
+    } else {
+        m->native_parked = 0;
+        lisaGuestCopy(m, at, block, LISA_NATIVE_BLOCK, 1);
+    }
+    m68k_end_timeslice();       /* the host's time went by: let it look */
+    return status;
+}
+
+/* the native call (lisa_board.h): the block at A0 to the host and back; the block's status, or LISA_NATIVE_SLICED
+ * when the host set the call aside */
 static int nativeCall(struct LisaMachine *m)
 {
     uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint32_t pc = m68k_get_reg(NULL, M68K_REG_PPC);
     uint8_t block[LISA_NATIVE_BLOCK];
     uint32_t offset;
     int status;
     unsigned op;
 
+    m->native_us = 0;
+    if (m->native_parked) {
+        if (at == m->native_parked_at && pc == m->native_parked_pc) {
+            status = m->native_more(m, m->native_parked_block);
+            return nativeDone(m, at, pc, m->native_parked_block, status);
+        }
+        nativeForget(m);        /* the program went elsewhere (its process ended, say): that call is over */
+    }
     if (!lisaGuestSpan(m, at, sizeof(block), 1, &offset) || !lisaGuestCopy(m, at, block, sizeof(block), 0)) {
         return LISA_NATIVE_BAD_BLOCK;
     }
@@ -1240,11 +1300,9 @@ static int nativeCall(struct LisaMachine *m)
         status = NB_HANDLE_E;   /* the host's card is not a Lisa program's to call */
         blockWord(block + NB_STATUS, (uint32_t)status);
     } else {
-        status = nativeRun(m, block);
+        status = nativeRun(m, block, 1);
     }
-    lisaGuestCopy(m, at, block, sizeof(block), 1);
-    m68k_end_timeslice();       /* the host's time went by: let it look */
-    return status;
+    return nativeDone(m, at, pc, block, status);
 }
 
 /* ---------------- the colour plane (lisa_board.h, LISA_CALL_COLOUR) ---------------- */
@@ -2488,7 +2546,11 @@ static int illegalInstruction(int opcode)
             m->pace_asks++;
             m68k_end_timeslice();
         } else if (r == LISA_CALL_NATIVE) {
-            m68k_set_reg(M68K_REG_D0, (uint32_t)nativeCall(m) & 0xffffu);
+            int status = nativeCall(m);
+
+            if (status != LISA_NATIVE_SLICED) {     /* set aside: D0 and A0 stay for the instruction's next run */
+                m68k_set_reg(M68K_REG_D0, (uint32_t)status & 0xffffu);
+            }
             return 1;
         } else if (r == LISA_CALL_LTCP) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)ltcpCall(m) & 0xffffu);
@@ -2642,6 +2704,7 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags)
  * SCC. The COPS is not on it: it keeps the time and the keyboard through a reset. */
 static void resetLine(struct LisaMachine *m)
 {
+    nativeForget(m);            /* a call set aside went with its program */
     lisaCardStop(m);            /* LisaTCP's clients went with the programs */
     colourReset(m);             /* and the colours they drew in */
     m->frame_owner = 0;         /* and so did the stack that had claimed the frames */
@@ -2715,7 +2778,8 @@ uint64_t lisaRun(struct LisaMachine *m, uint64_t cycles)
         if (used <= 0) {
             used = (int)budget;
         }
-        m->cpu_cycles += (uint64_t)used;
+        m->cpu_cycles += (uint64_t)used + m->native_charge;     /* and the ARM's time in native calls */
+        m->native_charge = 0;
         m->cycles = machineAt(m, m->cpu_cycles);
         syncTo(m, m->cycles);
         if (m->colour_on) {

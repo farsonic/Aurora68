@@ -39,6 +39,8 @@
 #define A68N_ASKS          1        /* CALL or RESUME: the ARM code asks the Mac something (env->ask) and waits for
                                        RESUME: result_lo = its code, arg[0..4] = its arguments */
 #define A68N_OK            0
+#define A68N_SLICED        2        /* the Lisa mode's own, never in a program's block (15 December 2026): the call
+                                       ran its slice and was set aside (psmac_native_block_sliced, psmac_native_more) */
 #define A68N_E_BLOCK      -1        /* the block is not in RAM, or its magic is wrong */
 #define A68N_E_OP         -2        /* an operation this kernel does not know */
 #define A68N_E_MEMORY     -3        /* no room for the image (or too many images) */
@@ -108,6 +110,12 @@ struct psmac_native_guest {
 void psmac_native_guest_set(const struct psmac_native_guest *g, int on, uint32_t limit_ms);
 uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes);
 int  psmac_native_block(struct a68n_block *b);  /* the block's operation done; its status */
+int  psmac_native_block_sliced(struct a68n_block *b, int may_slice);   /* the same; a call may answer A68N_SLICED */
+int  psmac_native_more(struct a68n_block *b);   /* the next slice of the call set aside: as CALL, or A68N_SLICED */
+void psmac_native_drop(void);                   /* forget the call set aside */
+void psmac_native_slice_set(uint32_t ms);       /* lisa.native.slice: a slice's ms, 0 none */
+uint32_t psmac_native_run_us(void);             /* the last operation's time in ARM code */
+void psmac_native_selftest(uint32_t rounds);   /* lisa.native.selftest: the slices checked with real ARM code */
 
 /* the kernel side (psmac_native.c) */
 int  psmac_native_enabled(void);                /* calls are taken now */

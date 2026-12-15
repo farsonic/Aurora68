@@ -1878,7 +1878,8 @@ the same name), the kernel maps the Lisa's memory, and nothing else of the Lisa,
 read and write but not to run; the pointer is refused for a range that is not memory, such as I/O space or the
 ROM. The watchdog on the third core that stops an image after `mac.native.limit` does the same here after
 `lisa.native.limit=MS` (2000 unless set, 0 for none), and `lisa.native=off` takes the calls away. The Lisa
-waits while an image runs: the 68000 and the image share one core.
+waited while an image ran: the 68000 and the image share one core. Since 15 December 2026 a call runs in turns
+with the Lisa's interrupts (section 66).
 
 On a PC there is no ARM to run. `lisarun --native` answers the calls with a stand-in that knows the one image
 of 28.2 and does its work in C, so that the Lisa's side can be tried; without the option every block comes
@@ -5065,3 +5066,60 @@ What would make it exact is LisaGraf saying what it moves. CopyBits and ScrollRe
 and restore, could tell the board the rectangles they copy, as ForeColor and BackColor tell it the pairs; the
 board would then move the pairs with the bits and never guess. That is a patch to Apple's source, built by the
 owner like the others (sections 39 and 58), and the next step if the guessing falls short on the Pi.
+
+## 66. ARM calls in turns with the Lisa, 15 December 2026
+
+The owner, after section 65: "Also W[e] need to fix using the ARM CPU stopping the 68K". A Lisa program's native
+call (section 28) ran its ARM code on core 0, the 68000's own core, from start to end. For as long as it ran,
+the 68000 ran nothing, not even its interrupts: the pointer stopped, keys waited in the COPS, the clock and the
+vertical retrace stood still, and Lisa time fell behind real time by the call's length, which the pacing loop
+then gave up. A long band of the Mandelbrot tool was enough to see it.
+
+The ARM code still runs on core 0; what changed is that it now runs in turns. The kernel's watchdog on core 2
+already stopped a call that ran past `lisa.native.limit`, by making the image's memory not executable so that
+its next instruction fetch faults. It now does the same after `lisa.native.slice` milliseconds (10 unless set,
+0 for the old way), but that fault no longer ends the call. The kernel keeps all of the call's registers, its
+flags and the instruction it was about to run, in the same way it keeps a call that asks the program something
+(section 28's asks), and answers the board "set aside" (`A68N_SLICED`, which no program ever sees). The board
+then:
+
+- puts the program's PC back on its call instruction and leaves D0 and A0 as they were;
+- counts the ARM's time as the 68000's, so that the Lisa's timers, the retrace and the clock keep up with real
+  time through the call;
+- ends the 68000's slice, so that an interrupt that is due is taken now.
+
+When the interrupt has been served and its RTE comes back to the call instruction, the instruction runs again
+and the board goes on with the call it set aside, instead of making a new one. The program's block is copied
+back once, at the end, with the call's whole ARM time in it. A call from anywhere else forgets the one set aside,
+and so does a reset. The network card's own calls are never set aside. The kernel has a third stack for the
+ARM code, so a call can be set aside while another waits for an answer to an ask and a third one runs.
+
+What this does not do is let other Lisa programs run during the call. Lisa OS switches processes only when the
+running one waits, and a program in the middle of its call has not waited. The pointer, the keys, the clock and
+the disks go on, which is what a long 68000 loop allows too. A program that wants the rest of the Lisa to stay
+live still splits its work into calls, as the Mandelbrot tool does with its bands.
+
+The limit is now on the call's ARM time added up over its turns: 2 s unless `lisa.native.limit` says otherwise.
+
+How it was checked:
+
+- `slicetest`, on a PC. A stand-in host sets a call aside nine times and ends it the tenth. A retrace interrupt
+  is let in at the first turn, and the handler records D0 and the block's answer field. The checks: the
+  interrupt was taken in the middle of the call, with D0 and the block as the program left them; there was one
+  call and nine goings-on; the answer came back once, at the end; the 50 ms of ARM time became Lisa time; a host
+  that cannot go on with a call is never asked to set one aside; a call from elsewhere and a reset forget the
+  call set aside. 24 checks. cardtest, colourtest, desktest and the other tests pass as before.
+- `lisa.native.selftest=ROUNDS`, a kernel option for QEMU and for a Pi. Before the Lisa starts, the kernel runs a
+  small ARM loop in 1 ms turns. Its answer depends on the flags between an ADDS and an ADC, on a SIMD register
+  and on callee-saved registers all coming through every turn, and is checked against the same sums done in C.
+  The result goes to the log in one line. In QEMU (raspi3b) 300 million rounds were set aside 1,560 times and
+  gave the right answer. As a control, a kernel that dropped the flags at each turn gave a wrong answer, but only
+  after a branch was put between the ADDS and the ADC: QEMU checks a page's permissions only where a block of
+  translated code starts, and without the branch every turn ended at the top of the loop, where no flags are
+  live.
+- The kernel's fault path for a turn was read in the disassembly: from the exception to the saved registers
+  it uses integer registers only, so the image's SIMD registers are as it left them.
+
+Not checked: a Lisa program's call on a Raspberry Pi, and Lisa OS running the Mandelbrot tool in QEMU (the
+desktop takes minutes to reach there). On a Pi, `lisa.native.selftest=20000000` in cmdline.txt puts the same
+check in the log.

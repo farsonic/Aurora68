@@ -82,14 +82,19 @@ extern int psmac_mmu_full;
 /* the arena: virtual layout (EL0 sees these addresses) and where each part is in the arena's memory */
 #define NATIVE_VA         0xffffffd000000000ull  /* L1 slot 320 of TTBR1's half: nothing else is mapped there */
 #define ARENA_ENV         0x000000u              /* the environment and the stubs: one page, EL0 read-only */
-#define ARENA_STACK       0x100000u              /* the stack; 0x1000-0xfffff and 0x140000-0x17ffff are unmapped */
+#define ARENA_STACK3      0x080000u              /* the third stack (15 December 2026), for a call while one waits
+                                                    for an answer and a Lisa program's is set aside (a slice);
+                                                    0x1000-0x7ffff and 0xc0000-0xfffff are unmapped */
+#define ARENA_STACK       0x100000u              /* the stack; 0x140000-0x17ffff is unmapped */
 #define ARENA_STACK2      0x180000u              /* the second stack, for calls while one waits for an answer (an
                                                     ask); 0x1c0000-0x1fffff unmapped */
+#define NATIVE_STACKS     3
 #define ARENA_IMAGES      0x200000u              /* the images */
 #define ARENA_GUEST       0x1000000u             /* the Lisa's RAM (psmac_native_guest_map): up to 128 MiB, not executable */
 #define MEM_STACK         NATIVE_BYTES           /* in the arena's memory: images first (2 MiB aligned), stacks, env */
 #define MEM_STACK2        (NATIVE_BYTES + NATIVE_STACK)
-#define MEM_ENV           (NATIVE_BYTES + 2u * NATIVE_STACK)
+#define MEM_STACK3        (NATIVE_BYTES + 2u * NATIVE_STACK)
+#define MEM_ENV           (NATIVE_BYTES + 3u * NATIVE_STACK)
 #define MEM_BYTES         (MEM_ENV + 4096u)
 #define STUB_EXIT         0x100u                 /* svc #0: the image's return address */
 #define STUB_LOG          0x108u                 /* svc #1; ret */
@@ -131,7 +136,8 @@ static uint8_t *arena;                          /* the arena's memory, through t
 static uint32_t page_map[NATIVE_PAGES / 32];    /* the images' pages in use */
 static uint64_t *arena_l1;                      /* the arena's L1 descriptor (TTBR1's table) */
 
-volatile int psmac_native_depth;                /* 1 while an image runs, 2 it faulted, 3 it ran out of time, 4 it asks */
+volatile int psmac_native_depth;                /* 1 while an image runs, 2 it faulted, 3 it ran out of time, 4 it asks,
+                                                   5 it is set aside at the end of a slice */
 static uint64_t native_fault_esr, native_fault_far, native_fault_elr;
 static int native_fault_el0;
 static struct native_image *native_running;
@@ -142,19 +148,40 @@ static volatile uint64_t run_us, run_t0;
 static volatile uint32_t run_calls;
 static uint32_t native_log_lines;
 static volatile uint64_t native_deadline;       /* psmac_boot_now_us() at which the watchdog stops the call; 0 none */
+static volatile uint64_t native_limit_at;       /* when the call runs past the limit (A68N_E_TIMEOUT); 0 none */
+static volatile uint64_t native_slice_at;       /* when a Lisa program's call is set aside (A68N_SLICED); 0 never */
 static volatile int native_watch;               /* 0 idle, 1 the watchdog is stopping the call, 2 it has */
 
 /* what a68n_enter keeps: x0-x30, sp, q0-q31, fpcr, fpsr, elr_el1, spsr_el1, sp_el0, tpidr_el0 */
 uint64_t a68n_saved[32 + 64 + 6] __attribute__((aligned(16)));
 
 /* A call that asks (env->ask, SVC #4) is stopped and kept here until the Mac answers with RESUME: the image's
-   x0-x30 at 8*n, q0-q31 at 256 + 16*n, fpcr 768, fpsr 776, sp_el0 784, tpidr_el0 792, the PC after the SVC 800.
-   One at a time: it keeps its stack, and calls made meanwhile run on the other one. */
+   x0-x30 at 8*n, q0-q31 at 256 + 16*n, fpcr 768, fpsr 776, sp_el0 784, tpidr_el0 792, the PC after the SVC 800,
+   the SPSR to return with 808. One at a time: it keeps its stack, and calls made meanwhile run on another one. */
 uint64_t a68n_asked[104] __attribute__((aligned(16)));
+/* 15 December 2026: the owner found that a Lisa program's ARM call stops the Lisa ("W[e] need to fix using the ARM
+   CPU stopping the 68K"): the 68000 and the ARM code take turns on core 0, and while a call runs the Lisa takes no
+   interrupt, so the pointer, the keys and the clock stand still. A Lisa program's call (psmac_native_block_sliced)
+   now runs for lisa.native.slice ms (10 unless set) at a time: the watchdog stops it as it stops a call that runs
+   too long, but the call is kept here, as an asked one is, with the instruction it was stopped at (800) and its
+   flags (808), and native_run answers A68N_SLICED. The Lisa takes its interrupts and runs the call's instruction
+   again; lisa_board.c then goes on with it (psmac_native_more). Its own stack, like an asked call's. */
+uint64_t a68n_sliced[104] __attribute__((aligned(16)));
+uint64_t *a68n_frame = a68n_asked;              /* where a68n_park keeps the call and a68n_resume finds it */
+static struct {
+    struct native_image *im;                     /* the image whose call was set aside, or NULL */
+    uint32_t handle, sel;
+    int stack;
+    uint64_t used_us;                            /* its ARM time so far */
+    uint32_t slices;
+} sliced;
+static uint32_t native_slice_ms = 10;            /* lisa.native.slice (psmac_native_slice_set); 0: never */
+static int native_slice_now;                    /* the call now made may be set aside */
+static uint32_t native_ran_us;                  /* the last operation's time in ARM code (psmac_native_run_us) */
 static struct {
     struct native_image *im;                     /* the image whose call waits for an answer, or NULL */
     uint32_t handle, sel;
-    int stack;                                   /* the stack it holds: 0 or 1 */
+    int stack;                                   /* the stack it holds: 0, 1 or 2 */
     uint32_t code, arg[5];                       /* what it asks */
 } asked;
 
@@ -321,12 +348,13 @@ A68N_SAVE_KERNEL
 "       b       a68n_back                       \n"
 /* An ask: psmac_native_fault sends the SVC's return here, at EL1 with the image's registers as they were (the
    exception's short context restored, x19-x29 never touched, the SIMD registers not used by the handler's C). Keep
-   them all in a68n_asked and leave the call as if it had returned: native_run sees psmac_native_depth 4. */
+   them all in a68n_frame (a68n_asked) and leave the call as if it had returned: native_run sees psmac_native_depth
+   4. The end of a slice comes here the same way from the watchdog's instruction abort (a68n_sliced, depth 5). */
 "       .globl a68n_park                        \n"
 "a68n_park:                                     \n"
 "       stp     x16, x17, [sp, #-16]!           \n"
-"       adrp    x16, a68n_asked                 \n"
-"       add     x16, x16, :lo12:a68n_asked      \n"
+"       adrp    x16, a68n_frame                 \n"
+"       ldr     x16, [x16, :lo12:a68n_frame]    \n"
 "       stp     x0, x1, [x16, #0]               \n"
 "       stp     x2, x3, [x16, #16]              \n"
 "       stp     x4, x5, [x16, #32]              \n"
@@ -372,13 +400,14 @@ A68N_SAVE_KERNEL
 "       mov     x0, xzr                         \n"
 "       b       a68n_back                       \n"
 /* RESUME: the kernel's registers kept as a68n_enter keeps them, then the asked call's back (x0, its answer, put in
-   a68n_asked[0] by native_resume) and an ERET to the instruction after its SVC */
+   a68n_asked[0] by native_resume) and an ERET to the instruction after its SVC; or a call set aside, back at the
+   instruction it was stopped at, with its flags (a68n_frame = a68n_sliced) */
 "       .balign 16                              \n"
 "       .globl a68n_resume                      \n"
 "a68n_resume:                                   \n"
 A68N_SAVE_KERNEL
-"       adrp    x17, a68n_asked                 \n"
-"       add     x17, x17, :lo12:a68n_asked      \n"
+"       adrp    x17, a68n_frame                 \n"
+"       ldr     x17, [x17, :lo12:a68n_frame]    \n"
 "       add     x16, x17, #256                  \n"
 "       ldp     q0, q1, [x16, #0]               \n"
 "       ldp     q2, q3, [x16, #32]              \n"
@@ -406,7 +435,7 @@ A68N_SAVE_KERNEL
 "       msr     tpidr_el0, x16                  \n"
 "       ldr     x16, [x17, #800]                \n"
 "       msr     elr_el1, x16                    \n"
-"       mov     x16, #0x3c0                     \n"
+"       ldr     x16, [x17, #808]                \n"
 "       msr     spsr_el1, x16                   \n"
 "       ldp     x0, x1, [x17, #0]               \n"
 "       ldp     x2, x3, [x17, #16]              \n"
@@ -743,6 +772,7 @@ static int arena_init(void)
     mmu_map(phys, NATIVE_VA + ARENA_IMAGES, NATIVE_BYTES, EL0_RWX, HI_PXN);
     mmu_map(phys + MEM_STACK, NATIVE_VA + ARENA_STACK, NATIVE_STACK, EL0_RWX, HI_PXN | HI_UXN);
     mmu_map(phys + MEM_STACK2, NATIVE_VA + ARENA_STACK2, NATIVE_STACK, EL0_RWX, HI_PXN | HI_UXN);
+    mmu_map(phys + MEM_STACK3, NATIVE_VA + ARENA_STACK3, NATIVE_STACK, EL0_RWX, HI_PXN | HI_UXN);
     mmu_map(phys + MEM_ENV, NATIVE_VA + ARENA_ENV, 4096u, EL0_RO, HI_PXN);
 
     /* the stubs: instructions are little-endian whatever the data's order */
@@ -769,7 +799,7 @@ static int arena_init(void)
 
     arena_l1 = &l1_table(1)[(NATIVE_VA >> 30) & 511u];
     arena = mem;
-    kprintf("[NATIVE] arena at %p (EL0): %u KiB for images, two %u KiB stacks between guard pages\n",
+    kprintf("[NATIVE] arena at %p (EL0): %u KiB for images, three %u KiB stacks between guard pages\n",
             (void *)NATIVE_VA, NATIVE_BYTES >> 10, NATIVE_STACK >> 10);
     return 1;
 }
@@ -865,6 +895,10 @@ static int native_free(struct a68n_block *b)
         kprintf("[NATIVE] image %08x freed while its call waited for an answer: the call is dropped\n", b->handle);
         asked.im = NULL;
     }
+    if (sliced.im == im) {
+        kprintf("[NATIVE] image %08x freed while its call was set aside: the call is dropped\n", b->handle);
+        sliced.im = NULL;
+    }
     kprintf("[NATIVE] image %08x freed after %u calls (%u stopped, %u asks)\n", b->handle, im->calls, im->faults,
             im->asks);
     images_bytes -= im->pages << 12;
@@ -893,14 +927,31 @@ static const char *fault_kind(uint64_t esr, uint64_t far)
     }
 }
 
-/* a call (resume 0) or the rest of an asked one (resume 1): run the image until it returns, asks or is stopped */
+/* a call (resume 0), the rest of an asked one (resume 1) or of one set aside (resume 2): run the image until it
+   returns, asks, is stopped or is set aside */
 static int native_run(struct a68n_block *b, struct native_image *im, int resume)
 {
+    static const uint32_t stack_at[NATIVE_STACKS] = { ARENA_STACK, ARENA_STACK2, ARENA_STACK3 };
     uint64_t va = NATIVE_VA + ARENA_IMAGES + im->off;
-    /* a new call runs on the stack a waiting one does not hold */
-    int stack = resume ? asked.stack : (asked.im ? !asked.stack : 0);
-    if (resume)
+    uint64_t before_us = 0;
+    uint32_t slices = 0;
+    int stack;
+    if (resume == 1) {
+        stack = asked.stack;
         asked.im = NULL;                         /* it runs again: no longer waiting, so it may ask once more */
+        a68n_frame = a68n_asked;
+    } else if (resume == 2) {
+        stack = sliced.stack;
+        before_us = sliced.used_us;
+        slices = sliced.slices;
+        sliced.im = NULL;
+        a68n_frame = a68n_sliced;
+    } else {                                     /* a new call runs on a stack no waiting call holds */
+        uint32_t held = (asked.im ? 1u << asked.stack : 0u) | (sliced.im ? 1u << sliced.stack : 0u);
+        for (stack = 0; stack < NATIVE_STACKS && (held & (1u << stack)); stack++)
+            ;
+        if (stack == NATIVE_STACKS) return A68N_E_STATE;
+    }
     ((struct a68n_env *)(arena + MEM_ENV))->mac_ram = guest ? guest->ram : psmac_ram_size();
     native_running = im;
     native_log_lines = 0;
@@ -917,15 +968,22 @@ static int native_run(struct a68n_block *b, struct native_image *im, int resume)
     __atomic_store_n(&run_t0, t0 ? t0 : 1, __ATOMIC_RELEASE);
     if (!resume) __atomic_store_n(&run_calls, run_calls + 1u, __ATOMIC_RELAXED);
     psmac_native_depth = 1;
-    __atomic_store_n(&native_deadline, native_limit_ms ? t0 + (uint64_t)native_limit_ms * 1000u : 0, __ATOMIC_RELEASE);
+    uint64_t limit_us = (uint64_t)native_limit_ms * 1000u;
+    uint64_t limit_at = native_limit_ms ? t0 + (limit_us > before_us ? limit_us - before_us : 1u) : 0;
+    uint64_t slice_at = native_slice_now ? t0 + (uint64_t)native_slice_ms * 1000u : 0;
+    __atomic_store_n(&native_limit_at, limit_at, __ATOMIC_RELAXED);
+    __atomic_store_n(&native_slice_at, slice_at, __ATOMIC_RELAXED);
+    __atomic_store_n(&native_deadline, !slice_at ? limit_at : !limit_at || slice_at < limit_at ? slice_at : limit_at,
+                     __ATOMIC_RELEASE);
     uint64_t r = resume ? a68n_resume()
                         : a68n_enter(va + im->entry, NATIVE_VA + ARENA_ENV, b->sel, b->arg,
-                                     NATIVE_VA + (stack ? ARENA_STACK2 : ARENA_STACK) + NATIVE_STACK,
-                                     NATIVE_VA + ARENA_ENV + STUB_EXIT);
+                                     NATIVE_VA + stack_at[stack] + NATIVE_STACK, NATIVE_VA + ARENA_ENV + STUB_EXIT);
     __atomic_store_n(&native_deadline, 0, __ATOMIC_RELEASE);
     int how = psmac_native_depth;
     psmac_native_depth = 0;
+    a68n_frame = a68n_asked;
     uint64_t us = psmac_boot_now_us() - t0;
+    native_ran_us = us > 0xffffffffull ? 0xffffffffu : (uint32_t)us;
     __atomic_store_n(&run_t0, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&run_us, run_us + us, __ATOMIC_RELEASE);
 
@@ -939,6 +997,14 @@ static int native_run(struct a68n_block *b, struct native_image *im, int resume)
         __atomic_store_n(&native_watch, 0, __ATOMIC_RELEASE);
     }
 
+    if (how == 5) {                              /* set aside at the end of its slice: the Lisa runs, then goes on */
+        sliced.im = im; sliced.handle = b->handle; sliced.sel = b->sel; sliced.stack = stack;
+        sliced.used_us = before_us + us;
+        sliced.slices = slices + 1u;
+        b->time_us = us > 0xffffffffull ? 0xffffffffu : (uint32_t)us;     /* this slice's time */
+        return A68N_SLICED;
+    }
+    us += before_us;                             /* the call's whole time */
     b->time_us = us > 0xffffffffull ? 0xffffffffu : (uint32_t)us;
     if (how == 4) {                              /* it asks: keep it (a68n_park did) and tell the Mac what it wants */
         im->asks++;
@@ -980,7 +1046,7 @@ static int native_run(struct a68n_block *b, struct native_image *im, int resume)
         b->result_lo = (uint32_t)(how == 3 ? A68N_E_TIMEOUT : A68N_E_FAULT);
         return how == 3 ? A68N_E_TIMEOUT : A68N_E_FAULT;
     }
-    if (us >= NATIVE_LONG_US)
+    if (us >= NATIVE_LONG_US && slices == 0)
         kprintf("[NATIVE] image %08x selector %u ran %u ms; the %s stood still for it\n", b->handle, b->sel,
                 (uint32_t)(us / 1000u), guest_name());
     b->result_hi = (uint32_t)(r >> 32); b->result_lo = (uint32_t)r;
@@ -995,6 +1061,10 @@ static int native_call(struct a68n_block *b)
         kprintf("[NATIVE] image %08x called again while its call waited for an answer: the waiting call is dropped\n",
                 b->handle);
         asked.im = NULL;
+    }
+    if (sliced.im == im) {                       /* the same for one set aside (psmac_native_more never came) */
+        kprintf("[NATIVE] image %08x called again while its call was set aside: that call is dropped\n", b->handle);
+        sliced.im = NULL;
     }
     return native_run(b, im, 0);
 }
@@ -1031,8 +1101,14 @@ int psmac_native_fault(uint64_t vector, uint64_t esr, uint64_t far, uint64_t elr
     uint32_t v = (uint32_t)vector & 0x780u;
     if (psmac_native_depth != 1 || (v != 0x200u && v != 0x400u && v != 0x480u && v != 0x500u && v != 0x580u))
         return 0;
-    uint64_t d = __atomic_load_n(&native_deadline, __ATOMIC_ACQUIRE);
-    int late = __atomic_load_n(&native_watch, __ATOMIC_ACQUIRE) == 2 || (d && psmac_boot_now_us() >= d);
+    /* past the limit: stopped (A68N_E_TIMEOUT); past the slice only: an SVC is served as ever, and the watchdog's
+       instruction abort sets the call aside */
+    uint64_t now = psmac_boot_now_us();
+    uint64_t limit_at = __atomic_load_n(&native_limit_at, __ATOMIC_ACQUIRE);
+    uint64_t slice_at = __atomic_load_n(&native_slice_at, __ATOMIC_ACQUIRE);
+    int over = limit_at && now >= limit_at;
+    int slice_due = !over && slice_at && now >= slice_at;
+    int late = over || (__atomic_load_n(&native_watch, __ATOMIC_ACQUIRE) == 2 && !slice_due);
 
     if (v == 0x400u && (esr >> 26) == 0x15u && !late) {
         switch (esr & 0xffffu) {
@@ -1045,11 +1121,23 @@ int psmac_native_fault(uint64_t vector, uint64_t esr, uint64_t far, uint64_t elr
             asked.code = (uint32_t)ctx[0];
             for (int i = 0; i < 5; i++) asked.arg[i] = (uint32_t)ctx[1 + i];
             a68n_asked[100] = elr;                              /* the instruction after the SVC */
+            a68n_asked[101] = 0x3c0u;                           /* EL0t, DAIF masked */
+            a68n_frame = a68n_asked;
             psmac_native_depth = 4;
             native_to(a68n_park);
             return 1;
         default: break;
         }
+    }
+    if (slice_due && v == 0x400u && (esr >> 26) == 0x20u) {    /* the slice is over: keep the call for later */
+        uint64_t spsr;
+        __asm__ volatile("mrs %0, SPSR_EL1" : "=r"(spsr));
+        a68n_sliced[100] = elr;                                 /* the instruction not yet run */
+        a68n_sliced[101] = (spsr & 0xf0000000u) | 0x3c0u;       /* its flags, EL0t, DAIF masked */
+        a68n_frame = a68n_sliced;
+        psmac_native_depth = 5;
+        native_to(a68n_park);
+        return 1;
     }
     native_fault_esr = esr; native_fault_far = far; native_fault_elr = elr; native_fault_el0 = v != 0x200u;
     psmac_native_depth = late ? 3 : 2;
@@ -1147,7 +1235,144 @@ uint64_t psmac_native_guest_map(uintptr_t phys, uint32_t bytes)
 /* one parameter block, already in the kernel's memory: its operation done, its status */
 int psmac_native_block(struct a68n_block *b)
 {
+    return psmac_native_block_sliced(b, 0);
+}
+
+/* the same; with may_slice a CALL or RESUME runs for lisa.native.slice ms at a time and may answer A68N_SLICED */
+int psmac_native_block_sliced(struct a68n_block *b, int may_slice)
+{
     if (psmac_native_depth) return A68N_E_OP;
     if (b->magic != A68N_MAGIC) return A68N_E_BLOCK;
-    return native_block(b, 0);
+    native_slice_now = may_slice && guest && native_slice_ms;
+    native_ran_us = 0;
+    int st = native_block(b, 0);
+    native_slice_now = 0;
+    return st;
+}
+
+/* the next slice of the call set aside, b the block that made it: as CALL, or A68N_SLICED again */
+int psmac_native_more(struct a68n_block *b)
+{
+    if (psmac_native_depth) return A68N_E_OP;
+    struct native_image *im = image_of(b->handle);
+    if (!im || im != sliced.im) {
+        b->status = A68N_E_STATE;
+        return A68N_E_STATE;
+    }
+    if (!psmac_native_enabled()) {
+        sliced.im = NULL;
+        b->status = A68N_E_OFF;
+        return A68N_E_OFF;
+    }
+    native_slice_now = native_slice_ms != 0;
+    native_ran_us = 0;
+    b->sel = sliced.sel;
+    int st = native_run(b, im, 2);
+    native_slice_now = 0;
+    b->status = (int16_t)st;
+    last_status = st;
+    return st;
+}
+
+/* the call set aside will not be gone on with (the Lisa was reset, or its program called from elsewhere) */
+void psmac_native_drop(void)
+{
+    if (!sliced.im) return;
+    kprintf("[NATIVE] image %08x selector %u: its call set aside after %u slices is dropped\n", sliced.handle,
+            sliced.sel, sliced.slices);
+    sliced.im = NULL;
+}
+
+/* how long the last operation ran ARM code, in microseconds (this slice's only, for a call set aside) */
+uint32_t psmac_native_run_us(void)
+{
+    return native_ran_us;
+}
+
+/* lisa.native.selftest (15 December 2026): a check of the slices with real ARM code, for QEMU and for a Pi. A
+   loop whose answer needs its flags (ADDS, then ADC), a SIMD register and callee-saved registers to come through
+   every time it is set aside runs in slices of 1 ms, each gone on with at once; the answer is checked against the
+   same sums done here, and one line in the log tells how it went. The branch between the ADDS and the ADC is there
+   for QEMU, which looks at a page's permissions only where a block of code starts: without it a slice always ended
+   at the loop's top, where no flags are live, and a kernel that lost them still passed. */
+static const uint32_t selftest_code[] = {
+    0xaa0203f3, 0xd2800012, 0xd2800015, 0x6f00e400, 0xd2800029, 0x9e670121, 0xd2800069, 0x4e181d21,
+    0xd29e01b4, 0xf2b95fd4, 0xf2d7ddf4, 0xf2fbd5b4,
+    0x8b130252, 0xca140252, 0xab1402b5, 0x14000001, 0x9a1f0252, 0x4ee18400, 0x93d40694, 0xf1000673, 0x54ffff01,
+    0x4e083c09, 0x4e183c0a, 0x8b090240, 0x8b0a0400, 0x8b150000, 0xd65f03c0
+};
+static uint8_t selftest_image[sizeof(struct a68n_image) + sizeof(selftest_code)];
+
+static int selftest_copy(uint32_t logical, void *buf, uint32_t len, int to_guest)
+{
+    if (to_guest || logical > sizeof(selftest_image) || len > sizeof(selftest_image) - logical) return 1;
+    memcpy(buf, selftest_image + logical, len);
+    return 0;
+}
+
+void psmac_native_selftest(uint32_t rounds)
+{
+    const struct psmac_native_guest *was = guest;
+    struct psmac_native_guest test;
+    struct a68n_image h;
+    struct a68n_block b;
+    uint32_t limit = native_limit_ms, slice = native_slice_ms, slices = 0;
+    uint64_t sum = 0, carry_sum = 0, k = 0xdeadbeefcafef00dull, want, got, t0;
+    int st;
+
+    if (!was) return;
+    memset(&h, 0, sizeof(h));
+    h.magic = A68N_IMAGE_MAGIC; h.version = 1; h.header = sizeof(h); h.size = sizeof(selftest_code);
+    h.flags = A68N_IMAGE_PRIVATE;
+    memcpy(selftest_image, &h, sizeof(h));
+    for (uint32_t i = 0; i < sizeof(selftest_code) / 4; i++) {
+        uint32_t w = LE32(selftest_code[i]);
+        memcpy(selftest_image + sizeof(h) + 4 * i, &w, 4);
+    }
+    for (uint64_t n = rounds; n; n--) {
+        uint64_t t;
+        sum += n;
+        sum ^= k;
+        t = carry_sum + k;
+        sum += t < carry_sum;
+        carry_sum = t;
+        k = (k >> 1) | (k << 63);
+    }
+    want = sum + rounds + 6ull * rounds + carry_sum;
+
+    test = *was;
+    test.copy = selftest_copy;
+    guest = &test;
+    native_limit_ms = 0;
+    native_slice_ms = 1;
+    memset(&b, 0, sizeof(b));
+    b.magic = A68N_MAGIC; b.op = A68N_OP_LOAD; b.arg[1] = sizeof(selftest_image);
+    st = psmac_native_block_sliced(&b, 0);
+    if (st == A68N_OK) {
+        b.op = A68N_OP_CALL; b.sel = 0; b.arg[0] = rounds;
+        t0 = psmac_boot_now_us();
+        st = psmac_native_block_sliced(&b, 1);
+        while (st == A68N_SLICED) {
+            slices++;
+            st = psmac_native_more(&b);
+        }
+        got = (uint64_t)b.result_hi << 32 | b.result_lo;
+        kprintf("[NATIVE] self-test of the slices: %s (status %d, %u rounds in %u slices, %u ms of ARM time, %u ms in "
+                "all; %08x%08x, wanted %08x%08x)\n", st == A68N_OK && got == want && slices > 0 ? "passed" : "FAILED",
+                st, rounds, slices, b.time_us / 1000u, (uint32_t)((psmac_boot_now_us() - t0) / 1000u),
+                (uint32_t)(got >> 32), (uint32_t)got, (uint32_t)(want >> 32), (uint32_t)want);
+        b.op = A68N_OP_FREE;
+        psmac_native_block_sliced(&b, 0);
+    } else {
+        kprintf("[NATIVE] self-test of the slices: FAILED, the image was not loaded (status %d)\n", st);
+    }
+    native_limit_ms = limit;
+    native_slice_ms = slice;
+    guest = was;
+}
+
+/* lisa.native.slice: ms an ARM call of a Lisa program runs before the Lisa takes its turn; 0 never */
+void psmac_native_slice_set(uint32_t ms)
+{
+    native_slice_ms = ms;
 }
