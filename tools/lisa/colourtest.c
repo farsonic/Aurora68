@@ -126,6 +126,24 @@ static long pairAt(struct LisaMachine *m, int x, int y)
     return plane != 0 ? plane[y * 720 + x] : -1;
 }
 
+/* 15 December 2026: in the box x0, y0, w by h, the black dots without the pair (or, plain, the dots not plain) */
+static long notPair(struct LisaMachine *m, int x0, int y0, int w, int h, long pair)
+{
+    const uint8_t *bits = screenBits(m);
+    long wrong = 0;
+
+    for (int y = y0; y < y0 + h; y++) {
+        for (int x = x0; x < x0 + w; x++) {
+            int black = (bits[y * 90 + x / 8] >> (7 - x % 8)) & 1;
+
+            if ((black || pair == LISA_COLOUR_PLAIN) && pairAt(m, x, y) != pair) {
+                wrong++;
+            }
+        }
+    }
+    return wrong;
+}
+
 #define FRAME 90000u        /* more than one retrace's worth of machine cycles (60 a second of 5.09 MHz) */
 
 int main(void)
@@ -382,6 +400,79 @@ int main(void)
     check("ended sooner", setHidden(m, 0), 1);
     check("not hidden", m->colour_hidden, 0);
     check("back to plain", setWide(m, LISA_COLOUR_PLAIN), 1);
+
+    /* 15 December 2026: what covers colour keeps it (a menu pulled down over a window, put back after), and a
+     * window dragged takes its colours along (the bits moved, and the box the move left goes plain) */
+    {
+        static uint8_t saved[48][10];
+        uint32_t seed = 12345;
+
+        bits = screenBits(m);
+        check("magenta on white", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 1);
+        for (int y = 250; y < 298; y++) {
+            for (int i = 10; i < 20; i++) {
+                seed = seed * 1103515245u + 12345u;
+                bits[y * 90 + i] = (uint8_t)(seed >> 16);
+                saved[y - 250][i - 10] = bits[y * 90 + i];
+            }
+        }
+        check("plain for the menu", setWide(m, LISA_COLOUR_PLAIN), 1);
+        check("a magenta block", notPair(m, 80, 250, 80, 48, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 0);
+        m->cops.mouse_down = 1;     /* a menu is pulled down with the button held */
+        for (int y = 240; y < 300; y++) {
+            memset(bits + y * 90 + 8, y == 240 || y == 299 ? 0xff : 0x00, 14);
+            bits[y * 90 + 8] |= 0x80;
+            bits[y * 90 + 21] |= 0x01;
+        }
+        idle(m, 3 * FRAME);
+        check("under the menu: plain", notPair(m, 64, 240, 112, 60, LISA_COLOUR_PLAIN), 0);
+        m->cops.mouse_down = 0;
+        for (int y = 240; y < 300; y++) {
+            memset(bits + y * 90 + 8, 0, 14);
+            if (y >= 250 && y < 298) {
+                memcpy(bits + y * 90 + 10, saved[y - 250], 10);
+            }
+        }
+        idle(m, 3 * FRAME);
+        check("the menu gone: magenta back", notPair(m, 80, 250, 80, 48, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 0);
+        check("round it plain", notPair(m, 64, 240, 16, 60, LISA_COLOUR_PLAIN), 0);
+
+        /* the same picture erased and drawn again in black and white, the button up: no put-back, plain */
+        for (int y = 250; y < 298; y++) {
+            memset(bits + y * 90 + 10, 0, 10);
+        }
+        idle(m, 3 * FRAME);
+        for (int y = 250; y < 298; y++) {
+            memcpy(bits + y * 90 + 10, saved[y - 250], 10);
+        }
+        idle(m, 3 * FRAME);
+        check("drawn again plain: plain", notPair(m, 80, 250, 80, 48, LISA_COLOUR_PLAIN), 0);
+        check("magenta once more", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 1);
+        for (int y = 250; y < 298; y++) {
+            memset(bits + y * 90 + 10, 0, 10);
+        }
+        idle(m, FRAME);
+        for (int y = 250; y < 298; y++) {
+            memcpy(bits + y * 90 + 10, saved[y - 250], 10);
+        }
+        check("plain to move it", setWide(m, LISA_COLOUR_PLAIN), 1);
+        check("magenta again", notPair(m, 80, 250, 80, 48, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 0);
+
+        /* the block dragged 40 dots right and 20 down */
+        for (int y = 250; y < 298; y++) {
+            memset(bits + y * 90 + 10, 0, 10);
+        }
+        for (int y = 270; y < 318; y++) {
+            memcpy(bits + y * 90 + 15, saved[y - 270], 10);
+        }
+        idle(m, 3 * FRAME);
+        check("moved: magenta at its new place", notPair(m, 120, 270, 80, 48, LISA_COLOUR_WIDE(LISA_COLOUR_MAGENTA, LISA_COLOUR_WHITE)), 0);
+        check("where it was: plain", notPair(m, 80, 250, 40, 20, LISA_COLOUR_PLAIN), 0);
+        for (int y = 270; y < 318; y++) {
+            memset(bits + y * 90 + 15, 0, 10);
+        }
+        idle(m, 3 * FRAME);
+    }
 
     /* a reset: black and white until a program sets a pair */
     count = lisaColourRow(m, 0);

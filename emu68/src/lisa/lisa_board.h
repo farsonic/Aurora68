@@ -146,12 +146,38 @@ struct LisaMachine {
     uint8_t colour_in_int;
     uint32_t colour_int_sp;
     uint64_t colour_int_at;
+    uint32_t colour_int_proc;   /* where the interrupted process's user stack is in memory: which process it was */
     const uint8_t *colour_screen;
     int colour_w, colour_h;
     uint64_t colour_vint;
     uint64_t colour_until;
     uint32_t colour_calls;
     uint8_t colour_hidden;      /* level 10: the program has hidden the pointer (LISA_CALL_COLOUR_HIDDEN) */
+    /* 15 December 2026, later: colours that black-and-white drawing covered or moved (lisa_board.c, colourKeep
+     * and colourFollow). kept: the pair a pixel had; kept_on: 1 bit a pixel, kept holds one; kept_bits: the
+     * pixel's bit then; moved: 1 bit a pixel, given its pair in this scan by colourFollow; src: 1 bit a pixel,
+     * read for the move being followed and not yet written by it (what the window leaves); under, under_on,
+     * under_bits: one pair more, kept when a kept pixel's colour is covered again (an icon under a colour
+     * program's picture, which black-and-white drawing then covers); tiles and queue:
+     * colourFollow's 8 by 8 tiles. held: kept while the mouse button was down (a menu, a dragged outline), which
+     * alone may be put back. bx0..by1: where pairs other than the default can be (empty when bx0 > bx1) */
+    uint16_t *colour_kept;
+    uint8_t *colour_kept_on;
+    uint8_t *colour_kept_bits;
+    uint8_t *colour_moved;
+    uint8_t *colour_src;
+    uint16_t *colour_under;
+    uint8_t *colour_under_on;
+    uint8_t *colour_under_bits;
+    uint8_t *colour_held;
+    uint8_t *colour_tiles;
+    uint16_t *colour_queue;
+    int colour_bx0, colour_bx1, colour_by0, colour_by1;
+    uint8_t colour_any_kept;
+    uint8_t colour_following;
+    uint32_t colour_follows;    /* how many times a picture was followed (moved, or put back where it was) */
+    int colour_move_dx, colour_move_dy;     /* the last move followed, and when */
+    uint64_t colour_move_at;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -444,7 +470,9 @@ int lisaScreenTall(const struct LisaMachine *m);
  * it sees a line's pairs a scan late. */
 #define LISA_COLOUR_ROWS 1536u
 #define LISA_COLOUR_PIXELS (LISA_DESKTOP_MAX_BYTES * 8u)
-#define LISA_COLOUR_BYTES (LISA_COLOUR_PIXELS * 2u + LISA_DESKTOP_MAX_BYTES + LISA_COLOUR_ROWS * 4u)
+#define LISA_COLOUR_TILES (LISA_DESKTOP_MAX_BYTES / 8u + 256u)
+#define LISA_COLOUR_BYTES (LISA_COLOUR_PIXELS * 6u + LISA_DESKTOP_MAX_BYTES * 8u + LISA_COLOUR_ROWS * 4u \
+                           + LISA_COLOUR_TILES * 3u)
 int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes);
 const uint16_t *lisaColourPlane(const struct LisaMachine *m, int width, int height);
 uint32_t lisaColourRow(const struct LisaMachine *m, unsigned row);

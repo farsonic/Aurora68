@@ -40,6 +40,7 @@ struct LisaCops {
     int32_t mouse_dx, mouse_dy;
     uint64_t next_mouse;
     uint32_t mouse_reports;     /* mouse reports sent, for the colour plane (lisa_board.c, colourScan) */
+    uint8_t mouse_down;         /* the button as last sent, for the colour plane too (colourKeep) */
     uint8_t leds;
     uint8_t nmi_key;
     uint8_t power;                  /* 0 after a power-off command */

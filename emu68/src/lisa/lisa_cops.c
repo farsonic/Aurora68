@@ -350,4 +350,5 @@ void lisaCopsMouseMove(struct LisaCops *cops, int dx, int dy)
 void lisaCopsMouseButton(struct LisaCops *cops, int down)
 {
     push(cops, (uint8_t)(0x06 | (down ? 0x80 : 0)));
+    cops->mouse_down = down != 0;
 }

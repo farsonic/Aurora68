@@ -1309,6 +1309,16 @@ static void colourStart(struct LisaMachine *m)
         m->colour_plane[i] = LISA_COLOUR_PLAIN;
     }
     memcpy(m->colour_last, screen, pixels / 8);
+    memset(m->colour_kept_on, 0, pixels / 8);
+    memset(m->colour_moved, 0, pixels / 8);
+    memset(m->colour_src, 0, pixels / 8);
+    memset(m->colour_under_on, 0, pixels / 8);
+    memset(m->colour_held, 0, pixels / 8);
+    m->colour_any_kept = 0;
+    m->colour_following = 0;
+    m->colour_move_at = 0;
+    m->colour_bx0 = 1;
+    m->colour_bx1 = 0;
     m->colour_screen = screen;
     m->colour_w = width;
     m->colour_h = height;
@@ -1408,7 +1418,7 @@ static int colourPointerOnly(const struct LisaMachine *m, const uint8_t *screen,
  * overlapping, keeps the pairs under it. "Since" is a tenth of a second since the last mouse report: the report
  * reaches Lisa OS and the pointer the screen a little after it is sent, often after the next scan. What a program draws as small as that while the mouse moves (a figure
  * of a clock's time) keeps the pair it had: at worst a scan's worth of a small change in its old colour. */
-#define COLOUR_BOXES 32
+#define COLOUR_BOXES 128       /* (32 until 15 December 2026: a window's icons redrawn at once are more) */
 
 /* the boxes of the changes since the last scan; how many, or -1 when there are too many to say */
 static int colourBoxes(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, uint32_t height,
@@ -1497,6 +1507,587 @@ static int colourPointerBoxes(const struct ColourBox *box, int boxes)
     return small;
 }
 
+/* Later on 15 December 2026, the owner: "I can use an app with colour but if I move the window it drops back to
+ * its original black and white", and the desktop's icons were black and white again after a menu had been pulled
+ * down over them. The pairs belong to the screen's places, not to what is drawn there: Lisa OS moves a window by
+ * copying its bits, and a menu puts back the bits it covered, both under the default pair, so what came back came
+ * back black on white. So the pair a pixel loses to black-and-white drawing is kept, with the pixel's bit then
+ * (colourKeep), and at a scan under the default pair each large change is looked at in tiles of 8 by 8 pixels
+ * (colourFollow). A tile whose kept pixels all have their kept bits again gets their pairs back: a menu gone. Only
+ * pixels kept while the mouse button was down count (colour_held): Lisa OS pulls a menu down and drags a window's
+ * outline with the button held, and a program that rubs out its own picture and draws it again in black and white
+ * (the Colours tool's Draw in Colour turned off) does so with the button up, bit for bit what it was. A tile that is, bit for bit, the last scan's picture somewhere else gets the
+ * pairs from there: a window moved. Where else is found by looking for a few tiles of the change among the places
+ * where the colours are. A tile counts only when it changed and has black and white in it (or, put back, when at
+ * least four held pixels came back to their kept bits, two of them black), at least four must count for a move, and tiles that merely agree
+ * join only tiles that count, so that a plain white area agreeing with another is not taken for a move. */
+#define COLOUR_SEEDS 4          /* tiles that must count before a move is believed */
+#define COLOUR_ANCHORS 12       /* tiles of a change looked for elsewhere */
+#define COLOUR_CANDIDATES 6     /* moves tried for one change */
+
+static inline int colourBit(const uint8_t *bits, uint32_t line, int x, int y)
+{
+    return (bits[(uint32_t)y * line + ((uint32_t)x >> 3)] >> (7 - (x & 7))) & 1;
+}
+
+static inline void colourBitSet(uint8_t *bits, uint32_t line, int x, int y, int v)
+{
+    uint8_t *b = &bits[(uint32_t)y * line + ((uint32_t)x >> 3)];
+    uint8_t mask = (uint8_t)(0x80u >> (x & 7));
+
+    *b = v ? (uint8_t)(*b | mask) : (uint8_t)(*b & ~mask);
+}
+
+/* the 8 pixels from x on line y */
+static inline unsigned colourByte(const uint8_t *bits, uint32_t line, int x, int y)
+{
+    const uint8_t *row = bits + (uint32_t)y * line;
+    unsigned i = (unsigned)x >> 3;
+    unsigned s = (unsigned)x & 7;
+    unsigned v = (unsigned)row[i] << s;
+
+    if (s != 0 && i + 1 < line) {
+        v |= (unsigned)row[i + 1] >> (8 - s);
+    }
+    return v & 0xffu;
+}
+
+/* pixel x, y's kept pair has gone (put back, or it was a moved window's): the one under it, if any, is kept now */
+static void colourPop(struct LisaMachine *m, uint32_t line, int width, int x, int y)
+{
+    uint32_t at = (uint32_t)y * (uint32_t)width + (uint32_t)x;
+
+    if (!colourBit(m->colour_under_on, line, x, y)) {
+        colourBitSet(m->colour_kept_on, line, x, y, 0);
+        return;
+    }
+    m->colour_kept[at] = m->colour_under[at];
+    colourBitSet(m->colour_kept_bits, line, x, y, colourBit(m->colour_under_bits, line, x, y));
+    colourBitSet(m->colour_held, line, x, y, 0);
+    colourBitSet(m->colour_kept_on, line, x, y, 1);
+    colourBitSet(m->colour_under_on, line, x, y, 0);
+}
+
+/* the pair pixel x, y is losing, and its bit then. A pixel that has a kept pair already keeps that one under the
+ * new one, once: an icon a colour program drew over, and black and white over the program's colours */
+static void colourKeep(struct LisaMachine *m, uint32_t line, int width, int x, int y, uint16_t pair, int bit)
+{
+    uint32_t at = (uint32_t)y * (uint32_t)width + (uint32_t)x;
+
+    if (colourBit(m->colour_src, line, x, y)) {
+        colourBitSet(m->colour_src, line, x, y, 0);
+        if (colourBit(m->colour_under_on, line, x, y)) {
+            colourPop(m, line, width, x, y);
+        }
+        return;                 /* a window moved away from here: its old picture is not something under */
+    }
+    if (colourBit(m->colour_kept_on, line, x, y) && !colourBit(m->colour_under_on, line, x, y)) {
+        m->colour_under[at] = m->colour_kept[at];
+        colourBitSet(m->colour_under_bits, line, x, y, colourBit(m->colour_kept_bits, line, x, y));
+        colourBitSet(m->colour_under_on, line, x, y, 1);
+    }
+    m->colour_kept[at] = pair;
+    colourBitSet(m->colour_kept_on, line, x, y, 1);
+    colourBitSet(m->colour_kept_bits, line, x, y, bit);
+    colourBitSet(m->colour_held, line, x, y, m->cops.mouse_down);
+    m->colour_any_kept = 1;
+}
+
+/* where pairs other than the default may be, made to take in x0..x1, y0..y1 */
+static void colourWiden(struct LisaMachine *m, int x0, int y0, int x1, int y1)
+{
+    if (m->colour_bx0 > m->colour_bx1) {
+        m->colour_bx0 = x0;
+        m->colour_bx1 = x1;
+        m->colour_by0 = y0;
+        m->colour_by1 = y1;
+        return;
+    }
+    m->colour_bx0 = x0 < m->colour_bx0 ? x0 : m->colour_bx0;
+    m->colour_bx1 = x1 > m->colour_bx1 ? x1 : m->colour_bx1;
+    m->colour_by0 = y0 < m->colour_by0 ? y0 : m->colour_by0;
+    m->colour_by1 = y1 > m->colour_by1 ? y1 : m->colour_by1;
+}
+
+struct ColourTile {
+    int rows;
+    int changed;        /* pixels changed since the last scan */
+    int black;          /* black pixels now */
+    int kept;           /* (put back) kept pixels */
+    int back;           /* (put back) kept pixels that changed since the last scan to their kept bits */
+    int back_black;     /* (put back) those of them that are black */
+};
+
+/* tile tx, ty as it is: its lines, its changed pixels and its black ones */
+static void colourTileLook(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, int height, int tx,
+                           int ty, struct ColourTile *t)
+{
+    memset(t, 0, sizeof(*t));
+    for (int r = 0; r < 8 && ty * 8 + r < height; r++) {
+        uint32_t at = (uint32_t)(ty * 8 + r) * line + (uint32_t)tx;
+
+        t->rows++;
+        t->changed += __builtin_popcount((unsigned)(screen[at] ^ m->colour_last[at]));
+        t->black += __builtin_popcount(screen[at]);
+    }
+}
+
+/* 1 when tile tx, ty is the last scan's picture moved by dx, dy (a pixel there that has a kept bit may agree with
+ * that instead), or, for 0, 0, when its kept pixels all have their kept bits */
+static int colourTileTest(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
+                          int tx, int ty, int dx, int dy, struct ColourTile *t)
+{
+    colourTileLook(m, screen, line, height, tx, ty, t);
+    for (int r = 0; r < t->rows; r++) {
+        int y = ty * 8 + r;
+        uint32_t at = (uint32_t)y * line + (uint32_t)tx;
+        unsigned now = screen[at];
+        unsigned was = m->colour_last[at];
+
+        if (dx == 0 && dy == 0) {
+            unsigned on = m->colour_kept_on[at] & m->colour_held[at];
+            unsigned bits = m->colour_kept_bits[at];
+
+            if ((now ^ bits) & on) {
+                return 0;
+            }
+            t->kept += __builtin_popcount(on);
+            t->back += __builtin_popcount((now ^ was) & on);
+            t->back_black += __builtin_popcount((now ^ was) & on & now);
+        } else {
+            int sx = tx * 8 - dx;
+            int sy = y - dy;
+            unsigned diff;
+
+            if (sx < 0 || sx + 7 >= width || sy < 0 || sy >= height) {
+                return 0;
+            }
+            diff = now ^ colourByte(m->colour_last, line, sx, sy);
+            for (int b = 0; diff != 0 && b < 8; b++) {
+                if ((diff & (0x80u >> b))
+                    && (!colourBit(m->colour_kept_on, line, sx + b, sy)
+                        || colourBit(m->colour_kept_bits, line, sx + b, sy) != (int)((now >> (7 - b)) & 1))) {
+                    return 0;
+                }
+            }
+        }
+    }
+    return t->rows > 0;
+}
+
+/* a tile that counts, and one that may join those that do. moved: 0 put back, 1 a move, 2 the move followed in
+ * the last scans, which needs less: a line of small text that has moved with it */
+static int colourTileCounts(const struct ColourTile *t, int moved)
+{
+    if (moved == 2) {
+        return t->changed >= 4;
+    }
+    if (moved) {
+        return t->changed >= 20 && t->black >= 4 && t->rows * 8 - t->black >= 4;
+    }
+    return t->back >= 4 && t->back_black >= 2;   /* white alone coming back can be any white background */
+}
+
+static int colourTileJoins(const struct ColourTile *t, int moved)
+{
+    return moved || (t->changed > 0 && t->kept > 0);
+}
+
+/* the places, among where the colours are, where tile tx, ty's picture was at the last scan: how many (up to max,
+ * or max + 1 for more), and the first max of them */
+static int colourFind(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
+                      int tx, int ty, int *fx, int *fy, int max)
+{
+    unsigned a[8];
+    int x0 = m->colour_bx0 - 7 < 0 ? 0 : m->colour_bx0 - 7;
+    int y0 = m->colour_by0 - 7 < 0 ? 0 : m->colour_by0 - 7;
+    int x1 = m->colour_bx1 > width - 8 ? width - 8 : m->colour_bx1;
+    int y1 = m->colour_by1 > height - 8 ? height - 8 : m->colour_by1;
+    int found = 0;
+
+    if (ty * 8 + 8 > height) {
+        return 0;
+    }
+    for (int r = 0; r < 8; r++) {
+        a[r] = screen[(uint32_t)(ty * 8 + r) * line + (uint32_t)tx];
+    }
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            int r;
+
+            if (colourByte(m->colour_last, line, x, y) != a[0]) {
+                continue;
+            }
+            for (r = 1; r < 8 && colourByte(m->colour_last, line, x, y + r) == a[r]; r++) {
+            }
+            if (r < 8) {
+                continue;
+            }
+            if (found == max) {
+                return max + 1;
+            }
+            fx[found] = x;
+            fy[found] = y;
+            found++;
+        }
+    }
+    return found;
+}
+
+/* the tiles taken (3 in the map) given their pairs: put back (0, 0) or from dx, dy away. The lines are gone
+ * through in the order that reads each place before it is written, as memmove does */
+static void colourFollowApply(struct LisaMachine *m, uint32_t line, int width, int height, int tx0, int ty0, int tw,
+                              int th, int dx, int dy)
+{
+    uint8_t *map = m->colour_tiles;
+    int backwards = dy == 0 && dx > 0;
+    int moving = dx != 0 || dy != 0;
+
+    if (moving && (m->colour_move_at == 0 || m->cycles - m->colour_move_at >= LISA_CPU_HZ / 2
+                   || dx != m->colour_move_dx || dy != m->colour_move_dy)) {
+        memset(m->colour_src, 0, (size_t)line * (size_t)height);       /* another move */
+    }
+
+    for (int k = 0; k < th * 8; k++) {
+        int r = dy > 0 ? th * 8 - 1 - k : k;
+        int y = ty0 * 8 + r;
+        int changed = 0;
+
+        if (y >= height) {
+            continue;
+        }
+        for (int j = 0; j < tw; j++) {
+            int c = backwards ? tw - 1 - j : j;
+
+            if ((map[(r >> 3) * tw + c] & 0x7f) != 3) {
+                continue;
+            }
+            for (int e = 0; e < 8; e++) {
+                int x = (tx0 + c) * 8 + (backwards ? 7 - e : e);
+                uint32_t at = (uint32_t)y * (uint32_t)width + (uint32_t)x;
+                uint16_t pair;
+
+                if (x >= width) {
+                    continue;
+                }
+                if (dx == 0 && dy == 0) {
+                    if (!colourBit(m->colour_kept_on, line, x, y) || !colourBit(m->colour_held, line, x, y)) {
+                        continue;
+                    }
+                    pair = m->colour_kept[at];
+                } else {
+                    int sx = x - dx;
+                    int sy = y - dy;
+                    uint32_t from = (uint32_t)sy * (uint32_t)width + (uint32_t)sx;
+
+                    pair = m->colour_plane[from];
+                    colourBitSet(m->colour_src, line, sx, sy, 1);
+                    if (colourBit(m->colour_src, line, x, y)) {
+                        colourBitSet(m->colour_src, line, x, y, 0);     /* the window over itself */
+                    } else if (!colourBit(m->colour_kept_on, line, x, y) && m->colour_plane[at] != LISA_COLOUR_PLAIN) {
+                        colourKeep(m, line, width, x, y, m->colour_plane[at], colourBit(m->colour_last, line, x, y));
+                    }
+                }
+                if (!moving) {
+                    colourPop(m, line, width, x, y);
+                    colourBitSet(m->colour_src, line, x, y, 0);         /* what was under, not the window */
+                }
+                colourBitSet(m->colour_moved, line, x, y, 1);
+                if (m->colour_plane[at] != pair) {
+                    m->colour_plane[at] = pair;
+                    changed = 1;
+                }
+            }
+        }
+        if (changed) {
+            __atomic_thread_fence(__ATOMIC_RELEASE);
+            m->colour_rows[y]++;
+        }
+    }
+    for (int i = 0; i < tw * th; i++) {
+        if ((map[i] & 0x7f) == 3) {
+            map[i] |= 0x80;     /* taken: no other move for it */
+        }
+    }
+    if (dx != 0 || dy != 0) {
+        colourWiden(m, tx0 * 8, ty0 * 8, (tx0 + tw) * 8 - 1, (ty0 + th) * 8 - 1);
+        m->colour_move_dx = dx;
+        m->colour_move_dy = dy;
+        m->colour_move_at = m->cycles;
+    }
+    m->colour_following = 1;
+    m->colour_follows++;
+}
+
+/* 1 when the change in box b can be something put back: it has held kept pixels, and all but one in fifty of them
+ * have their kept bits. A program drawing something else where its colours were has many that do not, and nothing in
+ * the box is put back then, not even where its new picture happens to agree with the old (a white background,
+ * the same word in the same place) */
+static int colourAllBack(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, const struct ColourBox *b)
+{
+    int kept = 0;
+    int wrong = 0;
+
+    if (!m->colour_any_kept) {
+        return 0;
+    }
+    for (int y = b->y0; y <= b->y1; y++) {
+        for (int x = b->x0 & ~7; x <= b->x1; x += 8) {
+            uint32_t at = (uint32_t)y * line + ((uint32_t)x >> 3);
+            unsigned on = m->colour_kept_on[at] & m->colour_held[at];
+
+            if (on != 0) {
+                kept += __builtin_popcount(on);
+                wrong += __builtin_popcount((screen[at] ^ m->colour_kept_bits[at]) & on);
+            }
+        }
+    }
+    return kept >= 8 && wrong * 50 <= kept;
+}
+
+/* the changed pixels of box b that a window moved away from: what it had kept over what was under it goes */
+static void colourSettle(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width,
+                         const struct ColourBox *b)
+{
+    for (int y = b->y0; y <= b->y1; y++) {
+        for (int x = b->x0 & ~7; x <= b->x1; x += 8) {
+            uint32_t at = (uint32_t)y * line + ((uint32_t)x >> 3);
+            unsigned settle = (unsigned)(screen[at] ^ m->colour_last[at]) & m->colour_src[at];
+
+            for (int e = 0; settle != 0 && e < 8; e++) {
+                if (settle & (0x80u >> e)) {
+                    colourBitSet(m->colour_src, line, x + e, y, 0);
+                    if (colourBit(m->colour_under_on, line, x + e, y)) {
+                        colourPop(m, line, width, x + e, y);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* pixels x0..x1 of line y: given back their kept pairs where their bits are their kept bits, when every kept pixel
+ * of the run has (a program drawing a pattern where its solid colours were brings back only some, and its
+ * pattern is no put-back: the black-and-white Colours window, later on 15 December 2026) */
+static void colourUndoRun(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int y, int x0, int x1)
+{
+    int changed = 0;
+
+    for (int x = x0; x <= x1; x++) {
+        if (colourBit(m->colour_kept_on, line, x, y) && colourBit(m->colour_held, line, x, y)
+            && colourBit(m->colour_kept_bits, line, x, y) != colourBit(screen, line, x, y)) {
+            return;
+        }
+    }
+    for (int x = x0; x <= x1; x++) {
+        uint32_t at = (uint32_t)y * (uint32_t)width + (uint32_t)x;
+
+        if (!colourBit(m->colour_kept_on, line, x, y) || !colourBit(m->colour_held, line, x, y)
+            || colourBit(m->colour_kept_bits, line, x, y) != colourBit(screen, line, x, y)) {
+            continue;
+        }
+        if (m->colour_plane[at] != m->colour_kept[at]) {
+            m->colour_plane[at] = m->colour_kept[at];
+            changed = 1;
+        }
+        colourPop(m, line, width, x, y);
+        colourBitSet(m->colour_src, line, x, y, 0);
+        colourBitSet(m->colour_moved, line, x, y, 1);
+    }
+    if (changed) {
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        m->colour_rows[y]++;
+        m->colour_following = 1;
+    }
+}
+
+/* Later on 15 December 2026: what is undone exactly. Lisa OS drags a window as a dotted outline, drawn and
+ * rubbed out again by inverting, and a menu puts back the bits it saved: each line's run of changes in which
+ * every pixel went back to its held kept bit, and one of them to black (white alone coming back is no sign), is
+ * given its kept pairs, however thin. Runs are changes less than a tile apart */
+static void colourUndo(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width,
+                       const struct ColourBox *b)
+{
+    if (!m->colour_any_kept) {
+        return;
+    }
+    for (int y = b->y0; y <= b->y1; y++) {
+        int x0 = -1, x1 = -1, undo = 0, black = 0;
+
+        for (int x = b->x0; x <= b->x1 + 9; x++) {
+            int diff = x <= b->x1 && colourBit(screen, line, x, y) != colourBit(m->colour_last, line, x, y);
+
+            if (diff) {
+                int back = colourBit(m->colour_kept_on, line, x, y) && colourBit(m->colour_held, line, x, y)
+                           && colourBit(m->colour_kept_bits, line, x, y) == colourBit(screen, line, x, y)
+                           && !colourBit(m->colour_moved, line, x, y);
+
+                if (x0 < 0) {
+                    x0 = x;
+                    undo = 1;
+                    black = 0;
+                }
+                x1 = x;
+                undo &= back;
+                black |= back && colourBit(screen, line, x, y);
+            } else if (x0 >= 0 && x - x1 > 8) {
+                if (undo && black) {
+                    colourUndoRun(m, screen, line, width, y, x0, x1);
+                }
+                x0 = -1;
+            }
+        }
+    }
+}
+
+/* one change: put back, then (not for a small one, which may be the pointer) the moves its tiles suggest, the
+ * likeliest first */
+static void colourFollowBox(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
+                            const struct ColourBox *b, int small)
+{
+    int tx0 = b->x0 >> 3, tx1 = b->x1 >> 3, ty0 = b->y0 >> 3, ty1 = b->y1 >> 3;
+    int tw = tx1 - tx0 + 1, th = ty1 - ty0 + 1;
+    uint8_t *map = m->colour_tiles;
+    uint16_t *queue = m->colour_queue;
+    int cx[COLOUR_CANDIDATES + 1], cy[COLOUR_CANDIDATES + 1], votes[COLOUR_CANDIDATES + 1];
+    int candidates = 1;
+
+    colourSettle(m, screen, line, width, b);
+    colourUndo(m, screen, line, width, b);
+    if (tw * th > (int)LISA_COLOUR_TILES) {
+        return;
+    }
+    memset(map, 0, (size_t)(tw * th));
+    cx[0] = 0;
+    cy[0] = 0;
+    votes[0] = 0;
+    if (!small && m->colour_move_at != 0 && m->cycles - m->colour_move_at < LISA_CPU_HZ / 2) {
+        cx[1] = m->colour_move_dx;      /* Lisa OS copies a window a band of lines at a time, over several scans */
+        cy[1] = m->colour_move_dy;
+        votes[1] = 1000;
+        candidates = 2;
+    }
+    if (!small && m->colour_bx0 <= m->colour_bx1) {
+        struct ColourTile t;
+        int counting = 0;
+
+        for (int i = 0; i < tw * th; i++) {
+            colourTileLook(m, screen, line, height, tx0 + i % tw, ty0 + i / tw, &t);
+            counting += t.rows == 8 && colourTileCounts(&t, 1);
+        }
+        for (int i = 0, n = 0, step = counting / COLOUR_ANCHORS + 1; i < tw * th && counting > 0; i++) {
+            int fx[3], fy[3], found;
+
+            colourTileLook(m, screen, line, height, tx0 + i % tw, ty0 + i / tw, &t);
+            if (t.rows != 8 || !colourTileCounts(&t, 1) || n++ % step != 0) {
+                continue;
+            }
+            found = colourFind(m, screen, line, width, height, tx0 + i % tw, ty0 + i / tw, fx, fy, 3);
+            for (int f = 0; f < found && found <= 3; f++) {
+                int dx = (tx0 + i % tw) * 8 - fx[f];
+                int dy = (ty0 + i / tw) * 8 - fy[f];
+                int c;
+
+                if (dx == 0 && dy == 0) {
+                    continue;
+                }
+                for (c = 1; c < candidates && (cx[c] != dx || cy[c] != dy); c++) {
+                }
+                if (c < candidates) {
+                    votes[c]++;
+                } else if (candidates <= COLOUR_CANDIDATES) {
+                    cx[c] = dx;
+                    cy[c] = dy;
+                    votes[c] = 1;
+                    candidates++;
+                }
+            }
+        }
+        for (int c = 1; c < candidates; c++) {      /* the most votes first */
+            for (int d = c + 1; d < candidates; d++) {
+                if (votes[d] > votes[c]) {
+                    int v = votes[c], x = cx[c], y = cy[c];
+
+                    votes[c] = votes[d];
+                    cx[c] = cx[d];
+                    cy[c] = cy[d];
+                    votes[d] = v;
+                    cx[d] = x;
+                    cy[d] = y;
+                }
+            }
+        }
+    }
+    for (int c = colourAllBack(m, screen, line, b) ? 0 : 1; c < candidates; c++) {
+        int moved = c == 0 ? 0 : votes[c] >= 1000 ? 2 : 1;
+        int seeds = 0;
+        int queued = 0;
+
+        if (moved == 1 && votes[c] < (votes[1] >= 1000 ? 3 : 2)) {
+            continue;           /* one anchor alone can be chance; during a move, a second move needs more */
+        }
+
+        for (int i = 0; i < tw * th; i++) {
+            struct ColourTile t;
+
+            if (map[i] & 0x80) {
+                continue;
+            }
+            if (!colourTileTest(m, screen, line, width, height, tx0 + i % tw, ty0 + i / tw, cx[c], cy[c], &t)) {
+                map[i] = 1;
+            } else if (colourTileCounts(&t, moved)) {
+                map[i] = 3;
+                queue[queued++] = (uint16_t)i;
+                seeds++;
+            } else {
+                map[i] = colourTileJoins(&t, moved) ? 2 : 1;
+            }
+        }
+        if (seeds < (moved == 1 ? COLOUR_SEEDS : 1)) {
+            continue;
+        }
+        for (int q = 0; q < queued; q++) {          /* tiles that agree join the tiles that count, side by side */
+            int i = queue[q];
+            int near[4] = { i % tw > 0 ? i - 1 : -1, i % tw < tw - 1 ? i + 1 : -1, i - tw, i + tw };
+
+            for (int n = 0; n < 4; n++) {
+                if (near[n] >= 0 && near[n] < tw * th && map[near[n]] == 2) {
+                    map[near[n]] = 3;
+                    queue[queued++] = (uint16_t)near[n];
+                }
+            }
+        }
+        colourFollowApply(m, line, width, height, tx0, ty0, tw, th, cx[c], cy[c]);
+    }
+}
+
+/* the changes of a scan under the default pair, followed (above) */
+static void colourFollow(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
+                         const struct ColourBox *box, int found)
+{
+    if (!m->colour_any_kept && m->colour_bx0 > m->colour_bx1) {
+        return;                 /* no colour anywhere yet */
+    }
+    for (int n = 0; n < found; n++) {
+        colourFollowBox(m, screen, line, width, height, &box[n],
+                        box[n].x1 - box[n].x0 < 2 * COLOUR_POINTER && box[n].y1 - box[n].y0 < 2 * COLOUR_POINTER);
+    }
+}
+
+/* after the scan: the pixels colourFollow gave pairs are like the others again */
+static void colourFollowDone(struct LisaMachine *m, uint32_t line, const struct ColourBox *box, int found)
+{
+    for (int n = 0; n < found; n++) {
+        int a = box[n].x0 >> 3;
+        int b = box[n].x1 >> 3;
+
+        for (int y = box[n].y0 & ~7; y <= (box[n].y1 | 7) && y < m->colour_h; y++) {
+            memset(m->colour_moved + (uint32_t)y * line + (uint32_t)a, 0, (size_t)(b - a + 1));
+        }
+    }
+    m->colour_following = 0;
+}
+
 /* Later still on 15 December 2026: the Mandelbrot in colour leaves every pixel of its picture black, and its
  * window, dragged a little way over its own picture, came out with its title bar's black stripes in the
  * picture's colours: a pixel black before and black after has not changed, so it kept the pair it had. Menus
@@ -1528,7 +2119,9 @@ static void colourWholeBoxes(struct LisaMachine *m, const uint8_t *screen, uint3
                 }
             }
             for (int x = first; first >= 0 && x <= last; x++) {
-                if (pairs[x] != LISA_COLOUR_PLAIN && (pointers == 0 || !colourInPointer(box, pointers, x, y))) {
+                if (pairs[x] != LISA_COLOUR_PLAIN && (pointers == 0 || !colourInPointer(box, pointers, x, y))
+                    && !(m->colour_following && colourBit(m->colour_moved, line, x, y))) {
+                    colourKeep(m, line, (int)width, x, y, pairs[x], colourBit(m->colour_last, line, x, y));
                     pairs[x] = LISA_COLOUR_PLAIN;
                     changed = 1;
                 }
@@ -1549,8 +2142,9 @@ static void colourScan(struct LisaMachine *m)
     int height = 0;
     const uint8_t *screen = lisaScreen(m, &width, &height);
     uint32_t line = (uint32_t)width / 8;
-    uint16_t pair = m->colour_pair;
+    uint16_t pair = m->colour_in_int ? LISA_COLOUR_PLAIN : m->colour_pair;
     int keep;
+    int cx0 = width, cx1 = -1, cy0 = height, cy1 = -1;  /* where pairs other than the default went */
     struct ColourBox box[COLOUR_BOXES];
     int boxes = 0;      /* those of the pointer, kept */
     int found = 0;
@@ -1566,13 +2160,17 @@ static void colourScan(struct LisaMachine *m)
         m->colour_mouse_at = m->cycles;
     }
     /* (level 10: not while the program says the pointer is hidden, lisa_board.h, LISA_CALL_COLOUR_HIDDEN) */
-    moved = m->colour_mouse_at != 0 && m->cycles - m->colour_mouse_at < LISA_CPU_HZ / 10 && !m->colour_hidden;
+    moved = m->colour_mouse_at != 0 && m->cycles - m->colour_mouse_at < LISA_CPU_HZ / 10
+            && !(m->colour_hidden && !m->colour_in_int);
     if (!keep && (moved || pair == LISA_COLOUR_PLAIN)) {
         found = colourBoxes(m, screen, line, (uint32_t)height, box);
         found = found < 0 ? 0 : found;
         if (moved && colourPointerBoxes(box, found) <= 2) {
             boxes = found;
         }
+    }
+    if (pair == LISA_COLOUR_PLAIN && found > 0) {
+        colourFollow(m, screen, line, width, height, box, found);
     }
     if (pair == LISA_COLOUR_PLAIN) {
         colourWholeBoxes(m, screen, line, box, found, boxes, (uint32_t)width);
@@ -1596,10 +2194,26 @@ static void colourScan(struct LisaMachine *m)
             if (diff == 0) {
                 continue;
             }
+            if (m->colour_following) {
+                diff &= (uint8_t)~m->colour_moved[y * line + i];
+            }
+            if (pair != LISA_COLOUR_PLAIN) {
+                m->colour_src[y * line + i] &= (uint8_t)~diff;         /* drawn on again */
+            }
             for (unsigned b = 0; b < 8; b++) {
-                if ((diff & (0x80u >> b)) && pairs[i * 8 + b] != pair
-                    && (boxes == 0 || !colourInPointer(box, boxes, (int)(i * 8 + b), (int)y))) {
-                    pairs[i * 8 + b] = pair;
+                int x = (int)(i * 8 + b);
+
+                if ((diff & (0x80u >> b)) && pairs[x] != pair
+                    && (boxes == 0 || !colourInPointer(box, boxes, x, (int)y))) {
+                    if (pair == LISA_COLOUR_PLAIN) {
+                        colourKeep(m, line, width, x, (int)y, pairs[x], (was[i] >> (7 - b)) & 1);
+                    } else {
+                        cx0 = x < cx0 ? x : cx0;
+                        cx1 = x > cx1 ? x : cx1;
+                        cy0 = (int)y < cy0 ? (int)y : cy0;
+                        cy1 = (int)y;
+                    }
+                    pairs[x] = pair;
                     changed = 1;
                 }
             }
@@ -1609,6 +2223,12 @@ static void colourScan(struct LisaMachine *m)
             __atomic_thread_fence(__ATOMIC_RELEASE);
             m->colour_rows[y]++;
         }
+    }
+    if (cx1 >= 0) {
+        colourWiden(m, cx0, cy0, cx1, cy1);
+    }
+    if (m->colour_following) {
+        colourFollowDone(m, line, box, found);
     }
 }
 
@@ -1623,12 +2243,25 @@ static void colourScan(struct LisaMachine *m)
  * one are part of it. */
 static void colourInterruptEnd(struct LisaMachine *m)
 {
-    uint16_t pair = m->colour_pair;
-
+    colourScan(m);              /* as the default pair (colour_in_int) */
     m->colour_in_int = 0;
-    m->colour_pair = LISA_COLOUR_PLAIN;
-    colourScan(m);
-    m->colour_pair = pair;
+}
+
+/* Later on 15 December 2026: the owner's Pi showed the Colours tool's yellow in the outline of a window being
+ * dragged and across a line of the Disk window. An interrupt after which Lisa OS ran another process was ended
+ * after 2 ms or at the next retrace scan, and the pair given back while the other process drew; a retrace within
+ * the 2 ms even scanned with the pair. Now the pair stays set aside until the return from the interrupt brings
+ * back the process it was taken from, both its supervisor stack pointer and its user stack, as the MMU places that
+ * in memory (two processes can have their stacks at the same logical address, not at the same physical one), or
+ * until the next colour call or the end of the lease. */
+static uint32_t colourProcess(struct LisaMachine *m)
+{
+    uint32_t at = 0;
+
+    if (lisaMmuTranslate(&m->mmu, m68k_get_reg(NULL, M68K_REG_USP), 0, 0, &at) != LISA_TO_RAM) {
+        return 0xffffffffu;
+    }
+    return at;
 }
 
 static void colourInterrupt(struct LisaMachine *m)
@@ -1639,6 +2272,7 @@ static void colourInterrupt(struct LisaMachine *m)
     colourScan(m);
     m->colour_in_int = 1;
     m->colour_int_sp = m68k_get_reg(NULL, M68K_REG_ISP);
+    m->colour_int_proc = colourProcess(m);
     m->colour_int_at = m->cycles;
 }
 
@@ -1650,7 +2284,8 @@ static void returnInstruction(void)
     struct LisaMachine *m = cur;
 
     return_from_exception();
-    if (m != 0 && m->colour_in_int && m68k_get_reg(NULL, M68K_REG_ISP) == m->colour_int_sp) {
+    if (m != 0 && m->colour_in_int && m68k_get_reg(NULL, M68K_REG_ISP) == m->colour_int_sp
+        && colourProcess(m) == m->colour_int_proc) {
         colourInterruptEnd(m);
     }
 }
@@ -1661,14 +2296,12 @@ static void colourRetrace(struct LisaMachine *m)
     if (m->video.next_vint == m->colour_vint) {
         return;
     }
-    if (m->colour_in_int && m->cycles - m->colour_int_at > LISA_CPU_HZ / 500) {
-        colourInterruptEnd(m);  /* 2 ms: it went on to another process */
-    }
     m->colour_vint = m->video.next_vint;
     colourScan(m);
     if (m->colour_pair != LISA_COLOUR_PLAIN && m->cycles >= m->colour_until) {
         m->colour_pair = LISA_COLOUR_PLAIN;
         m->colour_hidden = 0;
+        m->colour_in_int = 0;
     }
 }
 
@@ -1779,6 +2412,20 @@ int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
     m->colour_plane = (uint16_t *)(void *)b;
     m->colour_last = b + LISA_COLOUR_PIXELS * 2u;
     m->colour_rows = (uint32_t *)(void *)(b + LISA_COLOUR_PIXELS * 2u + LISA_DESKTOP_MAX_BYTES);
+    b += LISA_COLOUR_PIXELS * 2u + LISA_DESKTOP_MAX_BYTES + LISA_COLOUR_ROWS * 4u;
+    m->colour_kept = (uint16_t *)(void *)b;
+    b += LISA_COLOUR_PIXELS * 2u;
+    m->colour_under = (uint16_t *)(void *)b;
+    b += LISA_COLOUR_PIXELS * 2u;
+    m->colour_kept_on = b;
+    m->colour_kept_bits = b + LISA_DESKTOP_MAX_BYTES;
+    m->colour_moved = b + LISA_DESKTOP_MAX_BYTES * 2u;
+    m->colour_src = b + LISA_DESKTOP_MAX_BYTES * 3u;
+    m->colour_under_on = b + LISA_DESKTOP_MAX_BYTES * 4u;
+    m->colour_under_bits = b + LISA_DESKTOP_MAX_BYTES * 5u;
+    m->colour_held = b + LISA_DESKTOP_MAX_BYTES * 6u;
+    m->colour_tiles = b + LISA_DESKTOP_MAX_BYTES * 7u;
+    m->colour_queue = (uint16_t *)(void *)(b + LISA_DESKTOP_MAX_BYTES * 7u + LISA_COLOUR_TILES);
     memset(m->colour_rows, 0, LISA_COLOUR_ROWS * 4);
     colourPaletteDefault(m);
     m->colour_on = 0;

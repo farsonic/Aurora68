@@ -5020,3 +5020,48 @@ The owner's package has a script that fetches the cross compiler with its phrase
 Workshop's libraries, builds the game, draws its icon and runs lisaaddtool.py. Checked here from a fresh fetch:
 the game came out byte for byte as before, went onto a copy of the test disk twice (the second time replacing
 it), and the disk started in lisarun with Tetris in its window, opened full screen and played in colour.
+
+## 65. Colours that stay through menus and window moves, 15 December 2026
+
+With the build of section 61 on the owner's Pi, the owner reported "some tearing of colours", desktop icons
+that "were coloured initially" and "dropped back to 1 bit", and: "I can use an app with colour but if I move
+the window it drops back to its original black and white". The colour plane gave each pixel the pair in force
+when the pixel last changed. Lisa OS moves a window by copying its bits, and puts back what a menu covered from
+the bits it saved, both while black on white is in force; so whatever was moved or put back came back black and
+white.
+
+The board now treats the pairs as belonging to the picture, not to the screen's places. When black-and-white
+drawing covers a coloured pixel, the pair it had and its bit are kept, with room for one pair under that
+(an icon under a colour program's picture). At each scan, a change bigger than the pointer is looked at in
+tiles of 8 by 8 pixels. If the tiles are, bit for bit, the last scan's picture somewhere else, the window has
+moved, and its pairs go with it; the board looks for a few tiles of the change among the places where the colours
+are, needs four tiles with black and white in them to agree, and remembers the move for half a second, since
+Lisa OS copies a window a band of lines at a time. If the tiles' kept pixels have their kept bits again, the
+picture has been put back, and the kept pairs return. The dotted outline Lisa OS drags is rubbed out line by
+line, and each line's run of pixels going back to their kept bits gets its pairs back too, however thin.
+
+Only pixels kept while the mouse button was down may be put back. Without that rule the Colours tool's Draw in
+Colour, turned off, drew the six-stripe apple in black and white and got its colours straight back: a program
+rubbing out its own picture and drawing the same bits again looks exactly like a menu going away. Lisa OS pulls
+a menu down and drags an outline with the button held; a program redraws with it up. The COPS model remembers
+the button as it last sent it (`mouse_down`), on the Pi and in lisarun alike.
+
+Measured in lisarun (68020, 15 MB, the test disk with Aurora68's tools) with a script that opens the Colours
+tool, pulls the File/Print menu down over the desktop's colour icons, drags the tool's window 60 and 87 pixels
+away, and then far away. Pixels wrong against the expected picture: after the menu, 818 before and 4 after;
+in the moved window, 22402 before and 271 after (a small blue patch on the apple's yellow stripe); no colour
+anywhere it should not be. The icons a window uncovers still come back black and white, as before: the board
+cannot tell what was under a window from the window's own earlier picture, which the tool also rubs out when it
+changes page, and trying to (three ways, each measured) brought the tool's old colours back onto icons and lines
+of the desktop. A wrong colour is worse than none, so that is left for LisaGraf to say (below). The Colours tool's
+black-and-white view and its return to colour came out as before the change. colourtest has 209 checks, among
+them a menu put back, a move, and a picture rubbed out and drawn again with the button up. Tetris was not run
+again: its disk was not at hand. Not run on a Raspberry Pi.
+
+The buffer the board needs (`LISA_COLOUR_BYTES`) grew from 2.2 to 7.3 MB for the largest desktop: two pairs and
+eight bitmaps a pixel more.
+
+What would make it exact is LisaGraf saying what it moves. CopyBits and ScrollRect, and the menu manager's save
+and restore, could tell the board the rectangles they copy, as ForeColor and BackColor tell it the pairs; the
+board would then move the pairs with the bits and never guess. That is a patch to Apple's source, built by the
+owner like the others (sections 39 and 58), and the next step if the guessing falls short on the Pi.
