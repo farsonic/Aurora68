@@ -4214,3 +4214,45 @@ ends. Characters the Lisa has no place for are left out and counted. Anything el
 - A real Pi with the card program built with Lagoon (`lisa-net.a68`) and a real NAS; AFP and NFS from the
   Lisa (both are tested by Lagoon's own tests against Netatalk and nfs-ganesha, not from the Lisa).
 - Discovery finding a server: the test network had none answering mDNS or NetBIOS.
+
+## 52. LisaTCP's first provider, 15 December 2026
+
+### 52.1 What was asked
+
+Riptide's `docs/LISATCP.md` is the standard written that day for Lisa programs that use TCP/IP, so that one
+program runs unchanged on Aurora68, on an FPGA Lisa with a card of its own, and on a Lisa whose own 68000
+runs the stack. The owner then asked to "finish the Lagoon tool and TCP work". This section records the
+first step of the standard's plan.
+
+### 52.2 What was done
+
+In Riptide (branch `lisa-port`), the card's program now answers LisaTCP exchanges:
+
+- `src/lisa/ltcp.h` and `ltcp.c`: the exchange's layout in C. Its test reads `LISATCP.md` itself and checks
+  that every constant, result code, operation and offset in the document matches the header.
+- `src/lisa/ltcp_prov.c`: the provider. Every operation of the standard except SECURE (no TLS) and WAIT,
+  for 8 programs at once with 16 sockets each, IPv4 and IPv6, connections by name, lookups and echoes. No
+  exchange waits for the network.
+- `tests/lisa/ltcpterm.py`: the conformance test, which drives a provider through exchanges alone, so that
+  a card's designer can point it at another provider.
+
+The kernel does not yet carry exchanges for any number of Lisa programs (the plan's step 2). Until then a
+Lisa program reaches the card as Lagoon's tool does: the card block's extension holds one exchange when the
+block's version is 3. That is the only change here, in `emu68/src/lisa/lisacard.h` (`LISACARD_VERSION_LTCP`,
+`struct lisacard_ltcp`, the same size as the file service's extension). The kernel, `lisarun` and the
+tools are unchanged: they already hand the card the longer block.
+
+### 52.3 What was run
+
+On a PC, with Riptide's card as a process on a TAP interface: the conformance test passed (TCP both ways
+with 100,000 bytes, UDP, listening, lookups, echoes, a refused connection, closing with data waiting,
+clients that go away, eight clients at once), also under the address and undefined-behaviour checkers, and
+in the card built with Lagoon, whose file-service test passed again. The ARM image with Lagoon and LisaTCP
+is 3.21 MiB of the 4 MiB the kernel gives native images.
+
+### 52.4 Not run
+
+- The provider on QEMU's Pi or a real Pi.
+- A Lisa program using it: that needs the LisaTCP unit in Lisa Pascal (the plan's step 3), with Aurora68
+  Network's ping and telnet moved onto it and `ping` for IPv6.
+- IPv6 to another machine: the PC had no IPv6; IPv6 was tried inside the card only.
