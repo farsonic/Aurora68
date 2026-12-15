@@ -17,6 +17,14 @@
 #
 # With the drivers and library of an unchanged Lisa OS the functions answer 720 and 364 and the program does
 # what it did.
+#
+# Two lines are added for the way back. A disk used on a larger screen may be started on a smaller one (the
+# word taken out of cmdline.txt, or the disk moved to a real Lisa): the program looks at a window's place
+# before it opens it and gives one that is not on the screen a standard place and size, but it has no test
+# for a window left below the screen's last row, where no window could be dragged before, and such a window
+# opened out of sight. The new lines bring a window left below the screen up to row 40 and one left to the
+# right of it back to column 40, at the size it has (the standard size makes a sheet of the Clock). On a disk
+# that has only seen the screen it is on, neither test ever answers yes.
 
 file APDM/GLOBALS.TEXT
 
@@ -45,4 +53,13 @@ before 573 1 c4fc76aae811ddd0
 |END;
 |
 |
+|
+
+file APDM/DESK2.TEXT
+
+# before the program's own look at the place a window is to open in
+before 2152 1 dfed0b79120d3431
+|{ Aurora68: a window left below this screen or to the right of it, on a larger one, comes back onto it }
+|IF obj^^.windowRect.top >= ScreenHt THEN OffsetRect(obj^^.windowRect,0,40-obj^^.windowRect.top);
+|IF obj^^.windowRect.left >= ScreenWidth THEN OffsetRect(obj^^.windowRect,40-obj^^.windowRect.left,0);
 |

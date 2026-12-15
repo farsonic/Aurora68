@@ -1,0 +1,6 @@
+2151a
+{ Aurora68: a window left below this screen or to the right of it, on a larger one, comes back onto it }
+IF obj^^.windowRect.top >= ScreenHt THEN OffsetRect(obj^^.windowRect,0,40-obj^^.windowRect.top);
+IF obj^^.windowRect.left >= ScreenWidth THEN OffsetRect(obj^^.windowRect,40-obj^^.windowRect.left,0);
+
+.

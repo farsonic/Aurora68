@@ -50,6 +50,14 @@ at 523 1 af9de495daf4fe69
 at 525 1 9214e85a87a59104
 |    IF newPt.h > screenBits.bounds.right-20 THEN newPt.h := screenBits.bounds.right-20;     { Aurora68 }
 
+# the same two limits once more, in the routine that drags the outline of a window with rounded corners (the
+# Clock, the Calculator): found the same day, when the Clock stopped at row 344 and column 700 after the
+# windows with square corners no longer did
+at 673 1 af9de495daf4fe69
+|    IF newPt.v > screenBits.bounds.bottom-20 THEN newPt.v := screenBits.bounds.bottom-20;   { Aurora68 }
+at 675 1 9214e85a87a59104
+|    IF newPt.h > screenBits.bounds.right-20 THEN newPt.h := screenBits.bounds.right-20;     { Aurora68 }
+
 # the most a window may be made
 at 753 1 e582c7b299f512e4
 |   IF width > screenBits.bounds.right THEN width := screenBits.bounds.right;        { Aurora68 }
