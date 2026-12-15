@@ -1,4 +1,7 @@
-; SPDX-License-Identifier: MPL-2.0
+; SPDX-License-Identifier: MIT
+;
+; Licence (15 December 2026, the owner's choice): MIT, with lisatcp.pas; the text is in Riptide's
+; docs/LISATCP-LICENSE.txt.
 ;
 ; ltcpcall.asm - the machine code under LisaTCP's Pascal unit (lisatcp.pas; the Lisa name: A68/LTCA.TEXT).
 ;

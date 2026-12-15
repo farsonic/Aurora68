@@ -1,4 +1,8 @@
-{ SPDX-License-Identifier: MPL-2.0 }
+{ SPDX-License-Identifier: MIT }
+{                                                                                                      }
+{ Licence (15 December 2026, the owner's choice): MIT, as LisaTCP's specification and codec are        }
+{ (Riptide's docs/LISATCP-LICENSE.txt has the text), so that a program of any licence may link it;     }
+{ Riptide, the provider under it, stays GPL-2.0-only.                                                  }
 {                                                                                                      }
 { lisatcp.pas - LisaTCP, the standard way for Lisa programs to use TCP/IP (the Lisa name:              }
 { A68/LTCP.TEXT). The interface is Riptide's docs/LISATCP.md, section 5, word for word; this is the    }
