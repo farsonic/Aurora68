@@ -662,6 +662,7 @@ static uint16_t callText(const char *text, unsigned word)
 }
 
 static int ltcpOffered(const struct LisaMachine *m);
+static int frameOffered(const struct LisaMachine *m);
 
 static uint16_t callRegister(struct LisaMachine *m, unsigned r)
 {
@@ -704,6 +705,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->native != 0 && m->host_native ? m->host_card : 0;
     case LISA_CALL_LTCP:
         return ltcpOffered(m) ? 1 : 0;
+    case LISA_CALL_FRAME:
+        return frameOffered(m) ? 1 : 0;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -1094,6 +1097,92 @@ static int ltcpCall(struct LisaMachine *m)
     return LISA_LTCP_DONE;
 }
 
+/* ---------------- frames for a stack on the 68000 (lisa_board.h, LISA_CALL_FRAME) ---------------- */
+
+static int frameOffered(const struct LisaMachine *m)
+{
+    return m->net_state != 0 && m->net_recv != 0 && m->net_send != 0;
+}
+
+/* the frame call: D1.W the operation, A0 the buffer, D2.W a length, D3 the caller's token; LISA_FRAME_* or what
+   the operation answers */
+static int frameCall(struct LisaMachine *m)
+{
+    unsigned op = m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu;
+    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint32_t len = m68k_get_reg(NULL, M68K_REG_D2) & 0xffffu;
+    uint32_t token = m68k_get_reg(NULL, M68K_REG_D3);
+    uint32_t ms = (uint32_t)(now(m) * 1000 / LISA_CPU_HZ);
+    uint8_t buf[LISACARD_FRAME_MAX];
+    uint8_t hw[6];
+    uint32_t flags;
+
+    m->frame_calls++;
+    if (!frameOffered(m)) {
+        return LISA_FRAME_NONE;
+    }
+    if (m->card_handle != 0) {
+        return LISA_FRAME_TAKEN;        /* a tool's card, or the host's own (T1) */
+    }
+    if (m->frame_owner != 0 && ms - m->frame_seen_ms >= LISA_FRAME_LEASE_MS) {
+        m->frame_owner = 0;             /* its owner has not been heard from: it ended without letting go */
+    }
+    if (m->frame_owner != 0) {
+        if (token != m->frame_owner) {
+            return LISA_FRAME_TAKEN;
+        }
+        m->frame_seen_ms = ms;
+    }
+    switch (op) {
+    case LISA_FRAME_CLAIM:
+        if (token == 0) {
+            return LISA_FRAME_BAD;
+        }
+        m->frame_owner = token;
+        m->frame_seen_ms = ms;
+        return 1;
+    case LISA_FRAME_RELEASE:
+        m->frame_owner = 0;
+        return 1;
+    case LISA_FRAME_INFO:
+        memset(buf, 0, 8);
+        flags = m->net_state(m, buf + 2) & 0xffffu;
+        buf[0] = (uint8_t)(flags >> 8);
+        buf[1] = (uint8_t)flags;
+        if (!lisaGuestCopy(m, at, buf, 8, 1)) {
+            return LISA_FRAME_BAD;
+        }
+        return (int)(flags & 0x7fffu);
+    case LISA_FRAME_SEND:
+        if (len < 14 || len > LISACARD_FRAME_MAX || !lisaGuestCopy(m, at, buf, len, 0)) {
+            return LISA_FRAME_BAD;
+        }
+        if (!(m->net_state(m, hw) & LISACARD_H_LINK) || !m->net_send(m, buf, len)) {
+            return 0;
+        }
+        m->frames_out++;
+        return 1;
+    case LISA_FRAME_RECV:
+        if (!(m->net_state(m, hw) & LISACARD_H_LINK)) {
+            return 0;
+        }
+        flags = m->net_recv(m, buf, LISACARD_FRAME_MAX);
+        if (flags == 0) {
+            return 0;
+        }
+        m->frames_in++;
+        if (flags > len) {
+            return 0;                   /* a frame larger than the room is lost, as on a card with small buffers */
+        }
+        if (!lisaGuestCopy(m, at, buf, flags, 1)) {
+            return LISA_FRAME_BAD;
+        }
+        return (int)flags;
+    default:
+        return LISA_FRAME_BAD;
+    }
+}
+
 void lisaCardIdle(struct LisaMachine *m, uint32_t ms)
 {
     if (!m->card_service || (!m->service_more && ms - m->service_last_ms < LISA_LTCP_EVERY_MS)) {
@@ -1174,6 +1263,9 @@ static int illegalInstruction(int opcode)
         } else if (r == LISA_CALL_LTCP) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)ltcpCall(m) & 0xffffu);
             m68k_end_timeslice();
+            return 1;
+        } else if (r == LISA_CALL_FRAME) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)frameCall(m) & 0xffffu);
             return 1;
         }
     }
@@ -1307,6 +1399,7 @@ void lisaSetCpuCompat(struct LisaMachine *m, int flags)
 static void resetLine(struct LisaMachine *m)
 {
     lisaCardStop(m);            /* LisaTCP's clients went with the programs */
+    m->frame_owner = 0;         /* and so did the stack that had claimed the frames */
     if (m->cpu_compat & LISA_COMPAT_LOADER) {
         cpuCompatNow(m, m->cpu_compat & LISA_COMPAT_ALL);   /* the ROM and the boot loader again */
     }

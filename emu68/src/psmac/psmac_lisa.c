@@ -1577,35 +1577,39 @@ static void cardNet(struct LisaMachine *m)
         kprintf("[LISA] network card: off (lisa.net=off)\n");
         return;
     }
+    /* 15 December 2026: without the card's program the network still runs, for the frames a stack on the Lisa's
+       own 68000 asks for (lisa_board.h, LISA_CALL_FRAME: LisaTCP's native provider) */
     if (size == 0) {
-        kprintf("[LISA] network card: none (no " NET_FILE " on the card: Riptide's program for it)\n");
-        return;
+        kprintf("[LISA] network card: no " NET_FILE " on the card (Riptide's program for it): frames only, for "
+                "LisaTCP's provider on the 68000\n");
+    } else if (size < sizeof(struct a68n_image) || size > NET_FILE_MAX) {
+        kprintf("[LISA] network card: " NET_FILE " is %u bytes, which no card's program is: frames only\n", size);
+    } else {
+        uintptr_t base = carve((size + 4095) & ~4095u);
+
+        if (base == 0) {
+            kprintf("[LISA] network card: no memory for " NET_FILE ": frames only\n");
+        } else {
+            net_program = (uint8_t *)(KERNEL_ALIAS + base);
+            if (psmac_card_read_file(NET_FILE, net_program, size) != (int32_t)size ||
+                    ((const struct a68n_image *)net_program)->magic != A68N_IMAGE_MAGIC) {
+                kprintf("[LISA] network card: " NET_FILE " cannot be read or is not an ARM image: frames only\n");
+                net_program = 0;
+            } else {
+                net_program_bytes = size;
+            }
+        }
     }
-    if (size < sizeof(struct a68n_image) || size > NET_FILE_MAX) {
-        kprintf("[LISA] network card: " NET_FILE " is %u bytes, which no card's program is: left out\n", size);
-        return;
-    }
-    uintptr_t base = carve((size + 4095) & ~4095u);
-    if (base == 0) {
-        kprintf("[LISA] network card: no memory for " NET_FILE "\n");
-        return;
-    }
-    net_program = (uint8_t *)(KERNEL_ALIAS + base);
-    if (psmac_card_read_file(NET_FILE, net_program, size) != (int32_t)size ||
-            ((const struct a68n_image *)net_program)->magic != A68N_IMAGE_MAGIC) {
-        kprintf("[LISA] network card: " NET_FILE " cannot be read or is not an ARM image: left out\n");
-        net_program = 0;
-        return;
-    }
-    net_program_bytes = size;
     net_enabled = 1;
     testbedNet();
-    m->host_card = LISA_CARD_PROGRAM | LISA_CARD_NET;
+    m->host_card = net_program != 0 ? LISA_CARD_PROGRAM | LISA_CARD_NET : 0;
     m->net_state = netState;
     m->net_recv = netRecv;
     m->net_send = netSend;
-    kprintf("[LISA] network card: " NET_FILE " (%u KiB) is the card's program; a Lisa program loads and runs it, and "
-            "core 3 runs its network\n", (size + 1023) >> 10);
+    if (net_program != 0) {
+        kprintf("[LISA] network card: " NET_FILE " (%u KiB) is the card's program; a Lisa program loads and runs it, "
+                "and core 3 runs its network\n", (size + 1023) >> 10);
+    }
 }
 
 static int nativeCopy(uint32_t logical, void *buf, uint32_t len, int to_guest)

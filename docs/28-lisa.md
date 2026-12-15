@@ -4359,3 +4359,81 @@ looks, so the other processes run.
 - Two Lisa programs using LisaTCP at once (the provider's eight clients were tested in section 52, through
   the block), and Lagoon's tool taking the card while Aurora68 Network has it.
 - A name looked up: the test network had no name server. Apple-period during a ping.
+
+## 54. Riptide on the Lisa's own 68000, 15 December 2026
+
+### 54.1 What was asked
+
+The owner asked to "start step 4, the native 68000 provider": LisaTCP should use the ARM card when Aurora68
+offers it, and otherwise keep working, on Aurora68 with no card and on a real or emulated Lisa with none of
+Aurora68's help, "highly optimised for use on stock Lisa" (a 5 MHz 68000, 1 or 2 MB).
+
+### 54.2 Frames for a stack in the Lisa (information register 23)
+
+`emu68/src/lisa/lisa_board.c` and `lisa_board.h`, `emu68/src/psmac/psmac_lisa.c`, `tools/lisa/lisarun.c`:
+
+- **The call.** Register 23, `LISA_CALL_FRAME`, level 6. Read, it is 1 when the host has an Ethernet for
+  the Lisa: on the Pi whenever its network is up, with or without `lisa-net.a68`; in lisarun with `--net`.
+  Written with `D0.W = $8017`: `D1.W` the operation, `A0` a buffer, `D2.W` a length and `D3.L` a token.
+  INFO (1) writes the host's flags and the hardware address; SEND (2) sends one frame; RECV (3) takes the
+  next frame received; CLAIM (4) and RELEASE (5). Answers below zero: -1 no network, -2 a bad address or
+  length, -3 taken.
+- **One owner.** While a card (T1) runs, the frames are the card's and the call answers -3. Otherwise a
+  program claims them with a token of its own (not 0); while they are claimed every other token is
+  answered -3. The owner's calls keep the claim; a claim lapses when its owner has made no call for ten
+  seconds (`LISA_FRAME_LEASE_MS`), so a program that ends without letting go frees the network. A reset
+  clears the owner.
+
+`tools/lisa/cardtest.c` adds the claim's checks: the owner's calls go on and another's are taken; release
+and another claims; a lapsed claim lets a third claim; a claim needs a token; a reset lets go. 129
+checks, all passed.
+
+### 54.3 n68run: the image on the board's 68000
+
+`tools/lisa/n68run.c` (built by `tools/lisa/build.sh`) loads Riptide's `LisaTCP.n68` into the board's
+Musashi 68000 with a megabyte of memory, relocates it, and calls its entries as the unit does, counting
+cycles. It speaks the card's process protocol, so Riptide's conformance test (`tests/lisa/ltcp_run.sh`)
+runs the image on a 68000 as it runs the card on the PC. `N68RUN_STATS` writes the cycles of each kind of
+call; `N68RUN_PROFILE` samples the program counter; `--selftest IMAGE` starts the stack, says HELLO and
+INFO, and idles. Every bus or address error is reported with the access and the instruction. The figures
+are in Riptide's `docs/LISATCP.md`, section 11.1.
+
+### 54.4 The unit and the tool
+
+- **`lisatcp.pas`.** NetStart uses T1 when register 22 says a card can run; otherwise it opens
+  `LisaTCP.n68`, checks its header, makes a private data segment of the size the header asks (at most
+  384 KB) on the highest three free segment numbers it finds (`INFO_LDSN`), reads the image into it,
+  relocates it and starts it, with the frames when register 23 offers them and the time from registers 17
+  and 18 or from `Get_Time`. Each exchange is then a call into the image (`LTNCALL` in `ltcpcall.asm`,
+  four arguments). With frames, NetStart waits up to five seconds for an address, since the stack runs
+  only while the program calls it. NetStop says BYE, stops the image and closes and kills the segment.
+  Lisa Pascal does not clear globals, so "loaded" is a magic number, not a boolean.
+- **Aurora68 Network** names the provider as it reports itself ("in this program on the Lisa's 68000"),
+  and with neither a card nor the file says where each comes from.
+- **The build.** `build-lisa-os.sh --native-net FILE` (or `DIR/LisaTCP.n68` with `--home DIR`) puts the
+  file on the finished disk, after every other step. The file is Riptide's
+  (`make -f Makefile.lisa native`); none of it is in this repository.
+
+### 54.5 What was run
+
+- The Workshop (the built 68020 OS with 15 MB) compiled and linked the unit and the tool with no errors
+  (18,758 bytes of code segment). Two changes were needed on the way: CONCAT takes strings, not
+  characters, and segment number 13 was taken (Lisa OS's error 304, a segment bound to the number),
+  hence the search.
+- lisarun, the Office System on the built 68020 kernel, the tool and `LisaTCP.n68` on the disk, `--net`
+  on a TAP with DHCP and no card: the tool reported the address, mask, router and name server; ping of
+  the PC 3 of 3; `ping6 ::1` 2 of 2; a literal looked up; telnet to the line server, a line echoed in
+  capitals and the close reported.
+- The same with no `--net`: "no link", and ping said so.
+- The Office System on the kernel built for the 68000 and 2 MB, with `--stock` (no information call, as a
+  real Lisa): the tool loaded the stack, named it, and reported no link.
+- `cardtest`: 129 checks. The Pi kernel builds.
+
+### 54.6 Not run
+
+- A real Lisa, and a 1 MB one (the image needs 336 KB; the unit answers `neNoMem` if it cannot have it).
+- The Pi kernel in QEMU or on a Pi with the frames and no card.
+- Two programs at once: the second is answered `neBusy` by design (the claim), tested in cardtest and
+  Riptide's tests, not on the Office System.
+- A link for a Lisa with no Aurora68: SLIP on a serial port is the next step (Riptide's `docs/LISATCP.md`,
+  section 15.6).

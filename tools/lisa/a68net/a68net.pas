@@ -344,7 +344,8 @@ BEGIN
     neNoName:  s := CONCAT (s, 'no such name');
     neNoDNS:   s := CONCAT (s, 'no name server answered');
     neNoCap:   s := CONCAT (s, 'the network cannot do that');
-    neBusy:    s := CONCAT (s, 'the network card is taken by another tool');
+    neBusy:    s := CONCAT (s, 'another tool has the network');
+    neNoMem:   s := CONCAT (s, 'not enough memory for the network');
     neNoNet:   s := CONCAT (s, 'no link, or no address yet');
     neGone:    s := CONCAT (s, 'the network card started again');
     OTHERWISE
@@ -382,15 +383,12 @@ BEGIN
     BEGIN
       NetStart (err, 'Aurora68 Network');
       IF err = 0 THEN netUp := TRUE
-      ELSE IF NOT there THEN
-        BEGIN
-          Say ('No network: this Lisa is not Aurora68''s.');
-          Say ('LisaTCP reaches a network card through Aurora68''s Pi, or a card''s own driver.');
-        END
       ELSE IF err = neNoProv THEN
         BEGIN
-          Say ('No network: the network card''s program is not here.');
-          Say ('On the Pi it is the file lisa-net.a68 on the SD card, from Riptide.');
+          { 15 December 2026: with no card the unit runs Riptide in this program from LisaTCP.n68 }
+          IF there THEN Say ('No network: no network card''s program, and no LisaTCP.n68 here.')
+          ELSE Say ('No network: this Lisa has no LisaTCP.n68 on its startup disk.');
+          Say ('Both come from Riptide: lisa-net.a68 on the Pi''s SD card, LisaTCP.n68 on the Lisa''s disk.');
         END
       ELSE SayErr ('No network', err);
     END;

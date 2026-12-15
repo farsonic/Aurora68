@@ -204,6 +204,18 @@ static long nativeCall(struct LisaMachine *m, unsigned op, uint32_t handle, uint
     return run(m, code, 6);
 }
 
+static uint32_t frame_token;            /* D3 in the frame calls below */
+
+/* the frame call (level 6): D1 the operation, A0 the buffer, D2 a length, D3 frame_token; D0 */
+static long frameCall(struct LisaMachine *m, unsigned op, uint32_t address, unsigned len)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_FRAME, 0x323c, (uint16_t)op, 0x343c, (uint16_t)len,
+                              0x41f9, (uint16_t)(address >> 16), (uint16_t)address,
+                              0x263c, (uint16_t)(frame_token >> 16), (uint16_t)frame_token, 0x71a6 };
+
+    return run(m, code, 13);
+}
+
 static void request(unsigned op)
 {
     memset(ram + EXCH, 0, 64);
@@ -238,7 +250,9 @@ int main(void)
     s->writable = 1;
 
     /* no native calls, or no room: not offered */
-    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 5);
+    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 6);
+    check("frames not offered without a network", readRegister(m, LISA_CALL_FRAME), 0);
+    check("the frame call without one: LISA_FRAME_NONE", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISA_FRAME_NONE);
     check("not offered without native calls", readRegister(m, LISA_CALL_LTCP), 0);
     request(3);
     check("no card: LISA_LTCP_NONE", exchange(m, EXCH, 64), LISA_LTCP_NONE);
@@ -345,6 +359,63 @@ int main(void)
     lisaReset(m);
     check("a reset ends the host's card", ends, 1);
     check("and nothing runs", m->card_service, 0);
+
+    /* 15 December 2026, level 6: frames for a stack on the 68000 (LisaTCP's native provider); the reset put the
+       MMU back in setup mode, so the test's segment again */
+    m->mmu.setup = 0;
+    *s = (struct LisaSegment){ .base = 0, .wrap = 0x1fffff, .first_page = 0, .last_page = 255,
+                               .kind = LISA_SEG_RAM_RW, .writable = 1 };
+    check("frames offered", readRegister(m, LISA_CALL_FRAME), 1);
+    memset(ram + EXCH, 0xee, 64);
+    check("info: the host's flags", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISACARD_H_NET | LISACARD_H_LINK);
+    check("info: the flags written", (long)rdWord(ram + EXCH), LISACARD_H_NET | LISACARD_H_LINK);
+    check("info: the hardware address", ram[EXCH + 2] == 2 && ram[EXCH + 7] == 2, 1);
+    check("info: nothing past it", ram[EXCH + 8], 0xee);
+    sent = 0;
+    memset(ram + EXCH, 0xff, 60);
+    check("send: taken", frameCall(m, LISA_FRAME_SEND, EXCH, 60), 1);
+    check("send: the host has it", sent, 1);
+    check("send: too short", frameCall(m, LISA_FRAME_SEND, EXCH, 13), LISA_FRAME_BAD);
+    check("send: too long", frameCall(m, LISA_FRAME_SEND, EXCH, LISACARD_FRAME_MAX + 1), LISA_FRAME_BAD);
+    check("send: not RAM", frameCall(m, LISA_FRAME_SEND, 0x00f00000u, 60), LISA_FRAME_BAD);
+    check("receive: nothing yet", frameCall(m, LISA_FRAME_RECV, EXCH, 1514), 0);
+    frames_waiting = 1;
+    memset(ram + EXCH, 0, 64);
+    check("receive: a frame", frameCall(m, LISA_FRAME_RECV, EXCH, 1514), 60);
+    check("receive: its bytes", ram[EXCH] == 0xff && ram[EXCH + 59] == 0xff && ram[EXCH + 60] == 0, 1);
+    frames_waiting = 1;
+    check("receive: too little room, the frame is lost", frameCall(m, LISA_FRAME_RECV, EXCH, 30), 0);
+    check("receive: and gone", frameCall(m, LISA_FRAME_RECV, EXCH, 1514), 0);
+    check("no such operation", frameCall(m, 9, EXCH, 0), LISA_FRAME_BAD);
+    check("a tool's card loads", nativeCall(m, 1, 0, LISACARD_ROM), 0);
+    check("while a card has the network: taken", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISA_FRAME_TAKEN);
+    check("the tool's card goes", nativeCall(m, 3, m->card_handle, 0), 0);
+    check("then frames again", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISACARD_H_NET | LISACARD_H_LINK);
+
+    /* 15 December 2026: a stack claims the frames, and another is kept out until it lets go or is not heard from */
+    frame_token = 0x11111111u;
+    check("a claim", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), 1);
+    check("the owner's calls go on", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISACARD_H_NET | LISACARD_H_LINK);
+    frame_token = 0x22222222u;
+    check("another program: taken", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISA_FRAME_TAKEN);
+    check("its claim: taken", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), LISA_FRAME_TAKEN);
+    frame_token = 0;
+    check("no token: taken", frameCall(m, LISA_FRAME_RECV, EXCH, 1514), LISA_FRAME_TAKEN);
+    frame_token = 0x11111111u;
+    check("the owner lets go", frameCall(m, LISA_FRAME_RELEASE, EXCH, 0), 1);
+    frame_token = 0x22222222u;
+    check("then the other may claim", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), 1);
+    m->frame_seen_ms -= LISA_FRAME_LEASE_MS;     /* its owner not heard from for the lease */
+    frame_token = 0x33333333u;
+    check("a lapsed claim: a third may claim", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), 1);
+    frame_token = 0;
+    check("a claim needs a token", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), LISA_FRAME_TAKEN);
+    m->frame_owner = 0;
+    check("a claim needs a token, when free too", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), LISA_FRAME_BAD);
+    frame_token = 0x44444444u;
+    check("claimed again", frameCall(m, LISA_FRAME_CLAIM, EXCH, 0), 1);
+    lisaReset(m);
+    check("a reset lets go", (long)m->frame_owner, 0);
 
     printf("cardtest: %d checks, %d failed\n", checks, failures);
     return failures != 0;

@@ -123,6 +123,8 @@ struct LisaMachine {
     uint16_t service_more;          /* the last turn said there is more to do at once */
     uint32_t service_last_ms;       /* the host's clock at the last turn (lisaCardIdle) */
     uint32_t service_starts, ltcp_calls, ltcp_fails;
+    uint32_t frame_calls, frames_in, frames_out;        /* level 6: LISA_CALL_FRAME */
+    uint32_t frame_owner, frame_seen_ms;                /* who has claimed the frames, and when it last used them */
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -168,7 +170,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 5u
+#define LISA_CALL_LEVEL 6u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -196,6 +198,29 @@ struct LisaMachine {
 #define LISA_LTCP_FAILED (-4)       /* the card could not be started, or stopped (the Pi's log says why) */
 #define LISA_LTCP_TURNS 8           /* turns the board waits for an answer */
 #define LISA_LTCP_EVERY_MS 10u      /* lisaCardIdle: a turn at least this often while the host's card runs */
+/* 15 December 2026, level 6: frames for a stack on the Lisa's own 68000. The owner asked for LisaTCP's native
+ * provider, "detect if ARM is available and use it, otherwise ... keeps working", and for it to be "highly
+ * optimised for use on stock Lisa": Riptide built for the 68000 and loaded by the LisaTCP unit when T1 is not
+ * offered. It needs only an Ethernet: with D0.W = LISA_CALL_WRITE | LISA_CALL_FRAME, D1.W is the operation and
+ * A0 a buffer in the program's memory. LISA_FRAME_INFO writes the host's LISACARD_H_* flags (a word) and its
+ * hardware address (6 bytes) there and answers the flags; LISA_FRAME_SEND sends the frame of D2.W bytes there
+ * (1 taken, 0 dropped); LISA_FRAME_RECV puts the next frame received there, at most D2.W bytes, and answers its
+ * length or 0. The same host network a card uses (net_state, net_recv, net_send), so while a card or the host's
+ * own card (T1) runs the call answers LISA_FRAME_TAKEN. Read, the register is 1 when frames are offered.
+ * The same day: each program that runs the stack has a stack of its own, and two of them would take each other's
+ * frames, so a program claims the frames first: LISA_FRAME_CLAIM with a token of its own in D3 (1 claimed,
+ * LISA_FRAME_TAKEN if another token has them), LISA_FRAME_RELEASE when it ends. While they are claimed, every
+ * call must carry the claiming token in D3 or is answered LISA_FRAME_TAKEN. A claim lapses after
+ * LISA_FRAME_LEASE_MS without a call from its owner, so a program that ended without releasing holds nothing. */
+#define LISA_FRAME_INFO 1
+#define LISA_FRAME_SEND 2
+#define LISA_FRAME_RECV 3
+#define LISA_FRAME_CLAIM 4
+#define LISA_FRAME_RELEASE 5
+#define LISA_FRAME_LEASE_MS 10000u
+#define LISA_FRAME_NONE (-1)        /* the host has no network for frames */
+#define LISA_FRAME_BAD (-2)         /* the buffer is not in RAM, a length is wrong, or no such operation */
+#define LISA_FRAME_TAKEN (-3)       /* a card has the network */
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
 #define LISA_CARD_NET 2             /* host_card: and a network for it */
 #define LISA_NATIVE_BAD_BLOCK (-1)  /* the block is not in RAM (psmac_native.h, A68N_E_BLOCK) */
@@ -225,6 +250,7 @@ enum {
                                        wait for; written to ask */
     LISA_CALL_LTCP = 22,            /* level 5: 1 if LisaTCP's exchange call is offered; written (A0 the
                                        exchange, D1 its length), it makes one */
+    LISA_CALL_FRAME = 23,           /* level 6: 1 if frames are offered; written (D1 the operation), one */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

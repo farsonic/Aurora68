@@ -1054,6 +1054,8 @@ int main(int argc, char **argv)
     }
     if (card_command != 0) {
         m.host_card = (uint16_t)(LISA_CARD_PROGRAM | (net_base != 0 ? LISA_CARD_NET : 0));
+    }
+    if (card_command != 0 || net_base != 0) {   /* 15 December 2026: --net alone gives frames (LISA_CALL_FRAME) */
         m.net_state = netState;
         m.net_recv = netRecv;
         m.net_send = netSend;

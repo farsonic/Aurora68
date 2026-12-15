@@ -12,8 +12,9 @@
 { hands the exchange to the kernel, which runs the network card's program (Riptide, on the Pi's ARM)   }
 { until it has answered. The 68000 stands still for that, so no exchange ever waits for the network:   }
 { NetWait asks POLL and sleeps with Delay_Time between asks (section 6.3), and other processes run.     }
-{ On a Lisa that is not Aurora68's (LtcpHere says so first, ltcpcall.asm) NetStart answers neNoProv:   }
-{ T2 (a card's driver) and T3 (a service process) are for later.                                       }
+{ On a Lisa that is not Aurora68's (LtcpHere says so first, ltcpcall.asm), or on one whose kernel has   }
+{ no card program to carry T1, the unit loads the native provider instead (15 December 2026, below):    }
+{ Riptide built for the 68000, the file LisaTCP.n68, in a data segment of the program's own.           }
 {                                                                                                      }
 { A program USES SysCall before LisaTCP, and is linked with A68/LTCP and A68/LTCA. Lisa Pascal reads   }
 { the first eight characters of a name: every name here differs within them.                           }
@@ -128,6 +129,7 @@ IMPLEMENTATION
 CONST
   ltMagic  = $4C544350;   { 'LTCP' }
   ltKey    = $4C54434B;   { NetStart has made this program a client }
+  ltNKey   = $4C36384C;   { the native provider is loaded (globals start as whatever was there) }
   ltReg    = 22;          { the information register of the exchange call (lisa_board.h, LISA_CALL_LTCP) }
   ltData   = 4096;
   ltLen    = 4160;        { the header and the largest data area: what the kernel is given each time }
@@ -136,6 +138,18 @@ CONST
   opRecvFr = 13; opShut   = 14; opClose  = 15; opState  = 16; opPoll   = 17; opSetOpt = 18;
   opGetOpt = 19; opLookup = 20; opFound  = 21; opPing   = 22; opPingRs = 23; opSecure = 24;
   opMyAddr = 26;
+  { the native provider (15 December 2026): Riptide built for the 68000 (Riptide's src/lisa/lisa68.c) }
+  ltN68    = 'LisaTCP.n68';
+  ltN68Mag = $4C36384E;   { 'L68N' }
+  ltLdsnFree = 303;       { INFO_LDSN: nothing is bound to that number }
+  ltFrames = 23;          { the information register of the frame call (lisa_board.h, LISA_CALL_FRAME) }
+  nStart   = 8;           { the image's table: relocate at 0, then these }
+  nXchg    = 16;
+  nIdle    = 24;
+  nStop    = 32;
+  mdNone   = 0;           { which provider NetStart found }
+  mdT1     = 1;
+  mdNative = 2;
 
 TYPE
   { the exchange, section 8 }
@@ -161,11 +175,161 @@ VAR
   ltSize   : INTEGER;     { the data area's size, as HELLO gave it }
   ltEvents : LONGINT;     { the event count NetWait last saw }
   ltSeen   : BOOLEAN;     { ltEvents holds one }
+  ltMode   : INTEGER;     { the provider NetStart found: mdT1 or mdNative }
+  ltLoaded : LONGINT;     { ltNKey while the native provider is loaded }
+  ltBase   : LONGINT;     { its image }
+  ltSegRef : INTEGER;
+  ltSeg    : Pathname;    { its data segment's name }
+  ltAur    : BOOLEAN;     { Aurora68's instruction may be used }
+  ltLast   : LONGINT;     { LtNow's last reading of the clock, and what it adds so that time never goes back }
+  ltAdd    : LONGINT;
+  ltNFr    : BOOLEAN;     { the native provider has a frame source (Aurora68's register 23) }
 
 FUNCTION LtcpHere: INTEGER; EXTERNAL;
 FUNCTION LtcpReg (reg: INTEGER): INTEGER; EXTERNAL;
 FUNCTION LtcpXchg (exch: LONGINT; len: INTEGER): INTEGER; EXTERNAL;
 PROCEDURE LtcpMove (src, dst, n: LONGINT); EXTERNAL;
+FUNCTION LtNCall (entry, a, b, c, d: LONGINT): LONGINT; EXTERNAL;
+
+{ ---------------- the native provider ---------------- }
+
+{ milliseconds, never going back: Aurora68's own count where there is one, else Lisa OS's clock }
+FUNCTION LtNow: LONGINT;
+VAR lo, hi, t: LONGINT;
+    err: INTEGER;
+    tr: Time_Rec;
+BEGIN
+  IF ltAur THEN
+    BEGIN
+      lo := LtcpReg (17);
+      IF lo < 0 THEN lo := lo + 65536;
+      hi := LtcpReg (18);
+      IF hi < 0 THEN hi := hi + 32768;
+      t := hi * 65536 + lo;
+    END
+  ELSE
+    BEGIN
+      Get_Time (err, tr);
+      t := ((ORD4 (tr.day MOD 20) * 24 + tr.hour) * 60 + tr.minute) * 60000 + ORD4 (tr.second) * 1000 + tr.msec;
+    END;
+  IF t < ltLast THEN ltAdd := ltAdd + (ltLast - t);     { the clock was set back, or went round }
+  ltLast := t;
+  LtNow := t + ltAdd;
+END;
+
+{ a number in hexadecimal, for the data segment's name }
+PROCEDURE LtHex (n: LONGINT; VAR s: Pathname);
+VAR d: INTEGER;
+    hx: STRING [16];
+BEGIN
+  hx := '0123456789ABCDEF';           { CONCAT takes strings only, so one-letter COPYs }
+  IF n < 0 THEN n := -n;
+  REPEAT
+    d := n MOD 16;
+    s := CONCAT (s, COPY (hx, d + 1, 1));
+    n := n DIV 16;
+  UNTIL n = 0;
+END;
+
+PROCEDURE LtUnload;
+VAR err: INTEGER;
+BEGIN
+  IF ltLoaded = ltNKey THEN
+    BEGIN
+      CLOSE_DATASEG (err, ltSegRef);
+      KILL_DATASEG (err, ltSeg);
+      ltLoaded := 0;
+    END;
+END;
+
+{ LisaTCP.n68 read into a data segment of this program's own, relocated where it landed, and started:
+  0, or a LisaTCP result. The file: 'L68N', a version word, then the image's bytes, the zeroed bytes after
+  it, the relocation table's bytes and the memory it needs, as longs from offset 8; the image from 32,
+  then the table, which goes where the zeroed bytes will be. }
+{ the lowest of n free logical data segment numbers in a row, from the top down (a segment over 128 KB
+  takes the numbers above its own); 0 if there are none. 15 December 2026: a fixed 13 was taken under the
+  Office System, whose desktop libraries bind more numbers than a Workshop program's do. }
+FUNCTION LtLdsn (n: INTEGER): INTEGER;
+VAR l, i, err, ref: INTEGER;
+    ok: BOOLEAN;
+BEGIN
+  LtLdsn := 0;
+  l := 17 - n;
+  WHILE l >= 1 DO
+    BEGIN
+      ok := TRUE;
+      FOR i := l TO l + n - 1 DO
+        IF ok THEN
+          BEGIN
+            INFO_LDSN (err, i, ref);
+            IF err <> ltLdsnFree THEN ok := FALSE;
+          END;
+      IF ok THEN
+        BEGIN
+          LtLdsn := l;
+          l := 0;
+        END
+      ELSE l := l - 1;
+    END;
+END;
+
+FUNCTION LtLoad: INTEGER;
+VAR path: Pathname;
+    ref, err, e2, ldsn: INTEGER;
+    head: ARRAY [0..7] OF LONGINT;
+    got, image, need, ptr, r, flags: LONGINT;
+BEGIN
+  LtLoad := neNoProv;
+  ltLast := 0;
+  ltAdd := 0;
+  path := ltN68;
+  OPEN (err, path, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, ORD4 (@head), 32, got, absolute, 0);
+      image := head[2];
+      need := head[5];
+      IF (err > 0) OR (got <> 32) OR (head[0] <> ltN68Mag) OR (head[1] DIV 65536 <> 1)
+         OR (need > 393216) OR (image + head[4] > need) THEN
+        CLOSE_OBJECT (e2, ref)
+      ELSE
+        BEGIN
+          ltSeg := 'LisaTCP';
+          LtHex (My_ID, ltSeg);
+          KILL_DATASEG (err, ltSeg);                       { one a program left when it ended }
+          ldsn := LtLdsn ((need + 131071) DIV 131072);
+          IF ldsn = 0 THEN err := 1
+          ELSE MAKE_DATASEG (err, ltSeg, need, need, ltSegRef, ptr, ldsn, ds_private);
+          IF err > 0 THEN
+            BEGIN
+              CLOSE_OBJECT (e2, ref);
+              LtLoad := neNoMem;
+            END
+          ELSE
+            BEGIN
+              ltBase := ptr;
+              ltLoaded := ltNKey;
+              READ_DATA (err, ref, ptr, image + head[4], got, absolute, 32);
+              CLOSE_OBJECT (e2, ref);
+              IF (err > 0) OR (got <> image + head[4]) THEN LtUnload
+              ELSE
+                BEGIN
+                  r := LtNCall (ptr, ptr, ptr + image, image, head[3]);     { relocate, clear }
+                  flags := 0;
+                  IF ltAur THEN IF LtcpReg (ltFrames) = 1 THEN flags := 1;
+                  ltNFr := flags = 1;
+                  r := LtNCall (ptr + nStart, flags, LtNow, My_ID, 0);
+                  IF r = 0 THEN LtLoad := 0
+                  ELSE
+                    BEGIN
+                      LtUnload;
+                      IF r = 1 THEN LtLoad := neBusy ELSE LtLoad := neNoMem;
+                    END;
+                END;
+            END;
+        END;
+    END;
+END;
 
 { ---------------- the exchange ---------------- }
 
@@ -190,7 +354,12 @@ END;
 FUNCTION LtDo: INTEGER;
 VAR board: INTEGER;
 BEGIN
-  board := LtcpXchg (ORD4 (@ex), ltLen);
+  IF (ltMode = mdNative) AND (ltLoaded = ltNKey) THEN
+    BEGIN
+      board := 0;
+      IF LtNCall (ltBase + nXchg, ORD4 (@ex), ltLen, LtNow, 0) <> 0 THEN board := -1;
+    END
+  ELSE board := LtcpXchg (ORD4 (@ex), ltLen);
   IF board = -3 THEN LtDo := neBusy                       { a tool has the card to itself }
   ELSE IF board = -4 THEN
     BEGIN
@@ -278,12 +447,28 @@ END;
 { ---------------- the library and its provider ---------------- }
 
 PROCEDURE NetStart (VAR err: INTEGER; progName: NetShort);
-VAR i: INTEGER;
+VAR i, e2: INTEGER;
+    r: LONGINT;
+    st: NetStatus;
+    span: Timestmp_Interval;
+    never: Time_Rec;
 BEGIN
   IF ltOn = ltKey THEN err := 0
-  ELSE IF LtcpHere = 0 THEN err := neNoProv                { T2 and T3 are for later }
-  ELSE IF LtcpReg (ltReg) <> 1 THEN err := neNoProv
   ELSE
+    BEGIN
+      { T1 if the kernel offers it; otherwise the native provider (section 9.4; T2 and T3 are for later) }
+      ltAur := LtcpHere <> 0;
+      ltMode := mdNone;
+      err := 0;
+      IF ltLoaded = ltNKey THEN ltMode := mdNative        { still loaded: the provider had said neGone }
+      ELSE IF ltAur THEN IF LtcpReg (ltReg) = 1 THEN ltMode := mdT1;
+      IF ltMode = mdNone THEN
+        BEGIN
+          err := LtLoad;
+          IF err = 0 THEN ltMode := mdNative;
+        END;
+    END;
+  IF (ltOn <> ltKey) AND (err = 0) THEN
     BEGIN
       ltClient := 0;
       ltSeq := 0;
@@ -304,11 +489,37 @@ BEGIN
             IF (ex.a[2] >= 1024) AND (ex.a[2] <= ltData) THEN ltSize := ex.a[2];
             ltSeen := FALSE;
             ltOn := ltKey;
+            { 15 December 2026: the stack in this program runs only while the program calls it, so its
+              DHCP has only just begun. With a link, up to five seconds for an address, so that the
+              program's first connection or echo does not find no way out. }
+            IF (ltMode = mdNative) AND ltNFr THEN
+              BEGIN
+                span.sec := 0;
+                span.msec := 100;
+                i := 0;
+                WHILE i < 50 DO
+                  BEGIN
+                    NetInfo (e2, st);
+                    IF (e2 <> 0) OR (st.link = 0) OR (st.v4.family <> nfNone) THEN i := 50
+                    ELSE
+                      BEGIN
+                        Get_Time (e2, never);
+                        Delay_Time (e2, span, never);
+                        i := i + 1;
+                      END;
+                  END;
+              END;
           END;
+      IF (ltOn <> ltKey) AND (ltLoaded = ltNKey) THEN
+        BEGIN
+          r := LtNCall (ltBase + nStop, 0, 0, 0, 0);
+          LtUnload;
+        END;
     END;
 END;
 
 PROCEDURE NetStop (VAR err: INTEGER);
+VAR r: LONGINT;
 BEGIN
   IF ltOn <> ltKey THEN err := 0
   ELSE
@@ -317,6 +528,12 @@ BEGIN
       err := LtDo;
       ltOn := 0;
     END;
+  IF ltLoaded = ltNKey THEN
+    BEGIN
+      r := LtNCall (ltBase + nStop, 0, 0, 0, 0);         { the stack's connections end, the frames are let go }
+      LtUnload;
+    END;
+  ltMode := mdNone;
 END;
 
 PROCEDURE NetInfo (VAR err: INTEGER; VAR st: NetStatus);

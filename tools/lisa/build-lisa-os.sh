@@ -22,7 +22,7 @@
 # point: half of that was the Desktop Manager, Apple's program from the disks, which holds 720 by 364 as two
 # constants. With --desktop it is now built from source as well (lisa-filer.sh), after the library.
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -86,7 +86,12 @@
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
-#                   DIR/sources.txt, if there is one, as --fetch's list
+#                   DIR/sources.txt, if there is one, as --fetch's list, and DIR/LisaTCP.n68 as --native-net's
+#   --native-net    Riptide built for the Lisa's own 68000 (Riptide's make -f Makefile.lisa native),
+#                   put on the finished disk as LisaTCP.n68: the network for LisaTCP's programs where the Pi
+#                   offers no network card's exchange, or on a Lisa with no Pi at all (15 December 2026,
+#                   docs/28-lisa.md, section 54). It is Riptide's, built by the owner; nothing of it is in
+#                   this repository. off leaves it out
 #   --fetch LIST    fetch what the check finds missing before anything else, from the addresses in the owner's
 #                   own list (lisafetch.py says how the list is written), into the four folders above, and
 #                   unpack the zips among them; a folder that is not there is made. The list's software
@@ -113,7 +118,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -143,6 +148,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
+    --native-net) nativenet=$2; shift 2 ;;
     -h|--help) sed -n '3,85p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "build-lisa-os: unknown argument $1" >&2; usage ;;
     esac
@@ -155,6 +161,7 @@ if [ -n "$home" ]; then
     [ -n "$workshop" ] || workshop=$home/workshop
     [ -n "$office" ] || office=$home/office
     [ -n "$out" ] || out=$home/out
+    [ -n "$nativenet" ] || [ ! -f "$home/LisaTCP.n68" ] || nativenet=$home/LisaTCP.n68
     if [ -z "$software" ]; then
         software=$home/software
         mkdir -p "$software"
@@ -690,6 +697,18 @@ if [ -n "$desktop" ]; then
     $py "$t/lisaput.py" "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42" \
         --replace "shell.Office System=$out/filer/filer.obj" > /dev/null
     cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
+fi
+
+# ---- --native-net: Riptide for the Lisa's own 68000, last, so that every way the disk was made above has it
+if [ -n "$nativenet" ] && [ "$nativenet" != off ]; then
+    if [ ! -f "$nativenet" ] || [ "$(head -c 4 "$nativenet")" != L68N ]; then
+        echo "build-lisa-os: --native-net $nativenet is not a LisaTCP.n68 (Riptide's make -f Makefile.lisa native)" >&2
+        exit 1
+    fi
+    mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+    $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" "LisaTCP.n68=$nativenet" >> "$out/put.log"
+    rm -f "$out/lisa-profile.step1.dc42"
+    echo "build-lisa-os: LisaTCP.n68 is on the disk: LisaTCP's programs run Riptide themselves where no card answers"
 fi
 
 # ---- a start from the finished disk

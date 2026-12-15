@@ -4,13 +4,14 @@
 ;
 ; Backstory (15 December 2026): the owner asked for LisaTCP's steps 2 and 3, the kernel carrying LisaTCP's
 ; exchanges (T1, Riptide's docs/LISATCP.md, section 9.1) and the unit Lisa programs use. Pascal cannot write
-; Aurora68's own instruction ($71A6, emu68/src/lisa/lisa_board.h), so these four do. They have names of their
+; Aurora68's own instruction ($71A6, emu68/src/lisa/lisa_board.h), so these four do (and a fifth, below). They have names of their
 ; own, so that a program may also link a68call.asm's A68Call and A68There.
 ;
 ;       FUNCTION LtcpHere: INTEGER;                             1 on Aurora68's Lisa, 0 on any other
 ;       FUNCTION LtcpReg (reg: INTEGER): INTEGER;               an information register read
 ;       FUNCTION LtcpXchg (exch: LONGINT; len: INTEGER): INTEGER;   LisaTCP's exchange call (register 22)
 ;       PROCEDURE LtcpMove (src, dst, n: LONGINT);              n bytes from src to dst
+;       FUNCTION LtNCall (entry, a, b, c, d: LONGINT): LONGINT;  a call into LisaTCP.n68 (below)
 ;
 ; LtcpHere asks with EXG D0,D0 ($C140), which every 68000 has and which changes nothing: with 'A68?' in D0,
 ; Aurora68's CPU leaves 'A68!' there. The others are made only after a 1 from it: on a real Lisa $71A6 is an
@@ -44,6 +45,26 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A1)
+;
+;
+; 15 December 2026, the native provider (LisaTCP.n68, Riptide built for the 68000; lisatcp.pas, LtLoad): a call
+; into the image's table with C's convention, as the image was compiled: four longs pushed last first, the
+; caller takes them off, the answer in D0. The image keeps D2-D7 and A2-A6, so Pascal's A5 and A6 survive.
+;
+;       FUNCTION LtNCall (entry, a, b, c, d: LONGINT): LONGINT;
+;
+        .FUNC   LTNCALL,5
+        MOVE.L  4(SP),-(SP)     ; d
+        MOVE.L  12(SP),-(SP)    ; c
+        MOVE.L  20(SP),-(SP)    ; b
+        MOVE.L  28(SP),-(SP)    ; a: the first of C's arguments, on top
+        MOVE.L  36(SP),A0       ; entry
+        JSR     (A0)
+        LEA     16(SP),SP
+        MOVE.L  D0,24(SP)       ; the function's result, above entry, d, c, b, a and the return address
+        MOVE.L  (SP)+,A0        ; where to return to
+        LEA     20(SP),SP       ; entry, a, b, c and d
+        JMP     (A0)
 ;
         .PROC   LTCPMOVE,6
         MOVE.L  (SP)+,D2        ; where to return to
