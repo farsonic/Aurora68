@@ -3613,3 +3613,72 @@ rebuilt tools put on it in the old ones' places (`lisaput.py --replace`):
 Not run: any of it on a Pi or in QEMU's Pi 3; the tools built for the 68020; a tool whose icon has been
 given another name (the title is read, but the only titles read were the four the build gives); the
 Network tool's Apple-period against a card with a command running.
+
+
+## 44. Ready for a build on the owner's own computer, 14 and 15 December 2026
+
+### 44.1 What was asked
+
+After the tools' change of section 43 the owner asked for everything to be brought up to date so that
+the disk could be built on their own computer, and for whatever new kernel that needs. Until then the
+disks of sections 40 to 43 had been built here and handed over; from here on the owner builds them.
+
+### 44.2 What was out of date, and what changed
+
+- **The read-me's line on `--tool`** still spoke of three tools and listed three names. There are four
+  since section 33 (`net`, Aurora68 Network). Mended.
+- **The ARM compiler was named too late.** The Mandelbrot tool's ARM half is compiled on the PC by a GCC
+  for the 64-bit ARM, and a computer without one gets a tool that draws with the 68000 alone
+  (section 28). The build said so only at the end of the tools' step, after the Workshop and the kernel.
+  `build-lisa-os.sh` now says it with its check, before anything is run: which compiler it found, or
+  that there is none and what the package is called on a Mac and on Debian or Ubuntu. It is a note, not
+  a refusal: the build goes on without one as before.
+- **Which kernel a disk needs was only in the read-me.** A disk of more than 21 MB needs a Pi kernel of
+  `e99c810` or later (section 40), a disk built with `--desktop` one of `7b31d62` or later
+  (section 41). The build's closing lines now say so beside the words for cmdline.txt, when the disk
+  made is such a one.
+- **Building again after a change to this source** was not described. The read-me now says what the
+  build already did: the same command with the same `--out` repeats only the steps whose files or
+  options changed, and a disk made again is a new disk, with the pair it replaces left beside it as
+  `.old`.
+- **The note on more memory** (READ-MORE-MEMORY-FIRST.txt) still said that the kernel for more than
+  15 MB was "not the one in this zip", which was true of the archive it was written for and of none
+  made since. Mended.
+- **Three shell scripts could not be started by their names.** `build-lisa-os.sh`, `lisa-memtest.sh` and
+  `lisa-software.sh` were stored without the mark that lets a script be run as `tools/lisa/NAME.sh`, where
+  the other scripts have it. The owner had set the mark on the first on their own computer to run it, and
+  git then took the file for changed and refused the next pull. The three are marked in the repository now
+  (`b6b7132`); on a computer where the mark was set by hand, `git checkout tools/lisa/build-lisa-os.sh`
+  before the pull puts the file back as git has it.
+- The read-me's account of what was tested gained what section 44.3 holds.
+
+No file of the kernel changed. The last change to the kernel's code is `7b31d62` (the larger screen);
+a kernel built from any later commit differs from that one only in the commit it names.
+
+### 44.3 What was run
+
+At `63dcb97`, on a PC:
+
+- **The check,** three ways: with the ARM compiler there (it is named), with `ARMCC` set to a name that
+  is not there (the note, and the check still passes), and with `--tool info,clock` (nothing said: the
+  Mandelbrot is not built).
+- **The whole command again, as the owner will give it after a pull:** the command and the `--out`
+  folder of the 100 MB disk of section 41 (`--disk 100 --years 2037 --osversion 13.4.0 --desktop
+  1440x720,tall`, with Apple's seven applications in the software folder). The Workshop, the kernel,
+  the Office System's installation and the Clock were kept as they were; the tools were built again,
+  the applications copied again (seven copied, none left out), the system library built again, and the
+  Office System started from the new disk at 720 by 364 and at 1440 by 720. The four tools on that
+  disk are, byte for byte, the four that section 43.5 tried. The closing lines name the kernel.
+- **The Pi's kernel** built at that commit names itself `git:63dcb97`.
+- **That kernel with that disk in QEMU's Raspberry Pi 3** (`lisa.screen=1440x720,tall`, the 68000 at four
+  times a Lisa's speed, no floppy): the card's ProFile of 100 MB was found, the Lisa started from it, and
+  the Office System's desktop stood at 1440 by 720 with the disk's window open and the tools and
+  applications in it. A first run was cut off when the computer it ran on was restarted; the second ran
+  to its end.
+
+### 44.4 Not run
+
+The build on a Mac at this commit (the owner has run earlier ones there; nothing in the shell scripts
+changed but the lines of 44.2). The build from an empty `--out` folder at this commit: the last run
+that did every step is the one that made this folder (sections 40 and 41), before the tools changed.
+Anything on a Pi.
