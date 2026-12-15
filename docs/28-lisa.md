@@ -3682,3 +3682,146 @@ The build on a Mac at this commit (the owner has run earlier ones there; nothing
 changed but the lines of 44.2). The build from an empty `--out` folder at this commit: the last run
 that did every step is the one that made this folder (sections 40 and 41), before the tools changed.
 Anything on a Pi.
+
+## 45. Windows anywhere on the larger screen: the Desktop Manager from source, 15 December 2026
+
+### 45.1 What was reported
+
+With the disk of section 44 on the larger screen the owner wrote that opening windows there was a
+problem, and that windows could not be dragged down below certain points, though it could work on a
+second try. Section 41 had tried the larger screen by growing windows with the size box; no window had
+been dragged far across it, and none closed and opened again away from the top left.
+
+### 45.2 What it was
+
+Numbers for 720 by 364 in two programs, which section 41 had not changed.
+
+- **The Window Manager's outline.** While a window is dragged by its title tab, the routine in the first
+  system library that moves the grey outline holds the pointer's place inside the screen less twenty
+  pixels, and has the two far limits written out: row 344 and column 700 (`LIBWM/FOLDERS`, lines 523
+  and 525). On a larger screen the outline stopped there whatever the pointer did. The same two numbers
+  stand a second time, in the routine that does this for a window with rounded corners (lines 673 and
+  675): that one was found later in the day, when the Clock stopped at row 344 where the disk's window
+  no longer did. Section 41's reading of the library had gone by the numbers 720 and 364 and had passed
+  over these four. They are rules of `desktop-lib.edits` now, which makes fifteen changes to the library
+  (`083e626`, `4890efa`).
+- **The Desktop Manager's screen.** With the outline free the window still did not arrive. Dragged to
+  row 420 it came out as a title bar with a scroll bar under it and nothing between; dragged to the
+  right of column 720, as a stub. The Desktop Manager is the program that is the desktop (the disks'
+  windows, the icons, the menus above them; `shell.Office System` on the disk, `APPS/APDM` in the
+  release). It is told when a window has been moved and then cuts the window to the part of it that
+  lies on the screen, and the screen is two constants of its first unit, 720 wide and 364 high. With
+  the same two it keeps a dragged icon on the screen, draws a dialog's outline, and judges, before
+  it opens a window, whether the place the window was left in is on the screen at all: one that is not
+  gets a standard place and size. That last is the trouble with opening windows. Six uses in four
+  files. Section 30 had named the program ("then the Desktop Manager, or the desktop stays in the top
+  left 720 by 364 of a larger screen"), and section 41 had left it: it is in no library, and was Apple's
+  program from the disks.
+
+What made a second try work for the owner was not found. A window grown by its size box is not cut,
+only one that is moved, which is how section 41's windows came to fill the screen without any of this
+being seen. With the limits gone there is nothing left to try twice.
+
+### 45.3 The Desktop Manager built from source
+
+The release holds the program's source, two lists for compiling it and a link map, but no list for the
+link. `tools/lisa/lisa-filer.sh` builds it on the Workshop, in the way of the Clock (section 23.2), on
+the disk the library's build leaves: the Workshop on Apple's own kernel with the release's exec files
+for the compiler and the assembler and the libraries to link with. Seven units are compiled, one file
+assembled, and twelve files linked. What it took beyond the lists:
+
+- **Three units that are in no library**, compiled first: the kernel's own list of system calls, under
+  the two names the other units ask for it by; the privileged calls; and the Pascal library's privileged
+  calls. The list of system calls in the libraries' folder is an older one than the kernel's own: a
+  record in it lacks fields the Desktop Manager reads, and with it the compiler stops in the unit for
+  documents.
+- **An end mark in the middle.** The release's text files end with a mark, and in seven of them the
+  mark is followed by one more line end, so that it is not the last byte, where the tools here take it
+  off. The Desktop Manager's largest unit is one of the seven and ends by including another file: back
+  from that file's last line the compiler read on, met the mark and stopped at a character it does not
+  know. In the other six it has met the unit's end before it gets there. `filer.edits` takes the line
+  out (line 7346, known by its number and hash).
+- **Sixteen segments from twenty-six.** The source names twenty-six segments; the release's link map
+  has sixteen. Ten lines to the Linker put each of the other ten into the segment where the link map
+  has its routines, given in the order that numbers the segments as the map does.
+
+Built so, with nothing else changed, each of the sixteen segments has to the byte the length the
+release's own link map gives it. Beside the Desktop Manager on the Office System 3.0 disks, seven of the
+sixteen segments are the same byte for byte; of the other nine, eight differ in length by between 4
+and 168 bytes, some longer on the disks and some shorter, and the main segment has the same length and
+other contents. The program on the disks is therefore a somewhat later build than the source in the release,
+as the kernel on them is (section 22.2). What that later build changed is not known. The file made here
+is not packed, as Apple's is, and is a third larger for it; the system loads either kind.
+
+### 45.4 The change
+
+`desktop-filer.edits`, four changes in two files, none of them to a line that uses the screen's size.
+
+- The two constants go, and two functions of the same names take their place in the same unit, in the
+  segment that is always in memory: they answer with the right and the bottom of LisaGraf's screen
+  rectangle. A Pascal function without parameters is called by its name alone, so the six places read
+  as they did and compile to a call. Three segments are longer for it.
+- Two lines for the way back, before the program's own look at the place a window is to open in. A
+  disk used on a larger screen can be started on a smaller one (the word taken out of cmdline.txt, the
+  disk put in a real Lisa). Apple's test has nothing for a window left below the last row, because no
+  window could be dragged there, and such a window opened out of sight; a window left to the right is
+  caught by it and given the standard size with the standard place. The first form of our line did
+  the same for a window left below, and the Clock came up as a sheet many times its size. Now a window
+  left below the screen comes up to row 40 and one left to the right of it back to column 40, each at
+  the size it has.
+
+With the drivers and library of an unchanged Lisa OS the functions answer 720 and 364, and on a disk
+that has only seen the screen it is on neither of the two lines does anything.
+
+In `build-lisa-os.sh` the program is one more step of `--desktop`, after the library: built on the
+disk the library's step leaves and put on the finished disk in place of `shell.Office System`, with
+its own `made.txt`. The check asks for `APPS/APDM` in the release when `--desktop` is given. The two
+rule files are published as ed scripts like the others, which makes 51 scripts in fifteen patches
+(docs/30, section 9.8). The step is about a minute of the PC's time.
+
+### 45.5 What was run
+
+In `lisarun` on a PC, the 68000 with 2 MB, on the 100 MB disk of section 44 with the library and the
+Desktop Manager built as above put on it. Every run ended at the Lisa's power switch.
+
+- **The build,** twice without the changes and several times with them: the lengths against the link
+  map and the comparison with the disks' program as in 45.3; two builds of the same source gave the
+  same file byte for byte. The step's own lines from `build-lisa-os.sh` were run by themselves on the
+  folders of section 44's build, twice: the first time they built, the second they found the result
+  there. The command's check passes. The patch check: 51 scripts, each giving what the build gets.
+- **At 720 by 364, beside Apple's.** One session (the desktop after start, the disk's window dragged
+  to the middle, closed by its title bar's icon, opened again, dragged to the bottom edge) was run on
+  two copies of the disk, one with Apple's Desktop Manager and one with ours. The five pictures are the
+  same dot for dot, with the first build and again with the last.
+- **At 1440 by 720 of the Lisa's shape.** The disk's window, dragged by its tab to rows 200 and 420,
+  arrived whole; dragged to row 600 it was shortened to the screen's bottom edge, as Apple's does at
+  its own; from there to column 900, it stood there. On a fresh copy: dragged to the middle, grown by
+  its size box to about 1,050 by 400, closed, opened again from its icon, it came back in the same
+  place at the same size. After the power switch and a new start it was there again. The Clipboard was
+  dragged to the lower right corner and the Wastebasket to the lower left and stayed; Preferences was
+  opened, and the disk's window opened again over it at its place. After another power-off and start
+  both windows and both icons were where they had been left. The runs on the fresh copy were repeated
+  with the last build and gave the same ten pictures. Preferences' window, dragged to row 520 (with
+  the first build), closed and opened again, opened at row 520.
+- **The Clock,** opened from the disk's window: with the library's first two rules alone it stopped at
+  row 344 and column 700; with the two further ones it went to the lower right corner.
+- **From the larger screen to the Lisa's.** With the Clock left at the right and the disk's window
+  left low on 1440 by 720, the disk was started on 720 by 364: both were on the screen, at row 40, the
+  Clock at column 40. Started on the larger screen again, they were where the smaller one had put
+  them. Before the two lines of 45.4 the same start had shown a desktop with the disk's window
+  nowhere on it.
+
+### 45.6 Not run
+
+- The whole one-command build with the new step in it, from its first line: the step's lines were run
+  by themselves.
+- Anything in QEMU or on a Pi. The Pi's kernel is not touched by any of this: the disk of section 44
+  built again is all a card needs.
+- A system for the 68020 or 68030, or with more memory. The Desktop Manager is built on the Workshop's
+  disk with Apple's kernel and is the same file for every such system; it was not started on one.
+- Sizes other than 1440 by 720 of the Lisa's shape and 720 by 364.
+- The applications' windows. LisaWrite and the others were not opened in these runs; their windows are
+  dragged by the routine that was mended first, and where they open is each application's own matter
+  (section 41.7).
+- What the nine segments that differ from the disks' program do differently. Nothing was seen: the
+  session at 720 by 364 is the only thing the two programs were put side by side for.

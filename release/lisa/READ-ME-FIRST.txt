@@ -154,8 +154,9 @@ the command prints at its end:
 
 After a change to the Aurora68 source (git pull on the lisa branch), give the same command again
 with the same --out folder: a step whose files and options are as they were is not done again. New
-tools, say, mean the tools' step, the copying of the applications and the library for --desktop,
-not the Workshop, the kernel or the Office System's installation. --fresh does everything again.
+tools, say, mean the tools' step, the copying of the applications and, for --desktop, the library
+and the Desktop Manager, not the Workshop, the kernel or the Office System's installation. --fresh
+does everything again.
 A disk made again is a new disk: what you wrote on the old one is not on it, so keep the old
 lisa-profile.dc42 and lisa-pm.bin if you want it (the build leaves the pair it finds in --out
 beside the new one as lisa-profile.dc42.old and lisa-pm.bin.old, until the run after).
@@ -184,11 +185,11 @@ What you get that Apple's build does not have:
     puts that driver on a smaller disk.
   - with --desktop 1024x768 (or another size): a Lisa OS that takes a larger screen than the
     Lisa's 720 by 364 when the machine offers one. The build then also builds the first system
-    library from source and installs it, and prints lisa.screen=1024x768 for cmdline.txt; the
-    size is the machine's to say, so the same disk shows any size, and 720 by 364 without
-    lisa.screen= (see "A larger screen"). It needs a kernel8.img with the larger screen in it
-    (git:7b31d62 or later; an older one shows 720 by 364). It can be combined with --cpu,
-    --ram and --disk.
+    library and the Desktop Manager (the program that is the desktop) from source and puts them
+    on the disk, and prints lisa.screen=1024x768 for cmdline.txt; the size is the machine's to
+    say, so the same disk shows any size, and 720 by 364 without lisa.screen= (see "A larger
+    screen"). It needs a kernel8.img with the larger screen in it (git:7b31d62 or later; an
+    older one shows 720 by 364). It can be combined with --cpu, --ram and --disk.
   - with --vsrom FILE: FILE is a copy of your own Lisa's video state ROM, the small chip on its
     CPU board that holds its serial number. Every step of the build then runs as that Lisa, so
     the applications, which Apple's Office System ties to the serial number of the Lisa they are
@@ -452,7 +453,8 @@ A larger screen
 A Lisa shows 720 by 364 and Apple's Lisa OS knows no other size. A Lisa OS built from its source
 with --desktop asks the machine at start-up what screen it has, and with lisa.screen=WxH in
 cmdline.txt this one answers with a larger one: the desktop, the menu bar and the windows then
-use all of it, and windows can be made as big as the screen.
+use all of it, windows can be made as big as the screen, and windows and icons can be dragged to
+any part of it and are there again after the Lisa has been off.
 
   - The width is a multiple of 16 from 736 to 2048, the height 365 to 1536, and the two
     multiplied no more than 1,040,384 pixels: 1024x768, 1152x870, 1280x800 and 1440x720 fit.
@@ -465,9 +467,21 @@ use all of it, and windows can be made as big as the screen.
   - Not for the Lisa Workshop, whose text screen is written for 720 across, and printing the
     screen prints its top left corner. Applications open their windows at a Lisa's size; make
     them bigger with the size box.
-  - Tried in the emulator on a PC (the Office System's desktop, the Calculator, LisaWrite), and
-    the Pi's kernel showed the desktop at 1440x720,tall once in QEMU's Raspberry Pi 3. Not yet
-    on a Pi, nor on a monitor.
+  - A disk built before 15 December 2026 stops a dragged window at row 344 and column 700 and
+    cuts one that was moved beyond 720 by 364 down to a strip: the limits were in the system
+    library and in Apple's Desktop Manager from the disks, which holds the screen's size as two
+    numbers. Build the disk again (git pull, then the same command with the same --out folder:
+    the Workshop, the kernel and the installation are not done again). The kernel8.img stays.
+  - The Desktop Manager of a disk built with --desktop is built from Apple's source release,
+    which is a slightly earlier state of it than the one on the Office System 3.0 disks (7 of
+    its 16 parts are the same byte for byte). On 720 by 364 the two were put side by side and
+    showed the same pictures; what the later one changed is not known.
+  - The same disk started without lisa.screen= shows 720 by 364: a window that was left below or
+    to the right of that comes up at row 40 or column 40, where it can be reached.
+  - Tried in the emulator on a PC (the Office System's desktop, the Calculator, LisaWrite; windows
+    and icons dragged to the far corners, grown, closed, opened, and found again after power-off),
+    and the Pi's kernel showed the desktop at 1440x720,tall once in QEMU's Raspberry Pi 3. Not
+    yet on a Pi, nor on a monitor.
 
 Known limits
 ------------

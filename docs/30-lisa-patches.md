@@ -26,7 +26,8 @@ an ed script: line numbers and the new text. `ed`, `patch -e` and `ex` apply it.
 
 So each rule file is now also kept as ed scripts, in `tools/lisa/patches/NAME/`, one script for each source
 file it changes, with a list (`FILES`) giving for each the release's file, its line count and its SHA-256.
-There are 37 scripts in ten patches (48 in thirteen since `bigdisk`, `desktop` and `desktop-lib`). `tools/lisa/patches/README.md` says how to apply them by hand and with
+There are 37 scripts in ten patches (48 in thirteen since `bigdisk`, `desktop` and `desktop-lib`, and 51 in
+fifteen since `filer` and `desktop-filer` of 15 December). `tools/lisa/patches/README.md` says how to apply them by hand and with
 `tools/lisa/lisapatch.py`, which also merges several patches that touch one file (each script counts lines
 in the unchanged file, so two cannot simply be run one after the other) and makes an ordinary `diff -u`
 from the owner's own copy of the release, for the owner's own use.
@@ -60,7 +61,9 @@ one-command build was run from its first step with the scripts doing the changin
 | `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
 | `bigdisk` | SOURCE/PROFILE | 1 | nothing (it matters with a drive that reports more than 30,000 blocks) | fit (section 8) |
 | `desktop` | STARASM2, STARTUP, LIBHW/DRIVERS, MACHINE, CURSOR, MOUSE | 25 | nothing; a larger screen only where Aurora68 offers one | fit: it does nothing there (section 9) |
-| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 13 | nothing | fit (section 9) |
+| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 15 | nothing | fit (section 9) |
+| `filer` | APDM/DESK: the Office System's Desktop Manager, not the kernel | 1 | nothing | fit (section 9.8) |
+| `desktop-filer` | APDM/GLOBALS, DESK2: the same program | 4 | nothing | fit (section 9.8) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -69,7 +72,7 @@ Which ones a build takes: `release` unless `--switches source`; `years`, or `yea
 with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-years` for the Office System's
 Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
-which needs it; `desktop` and `desktop-lib` with `--desktop`.
+which needs it; `desktop`, `desktop-lib`, `filer` and `desktop-filer` with `--desktop`.
 
 ## 3. The small ones
 
@@ -439,11 +442,12 @@ on an expansion card; a Lisa 2/10, whose built-in disk has a driver of its own t
 The other way to a big disk, emulating the Priam card's drive, whose driver ships with 3.0, was not
 started: it would be Aurora68's alone.
 
-## 9. A larger screen (`desktop`, `desktop-lib`)
+## 9. A larger screen (`desktop`, `desktop-lib`, `desktop-filer`)
 
 In the message that asked for the bigger disk the owner also wrote "Let's try the larger desktop". The
 account of that night, with the machine's side and what was run, is docs/28, section 41. This is the
-reference for the two patches.
+reference for the two patches, and section 9.8 for the two that followed the next day for the Desktop
+Manager.
 
 ### 9.1 What a Lisa OS has to know
 
@@ -533,7 +537,7 @@ ones by one and a half across it. Line 257 now goes to an addition before line 2
 pixels of the Lisa's shape, and for square ones leaves a slow movement as it is and adds a half to a
 fast one in both directions.
 
-### 9.4 `desktop-lib`: 13 changes in four files
+### 9.4 `desktop-lib`: 15 changes in four files
 
 `LIBQD/GRAFASM`, line 64. LisaGraf's start-up fetches the screen's address from the drivers and then
 sets the size from two numbers. Beside them, behind a conditional-assembly switch set for another
@@ -549,7 +553,9 @@ grown to, the size of the folder that is the desktop itself, and the width a dia
 Lines 523 and 525 (15 December 2026): while a window is dragged by its tab the pointer's place is
 held inside the screen less twenty pixels, and the two far limits were written as the numbers for
 720 by 364, so that on a larger screen the outline stopped at row 344 and column 700 whatever the
-pointer did. They are taken from the screen's bounds now (docs/28-lisa.md, section 45).
+pointer did. They are taken from the screen's bounds now (docs/28-lisa.md, section 45). Lines 673 and
+675 are the same two limits once more, in the routine that drags the outline of a window with rounded
+corners (the Clock), and were changed the same day.
 
 `LIBAM/ALERTMGR`, line 931: the bar across the top that flashes with an alert.
 
@@ -592,6 +598,55 @@ patches would serve such hardware as they are, with its own question in place of
   windows, the Calculator and a LisaWrite document open and draw on a larger screen, and the Disk
   window and the LisaWrite window were grown to nearly all of it (docs/28, section 41.6). A new
   document's window opens at the size it would on a Lisa. The other applications were not opened.
+  The Desktop Manager did hold the screen's size as its own, and it showed the next day, when windows
+  were dragged and not only grown: section 9.8.
+
+### 9.8 The Desktop Manager (`filer`, `desktop-filer`), 15 December 2026
+
+On the first day with a larger screen the owner could not drag windows into its lower part, and windows
+did not open where they had been left (docs/28, section 45). Half of that was four numbers of the
+library (9.4). The other half was the Desktop Manager, the program that is the desktop: `APPS/APDM` in
+the release, `shell.Office System` on the disk. It is no part of the kernel or of the library, and
+until that day it was Apple's program from the disks. These two patches are for its source, and
+`tools/lisa/lisa-filer.sh` builds it on the Workshop.
+
+`filer`, one change, is what the program needs to be compiled at all. `APDM/DESK`, line 7346, is taken
+out: it is the mark the release's text files end with, which in this file is followed by one more line
+end and so is still there when the compiler comes back from the last file the unit includes. It
+changes nothing in the program.
+
+`desktop-filer`, four changes in two files.
+
+`APDM/GLOBALS`, lines 83 and 84: the two constants for the screen's width and height go. Before line
+219 two functions of the same names are declared with the unit's other routines, and before line 573
+they are written, in the segment that is always in memory: they answer with the right and the bottom
+of LisaGraf's screen rectangle. The six places that use the two names are not touched (in `APDM/DESK`,
+`DESK2`, `DESK3` and `DESK4`: the cut of a window that has been moved, the limits of a dragged icon,
+the test of the place a window is to open in, a dialog's outline); in Pascal a function without
+parameters is called by its name alone.
+
+`APDM/DESK2`, before line 2152, two lines of ours ahead of the program's own test of a window's
+place: a window left below the screen's last row is brought up to row 40, and one left to the right of
+the screen back to column 40, at the size it has. They are for a disk that comes from a larger screen
+to a smaller one. The program's own test has nothing for a window below the screen, where none could
+be dragged before.
+
+`lisa-filer.sh --desktop` takes both patches, and `build-lisa-os.sh --desktop` runs it as a step after
+the library and puts the result on the disk in place of `shell.Office System`. By hand, the scripts
+are applied to the release's `APPS/APDM` files; the build also needs three units that are in no
+library, which the script compiles first (the kernel's list of system calls, the privileged calls and
+the Pascal library's privileged calls), and ten lines to the Linker that put the source's twenty-six
+segments into the link map's sixteen. Without `desktop-filer` the build is a check of itself: each
+segment must have the length the release's own link map gives it, and has.
+
+The program built this way is the release's, and the release's is not quite the disks': seven of its
+sixteen segments are the disks' byte for byte and nine are not (docs/28, section 45.3). A system built
+with `--desktop` therefore runs a Desktop Manager a little older than the one on the Office System 3.0
+disks. What the later one changed is not known. On the Lisa's own screen one session was run with both,
+and its pictures are the same dot for dot.
+
+Both are fit for a real Lisa in the sense of section 2: there the two functions answer 720 and 364 and
+the two lines of `DESK2` never do anything.
 
 ## 10. The Pascal compiler
 
@@ -642,4 +697,7 @@ specification.
 - A larger screen on a Pi. In QEMU's Raspberry Pi 3 the kernel showed the desktop at 1440 by 720 of
   the Lisa's shape once, untouched by mouse or keyboard (docs/28, section 41.6); no other size, and
   nothing on a monitor. The Workshop and printing the screen on a larger one: section 9.7.
+- The Desktop Manager built from source (section 9.8) was run in lisarun on the 68000, at 720 by 364
+  and at 1440 by 720 of the Lisa's shape: not in QEMU, not on a Pi, not on a system for the 68020 or
+  with more memory. What the disks' later build of it has that the release's has not.
 - Whether a Lisa 2/10 or a Lisa 1 takes any of this.
