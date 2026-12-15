@@ -320,6 +320,152 @@ static void case_wired(void)
     CHECK(strstr(logbuf, "ARP requests 1, for this address 1, answered 1, pings 1"), "the heartbeat: %s", logbuf);
 }
 
+/* ---- the network time (15 December 2026, for the Lisa's clock): DHCP, ARP, DNS and SNTP on the wired port ---- */
+static const uint8_t ROUTER_HW[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
+static const uint8_t DNS_HW[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x53 };
+static const uint8_t IP1[4] = { 192, 0, 2, 1 }, IP53[4] = { 192, 0, 2, 53 }, NTP_IP[4] = { 198, 51, 100, 7 };
+static uint8_t KHW[6];
+/* the kernel's last UDP frame to dport since clear_out, or 0 */
+static const uint8_t *find_udp(unsigned dport)
+{
+    for (int i = nout - 1; i >= 0; i--) {
+        const uint8_t *f = out[i];
+        if (get16(f + 12) == 0x0800 && f[23] == 17 && get16(f + 36) == dport) return f;
+    }
+    return 0;
+}
+static void udp_to_kernel(const uint8_t *src_hw, const uint8_t *sip, const uint8_t *dip, unsigned sport, unsigned dport, const uint8_t *data, unsigned n)
+{
+    uint8_t u[700] = { 0 }, f[800];
+    put16(u, sport); put16(u + 2, dport); put16(u + 4, 8 + n);
+    memcpy(u + 8, data, n);
+    psmac_ip_rx(1, f, ipv4(f, KHW, src_hw, sip, dip, 17, u, 8 + n), unit_p(1)->mac, 0);
+}
+static void dhcp_answer(const uint8_t *req, int type, int with_ntp)
+{
+    uint8_t m[300] = { 0 };
+    m[0] = 2; m[1] = 1; m[2] = 6;
+    memcpy(m + 4, req + 42 + 4, 4);                          /* the request's xid */
+    memcpy(m + 16, IP50, 4); memcpy(m + 28, KHW, 6);
+    m[236] = 0x63; m[237] = 0x82; m[238] = 0x53; m[239] = 0x63;
+    uint8_t *o = m + 240;
+    *o++ = 53; *o++ = 1; *o++ = (uint8_t)type;
+    *o++ = 54; *o++ = 4; memcpy(o, IP1, 4); o += 4;
+    *o++ = 1; *o++ = 4; *o++ = 255; *o++ = 255; *o++ = 255; *o++ = 0;
+    *o++ = 3; *o++ = 4; memcpy(o, IP1, 4); o += 4;
+    *o++ = 6; *o++ = 4; memcpy(o, IP53, 4); o += 4;
+    if (with_ntp) { *o++ = 42; *o++ = 4; memcpy(o, NTP_IP, 4); o += 4; }
+    *o++ = 51; *o++ = 4; *o++ = 0; *o++ = 0; *o++ = 0x0e; *o++ = 0x10;
+    *o++ = 255;
+    udp_to_kernel(ROUTER_HW, IP1, (const uint8_t *)"\xff\xff\xff\xff", 67, 68, m, 300);
+}
+static int time_setup(const char *server, int with_ntp)
+{
+    struct an_unit *e = unit_p(1);
+    static const uint8_t PI_HW[6] = { 0xb8, 0x27, 0xeb, 0x00, 0x00, 0x02 };
+    e->kind = AN_KIND_ETHER; e->link = 1; memcpy(e->factory_mac, PI_HW, 6); memcpy(e->mac, PI_HW, 6);
+    psmac_ip_init_recovery("aurora68-lisa");
+    psmac_ip_quiet();
+    psmac_ip_time_start(server);
+    psmac_ip_hwaddr(1, KHW);
+    clear_out(); poll_for(600);
+    const uint8_t *d = find_udp(67);
+    if (!d) return 0;
+    uint8_t req[400]; memcpy(req, d, sizeof req);
+    dhcp_answer(req, 2, with_ntp); clear_out(); poll_for(50);
+    d = find_udp(67);
+    if (!d) return 0;
+    memcpy(req, d, sizeof req);
+    dhcp_answer(req, 5, with_ntp); clear_out(); poll_for(50);
+    return 1;
+}
+/* the router (or a host on the link) answers the kernel's ARP request for ip */
+static int answer_arp(const uint8_t *ip, const uint8_t *hw)
+{
+    for (int i = 0; i < nout; i++) {
+        const uint8_t *f = out[i];
+        if (get16(f + 12) == 0x0806 && get16(f + 20) == 1 && !memcmp(f + 38, ip, 4)) {
+            uint8_t a[64];
+            psmac_ip_rx(1, a, arp(a, KHW, 2, hw, ip, KHW, IP50), unit_p(1)->mac, 0);
+            return 1;
+        }
+    }
+    return 0;
+}
+static void ntp_answer(const uint8_t *req, int64_t unix_s)
+{
+    uint8_t a[48] = { 0 };
+    a[0] = 0x24; a[1] = 2;
+    memcpy(a + 24, req + 42 + 40, 8);
+    uint32_t s = (uint32_t)(unix_s + 2208988800ll);
+    a[32] = (uint8_t)(s >> 24); a[33] = (uint8_t)(s >> 16); a[34] = (uint8_t)(s >> 8); a[35] = (uint8_t)s;
+    memcpy(a + 40, a + 32, 4);
+    udp_to_kernel(ROUTER_HW, NTP_IP, IP50, 123, get16(req + 34), a, 48);
+}
+static void case_time_pool(void)
+{
+    CHECK(time_setup(0, 0), "DHCP: discover and request");
+    CHECK(strstr(logbuf, "[NTP] address 192.0.2.50 on the wired port"), "bound, quietly: %s", logbuf);
+    CHECK(!strstr(logbuf, "http://"), "no remote-control line in the quiet mode");
+    CHECK(answer_arp(IP53, DNS_HW), "ARP for the lease's name server");
+    clear_out(); poll_for(5);
+    const uint8_t *q = find_udp(53);
+    CHECK(q && !memcmp(q + 30, IP53, 4) && !memcmp(q, DNS_HW, 6), "a DNS question to the name server");
+    if (!q) return;
+    CHECK(!memcmp(q + 42 + 13, "pool", 4), "for pool.ntp.org");
+    /* the answer: the question back, one A record */
+    uint8_t m[128]; unsigned n = get16(q + 38) - 8;
+    memcpy(m, q + 42, n);
+    m[2] = 0x81; m[3] = 0x80; m[7] = 1;
+    uint8_t *o = m + n;
+    *o++ = 0xc0; *o++ = 12; *o++ = 0; *o++ = 1; *o++ = 0; *o++ = 1; *o++ = 0; *o++ = 0; *o++ = 0; *o++ = 60; *o++ = 0; *o++ = 4;
+    memcpy(o, NTP_IP, 4); o += 4;
+    udp_to_kernel(DNS_HW, IP53, IP50, 53, get16(q + 34), m, (unsigned)(o - m));
+    clear_out(); poll_for(5);
+    CHECK(answer_arp(IP1, ROUTER_HW), "ARP for the router (the time server is beyond it)");
+    clear_out(); poll_for(5);
+    q = find_udp(123);
+    CHECK(q && !memcmp(q + 30, NTP_IP, 4) && !memcmp(q, ROUTER_HW, 6) && q[42] == 0x23, "an SNTP request through the router");
+    if (!q) return;
+    int64_t when = 2112345678;                              /* 2036-12-09: past the NTP counter's wrap */
+    uint8_t req[200]; memcpy(req, q, sizeof req);
+    poll_for(40);
+    ntp_answer(req, when);
+    poll_for(2);
+    int64_t s; uint32_t us; uint64_t at; const char *from;
+    CHECK(psmac_ip_time(&s, &us, &at, &from) == 1 && s == when, "the time taken: %lld", (long long)s);
+    CHECK(psmac_ip_time_done() && from && strstr(from, "pool.ntp.org (198.51.100.7)"), "from pool.ntp.org: %s", from ? from : "-");
+    CHECK(strstr(logbuf, "[NTP] the time from pool.ntp.org"), "logged");
+}
+static void case_time_lease(void)
+{
+    CHECK(time_setup(0, 1), "DHCP with a time server (option 42)");
+    CHECK(answer_arp(IP1, ROUTER_HW), "ARP for the router: no DNS needed");
+    clear_out(); poll_for(5);
+    const uint8_t *q = find_udp(123);
+    CHECK(q && !memcmp(q + 30, NTP_IP, 4), "the lease's time server asked");
+    CHECK(!find_udp(53), "no DNS question");
+    if (!q) return;
+    uint8_t req[200]; memcpy(req, q, sizeof req);
+    /* an answer to another request first: not taken */
+    uint8_t bad[200]; memcpy(bad, req, sizeof bad); bad[42 + 47] ^= 1;
+    ntp_answer(bad, 1800000000); poll_for(2);
+    int64_t s; uint32_t us; uint64_t at; const char *from;
+    CHECK(psmac_ip_time(&s, &us, &at, &from) == 0, "another request's answer refused");
+    ntp_answer(req, 1800000000); poll_for(2);
+    CHECK(psmac_ip_time(&s, &us, &at, &from) == 1 && s == 1800000000, "the lease's server's time");
+}
+static void case_time_silent(void)
+{
+    CHECK(time_setup("192.0.2.123", 0), "DHCP; lisa.ntp= an address");
+    CHECK(answer_arp((const uint8_t *)"\xc0\x00\x02\x7b", OTHER_HW), "ARP for the server on the link");
+    clear_out(); poll_for(7000);
+    int64_t s; uint32_t us; uint64_t at; const char *from;
+    CHECK(psmac_ip_time(&s, &us, &at, &from) == 0, "no answer, no time");
+    CHECK(strstr(logbuf, "[NTP] 192.0.2.123: no answer") && strstr(logbuf, "asking again in 30 s"), "a round given up and tried again: %s", logbuf);
+    CHECK(!find_udp(53), "a given address is never looked up");
+}
+
 int main(int argc, char **argv)
 {
     verbose = argc > 1 && !strcmp(argv[1], "-v");
@@ -327,6 +473,7 @@ int main(int argc, char **argv)
         { "shared mode, the Mac's stack", case_shared_mac }, { "shared mode, the card's address", case_card },
         { "no macip.txt yet", case_card_new }, { "the card's address answered by another device", case_card_taken }, { "the card's address claimed later", case_card_claimed },
         { "the wired port", case_wired },
+        { "network time by DNS", case_time_pool }, { "network time from the lease", case_time_lease }, { "network time, no answer", case_time_silent },
     };
     int total = 0, bad = 0;
     for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {

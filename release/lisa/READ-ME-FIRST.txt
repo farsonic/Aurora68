@@ -273,6 +273,18 @@ the year differs (2026 is shown as 1987, 2027 as 1993). In a leap year with no s
 February is shown as the 28th. If you set the date in Preferences, the kernel follows it and saves
 it to lisa-clock.txt at once. With none of these (a new card), the Lisa says its clock is not set.
 
+From the network (new on 15 December 2026). When the Pi has a network (the WiFi set up with
+wifi.ssid=, or lisa-net.a68 on the card, or remote=on), the kernel also asks an NTP time server
+as soon as it has an address, and that time replaces the one above; it asks again once a day. It
+uses the server the router names, else pool.ntp.org. Give your time zone, or the time is UTC:
+  lisa.tz=+10                       ten hours east of Greenwich, no summer time (-5, +5:30, 0)
+  lisa.tz=AEST-10AEDT,M10.1.0,M4.1.0/3   a rule with summer time, as Unix writes it (Sydney's;
+                                    London's is GMT0BST,M3.5.0/1,M10.5.0, New York's
+                                    EST5EDT,M3.2.0,M11.1.0; note the sign counts west here)
+lisa.ntp=SERVER asks that server (a name or an address), lisa.ntp=on asks over a wired port with
+nothing else set up, lisa.ntp=off never asks. The kernel's log says "[LISA] clock: ... from the
+network". Tried in QEMU against a stand-in time server, not yet on a Pi.
+
 With lisa.years=real in cmdline.txt the kernel tells the Lisa the real year instead. That is only
 for a Lisa OS built from its source (above), which reads the years 2021 to 2036; a date outside
 them leaves the clock unset. Apple's own Lisa OS would read 2026 as 1994, so leave the word out
@@ -367,6 +379,8 @@ Options (cmdline.txt, one line, words separated by spaces)
                             written is gone at power off. Lisa OS writes to every disk it
                             mounts, so keep copies of master disks elsewhere before using this
   lisa.date=2026-12-14      the date to start from (see "The date and time"); lisa.time=09:30
+  lisa.tz=+10               the time zone for the time from the network (see "The date and
+                            time"); lisa.ntp=SERVER|on|off which time server, or none
   lisa.years=real           the real year, for a Lisa OS built from its source (see "The date and
                             time"); not for Apple's own build. lisa.years=YYYY for one built
                             with --years YYYY

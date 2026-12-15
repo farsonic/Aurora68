@@ -8,5 +8,5 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 B=${1:-$ROOT/mac/build}
 mkdir -p "$B"
 cc -std=gnu99 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -DPSMAC_IP_HOST -I "$ROOT/tools" -I "$ROOT/emu68/src/psmac" -I "$ROOT/emu68/src/alice" \
-   -o "$B/ip_test" "$ROOT/tools/ip_test.c" "$ROOT/emu68/src/psmac/psmac_ip.c" "$ROOT/emu68/src/psmac/psmac_apnet.c"
+   -o "$B/ip_test" "$ROOT/tools/ip_test.c" "$ROOT/emu68/src/psmac/psmac_ip.c" "$ROOT/emu68/src/psmac/psmac_apnet.c" "$ROOT/emu68/src/psmac/psmac_ntp.c"
 "$B/ip_test"

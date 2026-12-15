@@ -55,6 +55,7 @@
 #include "../alice/alice_net.h"
 #include "psmac_ip.h"
 #include "psmac_apnet.h"
+#include "psmac_ntp.h"
 
 const char *psmac_option(const char *key);              /* psmac_bus.c */
 void sprintf(char *buf, const char *format, ...);        /* support.c */
@@ -115,7 +116,9 @@ static struct {
     int ip_from_card;                       /* the shared address is the card's: the Mac has not sent from it yet */
     uint32_t next_check;
     int ll_ok, ll;                          /* a link-local address when DHCP does not answer (Aurora68 Setup and Recovery); in use */
-    int ap, relink, want_link_before;       /* the WiFi is an access point (Setup and Recovery): a fixed address, servers for its guests */
+    int ap, relink, want_link_before;
+    int quiet;                              /* only the network time asks for the stack (psmac_ip_quiet): no name, no HTTP */
+    int suspended;                          /* ... and it is set aside while the Lisa's card uses the link (psmac_ip_suspend) */       /* the WiFi is an access point (Setup and Recovery): a fixed address, servers for its guests */
     uint8_t ap_ip[4];
     char name[32];
 } I = { .unit = -1 };
@@ -126,7 +129,29 @@ enum { D_OFF, D_DISCOVER, D_REQUEST, D_BOUND };
 static struct {
     int state; uint32_t xid, next_ms, t_bound, lease_s, tries;
     uint8_t server[4], offered[4];
+    uint8_t dns[4], ntp[4];                 /* the first name server and time server the lease names (options 6, 42), or 0 */
 } D;
+
+/* ---- the network time's state (the client is below, before "which link") ---- */
+enum { TC_OFF, TC_WAIT, TC_ARP, TC_DNS, TC_NTP, TC_DONE };
+static struct {
+    int state, after_arp;                   /* after_arp: TC_DNS or TC_NTP */
+    char name[64];                          /* lisa.ntp='s server, or empty */
+    int source;                             /* 0 the given server, 1 the lease's, 2 pool.ntp.org */
+    const char *asking;                     /* the server's name as the log says it */
+    uint8_t server[4], dns[4], hop_ip[4], hop_hw[6];
+    int hop_known;
+    uint16_t port, id;
+    uint32_t nonce_hi, nonce_lo, sent_ms, next_ms, tries, rounds;
+    uint32_t seq;                           /* answers so far */
+    int64_t unix_s; uint32_t unix_us;       /* the last answer: UTC at at_ticks */
+    uint64_t at_ticks;
+    uint32_t rtt_ms;
+    char from[64];
+} TC;
+static void time_arp(const uint8_t *f);
+static void time_in(const uint8_t *ip, const uint8_t *u, uint32_t n);
+static void time_poll(uint32_t t);
 
 /* ---- receive queue: the drivers' copies, worked through by the poll ---- */
 /* 64 frames (23 November 2026; 16 before): a 64 KiB receive window is 45 segments, which a sender may send
@@ -341,6 +366,7 @@ static int classify(int unit, const volatile uint8_t *f, uint32_t len, int unica
         if (dport == 68 && 14 + ihl + 8 + 8 <= len && get32(l4 + 8 + 4) == D.xid && D.state != D_OFF) return 2;   /* our DHCP answer */
         if (dport == 5353 && eq(dst, mdns_ip, 4)) return 1;  /* mDNS: the Mac may have a responder too */
         if (I.ap && (dport == 67 || dport == 53)) return 2;  /* the access point's guests: DHCP (broadcast) and DNS (to any server) */
+        if (TC.port && dport == TC.port && ip_is_mine(dst)) return 2;   /* the network time's answers */
     }
     if (I.shared == 2) {                                     /* the Mac's address: only TCP to our port */
         if (eq(I.ip, zero4, 4) || !eq(dst, I.ip, 4)) return 0;
@@ -431,6 +457,7 @@ static void arp_in(const uint8_t *f, uint32_t len)
 {
     if (len < 42 || get16(f + 14) != 1 || get16(f + 16) != 0x0800) return;
     int op = get16(f + 20);
+    if (op == 2) time_arp(f);
     if (I.shared == 2 && !eq(f + 22, I.hw, 6)) {
         /* another device's frame for the card's address while it is probed: it is that device's (it sends from it,
            or probes for it at the same time, RFC 5227 2.1.1); the address in use: count it, and if it came only from
@@ -536,11 +563,13 @@ static void dhcp_send(int type)
        Mac's MAC address, a name of its own keeps the two leases apart */
     unsigned nl = 0; while (I.name[nl]) nl++;
     *o++ = 61;
-    if (I.shared) { *o++ = (uint8_t)(1 + nl); *o++ = 0; cpy(o, (const uint8_t *)I.name, nl); o += nl; }
+    /* only for the time (the Lisa mode's): the identifier the network card's program sends, so the lease, and the
+       address, are the one it gets too (a WiFi access point may allow one address a station) */
+    if (I.shared && !I.quiet) { *o++ = (uint8_t)(1 + nl); *o++ = 0; cpy(o, (const uint8_t *)I.name, nl); o += nl; }
     else { *o++ = 7; *o++ = 1; cpy(o, I.hw, 6); o += 6; }
     *o++ = 12; *o++ = (uint8_t)nl; cpy(o, (const uint8_t *)I.name, nl); o += nl;   /* host name: the router's client list shows it */
     *o++ = 57; *o++ = 2; put16(o, 1500); o += 2;
-    *o++ = 55; *o++ = 3; *o++ = 1; *o++ = 3; *o++ = 51;     /* mask, router, lease */
+    *o++ = 55; *o++ = 5; *o++ = 1; *o++ = 3; *o++ = 51; *o++ = 6; *o++ = 42;   /* mask, router, lease, name and time servers */
     if (type == 3 && D.state == D_REQUEST) {
         *o++ = 50; *o++ = 4; cpy(o, D.offered, 4); o += 4;
         *o++ = 54; *o++ = 4; cpy(o, D.server, 4); o += 4;
@@ -556,6 +585,12 @@ static void bound(const char *how)
 {
     char gw[20] = "none";
     if (!eq(I.gw, zero4, 4)) { sprintf(gw, "%d.%d.%d.%d", I.gw[0], I.gw[1], I.gw[2], I.gw[3]); }
+    if (I.quiet) {
+        kprintf("[NTP] address %d.%d.%d.%d on %s (%s, router %s), for the network time\n", I.ip[0], I.ip[1], I.ip[2], I.ip[3],
+                link_name(I.unit), how, gw);
+        if (I.shared != 2) arp_send(1, bcast_hw, (const uint8_t *)"\0\0\0\0\0\0", I.ip);
+        return;
+    }
     kprintf("[REMOTE] address %d.%d.%d.%d/%d.%d.%d.%d on %s (%s, router %s): http://%d.%d.%d.%d/ or http://%s.local/\n",
             I.ip[0], I.ip[1], I.ip[2], I.ip[3], I.mask[0], I.mask[1], I.mask[2], I.mask[3], link_name(I.unit), how, gw,
             I.ip[0], I.ip[1], I.ip[2], I.ip[3], I.name);
@@ -588,7 +623,7 @@ static void go_shared(const char *why)
 static void dhcp_in(const uint8_t *p, uint32_t n)
 {
     if (n < 240 || p[0] != 2 || get32(p + 4) != D.xid || get32(p + 236) != 0x63825363 || D.state == D_OFF) return;
-    int type = 0; uint8_t server[4] = { 0 }, mask[4] = { 255, 255, 255, 0 }, router[4] = { 0 }; uint32_t lease = 3600;
+    int type = 0; uint8_t server[4] = { 0 }, mask[4] = { 255, 255, 255, 0 }, router[4] = { 0 }, dns[4] = { 0 }, ntp[4] = { 0 }; uint32_t lease = 3600;
     for (uint32_t k = 240; k + 1 < n && p[k] != 255; ) {
         if (p[k] == 0) { k++; continue; }
         uint8_t t = p[k], l = p[k + 1];
@@ -599,6 +634,8 @@ static void dhcp_in(const uint8_t *p, uint32_t n)
         else if (t == 1 && l >= 4) cpy(mask, v, 4);
         else if (t == 3 && l >= 4) cpy(router, v, 4);
         else if (t == 51 && l >= 4) lease = get32(v);
+        else if (t == 6 && l >= 4) cpy(dns, v, 4);
+        else if (t == 42 && l >= 4) cpy(ntp, v, 4);
         k += 2u + l;
     }
     if (type == 2 && D.state == D_DISCOVER) {               /* OFFER */
@@ -607,7 +644,7 @@ static void dhcp_in(const uint8_t *p, uint32_t n)
     } else if (type == 5 && (D.state == D_REQUEST || D.state == D_BOUND)) {   /* ACK */
         int fresh = D.state == D_REQUEST || !eq(I.ip, p + 16, 4);
         I.ll = 0;
-        cpy(I.ip, p + 16, 4); cpy(I.mask, mask, 4); cpy(I.gw, router, 4);
+        cpy(I.ip, p + 16, 4); cpy(I.mask, mask, 4); cpy(I.gw, router, 4); cpy(D.dns, dns, 4); cpy(D.ntp, ntp, 4);
         D.state = D_BOUND; D.lease_s = lease < 60 ? 60 : lease; D.t_bound = now_ms(); D.tries = 0;
         D.next_ms = D.t_bound + D.lease_s * 500u;           /* renew at half the lease */
         if (I.shared == 1 && eq(I.ip, I.mac_ip[0], 4)) { go_shared("the router gave the kernel the Mac's own address"); return; }
@@ -726,7 +763,7 @@ static void announce(void)
 }
 static void mdns_in(const uint8_t *f, const uint8_t *ip, const uint8_t *u, uint32_t n)
 {
-    if (n < 8 + 12 || eq(I.ip, zero4, 4)) return;
+    if (n < 8 + 12 || eq(I.ip, zero4, 4) || I.quiet) return;
     const uint8_t *m = u + 8; uint32_t mn = n - 8;
     uint16_t sport = get16(u), flags = get16(m + 2), qd = get16(m + 4);
     if (flags & 0x8000) return;                              /* an answer, not a question */
@@ -886,7 +923,7 @@ static void tcp_in(const uint8_t *f, const uint8_t *ip, const uint8_t *h, uint32
     if (c < 0) {
         if ((fl & 0x17) != 0x02) { I.resets++; tcp_reset_reply(f, ip, h, dlen); return; }   /* not a bare SYN */
         I.syns++;
-        int ok_port = I.shared == 2 ? dport == REMOTE_PORT_ALT : (dport == 80 || dport == REMOTE_PORT_ALT);
+        int ok_port = I.quiet ? 0 : I.shared == 2 ? dport == REMOTE_PORT_ALT : (dport == 80 || dport == REMOTE_PORT_ALT);
         for (int i = 0; i < IPK_CONNS && c < 0; i++) if (tcbs[i].state == T_FREE) c = i;
         if (!ok_port || c < 0) { if (!ok_port) { I.resets++; tcp_reset_reply(f, ip, h, dlen); } return; }   /* all busy: the client tries again */
         struct tcb *t = &tcbs[c];
@@ -982,8 +1019,146 @@ static void ip_in(const uint8_t *f, uint32_t len)
         else if (get16(p + 2) == 5353) mdns_in(f, ip, p, n);
         else if (I.ap && get16(p + 2) == 67) dhcps_in(p, n);
         else if (I.ap && get16(p + 2) == 53) dns_in(f, ip, p, n);
+        else if (TC.port && get16(p + 2) == TC.port && ip_is_mine(ip + 16)) time_in(ip, p, n);
         break;
     }
+}
+
+/* ---- network time (psmac_ntp.c) ----
+   15 December 2026, for the Lisa mode (psmac_lisa.c), which asks once at the start and again a day later: the Pi
+   has no clock, and the owner asked that the Lisa take its time from the network. A server named by lisa.ntp=
+   (a name or an address) is asked alone; otherwise the one the DHCP lease names (option 42), then pool.ntp.org.
+   Names go to the lease's name server (option 6), or to the router when the lease names none. Each step tries
+   three times; a round that finds no time is tried again after half a minute, then every five minutes. */
+static void time_round_failed(uint32_t t, const char *why)
+{
+    TC.rounds++;
+    uint32_t wait = TC.rounds < 4 ? 30000u : 300000u;
+    kprintf("[NTP] no time this round (%s); asking again in %u s\n", why, wait / 1000u);
+    TC.state = TC_WAIT; TC.next_ms = t + wait; TC.source = 0;
+}
+static void time_hop(const uint8_t *dst)
+{
+    int on_link = 1;
+    for (int i = 0; i < 4; i++) if (((dst[i] ^ I.ip[i]) & I.mask[i]) != 0) on_link = 0;
+    const uint8_t *hop = on_link || eq(I.gw, zero4, 4) ? dst : I.gw;
+    if (!TC.hop_known || !eq(TC.hop_ip, hop, 4)) { cpy(TC.hop_ip, hop, 4); TC.hop_known = 0; }
+}
+static void time_send(uint32_t t)
+{
+    static uint8_t m[300];
+    TC.sent_ms = t; TC.next_ms = t + (TC.state == TC_ARP ? 1000u : 2000u); TC.tries++;
+    if (TC.state == TC_ARP) { arp_send(1, bcast_hw, (const uint8_t *)"\0\0\0\0\0\0", TC.hop_ip); return; }
+    if (TC.state == TC_DNS) {
+        uint32_t n = psmac_dns_query(m, sizeof m, TC.id, TC.asking);
+        if (n) udp_send(TC.hop_hw, I.ip, TC.dns, TC.port, DNS_PORT, m, n, 64);
+        return;
+    }
+    TC.nonce_hi = 0x41363800u ^ (uint32_t)(now_ticks() >> 20); TC.nonce_lo = (uint32_t)now_ticks() * 2654435761u;
+    uint32_t n = psmac_ntp_request(m, TC.nonce_hi, TC.nonce_lo);
+    udp_send(TC.hop_hw, I.ip, TC.server, TC.port, NTP_PORT, m, n, 64);
+}
+/* the next step: an address to reach (ARP first when its next hop is not known) */
+static void time_go(uint32_t t, int what)
+{
+    const uint8_t *dst = what == TC_DNS ? TC.dns : TC.server;
+    time_hop(dst);
+    TC.tries = 0;
+    if (TC.hop_known) { TC.state = what; } else { TC.state = TC_ARP; TC.after_arp = what; }
+    time_send(t);
+}
+/* a round from the given source on: the server's address, or its name to look up */
+static void time_begin(uint32_t t)
+{
+    for (;;) {
+        TC.port = (uint16_t)(49152u + ((uint32_t)now_ticks() & 0x3fffu)); TC.id = (uint16_t)(now_ticks() >> 4);
+        if (TC.source == 0 && TC.name[0]) {
+            TC.asking = TC.name;
+            if (parse_ip(TC.name, TC.server, 0)) { time_go(t, TC_NTP); return; }
+        } else if (TC.source <= 1 && !TC.name[0] && !eq(D.ntp, zero4, 4)) {
+            TC.source = 1; TC.asking = "the lease's time server";
+            cpy(TC.server, D.ntp, 4); time_go(t, TC_NTP); return;
+        } else if (TC.source <= 2 && !TC.name[0]) {
+            TC.source = 2; TC.asking = "pool.ntp.org";
+        } else { time_round_failed(t, "no server answered"); return; }
+        cpy(TC.dns, eq(D.dns, zero4, 4) ? I.gw : D.dns, 4);
+        if (eq(TC.dns, zero4, 4)) { time_round_failed(t, "no name server, and lisa.ntp= is not an address"); return; }
+        time_go(t, TC_DNS);
+        return;
+    }
+}
+/* this step had no answer: the next server, or the next round */
+static void time_next_source(uint32_t t, const char *why)
+{
+    kprintf("[NTP] %s: %s\n", TC.asking, why);
+    if (TC.name[0] || TC.source >= 2) { time_round_failed(t, why); return; }
+    TC.source++;
+    time_begin(t);
+}
+static void time_poll(uint32_t t)
+{
+    if (TC.state == TC_OFF || TC.state == TC_DONE) return;
+    if (I.unit < 0 || eq(I.ip, zero4, 4) || I.ll) { if (TC.state != TC_WAIT) { TC.state = TC_WAIT; TC.next_ms = t; } return; }
+    if ((int32_t)(t - TC.next_ms) < 0) return;
+    if (TC.state == TC_WAIT) { TC.source = 0; time_begin(t); return; }
+    if (TC.tries < 3) { time_send(t); return; }
+    time_next_source(t, TC.state == TC_ARP ? "the next hop did not answer ARP" : TC.state == TC_DNS ? "the name server did not answer" : "no answer");
+}
+static void time_arp(const uint8_t *f)
+{
+    if (TC.state != TC_ARP || !eq(f + 28, TC.hop_ip, 4)) return;
+    cpy(TC.hop_hw, f + 22, 6); TC.hop_known = 1;
+    TC.state = TC.after_arp; TC.tries = 0;
+    time_send(now_ms());
+}
+static void time_in(const uint8_t *ip, const uint8_t *u, uint32_t n)
+{
+    uint32_t t = now_ms();
+    if (n < 8 || get16(u + 2) != TC.port) return;
+    if (TC.state == TC_DNS && get16(u) == DNS_PORT && eq(ip + 12, TC.dns, 4)) {
+        if (!psmac_dns_answer(u + 8, n - 8, TC.id, TC.server)) { time_next_source(t, "the name server had no address for it"); return; }
+        time_go(t, TC_NTP);
+        return;
+    }
+    if (TC.state != TC_NTP || get16(u) != NTP_PORT || !eq(ip + 12, TC.server, 4)) return;
+    int64_t rx_s, tx_s; uint32_t rx_us, tx_us;
+    if (!psmac_ntp_reply(u + 8, n - 8, TC.nonce_hi, TC.nonce_lo, &rx_s, &rx_us, &tx_s, &tx_us)) return;
+    /* the server's transmit time plus half the round trip, less what the server held it */
+    int64_t held_us = (tx_s - rx_s) * 1000000 + (int64_t)tx_us - (int64_t)rx_us;
+    int64_t trip_us = (int64_t)(t - TC.sent_ms) * 1000 - (held_us > 0 ? held_us : 0);
+    int64_t us = (int64_t)tx_us + (trip_us > 0 ? trip_us / 2 : 0);
+    TC.unix_s = tx_s + us / 1000000; TC.unix_us = (uint32_t)(us % 1000000);
+    TC.at_ticks = now_ticks(); TC.rtt_ms = t - TC.sent_ms;
+    unsigned k = 0;
+    for (const char *a = TC.asking; *a && k < sizeof TC.from - 20; ) TC.from[k++] = *a++;
+    TC.from[k] = 0;
+    if (!TC.name[0] || !parse_ip(TC.name, TC.server, 0)) {
+        char addr[20]; sprintf(addr, " (%d.%d.%d.%d)", TC.server[0], TC.server[1], TC.server[2], TC.server[3]);
+        for (const char *a = addr; *a && k < sizeof TC.from - 1; ) TC.from[k++] = *a++;
+        TC.from[k] = 0;
+    }
+    TC.seq++; TC.rounds = 0; TC.state = TC_DONE;
+    kprintf("[NTP] the time from %s, %u ms there and back\n", TC.from, TC.rtt_ms);
+}
+void psmac_ip_time_start(const char *server)
+{
+    unsigned k = 0;
+    if (server) for (; server[k] && k < sizeof TC.name - 1; k++) TC.name[k] = server[k];
+    TC.name[k] = 0;
+    TC.state = TC_WAIT; TC.next_ms = now_ms(); TC.rounds = 0;
+}
+void psmac_ip_time_again(void) { if (TC.state == TC_DONE) { TC.state = TC_WAIT; TC.next_ms = now_ms(); TC.rounds = 0; } }
+int psmac_ip_time_done(void) { return TC.state == TC_DONE; }
+uint32_t psmac_ip_time(int64_t *unix_s, uint32_t *unix_us, uint64_t *at_ticks, const char **from)
+{
+    if (TC.seq) { *unix_s = TC.unix_s; *unix_us = TC.unix_us; *at_ticks = TC.at_ticks; *from = TC.from; }
+    return TC.seq;
+}
+void psmac_ip_quiet(void) { I.quiet = 1; }
+void psmac_ip_suspend(int on)
+{
+    if (on && psmac_ip_active) { psmac_ip_active = 0; I.suspended = 1; }
+    else if (!on && I.suspended) { I.suspended = 0; I.relink = 1; psmac_ip_active = 1; }
 }
 
 /* ---- which link ---- */
@@ -1100,6 +1275,7 @@ void psmac_ip_poll(void)
         rxq_tail++;
     }
     if (I.unit >= 0) { dhcp_poll(); tcp_timers(); }
+    time_poll(t);
 }
 
 /* work waiting: frames in, frames out, a connection open (the poll then runs every turn) */

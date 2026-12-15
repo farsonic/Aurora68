@@ -44,6 +44,8 @@
 #include "psmac.h"
 
 #include "psmac_native.h"
+#include "psmac_ip.h"
+#include "psmac_ntp.h"
 #include "../lisa/lisa_board.h"
 #include "../lisa/lisa_date.h"
 #include "../lisa/lisacard.h"
@@ -977,6 +979,8 @@ static void cardClock(struct LisaMachine *m)
     }
 }
 
+static void ntpTake(void);                  /* the network time, below */
+
 /* Core 0, between slices */
 static void clockService(void)
 {
@@ -986,6 +990,7 @@ static void clockService(void)
     if (cops->setting != 0) {
         return;
     }
+    ntpTake();
     if (cops->clock_sets != clock_sets_seen) {
         char text[24];
 
@@ -1404,6 +1409,17 @@ static uint32_t net_dropped;
 volatile uint8_t *alice_net_board(void);
 void psmac_mbox_net_open(void);
 
+/* the test bed's network files (mac.net=, mac.wifinet=: QEMU has no network chip), once, for the card or the time */
+static void testbedNet(void)
+{
+    static int opened;
+
+    if (!opened && (psmac_option("mac.net") != 0 || psmac_option("mac.wifinet") != 0)) {
+        opened = 1;
+        psmac_mbox_net_open();
+    }
+}
+
 static uint32_t netState(struct LisaMachine *m, uint8_t *hwaddr)
 {
     (void)m;
@@ -1575,9 +1591,7 @@ static void cardNet(struct LisaMachine *m)
     }
     net_program_bytes = size;
     net_enabled = 1;
-    if (psmac_option("mac.net") != 0 || psmac_option("mac.wifinet") != 0) {
-        psmac_mbox_net_open();          /* the test bed's network files */
-    }
+    testbedNet();
     m->host_card = LISA_CARD_PROGRAM | LISA_CARD_NET;
     m->net_state = netState;
     m->net_recv = netRecv;
@@ -1629,6 +1643,164 @@ static int nativeBlock(struct LisaMachine *m, uint8_t *block)
     b.status = (int16_t)status;
     memcpy(block, &b, sizeof(b));
     return status;
+}
+
+/* ---------------- network time ----------------
+ * 15 December 2026: the owner asked that the Lisa take its time from the network. The kernel's own small IP stack
+ * (psmac_ip.c, the remote control's) asks an NTP server as soon as the link has an address (lisa.ntp=SERVER, or the
+ * server the DHCP lease names, or pool.ntp.org) and the answer, made local by lisa.tz=, becomes the real time the
+ * Lisa's clock follows; it is asked again a day later. lisa.ntp=off leaves it out; with no network set up for
+ * anything else (no lisa-net.a68, no remote control, no wifi.ssid=) it is off unless lisa.ntp= is given. Without the
+ * remote control the stack runs for this alone: no name, no HTTP, the same DHCP lease the network card's program
+ * would get, and set aside whenever a terminal runs the card, which then has the link to itself. Core 3 asks;
+ * core 0 sets the clock (clockService), so the Lisa's clock is only ever changed between slices. */
+
+#define NTP_AGAIN_SECONDS (24u * 3600u)
+
+void sprintf(char *buf, const char *format, ...);    /* support.c */
+static int remoteWanted(void);
+
+static int ntp_wanted;
+static int ntp_own_stack;                   /* the stack runs only for the time (no remote control) */
+static struct TimeZone ntp_zone;
+static char ntp_zone_text[40];
+static uint32_t ntp_seen;                   /* core 3: answers taken */
+static uint64_t ntp_next;                   /* core 3: when to ask again */
+static volatile uint32_t ntp_seq;           /* core 3 to core 0: a new time */
+static uint32_t ntp_taken;                  /* core 0 */
+static volatile int64_t ntp_local;          /* local seconds from 1970 at the counter's ntp_at */
+static volatile uint64_t ntp_at;
+static volatile int ntp_summer;
+static char ntp_from[72];
+
+static void zoneText(char *out, int32_t east)
+{
+    int32_t a = east < 0 ? -east : east;
+
+    sprintf(out, "UTC%c%d:%02d", east < 0 ? '-' : '+', (int)(a / 3600), (int)(a / 60 % 60));
+}
+
+/* Core 3, before its loop (after psmac_remote_init, whose stack it shares when the remote control is on) */
+static void ntpSetup(void)
+{
+    const char *server = psmac_option("lisa.ntp");
+    const char *zone = psmac_option("lisa.tz");
+
+    if (server != 0 && textEqual(server, "off")) {
+        kprintf("[LISA] clock: no network time (lisa.ntp=off)\n");
+        return;
+    }
+    if (server == 0 && !net_enabled && !remoteWanted() && psmac_option("wifi.ssid") == 0) {
+        kprintf("[LISA] clock: no network time: no network is set up (wifi.ssid=, lisa-net.a68 or remote=on); "
+                "lisa.ntp=on asks over the wired port\n");
+        return;
+    }
+    if (zone != 0 && psmac_tz_parse(zone, &ntp_zone)) {
+        if (ntp_zone.has_dst) {
+            sprintf(ntp_zone_text, "%s/%s", ntp_zone.std_name, ntp_zone.dst_name);
+        } else {
+            zoneText(ntp_zone_text, ntp_zone.std_east);
+        }
+    } else {
+        if (zone != 0) {
+            kprintf("[LISA] clock: lisa.tz=%s is not understood (+10, -5:30, or a rule such as "
+                    "AEST-10AEDT,M10.1.0,M4.1.0/3): the time is taken as UTC\n", zone);
+        }
+        ntp_zone.std_east = ntp_zone.dst_east = 0;
+        ntp_zone.has_dst = 0;
+        sprintf(ntp_zone_text, "UTC%s", zone == 0 ? " (lisa.tz= not given)" : "");
+    }
+    if (server != 0 && textEqual(server, "on")) {
+        server = 0;
+    }
+    testbedNet();
+    if (!psmac_ip_active) {
+        psmac_ip_init_recovery("aurora68-lisa");
+        psmac_ip_quiet();
+        ntp_own_stack = 1;
+    }
+    psmac_ip_time_start(server);
+    ntp_wanted = 1;
+    kprintf("[LISA] clock: network time from %s once the network is up, as %s\n",
+            server != 0 ? server : "the DHCP lease's server or pool.ntp.org", ntp_zone_text);
+}
+
+/* Core 3, every turn */
+static void ntpService(void)
+{
+    int64_t utc;
+    uint32_t us;
+    uint64_t at;
+    const char *from;
+
+    if (!ntp_wanted) {
+        return;
+    }
+    if (ntp_own_stack) {
+        int card = machine != 0 && machine->card_handle != 0;
+
+        if (psmac_ip_time_done() && psmac_counter() >= ntp_next) {
+            psmac_ip_time_again();
+        }
+        psmac_ip_suspend(card || psmac_ip_time_done());
+        psmac_ip_poll();
+    }
+    uint32_t seq = psmac_ip_time(&utc, &us, &at, &from);
+    if (seq == ntp_seen) {
+        return;
+    }
+    ntp_seen = seq;
+    ntp_next = psmac_counter() + counterFrequency() * NTP_AGAIN_SECONDS;
+    int summer = 0;
+    int32_t east = psmac_tz_offset(&ntp_zone, utc, &summer);
+    unsigned k = 0;
+
+    for (; from[k] != 0 && k < sizeof(ntp_from) - 1; k++) {
+        ntp_from[k] = from[k];
+    }
+    ntp_from[k] = 0;
+    ntp_local = utc + east;
+    ntp_at = at;
+    ntp_summer = summer;
+    __atomic_store_n(&ntp_seq, seq, __ATOMIC_RELEASE);
+}
+
+/* Core 0, from clockService: a new network time becomes the real time */
+static void ntpTake(void)
+{
+    uint32_t seq = __atomic_load_n(&ntp_seq, __ATOMIC_ACQUIRE);
+    unsigned nibble, day, hour, minute, second;
+    char text[24];
+
+    if (seq == ntp_taken) {
+        return;
+    }
+    ntp_taken = seq;
+    uint64_t now = psmac_counter();
+    int64_t local = ntp_local + (int64_t)((now - ntp_at) / counterFrequency());
+
+    lisaDateFormat(local, text);
+    text[19] = 0;
+    if (!lisaDateToClock(local, &nibble, &day, &hour, &minute, &second)) {
+        kprintf("[LISA] clock: the network says %s, which this lisa.years cannot show: the clock is left as it is\n", text);
+        return;
+    }
+    int64_t before = clock_known ? clockNow() : 0;
+
+    clock_base = local;
+    clock_counter = now;
+    clock_known = 1;
+    lisaCopsSetClock(&machine->cops, nibble, day, hour, minute, second);
+    clock_save_now = 1;
+    if (before != 0) {
+        int64_t moved = local - before;
+
+        kprintf("[LISA] clock: %s from the network (%s), %s%s; the clock moved %s%lld s\n", text, ntp_from,
+                ntp_zone_text, ntp_summer ? ", summer time" : "", moved >= 0 ? "+" : "", (long long)moved);
+    } else {
+        kprintf("[LISA] clock: %s from the network (%s), %s%s\n", text, ntp_from, ntp_zone_text,
+                ntp_summer ? ", summer time" : "");
+    }
 }
 
 static void nativeStart(struct LisaMachine *m, uintptr_t ram_physical, uint32_t ram_bytes)
@@ -3085,6 +3257,7 @@ void psmac_lisa_core3(void)
     if (card_window != 0) {
         psmac_remote_init(card_window);     /* Aurora68's: it stays off without remote=on and a token */
     }
+    ntpSetup();
     for (;;) {
         psmac_card_poll();
         if (card_file_count != 0) {
@@ -3094,12 +3267,13 @@ void psmac_lisa_core3(void)
             offService();
         }
         bt_pi_uart_pump();
-        if (remote_wanted || net_enabled) {
+        if (remote_wanted || net_enabled || ntp_wanted) {
             /* Aurora68's network turn: the status page, Bluetooth (bt_pi_poll), the wired port, the WiFi's
              * coroutine; then the Lisa's network card, and for the remote control the Pi's power state */
             alice_net_poll();
             bt_pi_uart_pump();
             netService();
+            ntpService();
             if (remote_wanted) {
                 psmac_power_poll();
             }

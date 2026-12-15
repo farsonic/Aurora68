@@ -397,6 +397,7 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/psmac/usb_hcint.c
                     src/psmac/psmac_netprobe.c
                     src/psmac/psmac_ip.c
+                    src/psmac/psmac_ntp.c
                     src/psmac/psmac_remote.c
                     src/psmac/psmac_files.c
                     src/psmac/psmac_windows.c

@@ -4010,3 +4010,74 @@ the WiFi words in the command line:
 - The wired port of a Pi 3B (its LAN9514), which never needed the firmware and has no Lisa test either.
 - A kernel without the change can be helped by putting the firmware into the container instead, as for the
   Macintosh (`tools/mkcontainer.py -o aurora68.cpio wifi-firmware/*` in the card's root); that was not run.
+
+## 49. The time from the network, 15 December 2026
+
+### 49.1 What was asked
+
+With the WiFi fixed (section 48), the owner asked that the Lisa take its time from the network with NTP. The
+Pi has no clock that runs while it is off; until now the Lisa's time came from `lisa.date=`, or from
+`lisa-clock.txt` and the newest file on the card (section 14), which is only as good as the last start.
+
+### 49.2 Where it runs
+
+Not in the card's program. Riptide has an NTP client, but the card runs only while its terminal is the active
+window (33.6), and the Lisa's clock is wanted at every start, with or without the terminal. The kernel has a
+small IPv4 stack of its own, the remote control's (`psmac_ip.c`: ARP, DHCP, UDP, a little TCP). It gained a
+time client: once the link has an address it finds the next hop by ARP, asks a name server for the time
+server's address and asks the server (SNTP, RFC 4330). The server is `lisa.ntp=SERVER` alone if given,
+otherwise the one the DHCP lease names (option 42), then `pool.ntp.org`; names go to the lease's name server
+(option 6), or to the router. Each step is tried three times; a round with no answer is tried again after half
+a minute, later every five minutes. The pieces that need no network (the packets, the DNS answer, the time
+zones, the calendar) are in `psmac_ntp.c`. The NTP counter's first wrap in February 2036 is read as the next
+era, so the answer stays right until 2104.
+
+The answer is UTC. `lisa.tz=` makes it local: a plain offset east of Greenwich (`+10`, `-5`, `+5:30`), or a
+POSIX rule with summer time (`AEST-10AEDT,M10.1.0,M4.1.0/3`), whose offsets count west as Unix writes them.
+Without it the Lisa is given UTC and the log says so.
+
+Core 3 asks; core 0 sets the clock between slices (`ntpTake` from `clockService`), as when the Lisa sets its
+own: the real time the kernel keeps (section 14) becomes the network's, the COPS is set, and
+`lisa-clock.txt` is written at once, so a later start without a network goes on from it. The kernel asks
+again a day later.
+
+### 49.3 Sharing the link with the network card
+
+Without the remote control the stack runs for the time alone (`psmac_ip_quiet`): no mDNS name, no HTTP, and
+the DHCP client identifier the card's program sends (type 1 and the MAC address), so the router gives it
+the address the card will get. A WiFi access point may allow one address a station (section 32's
+finding); this way there is only ever one. While a terminal runs the card the stack is set aside
+(`psmac_ip_suspend`) and every frame goes to the card, which would otherwise have its TCP answered with
+resets by the kernel; it is set aside too once the time has come, until the next day's question. With the
+remote control on, the time client uses the remote control's stack as it is.
+
+It is on when the Pi has a network for something else (`wifi.ssid=`, `lisa-net.a68` on the card,
+`remote=on`). A Pi with only a cable and nothing else set up needs `lisa.ntp=on`. `lisa.ntp=off` leaves it
+out.
+
+### 49.4 What was run
+
+- **`tools/ntp_test.sh`** (50 checks): SNTP answers (the request's nonce, the era after 2036, refusals:
+  another request's answer, a kiss-o'-death, an unsynchronised server, a short packet), DNS answers (an
+  address after a CNAME, compressed names, another question's answer, a cut-off message, no such name),
+  time zones (plain offsets, a quoted name, Sydney's, New York's and London's changes to the minute on each
+  side, a rule without dates, `Jn` days) and the calendar.
+- **`tools/ip_test.sh`**, three new cases on the wired port: the time by DNS (DHCP, ARP for the name server,
+  the question, ARP for the router, the SNTP request through it, a time in December 2036 taken), from the
+  lease's server (no DNS question; another request's answer refused), and a silent server (three tries,
+  the round given up and asked again in 30 s, a given address never looked up). The six older cases
+  pass as before.
+- **The Pi 3 kernel in QEMU** with the testbed's frame files and a stand-in network of a few lines on the
+  PC (DHCP, ARP, DNS for every name, an SNTP server with a fixed time), `lisa.ntp=on` and Sydney's rule:
+  DHCP, the router's ARP, `pool.ntp.org` looked up, the time asked, and `[LISA] clock: 2031-06-20
+  12:20:00 from the network (pool.ntp.org ...), AEST/AEDT` over the `lisa.date=` it had started with
+  (02:20 UTC in Sydney's winter). The testbed's frame files had been opened only for the card's program;
+  they are now opened for the time too (`testbedNet`).
+
+### 49.5 Not run
+
+- A Pi with a real network and a real time server.
+- The hand-over with the card's program: a terminal started while the time is being asked, and the same
+  lease seen by both.
+- The time in the Lisa's own windows (the Clock tool, the Preferences): the COPS was set as when the clock
+  drifts (section 14), which those read, but no picture was taken.

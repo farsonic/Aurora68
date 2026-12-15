@@ -50,6 +50,14 @@ void     remote_tcp_closed(int c);                                       /* gone
 void     ipk_tcp_close(int c);                  /* the application is done: FIN once all it produced is sent */
 void     ipk_tcp_abort(int c);                  /* RST, now */
 
+/* ---- network time (psmac_ntp.c; 15 December 2026, for the Lisa mode's clock) ---- */
+void     psmac_ip_time_start(const char *server);   /* ask once the link has an address: server (name or address) or 0 for DHCP's, then pool.ntp.org */
+void     psmac_ip_time_again(void);                 /* ask again (after an answer) */
+int      psmac_ip_time_done(void);                  /* an answer came and nothing more is asked */
+uint32_t psmac_ip_time(int64_t *unix_s, uint32_t *unix_us, uint64_t *at_ticks, const char **from);   /* answers so far; the last: UTC at the counter's at_ticks */
+void     psmac_ip_quiet(void);                      /* the stack is only for the time: no mDNS name, no HTTP */
+void     psmac_ip_suspend(int on);                  /* set aside (frames all go past it) and back (DHCP again) */
+
 /* ---- what the state endpoint shows ---- */
 struct ipk_info {
     int unit;                                   /* the interface in use, -1 none */
