@@ -21,10 +21,11 @@
 { to white changes nothing. LisaGraf's own BackColor stays white (see Pair).                           }
 {                                                                                                      }
 { Later the same day the owner asked for "the original apple logo on the screen in the original        }
-{ colours" as a demonstration. Colours, Six Stripes draws our own shape for it (two ovals, a bite and a  }
-{ leaf, drawn here and nowhere taken from) in six stripes: green, yellow, orange, red, purple and blue,   }
-{ as we remember them from 1977 to 1998, not checked against any source. Six is more than LisaGraf's    }
-{ eight hold, so it takes palette colours 250 to 255 (level 9, LISA_CALL_PALETTE, through A68Long) and   }
+{ colours" as a demonstration. Colours, Six Stripes draws it in six stripes: green, yellow, orange,  }
+{ red, purple and blue. The first cut was a shape of ours; the owner then sent a picture of the logo  }
+{ and the outline and colours are now traced from it (sixstripes.py, SixStripes below). Six is more   }
+{ than LisaGraf's eight hold, so it takes palette colours 250 to 255 (level 9, LISA_CALL_PALETTE,     }
+{ through A68Long) and                                                                                }
 { gives them back, grey as a reset leaves them, when the view changes or the window goes. Below level 9  }
 { the stripes are the nearest of the eight; on a real Lisa, one black shape.                           }
 {                                                                                                      }
@@ -257,53 +258,81 @@ BEGIN
   Plain;
 END;
 
-{ Six Stripes: our own shape, two ovals side by side with a bite and a leaf, each stripe painted through a clip
-  of its rows, so that its pixels change while its colour is set; the name and the colour beside it }
+{ Six Stripes: the striped apple of 1977 to 1998. The first cut was our own shape, two ovals side by side; the
+  owner wanted "the real 80s logo not the fat one here" (15 December 2026) and sent a picture of it. The shape
+  here is traced from that picture by sixstripes.py beside this file, in the Lisa's tall pixels (201 columns by
+  120 rows, the leaf above): the body with its bite and the leaf as runs of pixels, a row each, painted as
+  rectangles while each stripe's colour is set, so that every pixel changes under it; the six colours as the
+  picture has them. (The traced outline as a LisaGraf polygon hung inside PaintPoly.) The name and the colour of
+  each stripe beside it }
 PROCEDURE SixStripes;
 VAR i, x0, y0: INTEGER;
-    left, right, bite, band: Rect;
-    leaf: PolyHandle;
     s: LineStr;
+
+  PROCEDURE Run (row, first, after: INTEGER);
+  VAR r: Rect;
+  BEGIN
+    SetRect (r, x0 + first, y0 + row, x0 + after, y0 + row + 1);
+    PaintRect (r);
+  END;
+
 BEGIN
   x0 := leftEdge + 40;
-  y0 := swTop + 30;
-  SetRect (left, x0, y0 + 2, x0 + 104, y0 + 120);
-  SetRect (right, x0 + 62, y0 + 2, x0 + 166, y0 + 120);
-  SetRect (bite, x0 + 142, y0 + 28, x0 + 198, y0 + 70);
+  y0 := swTop + 36;
   HideCursor;
-  FOR i := 0 TO 5 DO
-    BEGIN
-      SetRect (band, x0, y0 + 20 * i, x0 + 166, y0 + 20 * i + 20);
-      ClipRect (band);
-      Stripe (i);
-      PaintOval (left);
-      PaintOval (right);
-    END;
-  ClipRect (myWindow^.portRect);
-  Plain;
-  EraseOval (bite);
-  leaf := OpenPoly;
-  MoveTo (x0 + 80, y0 + 2);
-  LineTo (x0 + 84, y0 - 12);
-  LineTo (x0 + 96, y0 - 24);
-  LineTo (x0 + 114, y0 - 30);
-  LineTo (x0 + 108, y0 - 16);
-  LineTo (x0 + 94, y0 - 4);
-  LineTo (x0 + 80, y0 + 2);
-  ClosePoly;
   Stripe (0);
-  PaintPoly (leaf);
+  Run (0, 48, 71); Run (0, 136, 160); Run (1, 43, 77); Run (1, 130, 165); Run (2, 39, 81);
+  Run (2, 126, 169); Run (3, 36, 86); Run (3, 121, 173); Run (4, 33, 90); Run (4, 118, 175);
+  Run (5, 30, 96); Run (5, 112, 178); Run (6, 29, 180); Run (7, 27, 181); Run (8, 25, 183);
+  Run (9, 23, 185); Run (10, 21, 187); Run (11, 20, 188); Run (12, 18, 190); Run (13, 17, 191);
+  Run (14, 15, 193); Run (15, 14, 193); Run (16, 13, 193); Run (17, 12, 190); Run (18, 11, 188);
+  Run (19, 10, 186);
+  Stripe (1);
+  Run (20, 9, 184); Run (21, 8, 183); Run (22, 8, 181); Run (23, 7, 180); Run (24, 6, 179);
+  Run (25, 5, 177); Run (26, 4, 176); Run (27, 4, 175); Run (28, 3, 175); Run (29, 3, 173);
+  Run (30, 3, 173); Run (31, 2, 172); Run (32, 2, 172); Run (33, 2, 171); Run (34, 1, 171);
+  Run (35, 1, 170); Run (36, 1, 169); Run (37, 0, 169); Run (38, 0, 169); Run (39, 0, 168);
+  Stripe (2);
+  Run (40, 0, 168); Run (41, 0, 168); Run (42, 0, 168); Run (43, 0, 168); Run (44, 0, 168);
+  Run (45, 0, 168); Run (46, 0, 168); Run (47, 0, 168); Run (48, 0, 168); Run (49, 0, 168);
+  Run (50, 0, 168); Run (51, 0, 168); Run (52, 0, 169); Run (53, 0, 169); Run (54, 0, 170);
+  Run (55, 0, 170); Run (56, 0, 171); Run (57, 0, 171); Run (58, 0, 172); Run (59, 1, 172);
+  Stripe (3);
+  Run (60, 1, 173); Run (61, 1, 174); Run (62, 1, 174); Run (63, 2, 176); Run (64, 2, 177);
+  Run (65, 2, 177); Run (66, 3, 179); Run (67, 3, 180); Run (68, 3, 181); Run (69, 4, 182);
+  Run (70, 4, 184); Run (71, 5, 186); Run (72, 5, 187); Run (73, 6, 189); Run (74, 6, 192);
+  Run (75, 7, 194); Run (76, 7, 197); Run (77, 8, 199); Run (78, 8, 200); Run (79, 9, 200);
+  Stripe (4);
+  Run (80, 9, 199); Run (81, 10, 199); Run (82, 11, 198); Run (83, 11, 198); Run (84, 12, 197);
+  Run (85, 13, 196); Run (86, 13, 195); Run (87, 14, 194); Run (88, 15, 194); Run (89, 16, 193);
+  Run (90, 16, 192); Run (91, 17, 191); Run (92, 18, 190); Run (93, 19, 189); Run (94, 20, 189);
+  Run (95, 21, 187); Run (96, 22, 186); Run (97, 23, 185); Run (98, 24, 184); Run (99, 24, 183);
+  Stripe (5);
+  Run (100, 26, 182); Run (101, 26, 181); Run (102, 28, 180); Run (103, 29, 179); Run (104, 30, 178);
+  Run (105, 31, 176); Run (106, 32, 176); Run (107, 34, 174); Run (108, 35, 173); Run (109, 36, 172);
+  Run (110, 37, 171); Run (111, 39, 169); Run (112, 40, 167); Run (113, 42, 98); Run (113, 112, 166);
+  Run (114, 44, 90); Run (114, 119, 164); Run (115, 46, 86); Run (115, 123, 162); Run (116, 48, 83);
+  Run (116, 126, 159); Run (117, 51, 79); Run (117, 130, 157); Run (118, 55, 75); Run (118, 134, 153);
+  Run (119, 60, 69); Run (119, 140, 148);
+  Stripe (0);
+  Run (-36, 133, 144); Run (-35, 130, 145); Run (-34, 127, 145); Run (-33, 124, 145); Run (-32, 121, 145);
+  Run (-31, 119, 145); Run (-30, 117, 145); Run (-29, 115, 145); Run (-28, 114, 144); Run (-27, 112, 144);
+  Run (-26, 110, 144); Run (-25, 109, 143); Run (-24, 108, 143); Run (-23, 106, 142); Run (-22, 106, 142);
+  Run (-21, 104, 141); Run (-20, 104, 141); Run (-19, 102, 140); Run (-18, 102, 139); Run (-17, 101, 139);
+  Run (-16, 100, 137); Run (-15, 100, 136); Run (-14, 99, 136); Run (-13, 98, 134); Run (-12, 98, 134);
+  Run (-11, 98, 132); Run (-10, 97, 131); Run (-9, 97, 129); Run (-8, 97, 128); Run (-7, 96, 126);
+  Run (-6, 96, 124); Run (-5, 96, 122); Run (-4, 96, 120); Run (-3, 96, 118); Run (-2, 96, 115);
+  Run (-1, 96, 112); Run (0, 98, 107);
   Plain;
-  KillPoly (leaf);
   FOR i := 0 TO 5 DO
     BEGIN
       CASE i OF
-        0: s := 'Green    $61BB46';
-        1: s := 'Yellow   $FDB827';
-        2: s := 'Orange   $F5821F';
-        3: s := 'Red      $E03A3E';
-        4: s := 'Purple   $963D97';
-        5: s := 'Blue     $009DDC';
+        0: s := 'Green    $75BD21';
+        1: s := 'Yellow   $FFC728';
+        2: s := 'Orange   $FF661C';
+        3: s := 'Red      $CF0F2B';
+        4: s := 'Purple   $B01CAB';
+        5: s := 'Blue     $00A1DE';
       END;
       Stripe (i);
       MoveTo (x0 + 240, y0 + 20 * i + 6 + lineBase);
@@ -649,12 +678,12 @@ BEGIN
   InitHeap (@myHeap[0], @myHeap[heapSize], @HeapOver);
   view := viewEight;
   borrowed := FALSE;
-  stripeRGB[0] := 6404934;      { $61BB46 }
-  stripeRGB[1] := 16627751;     { $FDB827 }
-  stripeRGB[2] := 16089631;     { $F5821F }
-  stripeRGB[3] := 14694974;     { $E03A3E }
-  stripeRGB[4] := 9846167;      { $963D97 }
-  stripeRGB[5] := 40412;        { $009DDC }
+  stripeRGB[0] := 7716129;      { $75BD21 }
+  stripeRGB[1] := 16762664;     { $FFC728 }
+  stripeRGB[2] := 16737820;     { $FF661C }
+  stripeRGB[3] := 13569835;     { $CF0F2B }
+  stripeRGB[4] := 11541675;     { $B01CAB }
+  stripeRGB[5] := 41438;        { $00A1DE }
   stripeOld[0] := cGreen;
   stripeOld[1] := cYellow;
   stripeOld[2] := cRed;

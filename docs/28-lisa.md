@@ -4814,6 +4814,20 @@ values are from memory, not from any reference, and labelled as such. The tool b
 with sixteen colours only, it uses LisaGraf's nearest (green, yellow, red, red, magenta, cyan). Switching views
 paints the whole window black and then erases it, so that no colour of the other view is left.
 
+**Six Stripes, redrawn.** The owner did not like the first apple ("Make the apple look like the real 80s logo
+not the fat one here") and sent a picture of the logo. The view now draws a tracing of that picture:
+`tools/lisa/a68color/sixstripes.py` finds the body and the leaf in it, follows each round its edge, smooths the
+pixel staircase, scales the shape to the Lisa's tall pixels (the body 201 columns by 120 rows, about as wide as
+the picture's on a Lisa's screen) and writes it as runs of pixels a row, which the tool paints as rectangles
+of one row while each stripe's colour is set; the bite is part of the shape. The six colours are the picture's
+($75BD21, $FFC728, $FF661C, $CF0F2B, $B01CAB, $00A1DE). The traced outline drawn as a LisaGraf polygon of 48
+points hung inside PaintPoly part way through the first stripe (a polygon of 54 points of our own drawing had
+worked), so the runs are what is drawn; why PaintPoly hung was not looked into. The picture is not in the
+repository. Checked in lisarun: the apple in colour and in black and white, and the eight colours after it.
+
+The SLIP test floppy of section 56 was published at the owner's word on its own branch, `lisa-floppy`, which
+holds only the zip and its README (GitHub releases could not be made from here).
+
 **Tetris.** The owner's Tetris draws each block as a framed square, from a few methods of its view. The change
 sent back to the owner (not in this repository: the program is not ours and states no licence) adds three
 calls to its unit of helpers (is the plane there; a piece's pair; black on white), keeps the type of the piece
