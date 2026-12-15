@@ -2174,7 +2174,8 @@ disks in memory, so the disk images are what moves, and a file travels inside on
 
 With `remote=on remote.token=...` in cmdline.txt (as for the Macintosh), core 3 runs Aurora68's network and
 the remote control beside its other work. The kernel takes its address by DHCP for itself and answers as
-`aurora68-lisa.local`. What the remote control served for the Macintosh it serves for the Lisa:
+`aurora68-lisa.local` (with the Lisa's network card on the WiFi it shares the Lisa's address since 15
+December: section 50). What the remote control served for the Macintosh it serves for the Lisa:
 
 - **The picture** (`GET /screen.png`): the Lisa's 720 by 364 pixels, or with `src=hdmi` the 546 rows HDMI
   shows, which has the screen's shape.
@@ -4081,3 +4082,50 @@ out.
   lease seen by both.
 - The time in the Lisa's own windows (the Clock tool, the Preferences): the COPS was set as when the clock
   drifts (section 14), which those read, but no picture was taken.
+
+## 50. The remote control on the Lisa's address, 15 December 2026
+
+### 50.1 What was reported
+
+The owner, with the Lisa on the WiFi and its network card running (the Lisa's own tool could ping out and
+showed its address), set `remote=on` and a token and asked for a screenshot. Port 80 and port 8068 on the
+Lisa's address were both refused, while a ping answered.
+
+### 50.2 Why
+
+Section 32 started the remote control's stack in the Lisa mode as Aurora68 Setup and Recovery does: on the
+WiFi an address of the kernel's own, asked for by DHCP with a client identifier of its own. That was written
+before the Lisa had a network card, when nothing else on the Pi had an address. With the card the Lisa has
+one, and the remote control was never on it: the refusals came from Riptide, the Lisa's TCP/IP, which has
+nothing on those ports. The kernel's own address was a second one on the same wireless station, which the
+first real access point of section 32's Macintosh work (21 November) had already shown may never be
+delivered.
+
+### 50.3 The change
+
+With `lisa-net.a68` on the card (`psmac_lisa_net_card`), the remote control starts in the Macintosh's shared
+mode (`psmac_ip_init_lisa`): the Lisa's address, port 8068 for the kernel, every other port and the pings the
+Lisa answers left to the Lisa. A Macintosh's address is learnt from its frames, and so is the Lisa's once a
+Lisa tool runs the card; until then the kernel asks DHCP for it with the client identifier the card's program
+sends (type 1 and the MAC address), which is the same lease, so the address is known from the start and stays
+the same when the Lisa's program starts. The kernel keeps that lease renewed. If the Lisa sends from another
+address the Lisa's wins. Without the card, on the wired port, or with `remote.wifi=own`, it is as before: an
+address of the kernel's own, ports 80 and 8068.
+
+So: `aurora68.py --url http://ADDRESS:8068 --token TOKEN lisa screenshot lisa.png`, with the address the
+Lisa's network tool shows (or the router's list, where the lease carries the name the card's program sends).
+
+### 50.4 What was run
+
+- **`tools/ip_test.sh`**, two new cases on the WiFi: the Lisa with its card (DHCP with the card's client
+  identifier, the lease taken as the shared address, a gratuitous ARP, ARP answered, a SYN to 8068 answered
+  by the kernel, SYNs to 80 and 23 passed to the Lisa with no reset from the kernel, the Lisa's own frames
+  from the same address changing nothing, the heartbeat line), and the Lisa without it (an address of its
+  own, as before). The nine older cases pass as before.
+- The kernel built.
+
+### 50.5 Not run
+
+- The owner's Pi and access point; the Lisa's program and the kernel holding the same lease on a real
+  router.
+

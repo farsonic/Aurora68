@@ -325,6 +325,7 @@ static const uint8_t ROUTER_HW[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
 static const uint8_t DNS_HW[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x53 };
 static const uint8_t IP1[4] = { 192, 0, 2, 1 }, IP53[4] = { 192, 0, 2, 53 }, NTP_IP[4] = { 198, 51, 100, 7 };
 static uint8_t KHW[6];
+static int kunit = 1;                       /* the link the kernel's DHCP and time answers come in on */
 /* the kernel's last UDP frame to dport since clear_out, or 0 */
 static const uint8_t *find_udp(unsigned dport)
 {
@@ -339,7 +340,7 @@ static void udp_to_kernel(const uint8_t *src_hw, const uint8_t *sip, const uint8
     uint8_t u[700] = { 0 }, f[800];
     put16(u, sport); put16(u + 2, dport); put16(u + 4, 8 + n);
     memcpy(u + 8, data, n);
-    psmac_ip_rx(1, f, ipv4(f, KHW, src_hw, sip, dip, 17, u, 8 + n), unit_p(1)->mac, 0);
+    psmac_ip_rx(kunit, f, ipv4(f, KHW, src_hw, sip, dip, 17, u, 8 + n), unit_p(kunit)->mac, 0);
 }
 static void dhcp_answer(const uint8_t *req, int type, int with_ntp)
 {
@@ -466,6 +467,63 @@ static void case_time_silent(void)
     CHECK(!find_udp(53), "a given address is never looked up");
 }
 
+/* the Lisa with its network card on the WiFi (15 December 2026): the owner's remote control was refused on the Lisa's
+   address, where the kernel had never been; now it shares that address, asks DHCP for its lease with the identifier
+   the card's program sends, takes port 8068 and leaves everything else to the Lisa */
+static void case_lisa_card(void)
+{
+    uint8_t f[200];
+    wifi_up(); memcpy(KHW, MAC_HW, 6); kunit = 0;
+    psmac_ip_init_lisa("aurora68-lisa");
+    clear_out(); poll_for(600);
+    CHECK(strstr(logbuf, "shares the Lisa's address on the WiFi"), "shared mode for the Lisa: %s", logbuf);
+    const uint8_t *d = find_udp(67);
+    CHECK(d != 0, "a DHCP request for the Lisa's lease");
+    if (!d) return;
+    int idok = 0;
+    for (unsigned k = 42 + 240; k + 9 < 42 + 300 && d[k] != 255; k += 2u + d[k + 1])
+        if (d[k] == 61) idok = d[k + 1] == 7 && d[k + 2] == 1 && !memcmp(d + k + 3, MAC_HW, 6);
+    CHECK(idok, "its client identifier is the card's program's (type 1, the MAC address)");
+    uint8_t req[400]; memcpy(req, d, sizeof req);
+    dhcp_answer(req, 2, 0); clear_out(); poll_for(50);
+    d = find_udp(67);
+    CHECK(d != 0, "the request after the offer");
+    if (!d) return;
+    memcpy(req, d, sizeof req);
+    dhcp_answer(req, 5, 0); clear_out(); poll_for(600);
+    CHECK(strstr(logbuf, "the Lisa's address is 192.0.2.50"), "the lease taken as the Lisa's address: %s", logbuf);
+    CHECK(strstr(logbuf, "WiFi address is now 192.0.2.50"), "the shared address followed");
+    CHECK(find_arp(1, BC, IP50, IP50), "a gratuitous ARP for it");
+    clear_out(); ask(IP50); poll_for(5);
+    CHECK(find_arp(2, PEER_HW, IP50, IP20), "ARP for the Lisa's address answered");
+    clear_out();
+    int c8068 = psmac_ip_rx(0, f, syn(f, MAC_HW, PEER_HW, IP20, IP50, 8068), MAC_HW, 0);
+    poll_for(5);
+    CHECK(c8068 == IPK_TAKEN && find_ip(6, 0x12, IP50, IP20), "port 8068 is the kernel's: SYN answered (%d)", c8068);
+    clear_out();
+    int c80 = psmac_ip_rx(0, f, syn(f, MAC_HW, PEER_HW, IP20, IP50, 80), MAC_HW, 0);
+    int c23 = psmac_ip_rx(0, f, syn(f, MAC_HW, PEER_HW, IP20, IP50, 23), MAC_HW, 0);
+    poll_for(5);
+    CHECK(c80 == IPK_TO_MAC && c23 == IPK_TO_MAC, "ports 80 and 23 go to the Lisa (%d, %d)", c80, c23);
+    CHECK(!find_ip(6, 0x14, IP50, IP20) && !find_ip(6, 0x04, IP50, IP20), "and the kernel resets neither");
+    /* the Lisa's program starts and speaks from the same address: nothing moves */
+    psmac_ip_mac_tx(0, f, mac_udp(f, IP50));
+    logn = 0; logbuf[0] = 0; poll_for(600);
+    CHECK(!strstr(logbuf, "is now"), "the Lisa's own frames keep the address: %s", logbuf);
+    report();
+    CHECK(strstr(logbuf, "192.0.2.50 on the WiFi") && strstr(logbuf, "port 8068") && strstr(logbuf, "resets 0"), "the heartbeat: %s", logbuf);
+}
+/* without the card the Lisa has no TCP/IP: the kernel's address of its own, as before */
+static void case_lisa_alone(void)
+{
+    wifi_up(); memcpy(KHW, MAC_HW, 6); kunit = 0;
+    psmac_ip_init_recovery("aurora68-lisa");
+    clear_out(); poll_for(600);
+    CHECK(!strstr(logbuf, "shares"), "no shared mode: %s", logbuf);
+    const uint8_t *d = find_udp(67);
+    CHECK(d != 0, "DHCP for an address of its own");
+}
+
 int main(int argc, char **argv)
 {
     verbose = argc > 1 && !strcmp(argv[1], "-v");
@@ -473,6 +531,7 @@ int main(int argc, char **argv)
         { "shared mode, the Mac's stack", case_shared_mac }, { "shared mode, the card's address", case_card },
         { "no macip.txt yet", case_card_new }, { "the card's address answered by another device", case_card_taken }, { "the card's address claimed later", case_card_claimed },
         { "the wired port", case_wired },
+        { "the Lisa's card on the WiFi", case_lisa_card }, { "the Lisa without its card", case_lisa_alone },
         { "network time by DNS", case_time_pool }, { "network time from the lease", case_time_lease }, { "network time, no answer", case_time_silent },
     };
     int total = 0, bad = 0;

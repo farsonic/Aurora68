@@ -1783,6 +1783,7 @@ static void semihost_poll(void)
 }
 
 /* ======================================================================================= the service */
+int psmac_lisa_net_card(void);   /* psmac_lisa.c: lisa-net.a68 is the Lisa's network card */
 void psmac_remote_init(uint8_t *window)
 {
     win = window;
@@ -1816,7 +1817,10 @@ void psmac_remote_init(uint8_t *window)
     enabled = 1;
     /* The Power Macintosh has no network card of Aurora68's: nothing shares the WiFi's one address with the kernel, so
        the kernel takes it by DHCP for itself, as in a recovery start (and a link-local one where no DHCP answers) */
-    if (lisa) psmac_ip_init_recovery("aurora68-lisa");
+    /* the Lisa with its network card shares the Lisa's address (psmac_ip_init_lisa, 15 December 2026); without it
+       the Lisa has no TCP/IP of its own and the kernel takes an address of its own */
+    if (lisa && psmac_lisa_net_card()) psmac_ip_init_lisa("aurora68-lisa");
+    else if (lisa) psmac_ip_init_recovery("aurora68-lisa");
     else if (ppc) psmac_ip_init_recovery("aurorappc-pi");
     else psmac_ip_init();
     kprintf("[REMOTE] on: HTTP on ports 80 and 8068 with the token from cmdline.txt, %s (docs/13)\n",

@@ -1387,8 +1387,9 @@ static uint64_t native_ram_at;      /* the Lisa's RAM as EL0 sees it, or 0 */
  * no Lisa has, so the half megabyte never passes through the Lisa. The network is Aurora68's network board
  * (alice_net.h), which core 3 runs: this takes the place of the Macintosh's driver on it, the wired port if its
  * link is up, else the WiFi (lisa.net=wifi or =ether to choose, =off for no network), with two small rings
- * between core 3 and the Lisa's core. The remote control's own address (psmac_ip.c) shares the WiFi with the
- * Lisa as it does with a Macintosh. */
+ * between core 3 and the Lisa's core. The remote control (psmac_ip.c) shares the Lisa's address on the WiFi, as
+ * it does a Macintosh's, and asks DHCP for it when the Lisa has not used the card yet (psmac_ip_init_lisa: until
+ * 15 December 2026 it took an address of its own, which an access point may not deliver). */
 #define NET_FILE "lisa-net.a68"
 #define NET_FILE_MAX (4u << 20)
 #define NET_RING 16u
@@ -1401,6 +1402,12 @@ static uint32_t net_in_head, net_in_tail, net_out_head, net_out_tail;   /* count
 static uint8_t *net_program;
 static uint32_t net_program_bytes;
 static int net_enabled;             /* the program is here and lisa.net is not off: core 3 runs the network */
+
+/* for the remote control (psmac_remote.c): with the card the Lisa has an address of its own to share */
+int psmac_lisa_net_card(void)
+{
+    return net_enabled;
+}
 static uint32_t net_flags;          /* LISACARD_H_* as core 3 last saw them */
 static uint8_t net_address[6];
 static int net_unit = -1;           /* the board's unit in use, or -1 */

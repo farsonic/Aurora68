@@ -259,6 +259,12 @@ With `mac.cpu=lisa` the same server runs for the Lisa (docs/28-lisa.md, section 
 `/input`, `/log` and `/restart` as here, the Lisa's disk images under `/lisa/...` in place of `/files/...`, and
 `aurora68.py lisa ...` for them. The Pi answers as `aurora68-lisa.local`.
 
+Its address (15 December 2026, docs/28-lisa.md section 50): with the Lisa's network card (`lisa-net.a68` on
+the card) on the WiFi, the remote control shares the Lisa's own address and answers on port 8068 only, as it
+does for a Macintosh: `aurora68.py --url http://ADDRESS:8068 ...`, ADDRESS being the one the Lisa's network
+tool shows. Port 80 on that address is the Lisa's. Without the card, on the wired port, or with
+`remote.wifi=own`, the kernel takes an address of its own and answers on ports 80 and 8068.
+
 ## Windows: the list, and a picture of one (21 November 2026)
 
 The user shows results by photographing the Mac's screens, and asked for the Mac's windows as a list

@@ -118,7 +118,8 @@ static struct {
     int ll_ok, ll;                          /* a link-local address when DHCP does not answer (Aurora68 Setup and Recovery); in use */
     int ap, relink, want_link_before;
     int quiet;                              /* only the network time asks for the stack (psmac_ip_quiet): no name, no HTTP */
-    int suspended;                          /* ... and it is set aside while the Lisa's card uses the link (psmac_ip_suspend) */       /* the WiFi is an access point (Setup and Recovery): a fixed address, servers for its guests */
+    int suspended;                          /* ... and it is set aside while the Lisa's card uses the link (psmac_ip_suspend) */
+    int lisa_lease;                         /* the Lisa's network card: the shared address is asked for by DHCP (psmac_ip_init_lisa) */       /* the WiFi is an access point (Setup and Recovery): a fixed address, servers for its guests */
     uint8_t ap_ip[4];
     char name[32];
 } I = { .unit = -1 };
@@ -244,6 +245,19 @@ void psmac_ip_init_recovery(const char *name)
     ip_init(name);
     I.wifi_shared = 0;
     I.ll_ok = 1;
+}
+/* The Lisa with its network card (lisa-net.a68). 15 December 2026: the owner's remote control could not be reached on
+   the Lisa's address. The Lisa mode had started the stack as Setup and Recovery does, with an address of the kernel's
+   own on the WiFi; that was written before the Lisa had a network card, and the first access point (21 November) had
+   already shown that a second address a station is not always delivered. With the card the Lisa's TCP/IP is Riptide
+   on the ARM, whose frames pass the kernel like the Macintosh's, so the kernel shares the Lisa's address as it shares
+   the Mac's (port 8068 alone, remote.wifi=own for its own). The Lisa's program runs only while a Lisa tool uses
+   the card, so the address may not have been heard yet: the kernel then asks DHCP for it with the identifier the
+   card's program sends (the lease is the same one) and keeps that lease renewed. */
+void psmac_ip_init_lisa(const char *name)
+{
+    ip_init(name);
+    I.lisa_lease = 1;
 }
 /* the WiFi is an access point from now on: ip/24 on it alone, no DHCP client, a DHCP server for ip's .10 to .25
    and every DNS name answered with ip (docs/08 item 118) */
@@ -565,7 +579,7 @@ static void dhcp_send(int type)
     *o++ = 61;
     /* only for the time (the Lisa mode's): the identifier the network card's program sends, so the lease, and the
        address, are the one it gets too (a WiFi access point may allow one address a station) */
-    if (I.shared && !I.quiet) { *o++ = (uint8_t)(1 + nl); *o++ = 0; cpy(o, (const uint8_t *)I.name, nl); o += nl; }
+    if (I.shared && !I.quiet && !I.lisa_lease) { *o++ = (uint8_t)(1 + nl); *o++ = 0; cpy(o, (const uint8_t *)I.name, nl); o += nl; }
     else { *o++ = 7; *o++ = 1; cpy(o, I.hw, 6); o += 6; }
     *o++ = 12; *o++ = (uint8_t)nl; cpy(o, (const uint8_t *)I.name, nl); o += nl;   /* host name: the router's client list shows it */
     *o++ = 57; *o++ = 2; put16(o, 1500); o += 2;
@@ -612,7 +626,11 @@ static void go_shared(const char *why)
     I.shared = 2; D.state = D_OFF;
     cpy(I.ip, I.mac_ip[0], 4); for (int i = 0; i < 4; i++) I.gw[i] = I.mask[i] = 0;
     I.ip_from_card = !eq(I.ip, zero4, 4) && !I.mac_seen[0];
-    if (eq(I.ip, zero4, 4))
+    if (I.lisa_lease) {
+        dhcp_start();                                        /* the Lisa's lease, asked for and kept (psmac_ip_init_lisa) */
+        kprintf("[REMOTE] %s: the kernel shares the Lisa's address on the WiFi and takes TCP port %u; it asks DHCP for "
+                "the lease the Lisa's network card gets\n", why, REMOTE_PORT_ALT);
+    } else if (eq(I.ip, zero4, 4))
         kprintf("[REMOTE] %s: the kernel shares the Mac's address on the WiFi and takes TCP port %u; the address is not known yet (the Mac's first frame, or the one the card remembers)\n",
                 why, REMOTE_PORT_ALT);
     else
@@ -643,6 +661,23 @@ static void dhcp_in(const uint8_t *p, uint32_t n)
         D.state = D_REQUEST; D.tries = 0; D.next_ms = now_ms();
     } else if (type == 5 && (D.state == D_REQUEST || D.state == D_BOUND)) {   /* ACK */
         int fresh = D.state == D_REQUEST || !eq(I.ip, p + 16, 4);
+        if (I.shared == 2 && I.lisa_lease) {                 /* the Lisa's lease: the shared address, unless the Lisa uses another */
+            D.state = D_BOUND; D.lease_s = lease < 60 ? 60 : lease; D.t_bound = now_ms(); D.tries = 0;
+            D.next_ms = D.t_bound + D.lease_s * 500u;
+            cpy(D.offered, p + 16, 4);
+            if (I.mac_seen[0] && !eq(I.mac_ip[0], zero4, 4) && !eq(I.mac_ip[0], p + 16, 4)) {
+                if (fresh) kprintf("[REMOTE] DHCP gave %d.%d.%d.%d for the Lisa's lease, but the Lisa sends from %d.%d.%d.%d: the kernel keeps the Lisa's\n",
+                                   p[16], p[17], p[18], p[19], I.mac_ip[0][0], I.mac_ip[0][1], I.mac_ip[0][2], I.mac_ip[0][3]);
+                return;
+            }
+            cpy(I.mask, mask, 4); cpy(I.gw, router, 4); cpy(D.dns, dns, 4); cpy(D.ntp, ntp, 4);
+            if (!eq(I.mac_ip[0], p + 16, 4)) {
+                cpy(I.mac_ip[0], p + 16, 4);                 /* psmac_ip_poll follows it, says so and announces it */
+                kprintf("[REMOTE] DHCP from %d.%d.%d.%d: the Lisa's address is %d.%d.%d.%d (lease %u s), shared with the Lisa's network card\n",
+                        server[0], server[1], server[2], server[3], p[16], p[17], p[18], p[19], D.lease_s);
+            }
+            return;
+        }
         I.ll = 0;
         cpy(I.ip, p + 16, 4); cpy(I.mask, mask, 4); cpy(I.gw, router, 4); cpy(D.dns, dns, 4); cpy(D.ntp, ntp, 4);
         D.state = D_BOUND; D.lease_s = lease < 60 ? 60 : lease; D.t_bound = now_ms(); D.tries = 0;
@@ -654,7 +689,7 @@ static void dhcp_in(const uint8_t *p, uint32_t n)
         }
     } else if (type == 6) {                                  /* NAK: start again */
         kprintf("[REMOTE] DHCP: the server said no; asking again\n");
-        for (int i = 0; i < 4; i++) I.ip[i] = 0;
+        if (I.shared != 2) for (int i = 0; i < 4; i++) I.ip[i] = 0;
         dhcp_start();
     }
 }
@@ -685,7 +720,7 @@ static void dhcp_poll(void)
     /* bound: renew every quarter of the lease after the first half; give it up when it runs out */
     if (t - D.t_bound >= D.lease_s * 1000u) {
         kprintf("[REMOTE] DHCP: the lease ran out\n");
-        for (int i = 0; i < 4; i++) I.ip[i] = 0;
+        if (I.shared != 2) for (int i = 0; i < 4; i++) I.ip[i] = 0;
         dhcp_start();
         return;
     }
