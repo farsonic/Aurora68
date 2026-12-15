@@ -4836,6 +4836,20 @@ I cyan, J blue, L orange, O yellow, S green, T purple, Z red, the preview too. W
 game asks once and draws as before. Its helper unit and the assembly part were compiled with the cross
 compiler; the rest needs the ToolKit's units and was not built here.
 
+Later the same evening, after the owner asked for a screenshot, the whole game was built with the cross
+compiler after all. Its checkout here had been sparse; the phrase-file compiler was there all along. Three things
+had to be found. The main unit includes its second half by a bare name, so the compiler is run from the
+sources' own folder. Clascal refused `SELF.tintOn := TintThere` (error 813, a function's answer put straight
+into a field of a movable object), so the answer goes into a local first. And the program is linked against the
+Workshop's ToolKit libraries, not the copies on the Office System disk: those are the packed run-time
+libraries, with the same segments but no link symbols. Installed as tool 557 on a copy of the test disk, with
+the window the game's author gives (0,31 to 720,364; our tools' smaller default cut off the bottom of the
+well), it ran in lisarun with all seven pieces in colour. Two flaws remain open: once in a while a cell of the
+preview kept the colour of the piece before, and at the game's end a few cells at the top were black. The
+suspect is the board's pointer rule (small changes while the mouse is thought to be moving keep their old
+pair): a run in which the script moved the mouse as a piece appeared showed far more of it. Nothing of the
+game was added here.
+
 **Checked.** In lisarun (68020, 15 MB, the Office System built here): the disk with the six icons boots and shows
 them; the Colours tool's two views, in colour and in black and white, and switching between them; the
 Mandelbrot drawn by the 68000 in colour and its window dragged afterwards with the title bar clean; the Clock in
