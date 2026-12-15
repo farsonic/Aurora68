@@ -3825,3 +3825,85 @@ Desktop Manager built as above put on it. Every run ended at the Lisa's power sw
   (section 41.7).
 - What the nine segments that differ from the disks' program do differently. Nothing was seen: the
   session at 720 by 364 is the only thing the two programs were put side by side for.
+
+## 46. This Lisa: the memory, the programs and the disk in the Aurora68 tool, 15 December 2026
+
+### 46.1 What was asked
+
+The owner asked that the Aurora68 tool "show app usage/memory consumption as well as Profile size/usage",
+and that it be kept "Lisa centric with perhaps some ideas from the 'About this Mac' window". That window,
+on a Macintosh of System 7, gives the memory, the largest piece of it that is free, and a bar for each
+program that is running, as long as the program's share and filled as far as the program uses it.
+
+### 46.2 What Lisa OS tells a program
+
+A Macintosh program has a share of the memory that is its own from start to end, and the system knows each
+share. Lisa OS has no shares: every program has its own address space, its code and data are brought into
+memory as they are wanted, and a program that is not at work may have its data written out to the disk.
+What a program may ask (the calls are in the Workshop's interface to the system; the notes beside Apple's
+source say what each gives):
+
+- **Mem_Info**: for the program that asks, how much data it has bound to it, and how much room the system
+  has beyond that which it could give this program. The two together are what programs and their data can
+  have in all. Nothing about another program.
+- **Info_Process**: for a process number, the path of the program's file, the number of the program that
+  started it, its priority, whether it is active, suspended or waiting, and whether its data is in memory.
+  Not its size. Lisa OS gives the numbers out in order from 0, and answers with an error for a number
+  that is no program's, so the programs are found by asking about each number in turn. The tool asks
+  about every number up to a hundred past the highest it has seen, every third second.
+- **Lookup** on a disk's name: the volume's name, its size and its free room in blocks, and the count of
+  files.
+
+So one program's size can be shown, the tool's own, and for the others what Lisa OS says of them. A size
+for every program is in tables only the kernel reads. The kernel this project builds could be given a call
+that reads them out; that was not done here, and nothing is shown that Lisa OS did not say.
+
+### 46.3 The window
+
+Two pages, chosen in a new menu, Show (This Lisa, Apple-L; The Speeds, Apple-S; the bare keys L and S as
+well, as for the tool's other keys). The window takes the height of the page it shows.
+
+**This Lisa**, the page the window opens with:
+
+- The processor and its speed in a line, Lisa OS's version, the computer underneath and Aurora68's
+  version, as before.
+- **Memory**: how much there is, and under it a bar in three parts: black for what Lisa OS holds and never
+  gives up (the memory less what programs can have), grey for this tool's own data, white for the rest
+  that programs can have. The line under the bar gives the two figures.
+- **Programs**: a line for each program Lisa OS answers for, up to six ("and N more" in the sixth when
+  there are more): its name, and what Lisa OS says of it: at work, waiting or suspended, and in memory
+  or swapped out. The tool's own line gives the size of its data instead. A tool is named by its number:
+  Apple's seven applications, Preferences, the Calculator and the Clock, and Aurora68's four; the Office
+  System's own program is "The desktop"; anything else goes by its file's name (the Office System's
+  first program and its print program are two such).
+- **ProFile** (Disk, on a Lisa that is not Aurora68's): the name of the disk the tool was started from
+  and its size, a bar with the used part black, and under it what is used, by how many files, and what
+  is free.
+
+**The Speeds** is the window as it was: the speed, the ProFile's blocks read and written, the time since
+switching on, and the three rows of boxes with All three.
+
+On a Lisa that is not Aurora68's there is the one page and no Show menu; the memory's line says that Lisa
+OS does not tell how much there is, there is no bar for it, and the figure for programs is given alone.
+
+What the Office System does with its programs shows in the list: the tool whose window is the active one
+is at work, and every other tool and the desktop itself are suspended until their window is made active.
+
+### 46.4 What was run
+
+In the emulator on a PC, the tool built on the Workshop at the first try:
+
+- On a 5 MB disk whose Lisa OS was built for 128 MB: 128 megabytes, 193 K held by Lisa OS, a bar with a
+  sliver of black; four programs (the Office System's first program waiting, the desktop suspended, the
+  print program waiting, Aurora68 at work with 159 K of data); the ProFile at 4.7 megabytes, 1.8 used by
+  84 files (the size and the count are what `lisafs.py` reads from the same image: 9,720 blocks, 84
+  files). The Show menu
+  with its tick and both keys; The Speeds and back, the window changing its height each time.
+- With the Calculator opened first: a fifth line, Calculator, suspended, in memory, and 85 files.
+- On a 15 MB disk with Apple's seven applications, Lisa OS built for 2 MB: 2 megabytes, 195 K held by
+  Lisa OS, the bar with its black and grey parts; the ProFile at 14.6 megabytes, 2.9 used by 130 files.
+- The same disk in `lisarun --stock`, a Lisa without Aurora68: the one page as 46.3 says, with "Disk".
+
+Not run: on a Pi or in QEMU's Pi 3; with the 68020 or 68030; with so many programs open that the sixth
+line counts the rest; with a program whose data Lisa OS has swapped out (2 MB was never full in these
+runs); from a diskette.

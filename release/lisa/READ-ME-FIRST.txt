@@ -305,6 +305,21 @@ With a Lisa OS built from its source (above) there is also a tool on the Lisa's 
 shows and sets the speed: Aurora68, in the Disk's window. Mandelbrot, beside it, shows what the
 speed does: the same picture at each speed, and by the Pi's ARM.
 
+This Lisa: the memory, the programs and the disk
+------------------------------------------------
+The Aurora68 tool opens with a page called This Lisa; its Show menu (or the keys L and S) changes
+between that page and the one with the speeds.
+  Memory     how much the Lisa has, and a bar: black for what Lisa OS holds for itself, grey for
+             this tool's own data, white for what programs can have.
+  Programs   the programs Lisa OS is running and what it says of each: at work, waiting or
+             suspended, and in memory or swapped out to the disk. The Office System suspends
+             every tool but the one whose window is active. Lisa OS tells a program no other
+             program's size, so the tool gives only its own.
+  ProFile    the disk's name and size, a bar of what is used, the number of files and what is
+             free.
+On a Lisa that is not Aurora68's the page is there without the memory's bar (Lisa OS does not say
+how much memory there is). Tried in the emulator on a PC with 2 MB and with 128 MB.
+
 The memory's and the ProFile's speed
 ------------------------------------
 Two more settings make the Lisa as slow as a Lisa was, or anything between. Each has the 68000's
