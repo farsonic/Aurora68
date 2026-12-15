@@ -954,10 +954,14 @@ echo "    (the Lisa's parameter memory). Both go together."
 echo
 echo "  For the Pi: copy those two files to the card's root, beside the ROMs, and add to cmdline.txt:"
 echo "    $tokens"
-# which kernel8.img such a disk needs: the two things an older kernel does not have
+# which kernel8.img such a disk needs: the things an older kernel does not have, the latest last. 15 December
+# 2026: the colour was missing from this list, and the owner's Pi, with a kernel from before the colour plane
+# and nothing here saying otherwise, showed this disk in black and white
 kneed=
 [ "$disk" -le 21 ] || kneed="git:e99c810 or later (older ones take a disk of up to 21 MB)"
 [ -z "$desktop" ] || kneed="git:7b31d62 or later (older ones show 720 by 364)"
+[ "$owntool" = off ] && [ "$filer" != colour ] ||
+    kneed="git:03a3217 or later (older ones show Aurora68's tools and the desktop's icons in black and white)"
 [ -z "$kneed" ] || echo "  The card's kernel8.img must be $kneed; the Aurora68 tool shows which it is."
 echo "  On this computer lisarun has no window: it runs the Lisa for a time and saves its screen as a picture"
 echo "  ($out/screen.pbm here, after two minutes of the Lisa's time):"
