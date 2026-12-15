@@ -60,7 +60,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
 | `bigdisk` | SOURCE/PROFILE | 1 | nothing (it matters with a drive that reports more than 30,000 blocks) | fit (section 8) |
 | `desktop` | STARASM2, STARTUP, LIBHW/DRIVERS, MACHINE, CURSOR, MOUSE | 25 | nothing; a larger screen only where Aurora68 offers one | fit: it does nothing there (section 9) |
-| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 11 | nothing | fit (section 9) |
+| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 13 | nothing | fit (section 9) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -533,7 +533,7 @@ ones by one and a half across it. Line 257 now goes to an addition before line 2
 pixels of the Lisa's shape, and for square ones leaves a slow movement as it is and adds a half to a
 fast one in both directions.
 
-### 9.4 `desktop-lib`: 11 changes in four files
+### 9.4 `desktop-lib`: 13 changes in four files
 
 `LIBQD/GRAFASM`, line 64. LisaGraf's start-up fetches the screen's address from the drivers and then
 sets the size from two numbers. Beside them, behind a conditional-assembly switch set for another
@@ -546,6 +546,10 @@ edge a pulled-down menu is kept inside, from the screen's bounds.
 
 `LIBWM/FOLDERS`, lines 753, 755, 1354, 1356, 1396 and 1474: the largest a window can be dragged or
 grown to, the size of the folder that is the desktop itself, and the width a dialog box is centred in.
+Lines 523 and 525 (15 December 2026): while a window is dragged by its tab the pointer's place is
+held inside the screen less twenty pixels, and the two far limits were written as the numbers for
+720 by 364, so that on a larger screen the outline stopped at row 344 and column 700 whatever the
+pointer did. They are taken from the screen's bounds now (docs/28-lisa.md, section 45).
 
 `LIBAM/ALERTMGR`, line 931: the bar across the top that flashes with an alert.
 

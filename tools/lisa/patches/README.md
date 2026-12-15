@@ -62,7 +62,7 @@ python3 tools/lisa/lisapatch.py list
 | `mem128` | 50 | 16 to 128 MB, on Aurora68's emulated Lisa only (in `mem`'s place) |
 | `bigdisk` | 1 | The ProFile driver takes a drive of up to 262,136 blocks (128 MB) at its word |
 | `desktop` | 25 | The kernel and low-level drivers take a screen larger than 720 by 364 when the machine offers one |
-| `desktop-lib` | 11 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
+| `desktop-lib` | 13 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile

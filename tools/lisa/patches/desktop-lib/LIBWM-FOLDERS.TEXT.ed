@@ -16,3 +16,9 @@
 753c
   IF width > screenBits.bounds.right THEN width := screenBits.bounds.right;        { Aurora68 }
 .
+525c
+   IF newPt.h > screenBits.bounds.right-20 THEN newPt.h := screenBits.bounds.right-20;     { Aurora68 }
+.
+523c
+   IF newPt.v > screenBits.bounds.bottom-20 THEN newPt.v := screenBits.bounds.bottom-20;   { Aurora68 }
+.

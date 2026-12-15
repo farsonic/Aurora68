@@ -11,8 +11,9 @@
 # where the screen is, and has the call that asks its size written beside it, but assembled out: the size is
 # set by hand, with a remark that this was to last until the drivers could answer. They can. The Window
 # Manager and the Alert Manager take their ports from LisaGraf's screen, and write the width or the height out
-# as a number in nine places: the menu bar's clip and line, the edge a pulled-down menu may not cross, the most
-# a window may grow to, the desktop's own folder, the dialog box's width, the bar the alert flashes.
+# as a number in eleven places: the menu bar's clip and line, the edge a pulled-down menu may not cross, how far
+# a dragged window's outline follows the pointer, the most a window may grow to, the desktop's own folder, the
+# dialog box's width, the bar the alert flashes.
 #
 # With the drivers of an unchanged Lisa OS this library draws as Apple's does: they answer 720 by 364.
 #
@@ -40,6 +41,14 @@ at 809 1 148f73991bc7db02
 |           THEN titleLeft := screenBits.bounds.right-menuWidth-9;
 
 file LIBWM/FOLDERS.TEXT
+
+# how far down and across a window's outline follows the pointer while it is dragged by its tab: the two
+# numbers were the screen's less twenty (15 December 2026: the owner could not drag a window into the lower
+# part of a larger screen; docs/28-lisa.md, section 45)
+at 523 1 af9de495daf4fe69
+|    IF newPt.v > screenBits.bounds.bottom-20 THEN newPt.v := screenBits.bounds.bottom-20;   { Aurora68 }
+at 525 1 9214e85a87a59104
+|    IF newPt.h > screenBits.bounds.right-20 THEN newPt.h := screenBits.bounds.right-20;     { Aurora68 }
 
 # the most a window may be made
 at 753 1 e582c7b299f512e4
