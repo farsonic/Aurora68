@@ -897,6 +897,33 @@ if [ -n "$desktop" ]; then
     $py "$t/lisaput.py" "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42" \
         --replace "shell.Office System=$out/filer/filer.obj" > /dev/null
     cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
+    # ---- and LisaGraph in colour (16 December 2026, docs/28-lisa.md section 86): when the applications' copying
+    #      put LisaGraph on the disk ({T2}obj, a segment named BGInit in it), it is built from source with
+    #      tools/lisa/edits/colour-graph.edits and put in place of Apple's; it fills in colour only with this library
+    if [ "$filer" = colour ] && [ "$compiler" = lpcc ] && [ -f "$top_src/APPS/APBG/apbg-TTL.TEXT.unix.txt" ] &&
+            $py "$t/lisafs.py" "$out/lisa-profile.dc42" get '{T2}obj' "$out/t2.obj" > /dev/null 2>&1 &&
+            grep -a -q BGInit "$out/t2.obj"; then
+        line="graph $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(cksum < "$out/t2.obj" | awk '{print $1}') $(stamp \
+            "$t/lisa-graph.sh" "$t/lisagraph/a68bg.text" "$t"/edits/colour-graph.edits "$t/lisasrc.py" "$t/lisaedit.py" \
+            "$t/lisahost.py" "$t/lisaobj.py" "$t/lisafs.py" "$top_src"/APPS/APBG/*)"
+        if done_already graph "$line" && [ -f "$out/graph/lisagraph.obj" ]; then
+            echo "build-lisa-os: for --desktop: LisaGraph in colour is already in $out/graph"
+        else
+            echo "build-lisa-os: for --desktop: building LisaGraph from source, in colour"
+            mkdir -p "$out/graph"
+            rm -f "$out/graph/made.txt" "$out/graph/lisagraph.obj"
+            kept sh "$t/lisa-graph.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" --office "$out/lisa-profile.dc42" \
+                --out "$out/graph" > "$out/graph/build.txt" 2>&1
+            passed "building LisaGraph (its log: $out/graph/build.txt)"
+            grep "^lisa-graph: LCORBGLIB's" "$out/graph/build.txt" | sed 's/^lisa-graph: /  /' || true
+            echo "$line" > "$out/graph/made.txt"
+        fi
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" \
+            --replace "{T2}obj=$out/graph/lisagraph.obj" >> "$out/put.log"
+        rm -f "$out/lisa-profile.step1.dc42"
+    fi
+    rm -f "$out/t2.obj"
 fi
 
 # ---- Aurora68's tools as they were made now, in place of those step 6 put on (16 December 2026): a change to a

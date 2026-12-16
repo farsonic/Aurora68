@@ -5982,3 +5982,66 @@ on there made eight of the program's segments longer by the checks. The bytes ar
 
 **For the Pi.** The disk must be built again (`build-lisa-os.sh` with `--desktop`, or `--filer colour`); the kernel
 does not change. Not yet tried on the Pi.
+
+## 86. LisaGraph in colour, 16 December 2026
+
+The owner, while the shut-down item was being built: "once you have built that, see about patching some of the
+existing office Apps to have colour. LisaGraph being the obvious candidate". Asked where to find LisaGraph: "You can
+download it from the sources I provided". The LisaGraph disk of 1984 (a DiskCopy image, one 400K disk) came from the
+collection the owner had named, into the build's software folder, and the build copied it onto the disk.
+
+**Unchanged, it is already in colour, partly.** LisaGraph (APPS/APBG, Business Graphics) gives each series a colour
+(red, blue, green, cyan, orange, magenta, yellow, black, cyan) and sets it with ForeColor before filling a bar, an area
+or a pie slice with the series' pattern. Since section 69 an ink is shown in its colour, so on Aurora68 Apple's own
+LisaGraph drew its bars as red dots on white: the pattern's set bits in the colour. On paper it was more. When it
+prints, LisaGraph also sets the series' colour as the back colour, so the pattern's clear bits print in the colour
+too: a bar is solid, and the fifth series, red dots on yellow, is orange. On the screen it leaves the back colour
+white, since Apple's LisaGraf draws any back colour but white as black on a one-bit screen and would fill every bar
+black.
+
+**The patch** (`colour-graph`, rules `tools/lisa/edits/colour-graph.edits`, docs/30-lisa-patches.md section 9.10)
+gives the screen the back colour the printer had, where that is safe: not for the Clipboard's picture, not for black
+or white, only on Aurora68 with the colour plane offered and on, and only once LisaGraf has been seen to leave a
+colour's bits clear. That last test is made the first time: LisaGraph erases a bitmap of 16 by 2 pixels of its own,
+off the screen, in red, and looks at the bits. The library built with `--desktop` (section 69) leaves them clear;
+Apple's sets them, and then nothing changes. The colour goes back to white the next time LisaGraph asks for white or
+black, which it does after each fill. Pie slices needed one more line: the colour plane gives an arc's colour only to
+the pixels the arc changes, so a slice's clear pixels kept white; on a colour screen each slice is now filled solid
+first and then with its pattern, and every pixel of it changes while its colour is set. The screen's bits are Apple's
+patterns in every case. On a real Lisa, on an emulator without the plane, with colour off or with Apple's library,
+LisaGraph draws exactly as before.
+
+**Building LisaGraph.** It is five units of its own (GRAF2D, TTL, BG1A, BG1, BG) linked with LCORBGLIB, the intrinsic
+library it shares with LisaCalc. The cross compiler could not compile TTL against the LCORBGLIB the Office System
+installs: like the Office's other libraries, that copy holds no interfaces, only code (the Workshop's copies of the
+system libraries carry them; there is no Workshop copy of LCORBGLIB). With that file off the boot volume the compiler
+takes a unit's interface from its own object, so `tools/lisa/lisa-graph.sh` compiles ten of LisaCalc's units first
+(BGENV, MATMGR, PARSER, COMPUTE, STUBS and the assembly LCASM, FEGLOBALS, COMGR, TEEXEC, LCFEXEC, with three small
+units of the OS as for the Desktop Manager), and links them as LCORBGLIB, an intrinsic library, with the Office's
+INTRINSIC.LIB for its numbers. The release's link map puts the library's modules in 16 segments, and which module
+went where gave 37 moves of the objects' own segments into them. Each of the 16 then had the length the map gives it.
+(The Office's own LCORBGLIB is a later build: each segment a few hundred bytes longer. Only the interface of the one
+built here is used; at run time LisaGraph uses the Office's library, as Apple's LisaGraph does.)
+
+A first try linked LisaCalc's units into LisaGraph itself instead, as plain units. It linked, and LisaGraph said it
+was "having technical difficulties displaying" its document: those units belong in the shared library, with their
+globals and segments where the library has them.
+
+Built without the rules, with BGLineSc merged into BGStacke (the release's link has it in one segment) and the
+segments numbered in the release's order (modules of one RTS each, as `lisa-filer.sh` does), LisaGraph is the program
+on the LisaGraph disk byte for byte: ten segments of ten. The whole build takes about thirteen seconds.
+
+**Checked** in `lisarun` (1920x720, 128 MB, the library and the Desktop Manager built from source), with the
+LisaGraph Examples folder's Getting Started torn off and opened:
+- Apple's LisaGraph: the bars red dots on white, the legend's box the same.
+- Ours: the bars and the legend's box solid red.
+- A second series typed in: its bar and legend box blue. As a pie: four slices solid red, blue, green and cyan, the
+  black-and-white screen (the `shot` beside the `cshot`) Apple's four patterns. As stacked bars: the first series
+  orange (red on yellow, as on paper), the second blue. As an area graph: solid red over solid blue.
+- The disk the one-command build made (`build-lisa-os.sh --desktop 1920x720,tall --ram 128 --compiler lpcc`, the
+  new step "building LisaGraph from source, in colour") has our LisaGraph as `{T2}obj` and shows the same.
+- Not tried: colour switched off while LisaGraph runs (lisarun has no switch for it; the patch reads register 30 at
+  every fill), and a Lisa without the plane (`--stock` takes no larger memory or screen).
+
+**For the Pi.** The disk must be built again, with LisaGraph's disk in the software folder; the kernel does not
+change. Not yet tried on the Pi.

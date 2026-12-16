@@ -66,6 +66,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `filer` | APDM/DESK: the Office System's Desktop Manager, not the kernel | 1 | nothing | fit (section 9.8) |
 | `desktop-filer` | APDM/GLOBALS, DESK2: the same program | 4 | nothing | fit (section 9.8) |
 | `shut-down` | APDM/DESK, DESK2: the same program | 4 | nothing | fit (section 9.9) |
+| `colour-graph` | APBG/TTL, BG1: LisaGraph, an application | 4 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.10) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -75,7 +76,8 @@ with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-year
 Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
 which needs it; `desktop`, `desktop-lib`, `filer`, `desktop-filer` and `shut-down` with `--desktop` (and
-`filer` and `shut-down` with `--filer colour`).
+`filer` and `shut-down` with `--filer colour`); `colour-graph` with `--desktop` and the cross compiler, when
+LisaGraph is among the applications copied onto the disk.
 
 ## 3. The small ones
 
@@ -689,6 +691,34 @@ shutdown the system from a menu (like the special menu on a mac)". Four changes 
 It asks nothing of the machine and does the same on a real Lisa. `lisa-filer.sh` takes it with every build but the
 plain one that is compared with the release; `build-lisa-os.sh` builds the Desktop Manager with `--desktop` or
 `--filer colour`.
+
+### 9.10 LisaGraph in colour (`colour-graph`), 16 December 2026
+
+The owner: "see about patching some of the existing office Apps to have colour. LisaGraph being the obvious
+candidate". LisaGraph already sets each series' colour as the ink before it fills a bar, an area or a pie slice, and
+on paper it sets it as the back colour too, so that the pattern's clear bits print in the colour (the fifth series
+prints red on yellow, orange). On the screen it left the back colour white: Apple's LisaGraf draws any back colour but
+white as black on a one-bit screen. Four changes to `APBG/TTL` and `APBG/BG1`:
+
+- `APBG/TTL`, after line 139, among the unit's variables: `A68BgOn`, set while the screen's back colour is a series'
+  colour (BG1 reads it).
+- after line 251, at the start of the implementation: `A68BgLib`, set once LisaGraf has been seen to leave a colour's
+  bits clear.
+- before line 276, above `SetBackColor`: a function `A68BgTint` that answers whether the screen may have the back
+  colour. Not for the Clipboard's picture, not for black or white; only on Aurora68 (the probe), with the colour plane
+  offered (register 26 reads 256) and on (register 30 reads 1); and only if erasing a bitmap of 16 by 2 pixels of its
+  own in red, off the screen, leaves the bits clear, as the library built with `--desktop` does (`colour-lib`) and
+  Apple's does not. The two calls are a small assembly file of ours, `tools/lisa/lisagraph/a68bg.text`.
+- line 278, in `SetBackColor`: the printer as before; otherwise the back colour when `A68BgTint` allows, and white
+  again the next time LisaGraph asks for white or black.
+- `APBG/BG1`, before line 707: a pie slice on a colour screen is filled solid first and then with its pattern, since
+  the colour plane gives an arc's colour only to the pixels it changes.
+
+The screen's bits are Apple's patterns in every case; on a real Lisa, without the plane, with colour off or with
+Apple's library, LisaGraph does exactly what it did. It is built by `tools/lisa/lisa-graph.sh`, which also compiles
+ten of LisaCalc's units for the interfaces of LCORBGLIB (the copy the Office System installs has none) and links them
+as that library; built without the patch, LisaGraph is Apple's, byte for byte. `build-lisa-os.sh` puts it in place of
+Apple's (`{T2}obj`) with `--desktop` and the cross compiler, when LisaGraph is on the disk.
 
 ## 10. The Pascal compiler
 
