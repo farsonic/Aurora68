@@ -5284,3 +5284,30 @@ colour of the palette as an ink: fgColor or bkColor set to `LISA_COLOUR_INK(i)` 
 colour; bit 0 set as in blackColor, so a Lisa without the plane draws it as black). TintIcon sets each layer's
 ink that way as well and puts the port's own ink back after. With that the uncovered icons came back in colour.
 drawtest checks the played-back layer and that a code that is not quite the ink's is black.
+
+## 70. The Network tool's window, the second time, 16 December 2026
+
+With the library of section 69 on the Pi the owner wrote "Ok colour is working well now / Speed seems better"
+and, with a photograph of the same alert over the same empty window, "This error opening aurora network in Pi,
+if the window opens and I type info this pops up again". The change of section 68 had not cured it.
+
+Answering the desktop's open request does not draw the window. The desktop shows it afterwards and sends the
+tool the window's update, from its own process. The tool's main loop looked for an event, found none yet
+because the desktop had not run, and started the network on that same turn, so the update waited behind the
+card's start just as before. The text the tool had drawn while answering the request went nowhere, which is why
+the window stayed empty. `info` (and any command typed while the network was down) started the network or asked
+the card inside the key's event in the same way.
+
+The tool now starts the network only from its main loop, after the window's first update since it opened has
+been answered, or after 200 turns given to the other processes if no update comes. `info`, a command that finds
+the network down and the menu's Start Again say "Starting the network..." where that is so and wait the same
+way, three turns to the others first. No network call is made inside an event any more. While the start waits,
+keys are not taken.
+
+Two waits remain that hold the tool: on the Pi the first exchange loads and starts the card's program while the
+68000 waits, and without a card LisaTCP's NetStart waits up to five seconds for an address. Both now come after
+the window has been drawn, when the desktop has nothing to ask of the tool; a window moved over the tool's
+during them would still bring the alert.
+
+This container has no Lisa ROMs, no Lisa OS disks and none of the Workshop's units, so the tool was not compiled
+or run here; the change was checked by reading. The disk has to be rebuilt; the kernel is unchanged.

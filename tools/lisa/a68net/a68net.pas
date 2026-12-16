@@ -44,6 +44,13 @@
 { can take seconds, and the desktop waits only so long for a window to be drawn. The window is now      }
 { drawn and the request answered first; the network is started on the next turn of the main loop.     }
 {                                                                                                      }
+{ The owner's next photograph showed the same alert, and again after typing info. Answering the open   }
+{ request is not the window drawn: the desktop sends the window's update afterwards, and the next turn  }
+{ of the loop came before it, so the update waited behind the network's start as before. The network   }
+{ is now started (StartLate) only after that update has been answered, or after yieldMax turns given    }
+{ to the others; info, a command that finds the network down and Start Again wait their turn the same  }
+{ way, a few turns to the others first, and never start the network inside an event.                    }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
 { a68info.pas.                                                                                         }
@@ -77,6 +84,8 @@ CONST
   mdPing    = 2;
   mdConn    = 3;          { telnet: connecting }
   mdTel     = 4;          { telnet: a session; keys go to the far end }
+  mdStart   = 5;          { the network to be started once the window has been drawn (StartLate) }
+  yieldMax  = 200;        { turns given to the others before the network is started without that }
 
   regMillis = 17;         { lisa_board.h, LISA_CALL_MILLIS: milliseconds the machine has run, low and high }
   regLevel  = 0;          { LISA_CALL_VERSION_LEVEL }
@@ -144,7 +153,10 @@ VAR
   anyDirty  : BOOLEAN;
   breakNow  : BOOLEAN;
   everOpen  : BOOLEAN;
-  netLater  : BOOLEAN;    { the network is to be started on the main loop's next turn (above) }
+  netLater  : BOOLEAN;    { the network is to be started by the main loop (StartLate) }
+  netShown  : BOOLEAN;    { the desktop's update of the window has been answered since it opened }
+  netYield  : INTEGER;    { turns given to the others since StartSoon }
+  netAgain  : BOOLEAN;    { a command waited for the network: it is to be typed again }
   cellWide  : INTEGER;
   lineHigh  : INTEGER;
   lineBase  : INTEGER;
@@ -592,6 +604,38 @@ BEGIN
               Say (s);
             END;
         END;
+    END;
+END;
+
+{ 16 December 2026: the network is started by the main loop, never inside an event. A start can take
+  seconds (on the Pi the card's program is loaded and started while the 68000 waits; on a Lisa alone
+  LisaTCP waits up to five seconds for an address), and the desktop waits only so long for a window's
+  update to be answered: the update is answered first. again: say the command is to be typed again }
+PROCEDURE StartSoon (again: BOOLEAN);
+BEGIN
+  netLater := TRUE;
+  netYield := 0;
+  netAgain := again;
+  mode := mdStart;
+  IF anyDirty THEN Repaint;
+END;
+
+{ the main loop's turn while netLater: a few turns to the others first, so that the desktop can send the
+  window's update and have it answered; after an open, until that update came (or yieldMax turns) }
+PROCEDURE StartLate;
+BEGIN
+  IF (netYield < 3) OR ((NOT netShown) AND (netYield < yieldMax)) THEN
+    BEGIN
+      netYield := netYield + 1;
+      LetOthersRun;
+    END
+  ELSE
+    BEGIN
+      netLater := FALSE;
+      NetOpen;
+      IF netUp AND netAgain THEN Say ('The network is back: type the command again.');
+      Prompt;
+      Repaint;
     END;
 END;
 
@@ -1461,16 +1505,10 @@ BEGIN
       SlCmd (line);
       Prompt;
     END
-  ELSE IF NOT netUp THEN
+  ELSE IF (NOT netUp) OR (w = 'info') THEN
     BEGIN
-      NetOpen;
-      IF netUp AND (w <> 'info') THEN Say ('The network is back: type the command again.');
-      Prompt;
-    END
-  ELSE IF w = 'info' THEN
-    BEGIN
-      NetOpen;
-      Prompt;
+      IF NOT netUp THEN Say ('Starting the network...');
+      StartSoon (w <> 'info');
     END
   ELSE IF (w = 'ping') OR (w = 'ping6') OR (w = 'lookup') THEN
     BEGIN
@@ -1658,9 +1696,8 @@ BEGIN
            IF netUp THEN NetStop (err);
            netUp := FALSE;
            telSock := 0;
-           NetOpen;
-           Prompt;
-           Repaint;
+           Say ('Starting the network...');
+           StartSoon (FALSE);
          END;
       4: BEGIN
            SlMenu;
@@ -1804,6 +1841,7 @@ BEGIN
       BEGIN
         TakeWindow (theEvent.who);
         myWindow := theEvent.who;
+        netShown := FALSE;
         NameAside;
         Measure;
         FolderSize (myWindow, winWide, winHigh, FALSE);
@@ -1814,8 +1852,7 @@ BEGIN
             everOpen := TRUE;
             Say ('Aurora68 Network. Type help for the commands.');
             Say ('Starting the network...');
-            Repaint;
-            netLater := TRUE;
+            StartSoon (FALSE);
           END;
       END;
     fcClose, fcSuspend:
@@ -1865,7 +1902,11 @@ BEGIN
     folderUpdate:
       BEGIN
         BeginUpdate (theEvent.who);
-        IF theEvent.who = myWindow THEN DrawAll;
+        IF theEvent.who = myWindow THEN
+          BEGIN
+            DrawAll;
+            netShown := TRUE;
+          END;
         EndUpdate (theEvent.who);
       END;
     abortEvent:
@@ -1901,6 +1942,9 @@ BEGIN
   toldToDie := FALSE;
   everOpen := FALSE;
   netLater := FALSE;
+  netShown := FALSE;
+  netYield := 0;
+  netAgain := FALSE;
   myWindow := NIL;
   netUp := FALSE;
   mode := mdLine;
@@ -1953,13 +1997,7 @@ BEGIN
             GetEvent (theEvent);
             DoEvent;
           END
-        ELSE IF netLater AND (myWindow <> NIL) THEN
-          BEGIN
-            netLater := FALSE;
-            NetOpen;
-            Prompt;
-            Repaint;
-          END
+        ELSE IF netLater AND (myWindow <> NIL) THEN StartLate
         ELSE IF (mode <> mdLine) AND (myWindow <> NIL) THEN NetTurn   { NetWait lets the others run }
         ELSE LetOthersRun;
       END
