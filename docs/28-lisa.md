@@ -5946,3 +5946,39 @@ picture needed no change: it is made at the monitor's shape, and 720 rows of tal
 
 **For the Pi.** The disk must be built again with `--desktop 1920x720,tall` (the kernel and the first system
 library both change), cmdline.txt says `lisa.screen=1920x720,tall`, and the monitor runs at 1920 by 1080.
+
+## 85. Shut down Lisa in the Housekeeping menu, 16 December 2026
+
+The owner: "create a patch for the operating system to allow the user to shutdown the system from a menu (like the
+special menu on a mac) there is no power switch on this Raspberry PI so can't trigger the soft shutdown. Perhaps in
+the "Housekeeping" menu?" The Pi has had the switch as F10 since section 17.1, but nothing on the screen says so, and
+a keyboard without function keys has none.
+
+A Lisa's soft switch reaches the Desktop Manager as an event, and it answers with a routine of its own, `ShutDown`:
+"The Lisa is putting everything away before turning off", every document put away, the disks taken off line, "The Lisa
+is turning off", and then the power. Apple's debug menu already called the same routine from a menu command. So the
+new patch, `shut-down` (rules `tools/lisa/edits/shut-down.edits`, docs/30-lisa-patches.md section 9.9), gives the
+Housekeeping menu two more items, a line and Shut down Lisa, which calls `ShutDown` as the switch's event does. The
+menus are read from the Desktop Manager's phrase file, which is Apple's and is not built here, and the Window Manager
+has no call that adds an item, so a routine run at start-up appends the two to the menu's data, as the Desktop Manager
+itself rebuilds its File/Print menu. It asks nothing of the machine, and does the same on a real Lisa. The item was
+first called Turn Off, after the Lisa's own alerts; the owner, while it was being tried: "let call it "Shut down
+Lisa"".
+
+Two first tries taught something about the compiler. A line of ours that was the same as one of Apple's
+(`len: INTEGER;`) was refused by `lisaedit.py`, which keeps Apple's lines out of the rules; it has a remark of its own
+now. And the routine first wrote the three bytes after each item with range checks switched off and on again around it, as
+Apple's own code does in one place; but the file switches them on and off in several places, and switching them on
+there made eight of the program's segments longer by the checks. The bytes are now moved from two words with
+`MoveLeft`, and only the program's main segment (+294 bytes, +302 with the longer name) and `flrAll` (+16) grew.
+
+**Checked**, on the 1920x720 disk of section 84 rebuilt with it:
+- `lisapatch.py check`: 61 scripts in 18 patches, each the same as its rules.
+- In `lisarun`: Housekeeping pulled down showed the line and Shut down Lisa below Empty Wastebasket. Choosing Shut
+  down Lisa with no power switch pressed: "The Lisa is turning off", and the Lisa turned itself off.
+- With the Calculator open and the desktop made active: Shut down Lisa, and the Lisa turned itself off. Started again,
+  the Office System came back with the Calculator's window where it had been, and without the note about a disk in use
+  when the Lisa failed: as after the power switch.
+
+**For the Pi.** The disk must be built again (`build-lisa-os.sh` with `--desktop`, or `--filer colour`); the kernel
+does not change. Not yet tried on the Pi.

@@ -65,6 +65,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR, LIBHW/HWINTL: the first system library, not the kernel | 19 | nothing | fit (section 9) |
 | `filer` | APDM/DESK: the Office System's Desktop Manager, not the kernel | 1 | nothing | fit (section 9.8) |
 | `desktop-filer` | APDM/GLOBALS, DESK2: the same program | 4 | nothing | fit (section 9.8) |
+| `shut-down` | APDM/DESK, DESK2: the same program | 4 | nothing | fit (section 9.9) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -73,7 +74,8 @@ Which ones a build takes: `release` unless `--switches source`; `years`, or `yea
 with `--years YYYY`, or neither with `--years stand-in`; `clock` and `clock-years` for the Office System's
 Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `mem` with `--ram 3` to
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
-which needs it; `desktop`, `desktop-lib`, `filer` and `desktop-filer` with `--desktop`.
+which needs it; `desktop`, `desktop-lib`, `filer`, `desktop-filer` and `shut-down` with `--desktop` (and
+`filer` and `shut-down` with `--filer colour`).
 
 ## 3. The small ones
 
@@ -666,6 +668,27 @@ and its pictures are the same dot for dot.
 
 Both are fit for a real Lisa in the sense of section 2: there the two functions answer 720 and 364 and
 the two lines of `DESK2` never do anything.
+
+### 9.9 Shut down Lisa in the Housekeeping menu (`shut-down`), 16 December 2026
+
+The owner, with no power switch on the Pi to press: "create a patch for the operating system to allow the user to
+shutdown the system from a menu (like the special menu on a mac)". Four changes to the Desktop Manager:
+
+- `APDM/DESK`, after line 148: the numbers of two new items, 12 (a line) and 13 (Shut down Lisa), after Empty.
+- before line 6,430, above the start-up routine `Initialize`: a routine `A68AddOff`. The menus are read from the
+  program's phrase file, which is Apple's and not built here, and the Window Manager has no call that adds an item, so
+  it appends the two items to the end of the Housekeeping menu's data in the form the menus keep them, disables the
+  line and measures the menu again. Apple's code later replaces Repair, Erase and Empty in place with `SetItem`, which
+  keeps what follows them.
+- after line 6,515, where the menus have been read: the call.
+- `APDM/DESK2`, after line 383, in the commands of the Housekeeping menu: item 13 calls the program's own `ShutDown`
+  with the Apple key taken as not held, which is what the power switch's event does. It says the Lisa is putting
+  things away, puts every document away, takes the disks off line, says the Lisa is turning off and turns it off; a
+  document that will not be put away, or the Apple key with a period, stops it as before.
+
+It asks nothing of the machine and does the same on a real Lisa. `lisa-filer.sh` takes it with every build but the
+plain one that is compared with the release; `build-lisa-os.sh` builds the Desktop Manager with `--desktop` or
+`--filer colour`.
 
 ## 10. The Pascal compiler
 

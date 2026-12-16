@@ -67,6 +67,7 @@ python3 tools/lisa/lisapatch.py list
 | `desktop-filer` | 4 | The Desktop Manager takes the screen's size from LisaGraf: windows and icons go anywhere on a larger screen |
 | `colour-icons` | 4 | The Desktop Manager draws a tool's icon in its colours where the colour plane is offered |
 | `colour-lib` | 5 | LisaGraf tells the colour plane what it draws, and draws a coloured ink as black where the plane is offered |
+| `shut-down` | 4 | Shut down Lisa in the Desktop Manager's Housekeeping menu: the Lisa puts everything away and turns off, as with its power switch |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
@@ -82,6 +83,8 @@ apart from the kernel (`tools/lisa/lisa-syslib.sh`); its scripts are for files u
 that is the Office System's desktop, which is built by itself (`tools/lisa/lisa-filer.sh`);
 their scripts are for files under `APPS/APDM`. Like the other two for the larger screen,
 `desktop-filer` changes nothing on a machine that offers none.
+`shut-down` (16 December 2026) is for the Desktop Manager too, and asks nothing of the machine: a
+Housekeeping menu item that does what the power switch does (docs/28-lisa.md, section 85).
 `colour-icons` (later that day) is for the Desktop Manager too: an icon whose font carries
 colour layers (`tools/lisa/lisaicon.py`) is drawn again, layer by layer, in each layer's
 colour, through Aurora68's information call (register 26 for the colour, register 28 to

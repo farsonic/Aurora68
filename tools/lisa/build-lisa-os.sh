@@ -719,7 +719,8 @@ fi
 filerobj=
 if [ "$filer" = colour ] && [ -z "$desktop" ]; then
     line="filer colour $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/lisahost.py" \
-        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/colour-icons.edits "$top_src"/APPS/APDM/*)"
+        "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/colour-icons.edits \
+        "$t"/edits/shut-down.edits "$top_src"/APPS/APDM/*)"
     if done_already filer "$line" && [ -f "$out/filer/filer.obj" ]; then
         echo "build-lisa-os: 5 of 7: the Desktop Manager with the colour icons is already in $out/filer"
     else
@@ -870,7 +871,8 @@ if [ -n "$desktop" ]; then
     [ "$filer" != colour ] || colouropt=--colour
     line="filer $compiler $filer $lpccrev $(cksum < "$out/syslib/made.txt" | awk '{print $1}') $(stamp "$t/lisa-filer.sh" "$t/scripts/filer-build.lsc" \
         "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisaput.py" "$t/lisafs.py" "$t/lisatext.py" "$t/lisascript.c" "$t/lisahost.py" \
-        "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/desktop-filer.edits "$t"/edits/colour-icons.edits "$top_src"/APPS/APDM/*)"
+        "$t/lisaobj.py" "$t"/edits/filer.edits "$t"/edits/desktop-filer.edits "$t"/edits/colour-icons.edits "$t"/edits/shut-down.edits \
+        "$top_src"/APPS/APDM/*)"
     if done_already filer "$line" && [ -f "$out/filer/filer.obj" ]; then
         echo "build-lisa-os: for --desktop: the Desktop Manager built from source is already in $out/filer"
     else
