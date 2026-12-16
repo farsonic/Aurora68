@@ -166,7 +166,8 @@ toolkey() {             # the tool's word: a checksum of all it is made from
     files="$t/a68$dir/* $t/a68info/a68call.asm $0 $t/pascheck.py $t/lisaicon.py $t/icons/* $t/mkzones.py"
     case $1 in
     clock|net|term) files="$files $t/lisatcp/*" ;;
-    mand) files="$files $(cd "$t/../.." && pwd)/sdk/native/* $t/lisaarm.py" ;;
+    mand) n68=$(cd "$t/../.." && pwd)/sdk/native
+          files="$files $n68/*.c $n68/*.h $n68/*.ld $n68/*.py $t/lisaarm.py" ;;
     esac
     # shellcheck disable=SC2086 # $files holds paths without spaces
     { cat $files "$w"/boot/* "$w/OBJECT/PSYSCALL.OBJ"
