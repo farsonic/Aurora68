@@ -5967,9 +5967,9 @@ Lisa"".
 
 Two first tries taught something about the compiler. A line of ours that was the same as one of Apple's
 (`len: INTEGER;`) was refused by `lisaedit.py`, which keeps Apple's lines out of the rules; it has a remark of its own
-now. And the routine first wrote the three bytes after each item with range checks switched off and on again around it, as
-Apple's own code does in one place; but the file switches them on and off in several places, and switching them on
-there made eight of the program's segments longer by the checks. The bytes are now moved from two words with
+now. And the routine first wrote the three bytes after each item with range checks switched off and on again around
+it, as Apple's own code does in one place; but the file switches them on and off in several places, and switching them
+on there made eight of the program's segments longer by the checks. The bytes are now moved from two words with
 `MoveLeft`, and only the program's main segment (+294 bytes, +302 with the longer name) and `flrAll` (+16) grew.
 
 **Checked**, on the 1920x720 disk of section 84 rebuilt with it:
