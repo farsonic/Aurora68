@@ -150,9 +150,28 @@ def colours():
     return im
 
 
+def terminal():
+    """16 December 2026, Aurora68 Terminal: a screen with a prompt and a line of colours, on a keyboard"""
+    im, d = canvas()
+    d.rectangle([6, 1, 41, 22], fill=WHITE, outline=BLACK)
+    d.rectangle([7, 2, 40, 21], outline=BLACK)
+    d.rectangle([9, 4, 38, 19], fill=BLACK)
+    d.line([11, 7, 13, 9], fill=GREEN)                  # the prompt, >
+    d.line([13, 9, 11, 11], fill=GREEN)
+    d.rectangle([16, 10, 18, 11], fill=GREEN)           # the cursor
+    for i, ink in enumerate((RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA)):
+        d.rectangle([11 + 4 * i, 15, 13 + 4 * i, 16], fill=ink)
+    d.rectangle([20, 22, 27, 24], fill=WHITE, outline=BLACK)
+    d.polygon([(4, 26), (43, 26), (46, 30), (1, 30)], fill=WHITE, outline=BLACK)
+    for x in range(6, 42, 4):
+        d.line([x, 28, x + 1, 28], fill=BLACK)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
-         ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours))
+         ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
+         ('a68term', 74, 'Aurora68 Terminal', terminal))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))

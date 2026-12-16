@@ -50,6 +50,10 @@ CONST
   { capabilities (NetStatus.caps) }
   ncIPv4 = 1;  ncIPv6 = 2;  ncTCP = 4;  ncUDP = 8;  ncDNS = 16;  ncByName = 32;
   ncEcho = 64; ncListen = 128; ncTLS = 256; ncWait = 512; ncLocal = 1024;
+  ncConfig = 2048;
+
+  { how the IPv4 address was set (NetStatus.how), and what NetConfig asks for }
+  nhUnknown = 0; nhDHCP = 1; nhHand = 2; nhSerial = 3;
 
   { warnings (negative) and errors (positive): section 7 }
   nwWait = -8650;  nwClosed = -8651;
@@ -80,6 +84,7 @@ TYPE
                 caps     : LONGINT;              { nc... bits }
                 version  : LONGINT;              { the provider's LisaTCP version: 1 }
                 maxSock  : INTEGER;              { sockets a client may have }
+                how      : INTEGER;              { nh...: how the IPv4 address was set }
               END;
   NetSock  = RECORD                              { NetState }
                state    : INTEGER;               { ns... }
@@ -93,6 +98,9 @@ TYPE
 PROCEDURE NetStart  (VAR err: INTEGER; progName: NetShort);
 PROCEDURE NetStop   (VAR err: INTEGER);
 PROCEDURE NetInfo   (VAR err: INTEGER; VAR st: NetStatus);
+{ the IPv4 address by DHCP (nhDHCP), or by hand (nhHand: address, mask, router, name server; family
+  nfNone for none), for every program on the provider }
+PROCEDURE NetConfig (VAR err: INTEGER; how: INTEGER; addr, mask, router, dns: NetAddr);
 
 { sockets }
 PROCEDURE NetSocket (VAR err: INTEGER; kind, family: INTEGER; VAR s: INTEGER);
@@ -150,7 +158,10 @@ CONST
   opAccept = 7;  opConn   = 8;  opConnNm = 9;  opSend   = 10; opRecv   = 11; opSendTo = 12;
   opRecvFr = 13; opShut   = 14; opClose  = 15; opState  = 16; opPoll   = 17; opSetOpt = 18;
   opGetOpt = 19; opLookup = 20; opFound  = 21; opPing   = 22; opPingRs = 23; opSecure = 24;
-  opMyAddr = 26;
+  opMyAddr = 26; opConfig = 27;
+  { 16 December 2026: the address by hand (Riptide's docs/LISATCP.md, section 11.3), as Aurora68 Network keeps it }
+  ltAdFile = 'LisaTCP.addr';
+  ltAdMag  = $4C414452;   { 'LADR' }
   { the native provider (15 December 2026): Riptide built for the 68000 (Riptide's src/lisa/lisa68.c) }
   ltN68    = 'LisaTCP.n68';
   ltN68T   = '{T71}LisaTCP.n68';  { the same file as Aurora68 Network's own (below, in LtLoad) }
@@ -175,6 +186,11 @@ TYPE
   LtSlip = RECORD
              magic, version, on, port, baud, local, peer, dns, mtu: LONGINT;
            END;
+
+  { LisaTCP.addr (LtAdRead): how (1 DHCP, 2 by hand), then IPv4 addresses as longs, 0 for none }
+  LtAddrs = RECORD
+              magic, version, how, addr, mask, router, dns: LONGINT;
+            END;
 
   { the exchange, section 8 }
   LtExch = RECORD
@@ -614,6 +630,60 @@ BEGIN
     END;
 END;
 
+{ an address of 20 bytes into the data at at }
+PROCEDURE LtPutAt (at: INTEGER; a: NetAddr);
+VAR i: INTEGER;
+BEGIN
+  FOR i := 0 TO 19 DO ex.data[at + i] := 0;
+  IF (a.family = nfIPv4) OR (a.family = nfIPv6) THEN
+    BEGIN
+      ex.data[at] := a.family;
+      FOR i := 0 TO 15 DO ex.data[at + 4 + i] := a.bytes[i];
+    END;
+END;
+
+{ an IPv4 address kept as a long (LisaTCP.addr) as a NetAddr; 0 is none }
+PROCEDURE LtV4 (v: LONGINT; VAR a: NetAddr);
+VAR i: INTEGER;
+    top: LONGINT;
+BEGIN
+  a.family := nfNone;
+  a.port := 0;
+  FOR i := 0 TO 15 DO a.bytes[i] := 0;
+  IF v <> 0 THEN
+    BEGIN
+      a.family := nfIPv4;
+      top := 0;
+      IF v < 0 THEN
+        BEGIN
+          top := 128;
+          v := v + 2147483647 + 1;
+        END;
+      a.bytes[0] := top + v DIV 16777216;
+      a.bytes[1] := (v DIV 65536) MOD 256;
+      a.bytes[2] := (v DIV 256) MOD 256;
+      a.bytes[3] := v MOD 256;
+    END;
+END;
+
+{ LisaTCP.addr: TRUE if it is there and sound }
+FUNCTION LtAdRead (VAR c: LtAddrs): BOOLEAN;
+VAR err, e2, ref: INTEGER;
+    got: LONGINT;
+    path: Pathname;
+BEGIN
+  LtAdRead := FALSE;
+  path := ltAdFile;
+  OPEN (err, path, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, ORD4 (@c), 28, got, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (got = 28) AND (c.magic = ltAdMag) AND (c.version = 1) AND (c.how >= 1) AND (c.how <= 2)
+        THEN LtAdRead := TRUE;
+    END;
+END;
+
 { ---------------- the library and its provider ---------------- }
 
 PROCEDURE NetStart (VAR err: INTEGER; progName: NetShort);
@@ -622,6 +692,9 @@ VAR i, e2: INTEGER;
     st: NetStatus;
     span: Timestmp_Interval;
     never: Time_Rec;
+    sl: LtSlip;
+    ad: LtAddrs;
+    a1, a2, a3, a4: NetAddr;
 BEGIN
   IF ltOn = ltKey THEN err := 0
   ELSE
@@ -631,7 +704,10 @@ BEGIN
       ltMode := mdNone;
       err := 0;
       IF ltLoaded = ltNKey THEN ltMode := mdNative        { still loaded: the provider had said neGone }
-      ELSE IF ltAur THEN IF LtcpReg (ltReg) = 1 THEN ltMode := mdT1;
+      { 16 December 2026: a serial line switched on comes before the card (docs/LISATCP.md, section 11.2) }
+      ELSE IF ltAur THEN
+        IF NOT LtSlRead (sl) THEN
+          IF LtcpReg (ltReg) = 1 THEN ltMode := mdT1;
       IF ltMode = mdNone THEN
         BEGIN
           err := LtLoad;
@@ -659,6 +735,18 @@ BEGIN
             IF (ex.a[2] >= 1024) AND (ex.a[2] <= ltData) THEN ltSize := ex.a[2];
             ltSeen := FALSE;
             ltOn := ltKey;
+            { 16 December 2026: the address by hand, if Aurora68 Network keeps one (section 11.3); a refusal
+              leaves the program with no address, as a network without DHCP would }
+            IF ODD (ex.a[1] DIV ncConfig) THEN
+              IF LtAdRead (ad) THEN
+                IF ad.how = nhHand THEN
+                  BEGIN
+                    LtV4 (ad.addr, a1);
+                    LtV4 (ad.mask, a2);
+                    LtV4 (ad.router, a3);
+                    LtV4 (ad.dns, a4);
+                    NetConfig (e2, nhHand, a1, a2, a3, a4);
+                  END;
             { 15 December 2026: the stack in this program runs only while the program calls it, so its
               DHCP has only just begun. With a link, up to five seconds for an address, so that the
               program's first connection or echo does not find no way out. }
@@ -729,7 +817,26 @@ BEGIN
         caps := LtLong (300);
         version := LtLong (304);
         maxSock := LtWord (308);
+        how := nhUnknown;
+        IF ex.count >= 312 THEN how := LtWord (310);       { a provider older than CONFIG has 310 bytes }
       END;
+END;
+
+PROCEDURE NetConfig (VAR err: INTEGER; how: INTEGER; addr, mask, router, dns: NetAddr);
+BEGIN
+  LtBegin (opConfig, 0);
+  IF how = nhDHCP THEN ex.a[0] := 0
+  ELSE IF how = nhHand THEN
+    BEGIN
+      ex.a[0] := 1;
+      LtPutAt (0, addr);
+      LtPutAt (20, mask);
+      LtPutAt (40, router);
+      LtPutAt (60, dns);
+      ex.count := 80;
+    END
+  ELSE ex.a[0] := 2;                                     { refused: neBadArg }
+  err := LtAsk;
 END;
 
 { ---------------- sockets ---------------- }

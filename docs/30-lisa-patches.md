@@ -289,7 +289,8 @@ there, and a real 68000 leaves D0 alone (`emu68/src/lisa/lisa_board.h`; `A68Ther
 - **Aurora68** (the information tool) shows what Lisa OS itself tells, the free memory and the kernel's
   version, says that Aurora68 is not there, and has no speed boxes and no Speed, Memory or ProFile menu;
 - **Mandelbrot** draws with the 68000, times the picture by Lisa OS's own clock, and has no Speed menu;
-- **Aurora68 Network** says that this Lisa has no network card, and why.
+- **Aurora68 Network** (and, since 16 December 2026, **Aurora68 Terminal**) says that this Lisa has no
+  network card, and why.
 
 To try that there is `lisarun --stock`: the emulated Lisa without the instruction and without the probe,
 a 68000 with 2 MB. On it the information tool as it was before this change did not get past "Just a

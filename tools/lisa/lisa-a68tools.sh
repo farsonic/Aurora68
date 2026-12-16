@@ -11,8 +11,11 @@
 #   mand    Mandelbrot      the Mandelbrot set drawn by the 68000 at the speed it is set to, or by the Pi's ARM,
 #                           with the time each took (tools/lisa/a68mand)
 #   clock   Aurora68 Clock  a clock face, the date with its real year, a calendar, the moon (tools/lisa/a68clock)
-#   net     Aurora68 Network  ping, ping6, telnet and lookup in a window, on the LisaTCP unit (tools/lisa/lisatcp,
-#                           Riptide's docs/LISATCP.md) that any Lisa program may use (tools/lisa/a68net)
+#   net     Aurora68 Network  the network's settings and state: the card or the serial line, the address by DHCP
+#                           or by hand, on the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) that any
+#                           Lisa program may use (tools/lisa/a68net; until 16 December 2026 it was the terminal)
+#   term    Aurora68 Terminal  telnet with a BBS's colours, ping, ping6 and lookup in a window of 80 by 24, on the same
+#                           unit (tools/lisa/a68term; 16 December 2026)
 #   share   Lagoon          network shares (SMB, AFP, NFS) through the same card, built with Lagoon: servers,
 #                           shares and folders in a window, files copied to and from the Lisa (tools/lisa/a68share)
 #   colour  Aurora68 Colours  LisaGraf's eight colours shown through Aurora68's colour plane (tools/lisa/a68color;
@@ -28,7 +31,7 @@
 # it would any program written on a Lisa.
 #
 #   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
-#                               [--tools info,mand,clock,net,share,colour] [--cpu 68020|68030] [--ram N] [--speed N]
+#                               [--tools info,mand,clock,net,term,share,colour] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
 # the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
@@ -41,7 +44,7 @@
 # lisaarm.py turns the image into data the Lisa program carries. Without that compiler the tool is built with
 # an image the Pi refuses, and draws with the 68000 alone.
 #
-# The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj and a68color.obj, and tools.txt, a line for each: the
+# The result, in DIR, is a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj and a68color.obj, and tools.txt, a line for each: the
 # tool's number, its object and its name on the desktop. Beside each object is its icon (a68mand.icon and so
 # on, since 15 December 2026: the drawings in tools/lisa/icons made into icon files by lisaicon.py), which goes
 # on the disk as {TN}ICON with the program. With --office FILE --installed FILE they are also
@@ -64,7 +67,7 @@
 # stay on the owner's computer.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net,share,colour armcheck=
+roms= build= pm= out= office= installed= speed=16 cpu=68000 ram=2 tools=info,mand,clock,net,term,share,colour armcheck=
 while [ $# -gt 0 ]; do
     case "$1" in
     --arm-check) armcheck=1; shift ;;
@@ -114,19 +117,20 @@ if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$
     echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
     exit 2
 fi
-want_info= want_mand= want_clock= want_net= want_share= want_colour=
+want_info= want_mand= want_clock= want_net= want_term= want_share= want_colour=
 for word in $(echo "$tools" | tr ',' ' '); do
     case "$word" in
     info) want_info=1 ;;
     mand) want_mand=1 ;;
     clock) want_clock=1 ;;
     net) want_net=1 ;;
+    term) want_term=1 ;;
     share) want_share=1 ;;
     colour) want_colour=1 ;;
-    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, share and colour" >&2; exit 2 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, term, share and colour" >&2; exit 2 ;;
     esac
 done
-if [ -z "$want_info$want_mand$want_clock$want_net$want_share$want_colour" ]; then
+if [ -z "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour" ]; then
     echo "lisa-a68tools: --tools names no tool" >&2
     exit 2
 fi
@@ -167,7 +171,7 @@ sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"
-for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68share.obj a68color.obj tools.txt list.txt; do
+for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68term.obj a68share.obj a68color.obj tools.txt list.txt; do
     rm -f "$out/$f"
 done
 
@@ -270,7 +274,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand$want_clock$want_net$want_share$want_colour" ]; then
+if [ -n "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -288,7 +292,7 @@ if [ -n "$want_mand" ]; then
     compile MAND
     link MAND CALL MROW MARM
 fi
-if [ -n "$want_clock$want_net" ]; then
+if [ -n "$want_clock$want_net$want_term" ]; then
     # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the network tool
     # uses it, and the clock for its time from the network (15 December 2026)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
@@ -305,6 +309,11 @@ if [ -n "$want_net" ]; then
     source_file "$t/a68net/a68net.pas" NET
     compile NET
     link NET CALL LTCP LTCA
+fi
+if [ -n "$want_term" ]; then
+    source_file "$t/a68term/a68term.pas" TERM
+    compile TERM
+    link TERM CALL LTCP LTCA
 fi
 if [ -n "$want_share" ]; then
     source_file "$t/a68share/a68share.pas" SHAR
@@ -360,6 +369,7 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
 [ -z "$want_mand" ] || fetch MAND a68mand.obj 69 'Mandelbrot'
 [ -z "$want_clock" ] || fetch CLOK a68clock.obj 70 'Aurora68 Clock'
 [ -z "$want_net" ] || fetch NET a68net.obj 71 'Aurora68 Network'
+[ -z "$want_term" ] || fetch TERM a68term.obj 74 'Aurora68 Terminal'
 [ -z "$want_share" ] || fetch SHAR a68share.obj 72 'Lagoon'
 [ -z "$want_colour" ] || fetch COLR a68color.obj 73 'Aurora68 Colours'
 rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"

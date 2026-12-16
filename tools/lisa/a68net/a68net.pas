@@ -1,59 +1,41 @@
 { SPDX-License-Identifier: MPL-2.0 }
 {                                                                                                      }
-{ a68net.pas - Aurora68's network tool for the Lisa Office System (the Lisa name: A68/NET.TEXT): a      }
-{ window of 24 lines of 80 characters with a command line of its own: ping and ping6, telnet, lookup   }
-{ and the network's addresses.                                                                         }
+{ a68net.pas - Aurora68 Network, for the Lisa Office System (the Lisa name: A68/NET.TEXT): the network's }
+{ settings and its state, in one window. The settings: the connection (the Aurora68 network card, or   }
+{ a serial line with SLIP, its port and speed) and the IPv4 address (by DHCP, or by hand: the address,  }
+{ the mask, the router and a name server). The state: the provider, the link, the addresses as they    }
+{ are now, looked at again every few seconds. Apply puts the settings to use; Test sends an echo to the }
+{ router (or the serial line's other end) and says whether it came back.                               }
 {                                                                                                      }
-{ Backstory. 14 December 2026: the owner asked for "a basic TCP stack based on Riptide working in this  }
-{ system, telnet, ping etc." Riptide runs as a network card's own program on the Pi's ARM              }
-{ (emu68/src/lisa/lisacard.h), and this window was first that card's terminal: every command and word  }
-{ came from the card. 15 December 2026: the owner asked for a standard way for Lisa programs to use     }
-{ TCP/IP (Riptide's docs/LISATCP.md), and then that the kernel carry it and that this tool's ping and   }
-{ telnet move onto it. So the commands are now this program's own, written in Pascal on the LisaTCP     }
-{ unit (tools/lisa/lisatcp): the card is a provider any number of Lisa programs share, and this is one  }
-{ of them, the way a program for a real or an FPGA Lisa with another card would be written. ping6       }
-{ pings over IPv6 only.                                                                                }
-{ The same day, for the owner's SLIP to "a linux machine with serial interface": the serial command     }
-{ (and Network's Serial Line Settings, which puts it on the command line to be edited) keeps the       }
-{ settings of LisaTCP's serial line in the file LisaTCP.slip beside LisaTCP.n68, and starts the        }
-{ network again with them; see the LisaTCP unit, LtSlRead.                                             }
+{ Backstory. From 14 December 2026 this tool was a terminal: ping, telnet, lookup and the serial        }
+{ command, typed on a command line of its own (that history is at the top of a68term.pas, which is     }
+{ that terminal now). 16 December 2026, the owner: "perhaps it needs to be a tool that just shows the   }
+{ IP address details from DHCP or allow static assignment and device, SLIP or Aurora NIC and another    }
+{ app for the terminal interactivity?", then "Build the split". So Aurora68 Terminal (tool 74) took the }
+{ commands, and this tool became a settings window in the manner of the Lisa's own Preferences: choices }
+{ are boxes clicked, addresses are typed in fields, nothing happens until Apply.                        }
 {                                                                                                      }
-{ The screen is a glass teletype in the Lisa's 15-pitch type: return, line feed, backspace, tab and    }
-{ form feed (clear) are obeyed, printable characters are shown, the rest is dropped; a telnet server's  }
-{ option offers are answered as a plain terminal's. A Lisa has no                                      }
-{ Control key: in a telnet session the Apple key with a letter sends that control character. Apple-     }
-{ period stops a ping or a lookup and ends a telnet session. The network is looked after while this    }
-{ window is the active one; NetWait sleeps between looks, so other processes run.                      }
+{ Where the settings live. Two files on the startup disk, beside LisaTCP.n68, which the LisaTCP unit   }
+{ reads in every program's NetStart (tools/lisa/lisatcp; Riptide's docs/LISATCP.md, sections 11.2 and   }
+{ 11.3): LisaTCP.slip, nine longs ('LSLP', version 1, on, port, speed, the Lisa's address, the other   }
+{ end's, a name server, the MTU), and LisaTCP.addr, seven longs ('LADR', version 1, how: 1 DHCP or 2 by }
+{ hand, then the address, mask, router and name server, 0 for none). A serial line switched on comes    }
+{ before the card. An address by hand is LisaTCP's CONFIG (opcode 27): on the card it is the card's,   }
+{ for every program, and every program's NetStart sends it again from LisaTCP.addr, which changes       }
+{ nothing when it is already so; on a Lisa alone each program's own stack takes it at its start.        }
 {                                                                                                      }
-{ 16 December 2026: the owner reached a BBS and wrote "Going to need ASCII colours in the terminal for   }
-{ BBS support" and "Command history also". A telnet session now obeys the ANSI escape sequences BBSes   }
-{ send (ECMA-48 as the PC's ANSI.SYS and VT100 took it up): colours, the sixteen and xterm's 256,       }
-{ bold and reverse (SGR), the cursor moved and placed, the screen and the line erased, the cursor's    }
-{ place saved, restored and reported. It says it is an ANSI terminal of 80 by 24 (telnet's TTYPE and   }
-{ NAWS options, RFC 1091 and RFC 1073). The colours are the colour plane's (docs/28, section 58), set   }
-{ the way the Clock sets them: a pair, the cells' rectangle painted, the pair again, erased, the text   }
-{ drawn, black on white again. A cell given no colour is black on white as before; one given a colour   }
-{ takes a BBS's defaults for the rest, light grey on black. On a Lisa without the plane the text is    }
-{ shown without colour. The PC's line-drawing characters (code page 437) become + - | and #. On the    }
-{ command line the numeric pad's up and down arrows (a PC keyboard's arrows on the Pi) bring back the   }
-{ last eight commands; in a session the four arrows are sent as a VT100's.                             }
+{ Apply: a change of connection, or of the serial line's settings, starts the network again (the       }
+{ serial line is opened when the provider starts). A change of address on the card is sent as CONFIG   }
+{ first and written to LisaTCP.addr only if the provider took it, so the file never holds what was     }
+{ refused. A serial line's addresses are set at both ends by hand: SLIP has no DHCP.                    }
 {                                                                                                      }
-{ Later the same day the owner's photograph showed the desktop's "The Aurora68 Network tool is having   }
-{ technical difficulties displaying" over the new window, empty. The network was started inside the    }
-{ desktop's open request, before the tool went back to its events; on the Pi the card's first start    }
-{ can take seconds, and the desktop waits only so long for a window to be drawn. The window is now      }
-{ drawn and the request answered first; the network is started on the next turn of the main loop.     }
-{                                                                                                      }
-{ The owner's next photograph showed the same alert, and again after typing info. Answering the open   }
-{ request is not the window drawn: the desktop sends the window's update afterwards, and the next turn  }
-{ of the loop came before it, so the update waited behind the network's start as before. The network   }
-{ is now started (StartLate) only after that update has been answered, or after yieldMax turns given    }
-{ to the others; info, a command that finds the network down and Start Again wait their turn the same  }
-{ way, a few turns to the others first, and never start the network inside an event.                    }
+{ The start keeps what the terminal learned the same day (a68term.pas, "technical difficulties"): the   }
+{ network is started by the main loop, after the desktop's first update of the window has been          }
+{ answered (StartSoon, StartLate), never inside an event.                                               }
 {                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
-{ Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
-{ a68info.pas.                                                                                         }
+{ Built on the Workshop by tools/lisa/lisa-a68tools.sh, or by lisa-lpcc.sh. What a tool owes the        }
+{ desktop is as in a68info.pas.                                                                         }
 
 PROGRAM A68Net;
 
@@ -67,43 +49,33 @@ USES UnitStd, UnitHz, Storage,
 CONST
   heapSize  = 3000;       { the menus' texts live here }
   menuRoom  = 240;
-  nCols     = 80;
-  nRows     = 24;
-  lastRow   = 23;
-  scrBytes  = 1920;       { nCols times nRows }
-  leftEdge  = 4;
-  topEdge   = 4;
+  leftEdge  = 8;
   fileId    = 1;
   netId     = 2;
-  rxMax     = 1024;
-  txMax     = 256;
-
-  { what the window is doing }
-  mdLine    = 0;          { the command line: keys are edited here }
-  mdLook    = 1;          { a name being looked up, for lookup or ping }
-  mdPing    = 2;
-  mdConn    = 3;          { telnet: connecting }
-  mdTel     = 4;          { telnet: a session; keys go to the far end }
-  mdStart   = 5;          { the network to be started once the window has been drawn (StartLate) }
   yieldMax  = 200;        { turns given to the others before the network is started without that }
+  lookMs    = 3000;       { the state is looked at again this often }
+  testMs    = 6000;       { an echo not back by then has no answer }
+  nStat     = 10;         { the state's lines; the last is the note }
+  setRows   = 8;          { the settings' rows: the serial line's are the most }
+  fieldMax  = 15;         { 255.255.255.255 }
 
   regMillis = 17;         { lisa_board.h, LISA_CALL_MILLIS: milliseconds the machine has run, low and high }
-  regLevel  = 0;          { LISA_CALL_VERSION_LEVEL }
-  regColour = 25;         { LISA_CALL_COLOUR, level 8: 1 if the colour plane is offered; written, a pair }
-  regWide   = 26;         { LISA_CALL_COLOURS, level 9: a pair of any two of 256 colours }
-  histMax   = 8;          { the commands kept }
-  kcLeft    = 34;         { the numeric pad's arrows, as keyCap gives them (row times 16 plus column) }
-  kcRight   = 35;
-  kcUp      = 39;
-  kcDown    = 43;
+
   slFile    = 'LisaTCP.slip';
   slMagic   = $4C534C50;  { 'LSLP' }
+  adFile    = 'LisaTCP.addr';
+  adMagic   = $4C414452;  { 'LADR' }
 
 TYPE
   LineStr  = STRING[100];
-  { LisaTCP.slip: nine longs (the LisaTCP unit reads it) }
+  FieldStr = STRING[15];
+  { LisaTCP.slip: nine longs }
   SlSet    = RECORD
                magic, version, on, port, baud, local, peer, dns, mtu: LONGINT;
+             END;
+  { LisaTCP.addr: seven longs }
+  AdSet    = RECORD
+               magic, version, how, addr, mask, router, dns: LONGINT;
              END;
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
@@ -111,31 +83,6 @@ TYPE
 VAR
   asideName: Str255;      { the title File/Print's Set Aside names }
   myHeap    : ARRAY [0..heapSize] OF CHAR;
-  scr       : PACKED ARRAY [0..scrBytes] OF CHAR;
-  { each cell's colours: 0 none, 1 to 16 ANSI's colours 0 to 15, 17 to 255 xterm's (ANSI, above) }
-  cellFg    : PACKED ARRAY [0..scrBytes] OF CHAR;
-  cellBg    : PACKED ARRAY [0..scrBytes] OF CHAR;
-  rowCol    : ARRAY [0..lastRow] OF BOOLEAN;    { the row was last drawn with colours }
-  colOK     : BOOLEAN;    { the colour plane is offered }
-  colWide   : BOOLEAN;    { with 256 colours }
-  ansiFg    : INTEGER;    { as the far end set them (SGR) }
-  ansiBg    : INTEGER;
-  ansiBold  : BOOLEAN;
-  ansiRev   : BOOLEAN;
-  penFg     : INTEGER;    { what the next character is given }
-  penBg     : INTEGER;
-  escArg    : ARRAY [0..7] OF INTEGER;
-  escN      : INTEGER;    { the arguments so far, less one }
-  escPriv   : BOOLEAN;    { ESC [ ? ... }
-  saveRow   : INTEGER;
-  saveCol   : INTEGER;
-  sbOpt     : INTEGER;    { a telnet subnegotiation: its option, its first byte, the bytes so far }
-  sbCmd     : INTEGER;
-  sbLen     : INTEGER;
-  histText  : ARRAY [0..7] OF LineStr;
-  histN     : INTEGER;
-  histAt    : INTEGER;
-  dirty     : ARRAY [0..lastRow] OF BOOLEAN;
   myWindow  : WindowPtr;
   theEvent  : EventRecord;
   toldToDie : BOOLEAN;
@@ -145,143 +92,60 @@ VAR
   menuUsed  : INTEGER;
   there     : BOOLEAN;    { Aurora68's Lisa: A68Call may be made (a68call.asm, A68There) }
   netUp     : BOOLEAN;    { NetStart has made this program LisaTCP's client }
-  mode      : INTEGER;    { md... }
-  cmdText   : LineStr;    { the command line as typed so far }
-  curRow    : INTEGER;
-  curCol    : INTEGER;    { nCols: the line is full, the next character starts a new one }
-  topRow    : INTEGER;    { which of the rows in scr is the screen's first }
-  anyDirty  : BOOLEAN;
-  breakNow  : BOOLEAN;
   everOpen  : BOOLEAN;
   netLater  : BOOLEAN;    { the network is to be started by the main loop (StartLate) }
   netShown  : BOOLEAN;    { the desktop's update of the window has been answered since it opened }
   netYield  : INTEGER;    { turns given to the others since StartSoon }
-  netAgain  : BOOLEAN;    { a command waited for the network: it is to be typed again }
   cellWide  : INTEGER;
   lineHigh  : INTEGER;
   lineBase  : INTEGER;
+  rowHigh   : INTEGER;    { a row of the settings }
+  statTop   : INTEGER;    { where the state's lines begin }
   winWide   : INTEGER;
   winHigh   : INTEGER;
-  { lookup and ping }
-  lookQ     : INTEGER;
-  lookName  : NetText;
-  lookFor   : INTEGER;    { mdLine: show the addresses; mdPing: ping the first }
-  pingFam   : INTEGER;    { nfAny, or nfIPv6 for ping6 }
-  pingTo    : NetAddr;
-  pingQ     : INTEGER;
-  pingOut   : BOOLEAN;    { an echo is on its way }
-  pingLeft  : INTEGER;
-  pingSent  : INTEGER;
-  pingGot   : INTEGER;
-  pingNext  : LONGINT;    { the machine's milliseconds at which the next one goes }
-  { telnet }
-  telSock   : INTEGER;
-  telName   : LineStr;
-  telEcho   : BOOLEAN;    { the far end echoes what is typed }
-  iacState  : INTEGER;
-  iacCmd    : INTEGER;
-  escState  : INTEGER;
-  rxBuf     : PACKED ARRAY [0..rxMax] OF CHAR;
-  txBuf     : PACKED ARRAY [0..txMax] OF CHAR;
-  txLen     : INTEGER;
+  { the settings as shown; fText 1 to 4 the card's address, mask, router, name server; 5 to 7 the serial
+    line's: the Lisa's address, the other end's, a name server }
+  useSlip   : BOOLEAN;
+  byHand    : BOOLEAN;
+  serPort   : INTEGER;    { 1 Serial A, 2 Serial B }
+  serBaud   : LONGINT;
+  fText     : ARRAY [1..7] OF FieldStr;
+  fActive   : INTEGER;    { the field typed into, 1 to the fields shown; 0 none }
+  speeds    : ARRAY [1..7] OF LONGINT;
+  { as the files have them }
+  oldSl     : SlSet;
+  haveSl    : BOOLEAN;
+  oldAd     : AdSet;
+  haveAd    : BOOLEAN;
+  { where things are drawn, for clicks; an empty rectangle is not shown }
+  cardBox   : Rect;
+  slipBox   : Rect;
+  portBox   : ARRAY [1..2] OF Rect;
+  baudBox   : ARRAY [1..7] OF Rect;
+  dhcpBox   : Rect;
+  handBox   : Rect;
+  fieldBox  : ARRAY [1..4] OF Rect;
+  testBox   : Rect;
+  applyBox  : Rect;
+  { the state }
+  stText    : ARRAY [1..nStat] OF LineStr;
+  stShown   : ARRAY [1..nStat] OF LineStr;
+  lastSt    : NetStatus;
+  haveSt    : BOOLEAN;
+  nextLook  : LONGINT;
+  { Test }
+  testing   : BOOLEAN;
+  testQ     : INTEGER;
+  testTo    : NetAddr;
+  testEnd   : LONGINT;
+  breakNow  : BOOLEAN;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
-FUNCTION SlRead (VAR c: SlSet): BOOLEAN; FORWARD;
-PROCEDURE AnsiReset; FORWARD;
 
-{ ---------------- the screen's characters ---------------- }
-
-FUNCTION Place (row, col: INTEGER): INTEGER;
-BEGIN
-  Place := ((topRow + row) MOD nRows) * nCols + col;
-END;
-
-PROCEDURE WipeRow (row: INTEGER);
-VAR i, at: INTEGER;
-BEGIN
-  at := Place (row, 0);
-  FOR i := 0 TO nCols - 1 DO
-    BEGIN
-      scr[at + i] := ' ';
-      cellFg[at + i] := CHR (0);
-      cellBg[at + i] := CHR (0);
-    END;
-  dirty[row] := TRUE;
-  anyDirty := TRUE;
-END;
-
-PROCEDURE ClearScr;
-VAR i: INTEGER;
-BEGIN
-  topRow := 0;
-  FOR i := 0 TO lastRow DO WipeRow (i);
-  curRow := 0;
-  curCol := 0;
-END;
-
-PROCEDURE NewLine;
-VAR i: INTEGER;
-BEGIN
-  IF curRow < lastRow THEN curRow := curRow + 1
-  ELSE
-    BEGIN
-      { the first row becomes the last, emptied: every row has moved }
-      topRow := (topRow + 1) MOD nRows;
-      WipeRow (lastRow);
-      FOR i := 0 TO lastRow DO dirty[i] := TRUE;
-    END;
-END;
-
-PROCEDURE TermOut (c: CHAR);
-VAR n: INTEGER;
-BEGIN
-  n := ORD (c);
-  dirty[curRow] := TRUE;        { the cursor leaves it }
-  anyDirty := TRUE;
-  IF n = 13 THEN curCol := 0
-  ELSE IF n = 10 THEN NewLine
-  ELSE IF n = 8 THEN
-    BEGIN
-      IF curCol > 0 THEN curCol := curCol - 1;
-    END
-  ELSE IF n = 12 THEN ClearScr
-  ELSE IF n = 9 THEN
-    BEGIN
-      curCol := (curCol DIV 8 + 1) * 8;
-      IF curCol > nCols - 1 THEN curCol := nCols - 1;
-    END
-  ELSE IF (n >= 32) AND (n <= 126) THEN
-    BEGIN
-      IF curCol >= nCols THEN
-        BEGIN
-          curCol := 0;
-          NewLine;
-        END;
-      n := Place (curRow, curCol);
-      scr[n] := c;
-      cellFg[n] := CHR (penFg);
-      cellBg[n] := CHR (penBg);
-      curCol := curCol + 1;
-    END;
-  dirty[curRow] := TRUE;
-END;
-
-{ words of this program's own, on a line of their own }
-PROCEDURE Say (s: LineStr);
-VAR i: INTEGER;
-BEGIN
-  IF curCol > 0 THEN
-    BEGIN
-      TermOut (CHR (13));
-      TermOut (CHR (10));
-    END;
-  FOR i := 1 TO LENGTH (s) DO TermOut (s[i]);
-  TermOut (CHR (13));
-  TermOut (CHR (10));
-END;
+{ ---------------- words and numbers ---------------- }
 
 PROCEDURE AddNum (VAR s: LineStr; n: LONGINT);
 VAR d: ARRAY [1..12] OF CHAR;
@@ -306,133 +170,404 @@ BEGIN
     END;
 END;
 
+PROCEDURE AddAddr (VAR s: LineStr; a: NetAddr);
+VAR t: NetShort;
+BEGIN
+  IF a.family = nfNone THEN s := CONCAT (s, 'none')
+  ELSE
+    BEGIN
+      NetForm (a, t);
+      s := CONCAT (s, t);
+    END;
+END;
+
+PROCEDURE HexAdd (VAR s: LineStr; b: INTEGER);
+VAR d: STRING[16];
+BEGIN
+  d := '0123456789abcdef';
+  s := CONCAT (s, '  ');
+  s[LENGTH (s) - 1] := d[b DIV 16 + 1];
+  s[LENGTH (s)] := d[b MOD 16 + 1];
+END;
+
+{ LisaTCP's results in words (docs/LISATCP.md, section 7) }
+PROCEDURE ErrWords (VAR s: LineStr; err: INTEGER);
+BEGIN
+  CASE err OF
+    neNoProv:  s := CONCAT (s, 'there is no network here');
+    neBadAddr: s := CONCAT (s, 'not an address this network can use');
+    neTimeout: s := CONCAT (s, 'no answer in time');
+    neUnreach: s := CONCAT (s, 'no way there');
+    neNoCap:   s := CONCAT (s, 'the network cannot do that');
+    neBusy:    s := CONCAT (s, 'another tool has the network');
+    neNoMem:   s := CONCAT (s, 'not enough memory for the network');
+    neNoNet:   s := CONCAT (s, 'no link, or no address yet');
+    neGone:    s := CONCAT (s, 'the network card started again');
+    neBadArg:  s := CONCAT (s, 'the provider does not know that setting');
+    OTHERWISE
+      BEGIN
+        s := CONCAT (s, 'error ');
+        AddNum (s, err);
+      END;
+  END;
+END;
+
+{ ---------------- addresses as text, as NetAddr and as the files' longs ---------------- }
+
+{ an IPv4 address as a long, as the files keep it; 0 for none }
+FUNCTION AddrLong (a: NetAddr): LONGINT;
+VAR hi: INTEGER;
+BEGIN
+  AddrLong := 0;
+  IF a.family = nfIPv4 THEN
+    BEGIN
+      hi := a.bytes[0];
+      IF hi >= 128 THEN hi := hi - 256;
+      AddrLong := ((ORD4 (hi) * 256 + a.bytes[1]) * 256 + a.bytes[2]) * 256 + a.bytes[3];
+    END;
+END;
+
+PROCEDURE LongAddr (v: LONGINT; VAR a: NetAddr);
+VAR i, b: INTEGER;
+BEGIN
+  a.port := 0;
+  FOR i := 0 TO 15 DO a.bytes[i] := 0;
+  IF v = 0 THEN a.family := nfNone
+  ELSE
+    BEGIN
+      a.family := nfIPv4;
+      FOR i := 3 DOWNTO 0 DO
+        BEGIN
+          b := v MOD 256;
+          IF b < 0 THEN b := b + 256;
+          a.bytes[i] := b;
+          v := (v - b) DIV 256;
+        END;
+    END;
+END;
+
+PROCEDURE LongText (v: LONGINT; VAR t: FieldStr);
+VAR a: NetAddr;
+    s: NetShort;
+BEGIN
+  t := '';
+  IF v <> 0 THEN
+    BEGIN
+      LongAddr (v, a);
+      NetForm (a, s);
+      IF LENGTH (s) <= fieldMax THEN t := s;
+    END;
+END;
+
+{ a field as an address: TRUE if it is an IPv4 address, or empty (nfNone) }
+FUNCTION TextAddr (t: FieldStr; VAR a: NetAddr): BOOLEAN;
+VAR err, i: INTEGER;
+    n: NetText;
+BEGIN
+  TextAddr := TRUE;
+  a.family := nfNone;
+  a.port := 0;
+  FOR i := 0 TO 15 DO a.bytes[i] := 0;
+  IF LENGTH (t) > 0 THEN
+    BEGIN
+      n := t;
+      NetParse (err, n, a);
+      IF (err <> 0) OR (a.family <> nfIPv4) THEN
+        BEGIN
+          TextAddr := FALSE;
+          a.family := nfNone;
+        END;
+    END;
+END;
+
+{ ---------------- the two files ---------------- }
+
+{ n bytes at where from the file: TRUE if all of them came }
+FUNCTION GetFile (name: Pathname; where, n: LONGINT): BOOLEAN;
+VAR err, e2, ref: INTEGER;
+    got: LONGINT;
+BEGIN
+  GetFile := FALSE;
+  OPEN (err, name, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, where, n, got, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (got = n) THEN GetFile := TRUE;
+    END;
+END;
+
+{ written, made first if it is not there: 0, or Lisa OS's error }
+FUNCTION PutFile (name: Pathname; where, n: LONGINT): INTEGER;
+VAR err, e2, ref: INTEGER;
+    put: LONGINT;
+BEGIN
+  MAKE_FILE (err, name, 0);                 { an error if it is there already: then it is opened }
+  OPEN (err, name, ref, [dwrite]);
+  IF err <= 0 THEN
+    BEGIN
+      WRITE_DATA (err, ref, where, n, put, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (put <> n) THEN err := 1;
+    END;
+  IF err < 0 THEN err := 0;
+  PutFile := err;
+END;
+
+{ the settings as the files have them, or the defaults: the card, by DHCP; for the serial line Serial B
+  at 19200 baud, as the SLIP floppy's instructions have it (docs/28) }
+PROCEDURE LoadSet;
+VAR name: Pathname;
+    i: INTEGER;
+BEGIN
+  FOR i := 1 TO 7 DO fText[i] := '';
+  useSlip := FALSE;
+  byHand := FALSE;
+  serPort := 2;
+  serBaud := 19200;
+  name := slFile;
+  haveSl := GetFile (name, ORD4 (@oldSl), 36);
+  IF haveSl THEN
+    haveSl := (oldSl.magic = slMagic) AND (oldSl.version = 1) AND (oldSl.port >= 1) AND (oldSl.port <= 2);
+  IF haveSl THEN
+    BEGIN
+      useSlip := oldSl.on = 1;
+      serPort := oldSl.port;
+      serBaud := oldSl.baud;
+      LongText (oldSl.local, fText[5]);
+      LongText (oldSl.peer, fText[6]);
+      LongText (oldSl.dns, fText[7]);
+    END;
+  name := adFile;
+  haveAd := GetFile (name, ORD4 (@oldAd), 28);
+  IF haveAd THEN
+    haveAd := (oldAd.magic = adMagic) AND (oldAd.version = 1) AND (oldAd.how >= 1) AND (oldAd.how <= 2);
+  IF haveAd THEN
+    BEGIN
+      byHand := oldAd.how = 2;
+      LongText (oldAd.addr, fText[1]);
+      LongText (oldAd.mask, fText[2]);
+      LongText (oldAd.router, fText[3]);
+      LongText (oldAd.dns, fText[4]);
+    END;
+END;
+
 { ---------------- the window ---------------- }
 
-{ the plane's colour for a cell's code (cellFg, above); fore: the text's, else the ground's. ANSI's sixteen
-  are the VGA's, from the 256's cube and greys; xterm's 16 to 255 are the plane's own numbers (lisa_board.c,
-  colourPaletteDefault: the same cube of six by six by six and the same greys). With sixteen colours only,
-  the nearest of LisaGraf's eight and the other eight }
-FUNCTION PlaneOf (v: INTEGER; fore: BOOLEAN): INTEGER;
-VAR c: INTEGER;
+{ the fields shown now: 4 the card's by hand, 3 the serial line's, 0 with DHCP }
+FUNCTION NFields: INTEGER;
 BEGIN
-  IF v = 0 THEN
+  IF useSlip THEN NFields := 3
+  ELSE IF byHand THEN NFields := 4
+  ELSE NFields := 0;
+END;
+
+{ field i as shown, in fText }
+FUNCTION FieldAt (i: INTEGER): INTEGER;
+BEGIN
+  IF useSlip THEN FieldAt := i + 4 ELSE FieldAt := i;
+END;
+
+{ the window's size: the settings' eight rows, then the state's ten lines; it fits a Lisa's own screen }
+PROCEDURE Measure;
+VAR info: FontInfo;
+BEGIN
+  SetPort (myWindow);
+  TextFont (p12Tile);
+  GetFontInfo (info);
+  cellWide := CharWidth ('M');
+  IF cellWide < 4 THEN cellWide := 7;
+  lineBase := info.ascent;
+  lineHigh := info.ascent + info.descent + info.leading;
+  IF lineHigh < 8 THEN lineHigh := 12;
+  rowHigh := lineHigh + 7;
+  statTop := 6 + setRows * rowHigh + 8;
+  winWide := leftEdge * 2 + 62 * cellWide;
+  winHigh := statTop + 4 + nStat * (lineHigh + 1) + 4;
+END;
+
+{ s cut, with '...', to fit in w pixels }
+PROCEDURE Fit (VAR s: LineStr; w: INTEGER);
+BEGIN
+  IF StringWidth (s) > w THEN
     BEGIN
-      IF fore THEN c := 1 ELSE c := 0;
-    END
-  ELSE IF v > 16 THEN
+      WHILE (LENGTH (s) > 0) AND (StringWidth (CONCAT (s, '...')) > w) DO
+        Delete (s, LENGTH (s), 1);
+      s := CONCAT (s, '...');
+    END;
+END;
+
+{ a choice at x on the row at y: framed, and inverted if it is the one chosen; x moves past it }
+PROCEDURE DrawPick (VAR r: Rect; VAR x: INTEGER; y: INTEGER; s: LineStr; on: BOOLEAN);
+BEGIN
+  SetRect (r, x, y, x + StringWidth (s) + 2 * cellWide, y + lineHigh + 3);
+  EraseRect (r);
+  FrameRect (r);
+  MoveTo (x + cellWide, y + lineBase + 2);
+  DrawString (s);
+  IF on THEN
     BEGIN
-      IF colWide THEN c := v ELSE c := 13;
-    END
-  ELSE IF colWide THEN
-    CASE v OF
-      1: c := 1;      2: c := 124;    3: c := 34;     4: c := 136;
-      5: c := 19;     6: c := 127;    7: c := 37;     8: c := 248;
-      9: c := 240;    10: c := 203;   11: c := 83;    12: c := 227;
-      13: c := 63;    14: c := 207;   15: c := 87;    16: c := 0;
+      InsetRect (r, 1, 1);
+      InvertRect (r);
+      InsetRect (r, -1, -1);
+    END;
+  x := r.right + cellWide;
+END;
+
+PROCEDURE DrawBox (r: Rect; s: LineStr; heavy: BOOLEAN);
+BEGIN
+  EraseRect (r);
+  FrameRoundRect (r, 10, 10);
+  IF heavy THEN
+    BEGIN
+      InsetRect (r, -2, -2);
+      PenSize (2, 2);
+      FrameRoundRect (r, 14, 14);
+      PenSize (1, 1);
+      InsetRect (r, 2, 2);
+    END;
+  MoveTo ((r.left + r.right - StringWidth (s)) DIV 2, r.top + lineBase + 3);
+  DrawString (s);
+END;
+
+{ a row's name, at the left }
+PROCEDURE Caption (y: INTEGER; s: LineStr);
+BEGIN
+  MoveTo (leftEdge, y + lineBase + 2);
+  DrawString (s);
+END;
+
+{ the settings, above the state }
+PROCEDURE DrawSets;
+VAR r: Rect;
+    x, y, i, k, fx: INTEGER;
+    s: LineStr;
+BEGIN
+  SetRect (r, 0, 0, winWide, statTop - 2);
+  EraseRect (r);
+  SetRect (portBox[1], 0, 0, 0, 0);
+  portBox[2] := portBox[1];
+  FOR i := 1 TO 7 DO baudBox[i] := portBox[1];
+  dhcpBox := portBox[1];
+  handBox := portBox[1];
+  FOR i := 1 TO 4 DO fieldBox[i] := portBox[1];
+  fx := leftEdge + 14 * cellWide;
+  y := 6;
+  TextFace ([bold]);
+  Caption (y, 'Connection');
+  TextFace ([]);
+  x := fx;
+  DrawPick (cardBox, x, y, 'Aurora68 network card', NOT useSlip);
+  DrawPick (slipBox, x, y, 'Serial line (SLIP)', useSlip);
+  y := y + rowHigh;
+  IF useSlip THEN
+    BEGIN
+      Caption (y, 'Port');
+      x := fx;
+      DrawPick (portBox[1], x, y, 'Serial A', serPort = 1);
+      DrawPick (portBox[2], x, y, 'Serial B', serPort = 2);
+      y := y + rowHigh;
+      Caption (y, 'Speed (baud)');
+      x := fx;
+      FOR i := 1 TO 7 DO
+        BEGIN
+          s := '';
+          AddNum (s, speeds[i]);
+          DrawPick (baudBox[i], x, y, s, serBaud = speeds[i]);
+        END;
+      y := y + rowHigh;
+    END;
+  TextFace ([bold]);
+  Caption (y, 'IPv4 address');
+  TextFace ([]);
+  IF useSlip THEN
+    BEGIN
+      MoveTo (fx, y + lineBase + 2);
+      DrawString ('by hand, at both ends of the line');
     END
   ELSE
-    CASE v OF
-      1: c := 1;      2: c := 4;      3: c := 10;     4: c := 11;
-      5: c := 7;      6: c := 9;      7: c := 5;      8: c := 13;
-      9: c := 14;     10: c := 4;     11: c := 6;     12: c := 2;
-      13: c := 7;     14: c := 3;     15: c := 5;     16: c := 0;
-    END;
-  PlaneOf := c;
-END;
-
-{ the pair the next drawing is given (as the Clock's Pair) }
-PROCEDURE SetPair (fg, bg: INTEGER);
-VAR r, v: INTEGER;
-BEGIN
-  IF colOK THEN
-    IF colWide THEN
-      BEGIN
-        IF bg >= 128 THEN v := fg + (bg - 128) * 256 - 32767 - 1 ELSE v := fg + bg * 256;
-        r := A68Call (regWide - 32767 - 1, v);
-      END
-    ELSE r := A68Call (regColour - 32767 - 1, fg + 16 * bg);
-END;
-
-{$R-}
-PROCEDURE DrawRow (row: INTEGER);
-VAR s: LineStr;
-    i, j, k, n, at, f, b: INTEGER;
-    r, c: Rect;
-    some: BOOLEAN;
-BEGIN
-  at := Place (row, 0);
-  n := nCols;
-  WHILE (n > 0) AND (scr[at + n - 1] = ' ') AND (ORD (cellBg[at + n - 1]) = 0) DO n := n - 1;
-  some := FALSE;
-  IF colOK THEN
-    FOR i := 0 TO n - 1 DO
-      IF (ORD (cellFg[at + i]) <> 0) OR (ORD (cellBg[at + i]) <> 0) THEN some := TRUE;
-  SetRect (r, 0, topEdge + row * lineHigh, winWide, topEdge + (row + 1) * lineHigh);
-  IF some OR rowCol[row] THEN
     BEGIN
-      { black on white again under the whole row first, painted and then erased }
-      SetPair (1, 0);
-      PaintRect (r);
-      SetPair (1, 0);
+      x := fx;
+      DrawPick (dhcpBox, x, y, 'By DHCP', NOT byHand);
+      DrawPick (handBox, x, y, 'By hand', byHand);
     END;
-  EraseRect (r);
-  rowCol[row] := some;
-  i := 0;
-  WHILE i < n DO
+  y := y + rowHigh;
+  FOR i := 1 TO NFields DO
     BEGIN
-      f := ORD (cellFg[at + i]);
-      b := ORD (cellBg[at + i]);
-      j := i + 1;
-      WHILE (j < n) AND (ORD (cellFg[at + j]) = f) AND (ORD (cellBg[at + j]) = b) DO j := j + 1;
-      FOR k := i TO j - 1 DO s[k - i + 1] := scr[at + k];
-      s[0] := CHR (j - i);
-      IF some AND ((f <> 0) OR (b <> 0)) THEN
-        BEGIN
-          SetRect (c, leftEdge + i * cellWide, topEdge + row * lineHigh,
-                   leftEdge + j * cellWide, topEdge + (row + 1) * lineHigh);
-          SetPair (PlaneOf (f, TRUE), PlaneOf (b, FALSE));
-          PaintRect (c);
-          SetPair (PlaneOf (f, TRUE), PlaneOf (b, FALSE));
-          EraseRect (c);
-          MoveTo (leftEdge + i * cellWide, topEdge + row * lineHigh + lineBase);
-          DrawString (s);
-          SetPair (1, 0);
+      IF useSlip THEN
+        CASE i OF
+          1: s := 'This Lisa';
+          2: s := 'Other end';
+          3: s := 'Name server';
         END
       ELSE
-        BEGIN
-          MoveTo (leftEdge + i * cellWide, topEdge + row * lineHigh + lineBase);
-          DrawString (s);
+        CASE i OF
+          1: s := 'Address';
+          2: s := 'Mask';
+          3: s := 'Router';
+          4: s := 'Name server';
         END;
-      i := j;
+      Caption (y, s);
+      SetRect (fieldBox[i], fx, y, fx + 18 * cellWide, y + lineHigh + 3);
+      FrameRect (fieldBox[i]);
+      k := FieldAt (i);
+      MoveTo (fx + 3, y + lineBase + 2);
+      DrawString (fText[k]);
+      IF i = fActive THEN
+        BEGIN
+          { the insertion point, after the last character }
+          x := fx + 3 + StringWidth (fText[k]);
+          MoveTo (x, y + 2);
+          LineTo (x, y + lineHigh);
+        END;
+      IF ((i = 3) AND (NOT useSlip)) OR ((i = NFields) AND (i >= 3)) THEN
+        BEGIN
+          MoveTo (fieldBox[i].right + cellWide, y + lineBase + 2);
+          DrawString ('(empty: none)');
+        END;
+      y := y + rowHigh;
     END;
-  dirty[row] := FALSE;
+  { Test and Apply, at the foot of the settings, on the right }
+  y := statTop - 8 - rowHigh;
+  SetRect (applyBox, winWide - leftEdge - 12 * cellWide, y, winWide - leftEdge, y + lineHigh + 5);
+  DrawBox (applyBox, 'Apply', TRUE);
+  SetRect (testBox, applyBox.left - 14 * cellWide, y, applyBox.left - 2 * cellWide, y + lineHigh + 5);
+  DrawBox (testBox, 'Test', FALSE);
+  MoveTo (0, statTop - 4);
+  LineTo (winWide, statTop - 4);
+  MoveTo (0, statTop - 3);
+  LineTo (winWide, statTop - 3);
 END;
-{$R+}
 
-{ the rows that changed, and the cursor }
-PROCEDURE Repaint;
-VAR i, col: INTEGER;
-    r: Rect;
+{ one of the state's lines }
+PROCEDURE DrawStat (i: INTEGER);
+VAR r: Rect;
+    y: INTEGER;
+    s: LineStr;
+BEGIN
+  y := statTop + 4 + (i - 1) * (lineHigh + 1);
+  SetRect (r, 0, y, winWide, y + lineHigh + 1);
+  EraseRect (r);
+  s := stText[i];
+  Fit (s, winWide - 2 * leftEdge);
+  IF i = 1 THEN TextFace ([bold]);
+  MoveTo (leftEdge, y + lineBase);
+  DrawString (s);
+  TextFace ([]);
+  stShown[i] := stText[i];
+END;
+
+{ the lines that changed since they were drawn }
+PROCEDURE DrawLook;
+VAR i: INTEGER;
 BEGIN
   IF myWindow <> NIL THEN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
-      TextFont (p15Tile);
-      FOR i := 0 TO lastRow DO
-        IF dirty[i] THEN
-          BEGIN
-            DrawRow (i);
-            IF i = curRow THEN
-              BEGIN
-                col := curCol;
-                IF col > nCols - 1 THEN col := nCols - 1;
-                SetRect (r, leftEdge + col * cellWide, topEdge + i * lineHigh,
-                         leftEdge + (col + 1) * cellWide, topEdge + (i + 1) * lineHigh);
-                InvertRect (r);
-              END;
-          END;
-      anyDirty := FALSE;
+      TextFont (p12Tile);
+      FOR i := 1 TO nStat DO
+        IF stText[i] <> stShown[i] THEN DrawStat (i);
     END;
 END;
 
@@ -443,31 +578,44 @@ BEGIN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
+      TextFont (p12Tile);
       EraseRect (myWindow^.portRect);
-      FOR i := 0 TO lastRow DO dirty[i] := TRUE;
-      Repaint;
+      DrawSets;
+      FOR i := 1 TO nStat DO DrawStat (i);
     END;
 END;
 
-PROCEDURE Measure;
-VAR info: FontInfo;
+{ the settings again, after a click or a key }
+PROCEDURE Redraw;
 BEGIN
-  SetPort (myWindow);
-  TextFont (p15Tile);
-  GetFontInfo (info);
-  cellWide := CharWidth ('M');
-  IF cellWide < 4 THEN cellWide := 6;
-  lineBase := info.ascent;
-  lineHigh := info.ascent + info.descent + info.leading;
-  IF lineHigh < 6 THEN lineHigh := 8;
-  winWide := leftEdge * 2 + nCols * cellWide;
-  winHigh := topEdge * 2 + nRows * lineHigh;
+  IF myWindow <> NIL THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      TextFont (p12Tile);
+      DrawSets;
+    END;
 END;
 
-{ ---------------- the network, through LisaTCP ---------------- }
+{ the note: the line at the foot, what the last Apply or Test came to }
+PROCEDURE SetNote (s: LineStr);
+BEGIN
+  stText[nStat] := s;
+  DrawLook;
+END;
 
-{ 15 December 2026: without Aurora68 (a real Lisa, or lisarun --stock) this was 0 for ever, and an echo
-  never sent its second packet; there the library's clock is used }
+PROCEDURE NoteErr (what: LineStr; err: INTEGER);
+VAR s: LineStr;
+BEGIN
+  s := CONCAT (what, ': ');
+  ErrWords (s, err);
+  s := CONCAT (s, '.');
+  SetNote (s);
+END;
+
+{ ---------------- the network's state ---------------- }
+
+{ 15 December 2026 (in the terminal): without Aurora68 the library's clock }
 FUNCTION Millis: LONGINT;
 VAR lo, hi: LONGINT;
 BEGIN
@@ -481,147 +629,141 @@ BEGIN
     END;
 END;
 
-PROCEDURE Prompt;
+PROCEDURE NoState (s: LineStr);
+VAR i: INTEGER;
 BEGIN
-  mode := mdLine;
-  cmdText := '';
-  histAt := histN;
-  IF curCol > 0 THEN
+  stText[1] := s;
+  FOR i := 2 TO nStat - 1 DO stText[i] := '';
+  haveSt := FALSE;
+END;
+
+{ the state as the provider gives it now, in the lines; drawn where it changed }
+PROCEDURE Look;
+VAR err, i, k: INTEGER;
+    st: NetStatus;
+    s: LineStr;
+    any: BOOLEAN;
+BEGIN
+  nextLook := Millis + lookMs;
+  IF netUp THEN
     BEGIN
-      TermOut (CHR (13));
-      TermOut (CHR (10));
+      NetInfo (err, st);
+      IF err <> 0 THEN
+        BEGIN
+          IF err = neGone THEN netUp := FALSE;
+          s := 'The network: ';
+          ErrWords (s, err);
+          IF err = neGone THEN s := CONCAT (s, '; Start the Network Again in the Network menu');
+          NoState (s);
+        END
+      ELSE
+        BEGIN
+          lastSt := st;
+          haveSt := TRUE;
+          stText[1] := CONCAT ('Network: ', st.provider);
+          s := 'Link: ';
+          IF st.link = 0 THEN s := CONCAT (s, 'none')
+          ELSE
+            BEGIN
+              s := CONCAT (s, 'up');
+              CASE st.medium OF
+                1: s := CONCAT (s, ', Ethernet');
+                2: s := CONCAT (s, ', WiFi');
+                3: s := CONCAT (s, ', a serial line (SLIP)');
+                OTHERWISE ;
+              END;
+            END;
+          stText[2] := s;
+          s := 'Address: ';
+          IF st.v4.family = nfNone THEN s := CONCAT (s, 'none yet')
+          ELSE AddAddr (s, st.v4);
+          CASE st.how OF
+            nhDHCP:   s := CONCAT (s, ', by DHCP');
+            nhHand:   s := CONCAT (s, ', set by hand');
+            nhSerial: s := CONCAT (s, ', the serial line''s');
+            OTHERWISE ;
+          END;
+          stText[3] := s;
+          s := 'Mask: ';
+          AddAddr (s, st.mask);
+          s := CONCAT (s, '    Router: ');
+          AddAddr (s, st.router);
+          stText[4] := s;
+          s := 'Name server: ';
+          AddAddr (s, st.dns);
+          stText[5] := s;
+          any := FALSE;
+          FOR i := 0 TO 5 DO
+            IF st.hw[i] <> 0 THEN any := TRUE;
+          s := '';
+          IF any THEN
+            BEGIN
+              s := 'Hardware address: ';
+              FOR i := 0 TO 5 DO
+                BEGIN
+                  IF i > 0 THEN s := CONCAT (s, ':');
+                  HexAdd (s, st.hw[i]);
+                END;
+            END;
+          stText[6] := s;
+          k := st.nv6;
+          IF k > 3 THEN k := 3;
+          FOR i := 1 TO 3 DO
+            BEGIN
+              s := '';
+              IF i <= k THEN
+                BEGIN
+                  s := 'IPv6: ';
+                  AddAddr (s, st.v6[i]);
+                END;
+              stText[6 + i] := s;
+            END;
+        END;
     END;
-  TermOut ('>');
-  TermOut (' ');
-END;
-
-{ LisaTCP's results in words (docs/LISATCP.md, section 7) }
-PROCEDURE ErrWords (VAR s: LineStr; err: INTEGER);
-BEGIN
-  CASE err OF
-    neNoProv:  s := CONCAT (s, 'there is no network here');
-    neNoSock:  s := CONCAT (s, 'no more connections for this program');
-    neBadAddr: s := CONCAT (s, 'not an address this network can use');
-    neRefused: s := CONCAT (s, 'the far end refused');
-    neReset:   s := CONCAT (s, 'the far end broke the connection');
-    neTimeout: s := CONCAT (s, 'no answer in time');
-    neUnreach: s := CONCAT (s, 'no way there');
-    neNoName:  s := CONCAT (s, 'no such name');
-    neNoDNS:   s := CONCAT (s, 'no name server answered');
-    neNoCap:   s := CONCAT (s, 'the network cannot do that');
-    neBusy:    s := CONCAT (s, 'another tool has the network');
-    neNoMem:   s := CONCAT (s, 'not enough memory for the network');
-    neNoNet:   s := CONCAT (s, 'no link, or no address yet');
-    neGone:    s := CONCAT (s, 'the network card started again');
-    OTHERWISE
-      BEGIN
-        s := CONCAT (s, 'error ');
-        AddNum (s, err);
-      END;
-  END;
-END;
-
-PROCEDURE SayErr (what: LineStr; err: INTEGER);
-VAR s: LineStr;
-BEGIN
-  s := CONCAT (what, ': ');
-  ErrWords (s, err);
-  s := CONCAT (s, '.');
-  Say (s);
-  IF err = neGone THEN netUp := FALSE;
-END;
-
-PROCEDURE AddAddr (VAR s: LineStr; a: NetAddr);
-VAR t: NetShort;
-BEGIN
-  NetForm (a, t);
-  s := CONCAT (s, t);
+  DrawLook;
 END;
 
 PROCEDURE NetOpen;
 VAR err: INTEGER;
-    st: NetStatus;
     s: LineStr;
-    i: INTEGER;
-    c: SlSet;
 BEGIN
   IF NOT netUp THEN
     BEGIN
       NetStart (err, 'Aurora68 Network');
       IF err = 0 THEN netUp := TRUE
-      ELSE IF err = neNoProv THEN
-        BEGIN
-          { 15 December 2026: with no card the unit runs Riptide in this program from LisaTCP.n68 }
-          IF there THEN Say ('No network: no network card''s program, and no LisaTCP.n68 here.')
-          ELSE Say ('No network: this Lisa has no LisaTCP.n68 on its startup disk.');
-          Say ('Both come from Riptide: lisa-net.a68 on the Pi''s SD card, LisaTCP.n68 on the Lisa''s disk.');
-        END
-      ELSE IF (err = neNoNet) AND SlRead (c) THEN
-        BEGIN
-          IF c.on = 1 THEN
-            BEGIN
-              s := 'No network: the serial port would not open (Lisa OS error ';
-              AddNum (s, NetLinkOS);
-              s := CONCAT (s, ').');
-              Say (s);
-            END
-          ELSE SayErr ('No network', err);
-        END
-      ELSE SayErr ('No network', err);
-    END;
-  IF netUp THEN
-    BEGIN
-      NetInfo (err, st);
-      IF err <> 0 THEN SayErr ('The network', err)
       ELSE
         BEGIN
-          s := 'Network: ';
-          s := CONCAT (s, st.provider);
-          IF st.medium = 3 THEN s := CONCAT (s, ', over SLIP');
-          Say (s);
-          IF (st.link = 0) OR (st.v4.family = nfNone) THEN
-            Say ('No link or no address yet: info shows them when they come.')
-          ELSE
+          NoState ('Network: none');
+          IF err = neNoProv THEN
             BEGIN
-              s := 'Address ';
-              AddAddr (s, st.v4);
-              s := CONCAT (s, ', mask ');
-              AddAddr (s, st.mask);
-              s := CONCAT (s, ', router ');
-              AddAddr (s, st.router);
-              Say (s);
-            END;
-          IF st.dns.family <> nfNone THEN
+              IF there THEN s := 'No network card''s program (lisa-net.a68), and no LisaTCP.n68 on this disk.'
+              ELSE s := 'No LisaTCP.n68 on this Lisa''s startup disk.';
+              SetNote (s);
+            END
+          ELSE IF (err = neNoNet) AND useSlip AND (NetLinkOS <> 0) THEN
             BEGIN
-              s := 'Name server ';
-              AddAddr (s, st.dns);
-              Say (s);
-            END;
-          FOR i := 1 TO st.nv6 DO
-            BEGIN
-              s := 'IPv6 ';
-              AddAddr (s, st.v6[i]);
-              Say (s);
-            END;
+              s := 'The serial port would not open (Lisa OS error ';
+              AddNum (s, NetLinkOS);
+              s := CONCAT (s, ').');
+              SetNote (s);
+            END
+          ELSE NoteErr ('No network', err);
         END;
     END;
+  Look;
 END;
 
-{ 16 December 2026: the network is started by the main loop, never inside an event. A start can take
-  seconds (on the Pi the card's program is loaded and started while the 68000 waits; on a Lisa alone
-  LisaTCP waits up to five seconds for an address), and the desktop waits only so long for a window's
-  update to be answered: the update is answered first. again: say the command is to be typed again }
-PROCEDURE StartSoon (again: BOOLEAN);
+{ 16 December 2026: the network is started by the main loop, never inside an event (a68term.pas has why) }
+PROCEDURE StartSoon;
 BEGIN
   netLater := TRUE;
   netYield := 0;
-  netAgain := again;
-  mode := mdStart;
-  IF anyDirty THEN Repaint;
+  NoState ('Network: starting...');
+  DrawLook;
 END;
 
-{ the main loop's turn while netLater: a few turns to the others first, so that the desktop can send the
-  window's update and have it answered; after an open, until that update came (or yieldMax turns) }
+{ the main loop's turn while netLater: a few turns to the others first; after an open, until the
+  window's update came (or yieldMax turns) }
 PROCEDURE StartLate;
 BEGIN
   IF (netYield < 3) OR ((NOT netShown) AND (netYield < yieldMax)) THEN
@@ -633,937 +775,241 @@ BEGIN
     BEGIN
       netLater := FALSE;
       NetOpen;
-      IF netUp AND netAgain THEN Say ('The network is back: type the command again.');
-      Prompt;
-      Repaint;
     END;
 END;
 
-PROCEDURE Help;
-BEGIN
-  Say ('ping NAME [COUNT]   an echo to NAME, over IPv4 or IPv6, COUNT times (4)');
-  Say ('ping6 NAME [COUNT]  the same over IPv6 only');
-  Say ('telnet NAME [PORT]  a terminal on NAME (port 23); Apple-period ends it');
-  Say ('lookup NAME         the addresses NAME has');
-  Say ('info                this Lisa''s addresses');
-  Say ('serial              the serial line (SLIP), when there is no other network');
-  Say ('clear               an empty window');
-  Say ('Apple-period stops a ping or a lookup. The up and down arrows bring back earlier commands.');
-END;
-
-{ the first word of line, taken off it }
-PROCEDURE NextWord (VAR line, w: LineStr);
-VAR i: INTEGER;
-BEGIN
-  WHILE (LENGTH (line) > 0) AND (line[1] = ' ') DO DELETE (line, 1, 1);
-  i := POS (' ', line);
-  IF i = 0 THEN
-    BEGIN
-      w := line;
-      line := '';
-    END
-  ELSE
-    BEGIN
-      w := COPY (line, 1, i - 1);
-      DELETE (line, 1, i);
-    END;
-END;
-
-FUNCTION Number (w: LineStr; dflt: LONGINT): LONGINT;
-VAR i: INTEGER;
-    v: LONGINT;
-BEGIN
-  v := 0;
-  IF LENGTH (w) = 0 THEN v := dflt;
-  FOR i := 1 TO LENGTH (w) DO
-    IF (v >= 0) AND (w[i] >= '0') AND (w[i] <= '9') AND (v < 100000) THEN v := v * 10 + ORD (w[i]) - ORD ('0')
-    ELSE v := -1;
-  Number := v;
-END;
-
-PROCEDURE PingStart;
-VAR s: LineStr;
-BEGIN
-  s := 'Pinging ';
-  s := CONCAT (s, lookName);
-  IF lookName <> '' THEN s := CONCAT (s, ' (');
-  AddAddr (s, pingTo);
-  IF lookName <> '' THEN s := CONCAT (s, ')');
-  s := CONCAT (s, ':');
-  Say (s);
-  pingOut := FALSE;
-  pingSent := 0;
-  pingGot := 0;
-  pingNext := Millis;
-  mode := mdPing;
-END;
-
-PROCEDURE PingEnd;
-VAR s: LineStr;
-BEGIN
-  s := '';
-  AddNum (s, pingSent);
-  s := CONCAT (s, ' sent, ');
-  AddNum (s, pingGot);
-  s := CONCAT (s, ' answered.');
-  Say (s);
-  Prompt;
-END;
-
-{ a name to look up, or an address as it is }
-PROCEDURE LookStart (name: LineStr; family, after: INTEGER);
+{ the provider forgets this program; StartLate makes it a client again, with the files' settings }
+PROCEDURE NetAgain;
 VAR err: INTEGER;
-    a: NetAddr;
 BEGIN
-  lookFor := after;
-  NetParse (err, name, a);
-  IF (err = 0) AND ((family = nfAny) OR (family = a.family)) THEN
-    BEGIN
-      lookName := '';
-      IF after = mdPing THEN
-        BEGIN
-          pingTo := a;
-          PingStart;
-        END
-      ELSE
-        BEGIN
-          Say (name);
-          Prompt;
-        END;
-    END
-  ELSE IF err = 0 THEN
-    BEGIN
-      Say ('ping6 takes an IPv6 address or a name.');
-      Prompt;
-    END
-  ELSE
-    BEGIN
-      lookName := name;
-      NetLookup (err, lookName, family, lookQ);
-      IF err <> 0 THEN
-        BEGIN
-          SayErr (name, err);
-          Prompt;
-        END
-      ELSE mode := mdLook;
-    END;
+  testing := FALSE;
+  IF netUp THEN NetStop (err);
+  netUp := FALSE;
+  StartSoon;
 END;
 
-PROCEDURE LookNow;
-VAR err, n, i: INTEGER;
-    list: NetAList;
+{ ---------------- Apply and Test ---------------- }
+
+{ the settings shown, checked, written and put to use }
+PROCEDURE Apply;
+VAR a: ARRAY [1..7] OF NetAddr;
+    i, err, bad, lo, hi: INTEGER;
+    sl: SlSet;
+    ad: AdSet;
+    name: Pathname;
+    again, slChange: BOOLEAN;
     s: LineStr;
 BEGIN
-  NetFound (err, lookQ, list, n);
-  IF err = nwWait THEN
+  testing := FALSE;
+  FOR i := 1 TO 7 DO
+    IF NOT TextAddr (fText[i], a[i]) THEN a[i].family := nfNone;
+  { the fields that count: the serial line's, the card's by hand, or none }
+  lo := 1;
+  hi := 0;
+  IF useSlip THEN
     BEGIN
-      IF breakNow THEN
-        BEGIN
-          Say ('Stopped.');
-          Prompt;
-        END;
+      lo := 5;
+      hi := 7;
     END
-  ELSE IF (err <> 0) OR (n = 0) THEN
+  ELSE IF byHand THEN hi := 4;
+  bad := 0;
+  FOR i := hi DOWNTO lo DO
+    IF NOT TextAddr (fText[i], a[i]) THEN bad := i;
+  IF bad = 0 THEN
+    IF useSlip THEN
+      BEGIN
+        IF a[5].family = nfNone THEN bad := 5
+        ELSE IF a[6].family = nfNone THEN bad := 6;
+      END
+    ELSE IF byHand THEN
+      BEGIN
+        IF a[1].family = nfNone THEN bad := 1
+        ELSE IF a[2].family = nfNone THEN bad := 2;
+      END;
+  IF bad <> 0 THEN
     BEGIN
-      IF err = 0 THEN err := neNoName;
-      SayErr (lookName, err);
-      Prompt;
-    END
-  ELSE IF lookFor = mdPing THEN
-    BEGIN
-      pingTo := list[1];
-      PingStart;
+      CASE bad OF
+        1, 5: s := 'This Lisa''s address';
+        2:    s := 'The mask';
+        3:    s := 'The router';
+        4, 7: s := 'The name server';
+        6:    s := 'The other end''s address';
+      END;
+      s := CONCAT (s, ' is not an IPv4 address (four numbers 0 to 255, with dots).');
+      IF bad > 4 THEN fActive := bad - 4 ELSE fActive := bad;
+      Redraw;
+      SetNote (s);
     END
   ELSE
     BEGIN
-      FOR i := 1 TO n DO
+      { the serial line's file: on, with what is shown; off, keeping what it had }
+      sl.magic := slMagic;
+      sl.version := 1;
+      sl.on := 0;
+      sl.port := serPort;
+      sl.baud := serBaud;
+      sl.local := AddrLong (a[5]);
+      sl.peer := AddrLong (a[6]);
+      sl.dns := AddrLong (a[7]);
+      sl.mtu := 0;
+      IF useSlip THEN sl.on := 1
+      ELSE IF haveSl THEN
         BEGIN
-          s := '  ';
-          AddAddr (s, list[i]);
-          Say (s);
+          sl := oldSl;
+          sl.on := 0;
         END;
-      Prompt;
+      IF haveSl THEN
+        slChange := (sl.on <> oldSl.on)
+                    OR ((sl.on = 1) AND ((sl.port <> oldSl.port) OR (sl.baud <> oldSl.baud)
+                        OR (sl.local <> oldSl.local) OR (sl.peer <> oldSl.peer) OR (sl.dns <> oldSl.dns)))
+      ELSE slChange := useSlip;
+      ad.magic := adMagic;
+      ad.version := 1;
+      IF byHand THEN ad.how := 2 ELSE ad.how := 1;
+      ad.addr := AddrLong (a[1]);
+      ad.mask := AddrLong (a[2]);
+      ad.router := AddrLong (a[3]);
+      ad.dns := AddrLong (a[4]);
+      err := 0;
+      again := slChange OR (NOT netUp);
+      { the card's address: CONFIG first, the file only if it was taken }
+      IF (NOT useSlip) AND (NOT again) THEN
+        BEGIN
+          IF byHand THEN NetConfig (err, nhHand, a[1], a[2], a[3], a[4])
+          ELSE NetConfig (err, nhDHCP, a[1], a[2], a[3], a[4]);
+          IF err = neGone THEN
+            BEGIN
+              netUp := FALSE;
+              again := TRUE;
+              err := 0;
+            END
+          ELSE IF err <> 0 THEN NoteErr ('Not applied', err);
+        END;
+      IF err = 0 THEN
+        BEGIN
+          IF NOT useSlip THEN
+            BEGIN
+              name := adFile;
+              err := PutFile (name, ORD4 (@ad), 28);
+              IF err = 0 THEN
+                BEGIN
+                  oldAd := ad;
+                  haveAd := TRUE;
+                END;
+            END;
+          IF (err = 0) AND (slChange OR haveSl) THEN
+            BEGIN
+              name := slFile;
+              err := PutFile (name, ORD4 (@sl), 36);
+              IF err = 0 THEN
+                BEGIN
+                  oldSl := sl;
+                  haveSl := TRUE;
+                END;
+            END;
+          IF err <> 0 THEN
+            BEGIN
+              s := 'The settings were not written (Lisa OS error ';
+              AddNum (s, err);
+              s := CONCAT (s, ').');
+              SetNote (s);
+            END
+          ELSE IF again THEN
+            BEGIN
+              SetNote ('Applied: the network starts again with these settings.');
+              NetAgain;
+            END
+          ELSE IF useSlip THEN SetNote ('Nothing has changed.')
+          ELSE IF byHand THEN
+            BEGIN
+              SetNote ('Applied: the address set by hand.');
+              Look;
+            END
+          ELSE
+            BEGIN
+              SetNote ('Applied: the address by DHCP, which can take a few seconds.');
+              Look;
+            END;
+        END;
     END;
 END;
 
-PROCEDURE PingNow;
+{ an echo to the router, or the serial line's other end, or the name server }
+PROCEDURE Test;
+VAR err: INTEGER;
+    s: LineStr;
+BEGIN
+  testing := FALSE;
+  IF NOT netUp THEN SetNote ('Test: the network has not started.')
+  ELSE
+    BEGIN
+      Look;
+      testTo.family := nfNone;
+      IF haveSt THEN
+        BEGIN
+          IF lastSt.router.family <> nfNone THEN testTo := lastSt.router
+          ELSE IF lastSt.dns.family <> nfNone THEN testTo := lastSt.dns;
+        END;
+      IF useSlip AND (testTo.family = nfNone) THEN
+        IF NOT TextAddr (fText[6], testTo) THEN testTo.family := nfNone;
+      IF testTo.family = nfNone THEN SetNote ('Test: there is no router or name server to try.')
+      ELSE
+        BEGIN
+          NetPing (err, testTo, 56, testQ);
+          IF err <> 0 THEN NoteErr ('Test', err)
+          ELSE
+            BEGIN
+              testing := TRUE;
+              breakNow := FALSE;
+              testEnd := Millis + testMs;
+              s := 'Test: an echo to ';
+              AddAddr (s, testTo);
+              s := CONCAT (s, '...');
+              SetNote (s);
+            END;
+        END;
+    END;
+END;
+
+{ the echo's answer, if it has come }
+PROCEDURE TestNow;
 VAR err, ttl: INTEGER;
     ms: LONGINT;
     s: LineStr;
 BEGIN
-  IF breakNow THEN PingEnd
-  ELSE IF pingOut THEN
+  NetPingRes (err, testQ, ms, ttl);
+  IF (err <> nwWait) OR breakNow OR (Millis - testEnd >= 0) THEN
     BEGIN
-      NetPingRes (err, pingQ, ms, ttl);
-      IF err <> nwWait THEN
+      testing := FALSE;
+      s := 'Test: ';
+      AddAddr (s, testTo);
+      IF err = 0 THEN
         BEGIN
-          pingOut := FALSE;
-          pingNext := Millis + 1000;
-          IF err = 0 THEN
-            BEGIN
-              pingGot := pingGot + 1;
-              s := 'Answer from ';
-              AddAddr (s, pingTo);
-              s := CONCAT (s, ': ');
-              AddNum (s, ms);
-              s := CONCAT (s, ' ms');
-              IF ttl > 0 THEN                   { 0: the provider did not see it (this machine's own) }
-                BEGIN
-                  s := CONCAT (s, ', hop limit ');
-                  AddNum (s, ttl);
-                END;
-              Say (s);
-            END
-          ELSE IF err = neTimeout THEN Say ('No answer.')
-          ELSE SayErr ('ping', err);
-        END;
-    END
-  ELSE IF pingLeft <= 0 THEN PingEnd
-  ELSE IF Millis - pingNext >= 0 THEN
-    BEGIN
-      NetPing (err, pingTo, 56, pingQ);
-      IF err <> 0 THEN
-        BEGIN
-          SayErr ('ping', err);
-          PingEnd;
+          s := CONCAT (s, ' answered in ');
+          AddNum (s, ms);
+          s := CONCAT (s, ' ms.');
         END
+      ELSE IF breakNow THEN s := CONCAT (s, ': stopped.')
+      ELSE IF (err = nwWait) OR (err = neTimeout) THEN s := CONCAT (s, ' did not answer.')
       ELSE
         BEGIN
-          pingOut := TRUE;
-          pingSent := pingSent + 1;
-          pingLeft := pingLeft - 1;
+          s := CONCAT (s, ': ');
+          ErrWords (s, err);
+          s := CONCAT (s, '.');
         END;
+      SetNote (s);
     END;
-END;
-
-{ ---- telnet ---- }
-
-PROCEDURE TelEnd (why: LineStr);
-VAR err: INTEGER;
-BEGIN
-  NetClose (err, telSock, FALSE);
-  telSock := 0;
-  AnsiReset;
-  IF why <> '' THEN Say (why);
-  Prompt;
-END;
-
-PROCEDURE TelPut (n: INTEGER);
-BEGIN
-  IF txLen < txMax THEN
-    BEGIN
-      txBuf[txLen] := CHR (n);
-      txLen := txLen + 1;
-    END;
-END;
-
-{ an option the far end offers or asks for: a plain terminal's answers. The far end may echo and may stop
-  waiting for go-aheads (options 1 and 3); this end does nothing more. }
-PROCEDURE TelOpt (cmd, opt: INTEGER);
-BEGIN
-  IF cmd = 251 THEN                                       { WILL }
-    BEGIN
-      TelPut (255);
-      IF (opt = 1) OR (opt = 3) THEN TelPut (253) ELSE TelPut (254);
-      TelPut (opt);
-      IF opt = 1 THEN telEcho := TRUE;
-    END
-  ELSE IF cmd = 253 THEN                                  { DO }
-    BEGIN
-      TelPut (255);
-      IF (opt = 24) OR (opt = 31) THEN TelPut (251) ELSE TelPut (252);   { the terminal's type and size }
-      TelPut (opt);
-      IF opt = 31 THEN
-        BEGIN                                             { 80 by 24 }
-          TelPut (255); TelPut (250); TelPut (31);
-          TelPut (0); TelPut (nCols); TelPut (0); TelPut (nRows);
-          TelPut (255); TelPut (240);
-        END;
-    END
-  ELSE IF (cmd = 252) AND (opt = 1) THEN telEcho := FALSE;   { WONT echo }
-END;
-
-{ ---- ANSI's escape sequences (above) ---- }
-
-{ the next characters' colours, from what the far end set: with none set, black on white as the program's
-  own text; with any, a BBS's defaults for the rest (light grey on black), bold bright, reverse swapped }
-PROCEDURE AnsiPen;
-VAR f, b: INTEGER;
-BEGIN
-  f := ansiFg;
-  b := ansiBg;
-  IF (f <> 0) OR (b <> 0) OR ansiBold OR ansiRev THEN
-    BEGIN
-      IF f = 0 THEN f := 8;
-      IF b = 0 THEN b := 1;
-      IF ansiBold AND (f >= 1) AND (f <= 8) THEN f := f + 8;
-      IF ansiRev THEN
-        BEGIN
-          penFg := b;
-          penBg := f;
-        END
-      ELSE
-        BEGIN
-          penFg := f;
-          penBg := b;
-        END;
-    END
-  ELSE
-    BEGIN
-      penFg := 0;
-      penBg := 0;
-    END;
-END;
-
-PROCEDURE AnsiReset;
-BEGIN
-  ansiFg := 0;
-  ansiBg := 0;
-  ansiBold := FALSE;
-  ansiRev := FALSE;
-  escState := 0;
-  AnsiPen;
-END;
-
-{ cells c0 to c1 of a row emptied, in the pen's ground as ANSI erases }
-PROCEDURE AnsiWipe (row, c0, c1: INTEGER);
-VAR i, at: INTEGER;
-BEGIN
-  at := Place (row, 0);
-  FOR i := c0 TO c1 DO
-    BEGIN
-      scr[at + i] := ' ';
-      cellFg[at + i] := CHR (penFg);
-      cellBg[at + i] := CHR (penBg);
-    END;
-  dirty[row] := TRUE;
-  anyDirty := TRUE;
-END;
-
-{ the cursor to row, col, kept on the screen }
-PROCEDURE AnsiGo (row, col: INTEGER);
-BEGIN
-  dirty[curRow] := TRUE;
-  IF row < 0 THEN row := 0;
-  IF row > lastRow THEN row := lastRow;
-  IF col < 0 THEN col := 0;
-  IF col > nCols - 1 THEN col := nCols - 1;
-  curRow := row;
-  curCol := col;
-  dirty[curRow] := TRUE;
-  anyDirty := TRUE;
-END;
-
-{ the arguments of SGR, Select Graphic Rendition: 0 all off, 1 bold, 7 reverse, 30 to 37 and 40 to 47 the
-  eight colours, 90 to 97 and 100 to 107 the bright ones, 38;5;N and 48;5;N one of xterm's 256 }
-PROCEDURE AnsiSgr;
-VAR k, a, v: INTEGER;
-BEGIN
-  k := 0;
-  WHILE k <= escN DO
-    BEGIN
-      a := escArg[k];
-      IF a = 0 THEN
-        BEGIN
-          ansiFg := 0;
-          ansiBg := 0;
-          ansiBold := FALSE;
-          ansiRev := FALSE;
-        END
-      ELSE IF a = 1 THEN ansiBold := TRUE
-      ELSE IF a = 22 THEN ansiBold := FALSE
-      ELSE IF a = 7 THEN ansiRev := TRUE
-      ELSE IF a = 27 THEN ansiRev := FALSE
-      ELSE IF (a >= 30) AND (a <= 37) THEN ansiFg := a - 29
-      ELSE IF a = 39 THEN ansiFg := 0
-      ELSE IF (a >= 40) AND (a <= 47) THEN ansiBg := a - 39
-      ELSE IF a = 49 THEN ansiBg := 0
-      ELSE IF (a >= 90) AND (a <= 97) THEN ansiFg := a - 81
-      ELSE IF (a >= 100) AND (a <= 107) THEN ansiBg := a - 91
-      ELSE IF ((a = 38) OR (a = 48)) AND (k + 2 <= escN) THEN
-        BEGIN
-          IF escArg[k + 1] = 5 THEN
-            BEGIN
-              v := escArg[k + 2];
-              IF (v >= 0) AND (v <= 255) THEN
-                BEGIN
-                  IF v < 16 THEN v := v + 1
-                  ELSE IF v = 16 THEN v := 1;             { xterm's first black is ANSI's }
-                  IF a = 38 THEN ansiFg := v ELSE ansiBg := v;
-                END;
-            END;
-          k := k + 2;
-        END;
-      k := k + 1;
-    END;
-  AnsiPen;
-END;
-
-{ ESC [ arguments and the final byte c }
-PROCEDURE AnsiCsi (c: CHAR);
-VAR a, i: INTEGER;
-BEGIN
-  a := escArg[0];
-  IF a < 1 THEN a := 1;
-  IF escPriv THEN                                         { ESC [ ? ...: the cursor shown or not; nothing here }
-  ELSE IF c = 'm' THEN AnsiSgr
-  ELSE IF (c = 'H') OR (c = 'f') THEN AnsiGo (escArg[0] - 1, escArg[1] - 1)
-  ELSE IF c = 'A' THEN AnsiGo (curRow - a, curCol)
-  ELSE IF c = 'B' THEN AnsiGo (curRow + a, curCol)
-  ELSE IF c = 'C' THEN AnsiGo (curRow, curCol + a)
-  ELSE IF c = 'D' THEN AnsiGo (curRow, curCol - a)
-  ELSE IF c = 'G' THEN AnsiGo (curRow, a - 1)
-  ELSE IF c = 'd' THEN AnsiGo (a - 1, curCol)
-  ELSE IF c = 'J' THEN
-    BEGIN
-      IF escArg[0] = 2 THEN
-        BEGIN
-          FOR i := 0 TO lastRow DO AnsiWipe (i, 0, nCols - 1);
-          AnsiGo (0, 0);                                  { as ANSI.SYS did, which BBSes expect }
-        END
-      ELSE IF escArg[0] = 1 THEN
-        BEGIN
-          FOR i := 0 TO curRow - 1 DO AnsiWipe (i, 0, nCols - 1);
-          IF curCol < nCols THEN AnsiWipe (curRow, 0, curCol);
-        END
-      ELSE
-        BEGIN
-          IF curCol < nCols THEN AnsiWipe (curRow, curCol, nCols - 1);
-          FOR i := curRow + 1 TO lastRow DO AnsiWipe (i, 0, nCols - 1);
-        END;
-    END
-  ELSE IF c = 'K' THEN
-    BEGIN
-      IF escArg[0] = 2 THEN AnsiWipe (curRow, 0, nCols - 1)
-      ELSE IF escArg[0] = 1 THEN
-        BEGIN
-          IF curCol < nCols THEN AnsiWipe (curRow, 0, curCol) ELSE AnsiWipe (curRow, 0, nCols - 1);
-        END
-      ELSE IF curCol < nCols THEN AnsiWipe (curRow, curCol, nCols - 1);
-    END
-  ELSE IF c = 's' THEN
-    BEGIN
-      saveRow := curRow;
-      saveCol := curCol;
-    END
-  ELSE IF c = 'u' THEN AnsiGo (saveRow, saveCol)
-  ELSE IF (c = 'n') AND (escArg[0] = 6) THEN
-    BEGIN                                                 { where the cursor is: ESC [ row ; col R }
-      TelPut (27);
-      TelPut (91);
-      a := curRow + 1;
-      IF a >= 10 THEN TelPut (48 + a DIV 10);
-      TelPut (48 + a MOD 10);
-      TelPut (59);
-      a := curCol + 1;
-      IF a > nCols THEN a := nCols;
-      IF a >= 10 THEN TelPut (48 + a DIV 10);
-      TelPut (48 + a MOD 10);
-      TelPut (82);
-    END;
-END;
-
-{ the PC's code page 437 above 127: its lines and corners as + - |, its blocks and shades as # }
-FUNCTION PcChar (n: INTEGER): INTEGER;
-BEGIN
-  IF (n = 179) OR (n = 186) THEN PcChar := 124
-  ELSE IF (n = 196) OR (n = 205) THEN PcChar := 45
-  ELSE IF (n >= 180) AND (n <= 218) THEN PcChar := 43
-  ELSE IF ((n >= 176) AND (n <= 178)) OR ((n >= 219) AND (n <= 223)) THEN PcChar := 35
-  ELSE IF (n = 249) OR (n = 250) THEN PcChar := 46
-  ELSE IF n = 254 THEN PcChar := 35
-  ELSE PcChar := 63;
-END;
-
-{ a byte for the screen: ESC [ sequences obeyed (AnsiCsi), ESC and one more byte left out }
-PROCEDURE TelShow (n: INTEGER);
-BEGIN
-  IF escState = 0 THEN
-    BEGIN
-      IF n = 27 THEN escState := 1
-      ELSE IF n >= 128 THEN TermOut (CHR (PcChar (n)))
-      ELSE TermOut (CHR (n));
-    END
-  ELSE IF escState = 1 THEN
-    BEGIN
-      IF n = 91 THEN
-        BEGIN
-          escState := 2;
-          escN := 0;
-          escArg[0] := 0;
-          escArg[1] := 0;
-          escPriv := FALSE;
-        END
-      ELSE
-        BEGIN
-          IF n = 55 THEN                                  { ESC 7 and ESC 8: the cursor's place kept }
-            BEGIN
-              saveRow := curRow;
-              saveCol := curCol;
-            END
-          ELSE IF n = 56 THEN AnsiGo (saveRow, saveCol);
-          escState := 0;
-        END;
-    END
-  ELSE IF (n >= 48) AND (n <= 57) THEN
-    BEGIN
-      IF escArg[escN] < 1000 THEN escArg[escN] := escArg[escN] * 10 + n - 48;
-    END
-  ELSE IF n = 59 THEN
-    BEGIN
-      IF escN < 7 THEN
-        BEGIN
-          escN := escN + 1;
-          escArg[escN] := 0;
-          IF escN < 7 THEN escArg[escN + 1] := 0;
-        END;
-    END
-  ELSE IF n = 63 THEN escPriv := TRUE
-  ELSE IF (n >= 64) AND (n <= 126) THEN
-    BEGIN
-      escState := 0;
-      AnsiCsi (CHR (n));
-    END
-  ELSE IF n = 24 THEN escState := 0                       { CAN }
-  ELSE IF n = 27 THEN escState := 1;
-END;
-
-{ a subnegotiation ended: the far end asked the terminal's type (TTYPE SEND): ANSI }
-PROCEDURE TelSb;
-BEGIN
-  IF (sbOpt = 24) AND (sbCmd = 1) THEN
-    BEGIN
-      TelPut (255); TelPut (250); TelPut (24); TelPut (0);
-      TelPut (65); TelPut (78); TelPut (83); TelPut (73);
-      TelPut (255); TelPut (240);
-    END;
-END;
-
-PROCEDURE TelByte (n: INTEGER);
-BEGIN
-  CASE iacState OF
-    0: IF n = 255 THEN iacState := 1 ELSE TelShow (n);
-    1: IF (n >= 251) AND (n <= 254) THEN
-         BEGIN
-           iacCmd := n;
-           iacState := 2;
-         END
-       ELSE IF n = 250 THEN
-         BEGIN
-           iacState := 3;
-           sbLen := 0;
-         END
-       ELSE iacState := 0;
-    2: BEGIN
-         TelOpt (iacCmd, n);
-         iacState := 0;
-       END;
-    3: IF n = 255 THEN iacState := 4                      { inside SB ... IAC SE }
-       ELSE
-         BEGIN
-           IF sbLen = 0 THEN sbOpt := n ELSE IF sbLen = 1 THEN sbCmd := n;
-           sbLen := sbLen + 1;
-         END;
-    4: IF n = 240 THEN
-         BEGIN
-           iacState := 0;
-           TelSb;
-         END
-       ELSE iacState := 3;
-  END;
-END;
-
-PROCEDURE TelSend;
-VAR err, i: INTEGER;
-    done: LONGINT;
-BEGIN
-  IF txLen > 0 THEN
-    BEGIN
-      NetSend (err, telSock, ORD4 (@txBuf), txLen, done);
-      IF (err = 0) AND (done > 0) THEN
-        BEGIN
-          FOR i := done TO txLen - 1 DO txBuf[i - done] := txBuf[i];
-          txLen := txLen - done;
-        END;
-    END;
-END;
-
-PROCEDURE TelStart (name: LineStr; port: LONGINT);
-VAR err: INTEGER;
-    s: LineStr;
-BEGIN
-  NetSocket (err, nkTCP, nfAny, telSock);
-  IF err = 0 THEN NetConnName (err, telSock, name, port, nfAny);
-  IF (err <> 0) AND (err <> nwWait) THEN
-    BEGIN
-      SayErr (name, err);
-      IF telSock <> 0 THEN NetClose (err, telSock, TRUE);
-      telSock := 0;
-      Prompt;
-    END
-  ELSE
-    BEGIN
-      telName := name;
-      s := 'Trying ';
-      s := CONCAT (s, name);
-      s := CONCAT (s, '...');
-      Say (s);
-      telEcho := FALSE;
-      iacState := 0;
-      AnsiReset;
-      txLen := 0;
-      mode := mdConn;
-    END;
-END;
-
-PROCEDURE TelNow;
-VAR err, i: INTEGER;
-    got: LONGINT;
-    st: NetSock;
-    s: LineStr;
-BEGIN
-  IF breakNow THEN TelEnd ('Connection closed.')
-  ELSE IF mode = mdConn THEN
-    BEGIN
-      NetState (err, telSock, st);
-      IF err <> 0 THEN
-        BEGIN
-          SayErr (telName, err);
-          TelEnd ('');
-        END
-      ELSE IF st.state = nsFailed THEN
-        BEGIN
-          SayErr (telName, st.error);
-          TelEnd ('');
-        END
-      ELSE IF st.state = nsOpen THEN
-        BEGIN
-          s := 'Connected to ';
-          AddAddr (s, st.peer);
-          s := CONCAT (s, '. Apple-period ends the session.');
-          Say (s);
-          mode := mdTel;
-        END;
-    END
-  ELSE
-    BEGIN
-      NetRecv (err, telSock, ORD4 (@rxBuf), rxMax, got);
-      FOR i := 0 TO got - 1 DO TelByte (ORD (rxBuf[i]));
-      TelSend;
-      IF err = nwClosed THEN TelEnd ('Connection closed by the far end.')
-      ELSE IF (err <> 0) AND (err <> nwWait) THEN
-        BEGIN
-          SayErr (telName, err);
-          TelEnd ('Connection closed.');
-        END;
-    END;
-END;
-
-{ ---- the command line ---- }
-
-{ ---------------- the serial line's settings ---------------- }
-
-{ LisaTCP.slip read: TRUE if it is there and sound }
-FUNCTION SlRead { (VAR c: SlSet): BOOLEAN };
-VAR err, e2, ref: INTEGER;
-    got: LONGINT;
-    path: Pathname;
-BEGIN
-  SlRead := FALSE;
-  path := slFile;
-  OPEN (err, path, ref, [dread]);
-  IF err <= 0 THEN
-    BEGIN
-      READ_DATA (err, ref, ORD4 (@c), 36, got, absolute, 0);
-      CLOSE_OBJECT (e2, ref);
-      IF (err <= 0) AND (got = 36) AND (c.magic = slMagic) AND (c.version = 1) THEN SlRead := TRUE;
-    END;
-END;
-
-{ written, made first if it is not there: 0, or Lisa OS's error }
-FUNCTION SlWrite (VAR c: SlSet): INTEGER;
-VAR err, e2, ref: INTEGER;
-    put: LONGINT;
-    path: Pathname;
-BEGIN
-  path := slFile;
-  MAKE_FILE (err, path, 0);                 { an error if it is there already: then it is opened }
-  OPEN (err, path, ref, [dwrite]);
-  IF err <= 0 THEN
-    BEGIN
-      WRITE_DATA (err, ref, ORD4 (@c), 36, put, absolute, 0);
-      CLOSE_OBJECT (e2, ref);
-      IF (err <= 0) AND (put <> 36) THEN err := 1;
-    END;
-  IF err < 0 THEN err := 0;
-  SlWrite := err;
-END;
-
-{ an IPv4 address as written, as a long; FALSE if it is not one }
-FUNCTION SlAddr (w: LineStr; VAR v: LONGINT): BOOLEAN;
-VAR err, hi: INTEGER;
-    a: NetAddr;
-    t: NetText;
-BEGIN
-  t := w;
-  NetParse (err, t, a);
-  SlAddr := FALSE;
-  IF (err = 0) AND (a.family = nfIPv4) THEN
-    BEGIN
-      hi := a.bytes[0];
-      IF hi >= 128 THEN hi := hi - 256;
-      v := ((ORD4 (hi) * 256 + a.bytes[1]) * 256 + a.bytes[2]) * 256 + a.bytes[3];
-      SlAddr := TRUE;
-    END;
-END;
-
-PROCEDURE SlAdd (VAR s: LineStr; v: LONGINT);
-VAR a: NetAddr;
-    i, b: INTEGER;
-    t: NetShort;
-BEGIN
-  a.family := nfIPv4;
-  a.port := 0;
-  FOR i := 0 TO 15 DO a.bytes[i] := 0;
-  FOR i := 3 DOWNTO 0 DO
-    BEGIN
-      b := v MOD 256;
-      IF b < 0 THEN b := b + 256;
-      a.bytes[i] := b;
-      v := (v - b) DIV 256;
-    END;
-  NetForm (a, t);
-  s := CONCAT (s, t);
-END;
-
-{ the settings as the serial command that makes them }
-PROCEDURE SlLine (VAR c: SlSet; VAR s: LineStr);
-BEGIN
-  s := 'serial ';
-  IF c.port = 1 THEN s := CONCAT (s, 'a ') ELSE s := CONCAT (s, 'b ');
-  AddNum (s, c.baud);
-  s := CONCAT (s, ' ');
-  SlAdd (s, c.local);
-  s := CONCAT (s, ' ');
-  SlAdd (s, c.peer);
-  IF c.dns <> 0 THEN
-    BEGIN
-      s := CONCAT (s, ' ');
-      SlAdd (s, c.dns);
-    END;
-END;
-
-PROCEDURE SlHelp;
-BEGIN
-  Say ('serial a|b BAUD LISA PEER [DNS]  the network over Serial A or B, SLIP to PEER');
-  Say ('serial off                       the network as before (Aurora68''s, or none)');
-END;
-
-PROCEDURE SlShow;
-VAR c: SlSet;
-    s: LineStr;
-BEGIN
-  IF NOT SlRead (c) THEN Say ('No serial line is set.')
-  ELSE
-    BEGIN
-      SlLine (c, s);
-      IF c.on = 1 THEN Say (CONCAT ('The serial line: ', s))
-      ELSE Say (CONCAT ('The serial line is off; it was: ', s));
-    END;
-END;
-
-{ the network again with what was just saved }
-PROCEDURE SlAgain;
-VAR err: INTEGER;
-BEGIN
-  IF netUp THEN NetStop (err);
-  netUp := FALSE;
-  telSock := 0;
-  NetOpen;
-END;
-
-{ serial, serial off, serial a|b BAUD LISA PEER [DNS] }
-PROCEDURE SlCmd (line: LineStr);
-VAR c: SlSet;
-    w, a3, a4, a5: LineStr;
-    baud, local, peer, dns: LONGINT;
-    ok: BOOLEAN;
-    err: INTEGER;
-BEGIN
-  NextWord (line, w);
-  IF w = '' THEN
-    BEGIN
-      SlShow;
-      SlHelp;
-    END
-  ELSE IF w = 'off' THEN
-    BEGIN
-      IF NOT SlRead (c) THEN Say ('No serial line is set.')
-      ELSE
-        BEGIN
-          c.on := 0;
-          err := SlWrite (c);
-          IF err <> 0 THEN SayErr ('LisaTCP.slip was not written', err)
-          ELSE
-            BEGIN
-              Say ('The serial line is off.');
-              SlAgain;
-            END;
-        END;
-    END
-  ELSE
-    BEGIN
-      NextWord (line, a3);
-      baud := Number (a3, 0);
-      NextWord (line, a3);
-      NextWord (line, a4);
-      NextWord (line, a5);
-      dns := 0;
-      ok := TRUE;
-      IF (w <> 'a') AND (w <> 'b') THEN ok := FALSE
-      ELSE IF (baud <> 300) AND (baud <> 600) AND (baud <> 1200) AND (baud <> 2400) AND (baud <> 4800)
-              AND (baud <> 9600) AND (baud <> 19200) THEN
-        BEGIN
-          Say ('The baud rate is one of 300, 600, 1200, 2400, 4800, 9600 and 19200.');
-          ok := FALSE;
-          w := '';
-        END
-      ELSE IF NOT SlAddr (a3, local) THEN ok := FALSE
-      ELSE IF NOT SlAddr (a4, peer) THEN ok := FALSE
-      ELSE IF a5 <> '' THEN IF NOT SlAddr (a5, dns) THEN ok := FALSE;
-      IF NOT ok THEN
-        BEGIN
-          IF w <> '' THEN SlHelp;
-        END
-      ELSE
-        BEGIN
-          c.magic := slMagic;
-          c.version := 1;
-          c.on := 1;
-          IF w = 'a' THEN c.port := 1 ELSE c.port := 2;
-          c.baud := baud;
-          c.local := local;
-          c.peer := peer;
-          c.dns := dns;
-          c.mtu := 0;
-          err := SlWrite (c);
-          IF err <> 0 THEN SayErr ('LisaTCP.slip was not written', err)
-          ELSE
-            BEGIN
-              SlShow;
-              SlAgain;
-            END;
-        END;
-    END;
-END;
-
-{ Network's Serial Line Settings: the settings now, and the command that makes them on the command line,
-  to be changed and sent with Return }
-PROCEDURE SlMenu;
-VAR c: SlSet;
-    s: LineStr;
-    i: INTEGER;
-BEGIN
-  IF mode = mdLine THEN
-    BEGIN
-      SlShow;
-      IF NOT SlRead (c) THEN
-        BEGIN
-          SlHelp;
-          s := 'serial b 19200 10.68.76.2 10.68.76.1';
-        END
-      ELSE SlLine (c, s);
-      Prompt;
-      cmdText := s;
-      FOR i := 1 TO LENGTH (s) DO TermOut (s[i]);
-    END;
-END;
-
-PROCEDURE RunLine;
-VAR line, w, a1, a2: LineStr;
-    n: LONGINT;
-BEGIN
-  line := cmdText;
-  NextWord (line, w);
-  NextWord (line, a1);
-  NextWord (line, a2);
-  IF w = '' THEN Prompt
-  ELSE IF w = 'help' THEN
-    BEGIN
-      Help;
-      Prompt;
-    END
-  ELSE IF w = 'clear' THEN
-    BEGIN
-      ClearScr;
-      Prompt;
-    END
-  ELSE IF w = 'serial' THEN
-    BEGIN
-      line := cmdText;
-      NextWord (line, w);
-      SlCmd (line);
-      Prompt;
-    END
-  ELSE IF (NOT netUp) OR (w = 'info') THEN
-    BEGIN
-      IF NOT netUp THEN Say ('Starting the network...');
-      StartSoon (w <> 'info');
-    END
-  ELSE IF (w = 'ping') OR (w = 'ping6') OR (w = 'lookup') THEN
-    BEGIN
-      n := Number (a2, 4);
-      IF a1 = '' THEN
-        BEGIN
-          Say ('Which name or address?');
-          Prompt;
-        END
-      ELSE IF (n < 1) OR (n > 1000) THEN
-        BEGIN
-          Say ('The count is a number from 1 to 1000.');
-          Prompt;
-        END
-      ELSE IF w = 'lookup' THEN LookStart (a1, nfAny, mdLine)
-      ELSE
-        BEGIN
-          pingLeft := n;
-          IF w = 'ping6' THEN pingFam := nfIPv6 ELSE pingFam := nfAny;
-          LookStart (a1, pingFam, mdPing);
-        END;
-    END
-  ELSE IF w = 'telnet' THEN
-    BEGIN
-      n := Number (a2, 23);
-      IF a1 = '' THEN
-        BEGIN
-          Say ('Which name or address?');
-          Prompt;
-        END
-      ELSE IF (n < 1) OR (n > 65535) THEN
-        BEGIN
-          Say ('The port is a number from 1 to 65535.');
-          Prompt;
-        END
-      ELSE TelStart (a1, n);
-    END
-  ELSE
-    BEGIN
-      Say ('Not a command here: help lists them.');
-      Prompt;
-    END;
+  breakNow := FALSE;
 END;
 
 { what the window does while nothing else happens }
 PROCEDURE NetTurn;
 VAR err: INTEGER;
-    changed: BOOLEAN;
+    moved: BOOLEAN;
 BEGIN
-  NetWait (err, 100, changed);
-  IF mode = mdLook THEN LookNow
-  ELSE IF mode = mdPing THEN PingNow
-  ELSE IF (mode = mdConn) OR (mode = mdTel) THEN TelNow;
-  breakNow := FALSE;
-  IF anyDirty THEN Repaint;
+  NetWait (err, 100, moved);
+  IF testing THEN TestNow;
+  IF netUp AND (Millis - nextLook >= 0) THEN Look;
 END;
 
 { ---------------- menus ---------------- }
@@ -1620,8 +1066,7 @@ END;
 
 PROCEDURE BuildMenus;
 BEGIN
-  { File/Print as Apple's own desk tools have it: everything aside, this window aside (NameAside adds its
-    title), a line, and Save & Put Away }
+  { File/Print as Apple's own desk tools have it }
   StartMenu (fileMenu, fileId, 'File/Print');
   PutBytes (fileMenu, 'Set Aside Everything', TRUE);
   PutBytes (fileMenu, 'Set Aside', TRUE);
@@ -1631,11 +1076,14 @@ BEGIN
   DisableItem (fileMenu, 3);
   asideName := '';
   StartMenu (netMenu, netId, 'Network');
-  PutKeyed (netMenu, 'Stop the Command', '.');
-  PutBytes (netMenu, 'Clear the Window', TRUE);
+  PutBytes (netMenu, 'Apply the Settings', TRUE);
+  PutBytes (netMenu, 'Test the Network', TRUE);
+  PutKeyed (netMenu, 'Stop the Test', '.');
+  PutBytes (netMenu, '-', TRUE);
+  PutBytes (netMenu, 'Undo the Changes', TRUE);
   PutBytes (netMenu, 'Start the Network Again', TRUE);
-  PutBytes (netMenu, 'Serial Line Settings', TRUE);
   EndMenu (netMenu);
+  DisableItem (netMenu, 4);
 END;
 
 PROCEDURE ShowMenus;
@@ -1674,7 +1122,6 @@ BEGIN
 END;
 
 PROCEDURE DoMenu (menu, item: INTEGER);
-VAR err: INTEGER;
 BEGIN
   IF menu = fileId THEN
     BEGIN
@@ -1684,24 +1131,22 @@ BEGIN
     END
   ELSE IF menu = netId THEN
     CASE item OF
-      1: breakNow := TRUE;
-      2: BEGIN
-           ClearScr;
-           IF mode = mdLine THEN Prompt;
-           Repaint;
+      1: BEGIN
+           Apply;
+           Redraw;
          END;
-      3: BEGIN
-           { the provider forgets this program and every socket it had; NetOpen makes it a client again }
-           IF mode <> mdLine THEN Say ('Stopped.');
-           IF netUp THEN NetStop (err);
-           netUp := FALSE;
-           telSock := 0;
-           Say ('Starting the network...');
-           StartSoon (FALSE);
+      2: Test;
+      3: breakNow := TRUE;
+      5: BEGIN
+           LoadSet;
+           fActive := 0;
+           IF NFields > 0 THEN fActive := 1;
+           Redraw;
+           SetNote ('The settings as they were last applied.');
          END;
-      4: BEGIN
-           SlMenu;
-           Repaint;
+      6: BEGIN
+           SetNote ('');
+           NetAgain;
          END;
     END;
   HiliteMenu (0);
@@ -1709,126 +1154,131 @@ END;
 
 { ---------------- events ---------------- }
 
-{ ---- the commands typed before ---- }
-
-PROCEDURE HistKeep;
-VAR i: INTEGER;
+{ a choice changed: the first field is the one typed into }
+PROCEDURE Changed;
 BEGIN
-  IF LENGTH (cmdText) > 0 THEN
-    IF (histN = 0) OR (histText[histN - 1] <> cmdText) THEN
-      BEGIN
-        IF histN = histMax THEN
-          BEGIN
-            FOR i := 1 TO histMax - 1 DO histText[i - 1] := histText[i];
-            histN := histMax - 1;
-          END;
-        histText[histN] := cmdText;
-        histN := histN + 1;
-      END;
-  histAt := histN;
+  fActive := 0;
+  IF NFields > 0 THEN fActive := 1;
+  Redraw;
+  SetNote ('Not applied yet: Apply puts the settings to use.');
 END;
 
-{ the line typed so far replaced by t }
-PROCEDURE HistShow (t: LineStr);
+PROCEDURE DoClick (pt: Point);
 VAR i: INTEGER;
 BEGIN
-  FOR i := 1 TO LENGTH (cmdText) DO
+  IF PtInRect (pt, applyBox) THEN
     BEGIN
-      TermOut (CHR (8));
-      TermOut (' ');
-      TermOut (CHR (8));
-    END;
-  cmdText := t;
-  FOR i := 1 TO LENGTH (t) DO TermOut (t[i]);
-END;
-
-{ an arrow key (keyCap, above): on the command line up and down go through the commands kept; in a telnet
-  session the four go to the far end as a VT100's (ESC [ A to D) }
-PROCEDURE DoArrow (k: INTEGER);
-BEGIN
-  IF mode = mdTel THEN
-    BEGIN
-      TelPut (27);
-      TelPut (91);
-      IF k = kcUp THEN TelPut (65)
-      ELSE IF k = kcDown THEN TelPut (66)
-      ELSE IF k = kcRight THEN TelPut (67)
-      ELSE TelPut (68);
-      TelSend;
+      InvertRect (applyBox);
+      Apply;
+      Redraw;
     END
-  ELSE IF mode = mdLine THEN
+  ELSE IF PtInRect (pt, testBox) THEN
     BEGIN
-      IF (k = kcUp) AND (histAt > 0) THEN
+      InvertRect (testBox);
+      Test;
+      Redraw;
+    END
+  ELSE IF PtInRect (pt, cardBox) THEN
+    BEGIN
+      IF useSlip THEN
         BEGIN
-          histAt := histAt - 1;
-          HistShow (histText[histAt]);
-        END
-      ELSE IF (k = kcDown) AND (histAt < histN) THEN
-        BEGIN
-          histAt := histAt + 1;
-          IF histAt = histN THEN HistShow ('') ELSE HistShow (histText[histAt]);
+          useSlip := FALSE;
+          Changed;
         END;
+    END
+  ELSE IF PtInRect (pt, slipBox) THEN
+    BEGIN
+      IF NOT useSlip THEN
+        BEGIN
+          useSlip := TRUE;
+          Changed;
+        END;
+    END
+  ELSE IF PtInRect (pt, dhcpBox) THEN
+    BEGIN
+      IF byHand THEN
+        BEGIN
+          byHand := FALSE;
+          Changed;
+        END;
+    END
+  ELSE IF PtInRect (pt, handBox) THEN
+    BEGIN
+      IF NOT byHand THEN
+        BEGIN
+          byHand := TRUE;
+          { empty fields begin with what DHCP gave, to be changed }
+          IF haveSt AND (LENGTH (fText[1]) = 0) AND (lastSt.v4.family = nfIPv4) THEN
+            BEGIN
+              LongText (AddrLong (lastSt.v4), fText[1]);
+              LongText (AddrLong (lastSt.mask), fText[2]);
+              LongText (AddrLong (lastSt.router), fText[3]);
+              LongText (AddrLong (lastSt.dns), fText[4]);
+            END;
+          Changed;
+        END;
+    END
+  ELSE
+    BEGIN
+      FOR i := 1 TO 2 DO
+        IF PtInRect (pt, portBox[i]) AND (serPort <> i) THEN
+          BEGIN
+            serPort := i;
+            Changed;
+          END;
+      FOR i := 1 TO 7 DO
+        IF PtInRect (pt, baudBox[i]) AND (serBaud <> speeds[i]) THEN
+          BEGIN
+            serBaud := speeds[i];
+            Changed;
+          END;
+      FOR i := 1 TO NFields DO
+        IF PtInRect (pt, fieldBox[i]) THEN
+          BEGIN
+            fActive := i;
+            Redraw;
+          END;
     END;
-  IF anyDirty THEN Repaint;
 END;
 
-PROCEDURE DoKey (c: CHAR; apple: BOOLEAN);
-VAR n: INTEGER;
+{ typing: Tab the next field, Backspace, Return or Enter is Apply; an address has digits and dots, and no
+  more than fifteen characters }
+PROCEDURE DoKey (c: CHAR);
+VAR n, k: INTEGER;
+    t: FieldStr;
 BEGIN
   n := ORD (c);
-  IF apple AND (c = '.') THEN breakNow := TRUE
-  ELSE IF mode = mdTel THEN
+  IF (n = 13) OR (n = 3) THEN
     BEGIN
-      IF apple THEN
-        BEGIN
-          IF (n >= 97) AND (n <= 122) THEN TelPut (n - 96)          { a to z }
-          ELSE IF (n >= 64) AND (n <= 95) THEN TelPut (n - 64);     { @ A to Z [ \ ] ^ _ }
-        END
-      ELSE IF n = 13 THEN
-        BEGIN
-          TelPut (13);
-          TelPut (10);
-          IF NOT telEcho THEN
-            BEGIN
-              TermOut (CHR (13));
-              TermOut (CHR (10));
-            END;
-        END
-      ELSE IF n < 128 THEN
-        BEGIN
-          TelPut (n);
-          IF n = 255 THEN TelPut (255);
-          IF NOT telEcho THEN TermOut (c);
-        END;
-      TelSend;
+      Apply;
+      Redraw;
     END
-  ELSE IF (mode = mdLine) AND NOT apple THEN
+  ELSE IF fActive > 0 THEN
     BEGIN
-      IF n = 8 THEN
+      k := FieldAt (fActive);
+      t := fText[k];
+      IF n = 9 THEN
         BEGIN
-          IF LENGTH (cmdText) > 0 THEN
-            BEGIN
-              DELETE (cmdText, LENGTH (cmdText), 1);
-              TermOut (CHR (8));
-              TermOut (' ');
-              TermOut (CHR (8));
-            END;
+          fActive := fActive + 1;
+          IF fActive > NFields THEN fActive := 1;
         END
-      ELSE IF n = 13 THEN
+      ELSE IF n = 8 THEN
         BEGIN
-          HistKeep;
-          TermOut (CHR (13));
-          TermOut (CHR (10));
-          RunLine;
+          IF LENGTH (t) > 0 THEN DELETE (t, LENGTH (t), 1);
         END
-      ELSE IF (n >= 32) AND (n < 127) AND (LENGTH (cmdText) < 76) THEN
+      ELSE IF (((c >= '0') AND (c <= '9')) OR (c = '.')) AND (LENGTH (t) < fieldMax) THEN
         BEGIN
-          cmdText := CONCAT (cmdText, ' ');
-          cmdText[LENGTH (cmdText)] := c;
-          TermOut (c);
+          t := CONCAT (t, ' ');
+          t[LENGTH (t)] := c;
         END;
+      IF t <> fText[k] THEN
+        BEGIN
+          fText[k] := t;
+          stText[nStat] := 'Not applied yet: Apply puts the settings to use.';
+        END;
+      Redraw;
+      DrawLook;
     END;
-  IF anyDirty THEN Repaint;
 END;
 
 PROCEDURE DoFiler;
@@ -1845,14 +1295,17 @@ BEGIN
         NameAside;
         Measure;
         FolderSize (myWindow, winWide, winHigh, FALSE);
+        IF NOT everOpen THEN
+          BEGIN
+            LoadSet;
+            IF NFields > 0 THEN fActive := 1;
+          END;
         DrawAll;
         IF myWindow = activeFolder THEN ShowMenus;
         IF NOT everOpen THEN
           BEGIN
             everOpen := TRUE;
-            Say ('Aurora68 Network. Type help for the commands.');
-            Say ('Starting the network...');
-            StartSoon (FALSE);
+            StartSoon;
           END;
       END;
     fcClose, fcSuspend:
@@ -1876,19 +1329,17 @@ BEGIN
         BEGIN
           MenuSelect (theEvent.where, menu, item);
           DoMenu (menu, item);
-        END;
+        END
+      ELSE IF (theEvent.who = myWindow) AND (myWindow <> NIL) THEN DoClick (theEvent.where);
     keyDown:
       IF myWindow <> NIL THEN
         BEGIN
-          { Apple-period is the Network menu's Stop the Command; the other Apple keys are the far end's
-            control characters in a telnet session and go to DoKey }
-          menu := 0;
-          IF theEvent.appleKey THEN MenuKey (theEvent.ascii, menu, item);
-          IF menu <> 0 THEN DoMenu (menu, item)
-          ELSE IF (NOT theEvent.appleKey) AND ((ORD (theEvent.keyCap) = kcUp) OR (ORD (theEvent.keyCap) = kcDown)
-                  OR (ORD (theEvent.keyCap) = kcLeft) OR (ORD (theEvent.keyCap) = kcRight)) THEN
-            DoArrow (ORD (theEvent.keyCap))
-          ELSE DoKey (theEvent.ascii, theEvent.appleKey);
+          IF theEvent.appleKey THEN
+            BEGIN
+              MenuKey (theEvent.ascii, menu, item);
+              IF menu <> 0 THEN DoMenu (menu, item);
+            END
+          ELSE DoKey (theEvent.ascii);
         END;
     filerEvent:
       DoFiler;
@@ -1927,7 +1378,6 @@ END;
 PROCEDURE LastWishes { (environPtr: P_env_blk; excepDataPtr: P_ex_data) };
 VAR err: INTEGER;
 BEGIN
-  { the provider would see this program gone by itself in time; telling it frees the sockets now }
   IF netUp THEN NetStop (err);
   netUp := FALSE;
   IF NOT started THEN TellFiler (err, initFailed, internalError, NIL);
@@ -1935,7 +1385,7 @@ BEGIN
 END;
 
 PROCEDURE Initialize;
-VAR err: INTEGER;
+VAR err, i: INTEGER;
     name: T_Ex_Name;
 BEGIN
   started := FALSE;
@@ -1944,37 +1394,40 @@ BEGIN
   netLater := FALSE;
   netShown := FALSE;
   netYield := 0;
-  netAgain := FALSE;
   myWindow := NIL;
   netUp := FALSE;
-  mode := mdLine;
-  cmdText := '';
-  telSock := 0;
-  txLen := 0;
-  there := A68There = 1;
+  testing := FALSE;
   breakNow := FALSE;
-  { the colour plane, for a BBS's colours (above) }
-  colOK := FALSE;
-  colWide := FALSE;
-  IF there THEN
-    IF A68Call (regLevel, 0) >= 8 THEN
-      BEGIN
-        colOK := A68Call (regColour, 0) = 1;
-        colWide := colOK AND (A68Call (regLevel, 0) >= 9);
-      END;
-  FOR err := 0 TO lastRow DO rowCol[err] := FALSE;
-  histN := 0;
-  histAt := 0;
-  saveRow := 0;
-  saveCol := 0;
-  iacState := 0;
-  AnsiReset;
-  cellWide := 6;
-  lineHigh := 8;
-  lineBase := 6;
-  winWide := 488;
-  winHigh := 200;
-  ClearScr;
+  haveSt := FALSE;
+  haveSl := FALSE;
+  haveAd := FALSE;
+  fActive := 0;
+  nextLook := 0;
+  there := A68There = 1;
+  speeds[1] := 300;
+  speeds[2] := 600;
+  speeds[3] := 1200;
+  speeds[4] := 2400;
+  speeds[5] := 4800;
+  speeds[6] := 9600;
+  speeds[7] := 19200;
+  useSlip := FALSE;
+  byHand := FALSE;
+  serPort := 2;
+  serBaud := 19200;
+  FOR i := 1 TO 7 DO fText[i] := '';
+  FOR i := 1 TO nStat DO
+    BEGIN
+      stText[i] := '';
+      stShown[i] := '';
+    END;
+  cellWide := 7;
+  lineHigh := 12;
+  lineBase := 9;
+  rowHigh := 19;
+  statTop := 170;
+  winWide := 450;
+  winHigh := 300;
   Sched_Class (err, TRUE);
   InitGraf (@thePort);
   OpenWm;
@@ -1998,7 +1451,7 @@ BEGIN
             DoEvent;
           END
         ELSE IF netLater AND (myWindow <> NIL) THEN StartLate
-        ELSE IF (mode <> mdLine) AND (myWindow <> NIL) THEN NetTurn   { NetWait lets the others run }
+        ELSE IF netUp AND (myWindow <> NIL) THEN NetTurn   { NetWait lets the others run }
         ELSE LetOthersRun;
       END
     ELSE

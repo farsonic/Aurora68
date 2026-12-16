@@ -6,7 +6,7 @@
 # byte for byte (docs/28-lisa.md, section 57):
 #
 #   lisa-lpcc.sh --lpcc DIR (--build os-profile.dc42 | --libs DIR --psyscall FILE) --out DIR [info] [mand] [clock]
-#                [net] [share] [colour]
+#                [net] [term] [share] [colour]
 #
 #   --lpcc DIR     a checkout of TorZidan's LisaPascalCrossCompiler (github.com/TorZidan/LisaPascalCrossCompiler,
 #                  GPL-3.0, Python 3 with its standard library only). It is a separate program we run; nothing of
@@ -18,9 +18,10 @@
 #   --libs DIR --psyscall FILE   (15 December 2026, when the whole build moved to the cross compiler) the same
 #                  libraries from the folder tools/lisa/lisahost.py boot made of the owner's Workshop disks, and the
 #                  interface lisa-osbuild.sh --lpcc left (psyscall.obj), in place of --build
-#   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68share.obj, a68color.obj, and lpcc/ with
+#   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj, and lpcc/ with
 #                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
-#   the tools      all six when none is named (colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
+#   the tools      all seven when none is named (term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
+#                  colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
 #                  2026). The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled with the AArch64 cross
 #                  compiler lisa-a68tools.sh finds (ARMCC and ARMLD as there); without one it is built without
 #                  it and the 68000 draws
@@ -44,7 +45,7 @@ while [ $# -gt 0 ]; do
     --libs) libs=$2; shift 2 ;;
     --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|mand|clock|net|share|colour) tools="$tools $1"; shift ;;
+    info|mand|clock|net|term|share|colour) tools="$tools $1"; shift ;;
     *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
@@ -53,7 +54,7 @@ if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [
     sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info mand clock net share colour"
+[ -n "$tools" ] || tools="info mand clock net term share colour"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -133,7 +134,7 @@ link() {                # the program's object, then its parts, then the Worksho
 
 source_file "$t/a68info/a68call.asm" CALL
 assemble CALL
-case " $tools " in *" clock "*|*" net "*)
+case " $tools " in *" clock "*|*" net "*|*" term "*)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
     source_file "$t/lisatcp/lisatcp.pas" LTCP
     assemble LTCA
@@ -187,6 +188,7 @@ for tool in $tools; do
     info)  source_file "$t/a68info/a68info.pas" INFO; compile INFO; link a68info.obj INFO CALL ;;
     clock) source_file "$t/a68clock/a68clock.pas" CLOK; compile CLOK; link a68clock.obj CLOK CALL LTCP LTCA ;;
     net)   source_file "$t/a68net/a68net.pas" NET; compile NET; link a68net.obj NET CALL LTCP LTCA ;;
+    term)  source_file "$t/a68term/a68term.pas" TERM; compile TERM; link a68term.obj TERM CALL LTCP LTCA ;;
     share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     esac
@@ -200,6 +202,7 @@ for tool in $tools; do
     mand) n=a68mand number=69 name='Mandelbrot' ;;
     clock) n=a68clock number=70 name='Aurora68 Clock' ;;
     net) n=a68net number=71 name='Aurora68 Network' ;;
+    term) n=a68term number=74 name='Aurora68 Terminal' ;;
     share) n=a68share number=72 name='Lagoon' ;;
     colour) n=a68color number=73 name='Aurora68 Colours' ;;
     *) continue ;;

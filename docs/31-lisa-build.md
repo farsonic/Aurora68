@@ -121,7 +121,8 @@ What happens, in order, all on the computer and with no Lisa needed:
 3. **The Office System** is installed from your five disks onto a new ProFile of the size asked for, and the
    new kernel and drivers replace Apple's on it.
 4. **The Clock** is built from source (for the real years), then **Aurora68's tools** (the Aurora68 tool,
-   Mandelbrot, Aurora68 Clock, Aurora68 Network, Lagoon), in Lisa Pascal on the same Workshop.
+   Mandelbrot, Aurora68 Clock, Aurora68 Network, Aurora68 Terminal, Lagoon, Aurora68 Colour), in Lisa
+   Pascal on the same Workshop.
 5. **The applications** in `software` are copied onto the new ProFile by the Office System itself, as their
    owner would have done, and each is opened once. Apple's copy protection is left as it is.
 6. **With `--desktop`:** the first system library (QuickDraw, windows, menus) and the Desktop Manager are
@@ -162,7 +163,10 @@ The Lisa's network card is a program for the Pi's ARM from Riptide (github.com/f
 `lisa-port`): `make -f Makefile.lisa arm AURORA68=/path/to/Aurora68` makes `build/lisa/lisa-net.a68`; put it
 in the card's root. Add `wifi.ssid=NAME wifi.psk=PASSWORD wifi.country=XX` (your country's two letters) to
 `cmdline.txt` and take `wifi=off` out; a Pi with a wired port uses the cable when it is in. "Aurora68
-Network" on the Lisa's desktop is then a terminal with `ping`, `telnet`, `host` and `ifconfig`.
+Network" on the Lisa's desktop shows the network's state and keeps its settings: the card or a serial line
+(SLIP), and the address by DHCP or by hand. "Aurora68 Terminal" has `ping`, `ping6`, `telnet` (with a
+BBS's colours) and `lookup`. Both need Riptide's `lisa-port` of 16 December 2026 or later for the address
+by hand (`make -f Makefile.lisa native` makes the Lisa's own `LisaTCP.n68` from the same tree).
 
 For **Lagoon** (network shares: SMB, AFP, NFS) the card program is built with Lagoon's source as well:
 clone github.com/farsonic/Lagoon (branch `lisa-port`) and add `LAGOON=/path/to/Lagoon` to the same `make`.

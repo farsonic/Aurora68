@@ -5311,3 +5311,73 @@ during them would still bring the alert.
 
 This container has no Lisa ROMs, no Lisa OS disks and none of the Workshop's units, so the tool was not compiled
 or run here; the change was checked by reading. The disk has to be rebuilt; the kernel is unchanged.
+
+## 71. The Network tool split in two: settings and a terminal, 16 December 2026
+
+Looking at the tool of section 70 the owner wrote: "perhaps it needs to be a tool that just shows the IP address
+details from DHCP or allow static assignment and device, SLIP or Aurora NIC and another app for the terminal
+interactivity?", and then "Build the split".
+
+**Two tools.** Aurora68 Terminal (tool 74, `tools/lisa/a68term/a68term.pas`, its own icon: a screen with a
+green prompt over a keyboard) is the window of sections 53, 56, 67, 68 and 70 without the serial command and the Serial Line
+Settings item: `ping`, `ping6`, `telnet` with a BBS's colours, `lookup`, `info`, `clear`, the eight commands
+kept. Aurora68 Network (tool 71, `tools/lisa/a68net/a68net.pas`) is now a settings window in the manner of the
+Lisa's Preferences, with the network's state under it:
+
+- *Connection:* the Aurora68 network card, or a serial line (SLIP) with its port (Serial A or B) and speed (300
+  to 19200 baud), each a box clicked.
+- *IPv4 address:* by DHCP or by hand. By hand there are four fields (address, mask, router, name server; the
+  last two may stay empty); the first time By hand is chosen they begin with what DHCP gave. A serial line's
+  addresses are always by hand (this Lisa, the other end, a name server): SLIP has no DHCP.
+- *Apply* (or Return): the fields are checked as IPv4 addresses, then written and put to use (below).
+  *Test*: one echo to the router, or the serial line's other end, or the name server, and how long it took.
+- *The state,* looked at again every three seconds, only the lines that changed drawn again: the provider,
+  the link and its medium, the address and how it was set (by DHCP, by hand, the serial line's), mask and
+  router, name server, the hardware address, up to three IPv6 addresses, and a note of what the last Apply or
+  Test came to.
+
+The Network menu has Apply the Settings, Test the Network, Stop the Test (Apple-period), Undo the Changes (the
+files' settings again) and Start the Network Again. The window is 62 characters of the 12-pitch type wide and
+about 290 pixels high, to fit a Lisa's own screen. The start keeps section 70's order: the network is started by
+the main loop after the window's first update has been answered.
+
+**Where the settings live.** Two files on the startup disk, read by the LisaTCP unit in every program's
+NetStart: `LisaTCP.slip` (nine longs, as since section 56) and the new `LisaTCP.addr`, seven big-endian longs:
+`LADR`, version 1, how (1 DHCP, 2 by hand), then the address, mask, router and name server as IPv4 longs, 0 for
+none. Riptide's docs/LISATCP.md, sections 11.2 and 11.3, are the reference for both.
+
+**An address by hand is a LisaTCP operation.** Riptide's `lisa-port` gains CONFIG, opcode 27 (commit cf394cc):
+a0 0 for DHCP, 1 by hand with four 20-byte addresses in the data. The provider checks the setting (a mask of 8
+to 30 contiguous bits, an address that is not the subnet's first or last, nor 0, 127 or multicast; a router in
+the subnet and not the address itself) and refuses with BADADDR, changing nothing; the same setting sent again
+changes nothing either, so the connections open stay open. DHCP again starts the client and drops what was set
+by hand. A serial line answers NOCAP. The status record grows from 310 to 312 bytes: offset 310 says how the
+address was set (0 not known, 1 DHCP, 2 by hand, 3 the serial line), and the capability bit 2048 says CONFIG is
+there. The unit has `NetConfig`, `ncConfig`, `nh...` and `NetStatus.how`.
+
+On the card one setting holds for every program. Each program's NetStart sends LisaTCP.addr's setting again
+when it says by hand (and the provider has CONFIG), which on the card changes nothing; on a Lisa alone, where
+each program runs Riptide inside itself from LisaTCP.n68, that is how every program's own stack takes it.
+
+**What Apply does.** A change of connection, or of the serial line's settings, writes the files and starts the
+network again, since the serial line is opened when the provider starts. A change of the card's address is sent
+as CONFIG first and written to LisaTCP.addr only if the provider took it, so the file never holds a setting that
+was refused; the refusal is said in words under the state.
+
+**A serial line comes first.** Until now the unit chose the card whenever Aurora68 offered it, and LisaTCP.slip
+was read only by the native provider. Now a serial line switched on in LisaTCP.slip makes NetStart pass over the
+card and load LisaTCP.n68, so a Pi in a Lisa can use the serial line too; with it off the card is used as
+before.
+
+**Tested.** On the Riptide side, in this container: `t_ltcp` (247 checks) and the end-to-end test against the
+host card over a TAP interface, now with CONFIG: six bad settings refused and nothing changed by them, by hand
+reported as how 2, the same setting again keeping a TCP connection open, an echo and a name looked up with the
+address by hand, by hand with no router or name server, DHCP again getting the lease back, DHCP while it runs
+left alone. `make -f Makefile.lisa check` passed (SLIP 15243 checks). Not tested: the Lisa side. This container
+has no Lisa ROMs, disks or Workshop units, so the unit and both tools were checked by reading, by the eight-letter
+names check and by the comment check, not compiled. `lisa-net.a68` (for the Pi) and `LisaTCP.n68` (for a Lisa
+alone) have to be built again from Riptide's `lisa-port`, then the disk; the kernel is unchanged.
+
+**Open.** The owner added: "might as well look to remove IPv6 at some point as it just consumes memory that isn't
+needed on this type of platform". What IPv6 costs in `LisaTCP.n68` and on the card is to be measured before
+anything is taken out; the Terminal's `ping6` and the state's IPv6 lines would go with it.
