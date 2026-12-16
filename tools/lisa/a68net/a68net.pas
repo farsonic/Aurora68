@@ -38,6 +38,12 @@
 { command line the numeric pad's up and down arrows (a PC keyboard's arrows on the Pi) bring back the   }
 { last eight commands; in a session the four arrows are sent as a VT100's.                             }
 {                                                                                                      }
+{ Later the same day the owner's photograph showed the desktop's "The Aurora68 Network tool is having   }
+{ technical difficulties displaying" over the new window, empty. The network was started inside the    }
+{ desktop's open request, before the tool went back to its events; on the Pi the card's first start    }
+{ can take seconds, and the desktop waits only so long for a window to be drawn. The window is now      }
+{ drawn and the request answered first; the network is started on the next turn of the main loop.     }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
 { a68info.pas.                                                                                         }
@@ -138,6 +144,7 @@ VAR
   anyDirty  : BOOLEAN;
   breakNow  : BOOLEAN;
   everOpen  : BOOLEAN;
+  netLater  : BOOLEAN;    { the network is to be started on the main loop's next turn (above) }
   cellWide  : INTEGER;
   lineHigh  : INTEGER;
   lineBase  : INTEGER;
@@ -1806,9 +1813,9 @@ BEGIN
           BEGIN
             everOpen := TRUE;
             Say ('Aurora68 Network. Type help for the commands.');
-            NetOpen;
-            Prompt;
+            Say ('Starting the network...');
             Repaint;
+            netLater := TRUE;
           END;
       END;
     fcClose, fcSuspend:
@@ -1893,6 +1900,7 @@ BEGIN
   started := FALSE;
   toldToDie := FALSE;
   everOpen := FALSE;
+  netLater := FALSE;
   myWindow := NIL;
   netUp := FALSE;
   mode := mdLine;
@@ -1944,6 +1952,13 @@ BEGIN
           BEGIN
             GetEvent (theEvent);
             DoEvent;
+          END
+        ELSE IF netLater AND (myWindow <> NIL) THEN
+          BEGIN
+            netLater := FALSE;
+            NetOpen;
+            Prompt;
+            Repaint;
           END
         ELSE IF (mode <> mdLine) AND (myWindow <> NIL) THEN NetTurn   { NetWait lets the others run }
         ELSE LetOthersRun;

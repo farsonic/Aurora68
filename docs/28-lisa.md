@@ -5200,3 +5200,17 @@ against a BBS here.
 
 Still open from the same night: a PiStorm in a real Lisa, and a 1920 by 1080 desktop, which needs the screen
 across two of the MMU's 128 KB segments.
+
+## 68. The Network tool's window left empty, 16 December 2026
+
+The owner sent a photograph without words: the Network tool's new window, empty, under the desktop's alert "The
+Aurora68 Network tool is having technical difficulties displaying "Aurora68 Network". Would you like the tool
+to attempt to redisplay it?". The tool started the network from inside the desktop's open request, before it
+went back to its events. On the Pi the card's first start, which loads Riptide's card program and starts it,
+runs while the 68000 waits, and the desktop gives a tool only so long to draw a window it has opened.
+
+In lisarun the same tool opened at once, with and without the card process (`--card`), on the 720 by 364 screen
+and on a 100 MB disk built for 1440 by 720 with 128 MB, so the alert was not seen here. The tool now draws its
+window, answers the open request, says "Starting the network...", and starts the network on the next turn of
+its main loop. In lisarun the window shows the greeting, that line, the card's name and the prompt. Whether
+this was the whole cause is for the Pi to show.
