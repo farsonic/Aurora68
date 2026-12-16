@@ -5557,7 +5557,7 @@ output folder by hand: step 6 starts the disk afresh.
 ## 77. Copying without opening, or not at all, 16 December 2026
 
 Asked whether the applications could be copied without starting a Lisa, the answer was no for Apple's seven:
-their protection is written by the Office System as it copies (section 51's tie to the Lisa's number), and
+their protection is written by the Office System as it copies (section 35's tie to the Lisa's number), and
 writing it ourselves would be working around it, which this project does not do; the desktop's list of more than
 one page is the Office System's to write as well. The owner then chose an option that leaves out the openings
 of section 75: `--no-open-check` (build-lisa-os.sh and lisa-software.sh) copies the applications in one start
