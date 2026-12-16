@@ -5592,5 +5592,5 @@ What was added to `tools/lisa/a68term/a68term.pas`:
   them.
 
 Checked here by `pascheck.py` and Riptide's `names8.py`, not compiled (no Lisa units in this container) and not
-seen on a screen. Still not there: the PC's characters 1 to 31 (arrows, card suits), blinking, the characters'
-double width, a scroll-back, and file transfers (ZMODEM, the BBS's way of sending files).
+seen on a screen. Still not there: the PC's characters 1 to 31 (arrows, card suits), blinking, a scroll-back,
+and file transfers (ZMODEM, the BBS's way of sending files).
