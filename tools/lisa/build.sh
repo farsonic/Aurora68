@@ -13,6 +13,7 @@
 # 15 December 2026: and colourtest, the colour plane.
 # 15 December 2026: and slicetest, native calls taken in turns.
 # 15 December 2026: and n68run, Riptide's LisaTCP.n68 on the board's 68000 for Riptide's LisaTCP tests.
+# 16 December 2026: and patchtest, the changed-blocks push (lisa_patch.c; BUILD_DIR/patchtest [OLD NEW PATCH]).
 # Then: BUILD_DIR/lisarun --hi 341-0175-H --lo 341-0176-H --io 341-0290-B --seconds 60 --screen out.pbm
 #   tools/lisa/build.sh --if-old [BUILD_DIR]   only when lisarun is not there or is older than any of its sources
 # (15 December 2026: the scripts that run lisarun looked only at lisarun.c and lisascript.c, and a board changed
@@ -57,6 +58,8 @@ $cc $flags -Wall -Wextra -Werror -o sonytest "$top/tools/lisa/sonytest.c" lisa_s
 $cc $flags -Wall -Wextra -Werror -o datetest "$top/tools/lisa/datetest.c" lisa_date.o
 # the ProFile's own pace (lisaProfileMechanism)
 $cc $flags -Wall -Wextra -Werror -o profiletest "$top/tools/lisa/profiletest.c" lisa_profile.o
+# 16 December 2026: a few changed stretches of a disk image (lisa_patch.c, aurora68.py lisa put)
+$cc $flags -Wall -Wextra -Werror -o patchtest "$top/tools/lisa/patchtest.c" "$src/lisa_patch.c"
 # the script mode's blink rule (scripttest); it links the whole board, since lisascript.c drives one
 $cc $flags -Wall -Wextra -Werror -I"$top/tools/lisa" -o scripttest "$top/tools/lisa/scripttest.c" lisascript.o lisa_board.o lisa_mmu.o \
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o

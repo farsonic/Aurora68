@@ -2198,6 +2198,7 @@ The Macintosh's file requests are refused in words. In their place:
 | `GET /lisa/disks` | the ProFile, the floppies, what is in the drive, the power, sectors still to go to the card |
 | `GET /lisa/profile` | the ProFile's image as it is in memory |
 | `PUT /lisa/profile` | another image in its place: the same size and layout, and the Lisa off (`force=1` otherwise) |
+| `PUT /lisa/profile?patch=1` | only the stretches that changed, with what they hold now (since 16 December 2026, section 82) |
 | `GET /lisa/floppy?n=N` | a floppy's image (`name=NAME` too) |
 | `PUT /lisa/floppy?name=NAME` | a floppy image into the list; `insert=1` also puts it in the drive |
 | `POST /lisa/insert?n=N` | that floppy into the drive once the drive is empty |
@@ -5752,3 +5753,53 @@ network (lisarun was started without the card), and answers `help` with its list
 run on their own against the logs above: one segment of 38,710 refused and two of 24,782 and 14,148 passed;
 globals of 32,820 refused, 29,820 passed. The test BBS's `--selftest` still prints `selftest: ok`. Not checked
 here: a telnet session through the card in lisarun, and the Pi.
+
+## 82. Only the blocks that changed, 16 December 2026
+
+The owner sent the Terminal of section 81 to their Lisa with the remote control (`aurora68.py lisa put
+a68term.obj '{T74}obj' --replace`) and got, after the image had come over and the file had been put in it,
+"404: this Lisa has no ProFile to replace (or no memory was kept for one coming in)", and asked "did that work?
+Why can't we just delete and upload a new file to the lisa profile while it is running ?".
+
+It had not worked. The kernel takes a ProFile image in a second copy of it, which it checks before it puts it in
+the first one's place (`profile_staging`, section 32), and keeps memory for that copy only when there is room. On
+the owner's Pi 3 A+ (512 MB) with a 100 MB disk and 128 MB for the Lisa there is none; the kernel had said so at
+start ("[LISA] remote: no memory to take in a ProFile image of 100 MB; floppy images only"). The script had left
+the Lisa off. Changing a file while the Lisa runs was answered no: Lisa OS keeps the volume's catalog, its
+allocation map and the open files' maps in memory and writes them back when it pleases, and loads a program's
+code segments from its file as they are needed, so a file changed under it makes the volume and the program
+wrong in ways found later. What was offered instead: replacing one file changes a few dozen of the disk's blocks,
+so send only those. The owner answered "yes".
+
+**The patch.** `emu68/src/lisa/lisa_patch.c` (with `tools/lisa/patchtest.c`, built by `tools/lisa/build.sh`): a
+patch is "A68P", the image's size, the number of stretches, then for each stretch its offset, its length, the
+bytes it holds now and the bytes it is to hold, all big-endian. Every stretch is checked before any is written:
+in order of offset, not overlapping, not empty, inside the image, and holding now what the patch expects. A patch
+made from an image the Lisa has written to since is refused whole (409), and so is a broken one (400). The bytes it
+expects make the patch twice the change, which is little: the Terminal replaced by the Clock, 30,720 bytes over
+40,960, changes 37,376 bytes in the image in 11 stretches, a patch of 74,852 against an image of 108,953,684.
+
+**The kernel.** `PUT /lisa/profile?patch=1` takes a patch into the memory kept for a floppy image coming in (about
+820 KB, which the Pi 3 A+ has), refuses it while the Lisa is on unless `force=1`, puts it in place, and marks the
+changed sectors for the card as the Lisa's own writes are. `GET /lisa/disks` says, for the ProFile, `whole_in`
+(whether a whole image can come in) and `patch_bytes` (the most a patch may be, 0 for none).
+
+**The script.** `aurora68.py lisa put` still pulls the image and adds the file with `lisaput.py` here; it then
+compares the two images, 64 KB at a time and the differing ones 512 bytes at a time, and sends the patch when the
+kernel takes one (`patch_bytes`) and it fits. Otherwise it sends the whole image as before; a patch too big for a
+Pi with no room for a whole image is an error that changes nothing. A kernel from before this answers the whole
+image with the same 404, which now ends "A kernel8.img from 16 December 2026 on takes only the blocks that
+changed". And the Lisa is switched on again whatever happens after it was switched off, failure included.
+
+**Checked.** `patchtest`: a patch of three stretches, the last at the image's last byte, is put in place; the same
+patch on the image it made is refused as moved on, as are a byte changed under a stretch, a patch a byte short, its
+head alone, one for an image a block longer, one not starting "A68P", stretches out of order or overlapping, an
+empty one, one past the end, an offset that wraps 32 bits, a length the patch cannot hold, a count one too many and
+bytes left over. With the build's 100 MB image of section 81: the patch `aurora68.py` makes is put in place by the
+kernel's code (`patchtest OLD NEW PATCH`) and gives `lisaput.py`'s image byte for byte, in 1.9 seconds for the
+comparison. `aurora68.py lisa put` against a stand-in for the Pi's endpoints: the patch path (the stand-in's image
+afterwards equal to `lisaput.py`'s), the path of a patch too big, and of a kernel without patches (the 404 and its
+note); each time the Lisa was switched off, and on again at the end. Nothing was sent when the file put was the one
+already there. Not checked: the kernel itself, which could not be built here (there is no AArch64 GCC in this
+container; clang, checking the syntax only, found nothing new in `psmac_lisa.c` beside the four complaints about
+GCC's own forms in Emu68's headers that the file had before), and the Pi.

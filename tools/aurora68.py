@@ -88,9 +88,11 @@ A Lisa takes files inside its disk images, so those are what moves:
                                                  here with tools/lisa/lisafs.py)
   aurora68.py lisa put FILE [NAME] [--replace] [--stay-off]
                                                  a file onto the ProFile's volume: the Lisa is switched off, the
-                                                 image pulled, the file added with tools/lisa/lisaput.py, the image
-                                                 pushed back and the Lisa switched on. For the Workshop's files; a
-                                                 tool of the Office System needs more (tools/lisa/lisadesk.py)
+                                                 image pulled, the file added with tools/lisa/lisaput.py, only the
+                                                 blocks that changed sent back (the whole image to a kernel older
+                                                 than 16 December 2026) and the Lisa switched on again. For the
+                                                 Workshop's files; a tool of the Office System needs more
+                                                 (tools/lisa/lisadesk.py)
 
 Where: --url (default $AURORA68_URL, else http://aurora68-pi.local), --token (default
 $AURORA68_TOKEN). In the QEMU testbed, --semihost BASE talks to the kernel through the files of
@@ -1322,6 +1324,35 @@ def lisa_transfer(r, method, path, local, quiet, label):
         pr.finish()
 
 
+# 16 December 2026: only what changed goes back. The owner's Pi 3 A+, with a 100 MB ProFile and 128 MB for the Lisa,
+# had no room for a second copy of the image to come in, and `lisa put` ended in "404: this Lisa has no ProFile to
+# replace (or no memory was kept for one coming in)". A file put on the volume changes a few dozen blocks; the kernel
+# takes those as a patch (emu68/src/lisa/lisa_patch.h): "A68P", the image's size, the number of stretches, then each
+# stretch's offset, length, the bytes it holds now and the bytes it is to hold, all big-endian. The bytes it holds
+# now let the Pi refuse a patch made from an image that has changed since (docs/28-lisa.md section 82).
+
+def lisa_patch(old, new, grain=512):
+    """The patch that turns the image old into new (bytes of the same length): bytes, stretches, bytes changed"""
+    if len(old) != len(new):
+        raise ValueError('the two images differ in size')
+    a, b = memoryview(old), memoryview(new)
+    spans, big = [], 65536
+    for base in range(0, len(a), big):
+        if a[base:base + big] == b[base:base + big]:
+            continue
+        for at in range(base, min(base + big, len(a)), grain):
+            if a[at:at + grain] != b[at:at + grain]:
+                end = min(at + grain, len(a))
+                if spans and spans[-1][1] == at:
+                    spans[-1][1] = end
+                else:
+                    spans.append([at, end])
+    out = [b'A68P', struct.pack('>II', len(a), len(spans))]
+    for start, end in spans:
+        out += [struct.pack('>II', start, end - start), a[start:end].tobytes(), b[start:end].tobytes()]
+    return b''.join(out), len(spans), sum(end - start for start, end in spans)
+
+
 def lisa_power(r, to, wait, quiet=False, limit=300):
     """The switch pressed if the Lisa is not already as asked; with wait, until it is and nothing waits for the card"""
     res = r._json('POST', '/lisa/power' + (f'?to={to}' if to else ''))
@@ -1453,20 +1484,59 @@ def lisa_main(a, r):
             was = lisa_disks(r).get('power')
             if was == 'on':
                 print('the Lisa is on: its power switch is pressed, and Lisa OS puts everything away', file=sys.stderr)
-            lisa_power(r, 'off', True, a.quiet)
-            lisa_transfer(r, 'GET', '/lisa/profile', image, a.quiet, 'pull profile')
-            new = os.path.join(tmp, 'new.dc42')
-            code = subprocess.call([sys.executable, tool, image, new] + (['--replace'] if a.replace else []) + [f'{name}={a.file}'])
-            if code != 0:
-                print('aurora68.py: the file was not added; the Lisa\'s disk is unchanged' +
-                      (' (the Lisa is off: lisa power on)' if was == 'on' else ''), file=sys.stderr)
-                return code
-            res = lisa_transfer(r, 'PUT', '/lisa/profile', new, a.quiet, 'push profile')
-            print(f'{name}: on the ProFile ({json.dumps(res)})')
-            if was == 'on' and not a.stay_off:
-                lisa_power(r, 'on', False)
-                print('the Lisa is switched on again')
-            return 0
+            # 16 December 2026: the Lisa is switched on again whatever happens after it was switched off (a failed
+            # push had left the owner's off)
+            try:
+                lisa_power(r, 'off', True, a.quiet)
+                profile = lisa_disks(r).get('profile') or {}
+                lisa_transfer(r, 'GET', '/lisa/profile', image, a.quiet, 'pull profile')
+                new = os.path.join(tmp, 'new.dc42')
+                code = subprocess.call([sys.executable, tool, image, new] + (['--replace'] if a.replace else []) +
+                                       [f'{name}={a.file}'])
+                if code != 0:
+                    print('aurora68.py: the file was not added; the Lisa\'s disk is unchanged', file=sys.stderr)
+                    return code
+                room = profile.get('patch_bytes', 0)
+                if room:
+                    with open(image, 'rb') as f:
+                        old_bytes = f.read()
+                    with open(new, 'rb') as f:
+                        new_bytes = f.read()
+                    patch, stretches, changed = lisa_patch(old_bytes, new_bytes)
+                    del old_bytes, new_bytes
+                    if stretches == 0:
+                        print(f'{name}: the image did not change; nothing was sent')
+                        return 0
+                    if len(patch) <= room:
+                        pfile = os.path.join(tmp, 'profile.patch')
+                        with open(pfile, 'wb') as f:
+                            f.write(patch)
+                        if not a.quiet:
+                            print(f'{changed} bytes changed in {stretches} stretches: a patch of {len(patch)} bytes',
+                                  file=sys.stderr)
+                        res = lisa_transfer(r, 'PUT', '/lisa/profile?patch=1', pfile, a.quiet, 'push changes')
+                        print(f'{name}: on the ProFile ({json.dumps(res)})')
+                        return 0
+                    if not profile.get('whole_in', True):
+                        raise RuntimeError(f'the change is a patch of {len(patch)} bytes, more than the Pi takes at once '
+                                           f'({room}), and it has no room for a whole image: put fewer files at a time')
+                try:
+                    res = lisa_transfer(r, 'PUT', '/lisa/profile', new, a.quiet, 'push profile')
+                except RuntimeError as e:
+                    if str(e).startswith('404') and not room:
+                        raise RuntimeError(f'{e}. A kernel8.img from 16 December 2026 on takes only the blocks that '
+                                           'changed, and needs no room for a second copy') from None
+                    raise
+                print(f'{name}: on the ProFile ({json.dumps(res)})')
+                return 0
+            finally:
+                if was == 'on' and not a.stay_off:
+                    try:
+                        lisa_power(r, 'on', False)
+                        print('the Lisa is switched on again', file=sys.stderr)
+                    except Exception as e:
+                        print(f'aurora68.py: the Lisa could not be switched on again ({e}): lisa power on',
+                              file=sys.stderr)
     return 2
 
 

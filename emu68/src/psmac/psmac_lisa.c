@@ -48,6 +48,7 @@
 #include "psmac_ntp.h"
 #include "../lisa/lisa_board.h"
 #include "../lisa/lisa_date.h"
+#include "../lisa/lisa_patch.h"
 #include "../lisa/lisacard.h"
 #include "../alice/alice_net.h"
 
@@ -2872,6 +2873,7 @@ enum JobKind {
     JOB_PROFILE_IN,
     JOB_FLOPPY_IN,
     JOB_PM_IN,
+    JOB_PROFILE_PATCH,  /* only the ProFile's changed stretches, with what they hold now (lisa_patch.h) */
 };
 
 static struct {
@@ -2968,9 +2970,10 @@ static void disksJson(struct TextOut *out)
         kprintf_pc(textPut, out, "{\"name\": \"");
         textName(out, profile_name);
         kprintf_pc(textPut, out, "\", \"bytes\": %u, \"blocks\": %u, \"reads\": %u, \"writes\": %u, "
-                   "\"sectors_to_card\": %u, \"sectors_waiting\": %u}", profile_bytes, machine->profile.blocks,
-                   machine->profile.reads, machine->profile.writes, profile_written_back,
-                   markedSectors(profile_dirty, profile_bytes));
+                   "\"sectors_to_card\": %u, \"sectors_waiting\": %u, \"whole_in\": %s, \"patch_bytes\": %u}",
+                   profile_bytes, machine->profile.blocks, machine->profile.reads, machine->profile.writes,
+                   profile_written_back, markedSectors(profile_dirty, profile_bytes),
+                   profile_staging != 0 ? "true" : "false", floppy_staging != 0 ? FLOPPY_BYTES : 0);
     } else {
         kprintf_pc(textPut, out, "null");
     }
@@ -3063,6 +3066,44 @@ static void profileArrived(void)
             blocks);
     kprintf_pc(textPut, &out, "{\"profile\": \"replaced\", \"blocks\": %u, \"sectors_waiting\": %u}\n", blocks,
                markedSectors(profile_dirty, profile_bytes));
+    jobAnswer(200, "OK", text);
+}
+
+static void patchTouched(void *context, uint32_t offset, uint32_t length)
+{
+    (void)context;
+    markSectors(profile_dirty, offset, length);
+}
+
+/* the ProFile's changed stretches have come: checked against the image, then put in place whole or not at all
+   (docs/28-lisa.md section 82; a Pi with no room for a second copy of a big ProFile takes these) */
+static void patchArrived(void)
+{
+    uint32_t stretches = 0;
+    uint32_t changed = 0;
+    uint32_t where = 0;
+    char text[300];
+    struct TextOut out = {text, 0, sizeof(text)};
+    enum LisaPatchResult result;
+
+    if (machine->cops.power && !job.force) {
+        jobAnswer(409, "Conflict", "{\"error\": \"the Lisa was switched on while the patch came: nothing changed\"}\n");
+        return;
+    }
+    result = lisaPatchCheck(floppy_staging, job.expected, profile_file, profile_bytes, &stretches, &changed, &where);
+    if (result != LISA_PATCH_OK) {
+        kprintf("[LISA] remote: a patch to the ProFile refused at byte %u: %s\n", where, lisaPatchSays(result));
+        kprintf_pc(textPut, &out, "{\"error\": \"the patch is %s (at byte %u): nothing changed\"}\n",
+                   lisaPatchSays(result), where);
+        jobAnswer(result == LISA_PATCH_MOVED_ON ? 409 : 400, result == LISA_PATCH_MOVED_ON ? "Conflict" : "Bad Request",
+                  text);
+        return;
+    }
+    lisaPatchApply(floppy_staging, profile_file, patchTouched, 0);
+    kprintf("[LISA] remote: %u bytes of %s changed in %u stretches; they go to the card now\n", changed, profile_name,
+            stretches);
+    kprintf_pc(textPut, &out, "{\"profile\": \"patched\", \"stretches\": %u, \"bytes\": %u, \"sectors_waiting\": %u}\n",
+               stretches, changed, markedSectors(profile_dirty, profile_bytes));
     jobAnswer(200, "OK", text);
 }
 
@@ -3163,6 +3204,8 @@ void psmac_lisa_body(int connection, const uint8_t *data, uint32_t length)
         job.into = 0;
         if (kind == JOB_PROFILE_IN) {
             profileArrived();
+        } else if (kind == JOB_PROFILE_PATCH) {
+            patchArrived();
         } else if (kind == JOB_FLOPPY_IN) {
             floppyArrived();
         } else {
@@ -3361,10 +3404,31 @@ int psmac_lisa_request(int connection, const char *method, const char *path, con
             kprintf_pc(textPut, &reason, "an upload needs Content-Length");
             return 0;
         }
-        if (kind == JOB_PROFILE_IN) {
+        if (kind == JOB_PROFILE_IN && queryValue(query, "patch", value, sizeof(value)) && value[0] == '1') {
+            kind = JOB_PROFILE_PATCH;
+        }
+        if (kind == JOB_PROFILE_PATCH) {
+            if (profile_handle < 0 || floppy_staging == 0) {
+                *code = 404;
+                kprintf_pc(textPut, &reason, "this Lisa has no ProFile to patch (or no memory for one coming in)");
+                return 0;
+            }
+            if ((uint32_t)length < LISA_PATCH_HEAD || (uint32_t)length > FLOPPY_BYTES) {
+                kprintf_pc(textPut, &reason, "a patch is between %u and %u bytes: send fewer changes at once, or the "
+                           "whole image", LISA_PATCH_HEAD, FLOPPY_BYTES);
+                return 0;
+            }
+            if (machine->cops.power && !force) {
+                *code = 409;
+                kprintf_pc(textPut, &reason, "the Lisa is on and using its ProFile: POST /lisa/power?to=off first");
+                return 0;
+            }
+            job.into = floppy_staging;
+        } else if (kind == JOB_PROFILE_IN) {
             if (profile_handle < 0 || profile_staging == 0) {
                 *code = 404;
-                kprintf_pc(textPut, &reason, "this Lisa has no ProFile to replace (or no memory was kept for one coming in)");
+                kprintf_pc(textPut, &reason, "this Lisa has no ProFile to replace (or no memory was kept for one "
+                           "coming in: PUT /lisa/profile?patch=1 sends only what changed)");
                 return 0;
             }
             if ((uint32_t)length != profile_bytes) {
@@ -3412,7 +3476,7 @@ int psmac_lisa_request(int connection, const char *method, const char *path, con
     }
     *code = 404;
     kprintf_pc(textPut, &reason, "GET /lisa/disks, /lisa/profile, /lisa/floppy, /lisa/pm, /lisa/speed; PUT "
-               "/lisa/profile, /lisa/floppy, /lisa/pm; POST /lisa/insert, /lisa/power, /lisa/speed");
+               "/lisa/profile[?patch=1], /lisa/floppy, /lisa/pm; POST /lisa/insert, /lisa/power, /lisa/speed");
     return 0;
 }
 
