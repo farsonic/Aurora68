@@ -5381,3 +5381,69 @@ alone) have to be built again from Riptide's `lisa-port`, then the disk; the ker
 **Open.** The owner added: "might as well look to remove IPv6 at some point as it just consumes memory that isn't
 needed on this type of platform". What IPv6 costs in `LisaTCP.n68` and on the card is to be measured before
 anything is taken out; the Terminal's `ping6` and the state's IPv6 lines would go with it.
+
+## 72. The Clock's time zone, chosen as Linux chooses it, 16 December 2026
+
+The owner asked: "add a settings screen for the Aurora clock with the ability to set the timezone using same
+breakdown as Linux uses".
+
+**The breakdown.** Linux takes its zones from the tz database (IANA's tzdata, public domain), and its choosers
+(Debian's, Ubuntu's, `tzselect`) go by region and then place: Europe, then London. The Clock offers the same:
+the ten regions Africa, America, Antarctica, Arctic, Asia, Atlantic, Australia, Europe, Indian and Pacific with
+the places `zone.tab` lists for them (418 in tzdata 2026e), and Etc with Etc/UTC and the twenty-six fixed
+offsets Etc/GMT+12 to Etc/GMT-14 (named as POSIX names them, west positive; the Clock says what each means in
+UTC). 445 zones in all.
+
+**What a Lisa keeps of a zone.** Not tzdata's history: only the rule in force, which every compiled zone carries
+at its end as a POSIX TZ string (`AEST-10AEDT,M10.1.0,M4.1.0/3`), the same strings the kernel's `lisa.tz=`
+takes (section 49). `tools/lisa/mkzones.py` (standard library only) reads them from a compiled tzdata into
+`tools/lisa/a68clock/zones.txt`, which is committed with the tzdata version as its first line, so every build
+makes the same disk. In 2026e every rule is of the M form (month, week, weekday, time). From that list it builds
+the Clock's file, 44,756 bytes: a header with the regions (each one's first zone and count), then 100 bytes a
+zone: the name and the rule as Pascal strings in 32 and 48 bytes, then ten words, the standard and summer offsets
+in minutes east and the two changes as month, week, weekday and minutes. The build puts it on the disk beside the
+Clock under the Clock's prefix (T70 in braces, then `zones`), so the Desktop Manager copies it with the tool.
+
+**The sums.** The Clock works out summer time from those numbers itself (`RuleDay` and `ZoneAt` in
+`a68clock.pas`), so it needs no Pi. `mkzones.py check` runs the same sums, written the same way in Python,
+against Python's `zoneinfo` every half hour of 2027 to 2036 for every zone: 443 of 445 agree throughout. The two
+that do not are Asia/Gaza and Asia/Hebron, whose clocks change around Ramadan; tzdata gives them a POSIX rule that
+is only an approximation, and no rule can do better. The kernel's own parser of these rules (`psmac_ntp.c`) was
+checked the same way earlier and agrees on the same 443.
+
+**The window.** Clock's new item Time Zone... turns the Clock's window into the chooser, at the window's size
+(534 pixels wide, to fit a Lisa's own screen): two lines at the top (the zone in use and its offset now; the place
+chosen, its offset now and the other one of the year), the regions on the left, the region's places on the right
+in two columns with the region's name left off (`Argentina/Buenos Aires`, underlines shown as spaces), Back and
+More between pages, a letter typed to go to the first place from that letter on, Cancel (or Apple-period), and
+Use This Zone with the heavier rim (or Return). The clock face comes back after either.
+
+**Use This Zone** keeps the zone in a second file under the Clock's prefix, `tz` (`A68T`, version 1, the 100-byte
+zone), so the Clock knows its zone on any Lisa; Set the Time from the Network then uses it before anything else.
+Then:
+
+- on an Aurora68 of level 13 the Pi is told (below): it keeps the zone on the card, its own network time and
+  register 24 follow it, and if it has network time it sets the Lisa's clock to the new zone itself and answers
+  2, and the Clock leaves the clock alone;
+- otherwise the Clock moves the Lisa's clock by the difference between the zone before and the new one, when the
+  zone before is known (chosen earlier, or the Pi's register 24); when it is not, the clock is left as it was and
+  the line at the foot says so.
+
+**Level 13: register 31, LISA_CALL_ZONE_RULE.** Read, it is 1 when the host offers the call. Written (D0.W
+`$801F`), A0 is a block of 80 bytes, the zone's name and rule as Pascal strings in 32 and 48 bytes (the first 80
+bytes of the Clock's zone record), and D1.W says what to do: 1, the host takes the zone (1; 2 taken and the host
+sets the clock; 0 a rule it does not understand, a name or rule too long, or a character that is not printable
+ASCII); 0, the host writes its own zone into the block (1, or 0 when it has none; a zone from `lisa.tz=` alone has
+an empty name). `A68Zone` in `a68call.asm` makes the call from Pascal. The Pi kernel (`psmac_lisa.c`) keeps the
+zone in `lisa-tz.txt` on the card's FAT partition (`Region/City RULE`, one line), written by core 3 when the zone
+changes, and reads it at the start before `lisa.tz=`: the zone chosen on the Lisa wins, and the log says so.
+When the Clock starts and its zone is not the Pi's (the disk moved to another card), it tells the Pi again.
+
+**Tested.** In this container: `mkzones.py check` (above); the file's 445 records read back and compared with
+the rules they were made from; the board's call in `cardtest` (182 checks, 22 of them the new call: not offered,
+set, get, the name and rule kept, a rule the host refuses leaving the old one, names and rules too long, an empty
+rule, a control character, D1 other than 0 or 1, the answer 2), and the other board tests; the kernel's file a
+syntax check with clang against the kernel's headers (no new errors). Not tested: the Clock itself and the kernel
+on a Pi. This container has no Lisa ROMs or Workshop units, so `a68clock.pas` was checked by reading, by the
+eight-letter names check and by the comment and BEGIN/END checks, not compiled; the kernel was not built (no
+aarch64 cross compiler here). The new kernel and a new disk are both needed.

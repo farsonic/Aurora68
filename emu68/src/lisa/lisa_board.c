@@ -717,6 +717,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return frameOffered(m) ? 1 : 0;
     case LISA_CALL_ZONE:
         return (uint16_t)(m->zone != 0 ? m->zone(m) : LISA_ZONE_UNKNOWN);
+    case LISA_CALL_ZONE_RULE:
+        return m->zone_rule != 0 ? 1 : 0;
     case LISA_CALL_COLOUR:
         return m->colour_offered;
     case LISA_CALL_COLOURS:
@@ -3504,6 +3506,65 @@ uint32_t lisaColourRow(const struct LisaMachine *m, unsigned row)
     return count;
 }
 
+/* Level 13 (lisa_board.h, LISA_CALL_ZONE_RULE): the zone chosen on the Lisa, to the host or from it. Only text a
+ * person could have typed goes either way: printable ASCII, the lengths the block has room for. */
+static int zoneText(const uint8_t *p, unsigned room, char *out)
+{
+    unsigned n = p[0];
+
+    if (n >= room) {
+        return 0;
+    }
+    for (unsigned i = 0; i < n; i++) {
+        if (p[1 + i] < 0x20 || p[1 + i] > 0x7e) {
+            return 0;
+        }
+        out[i] = (char)p[1 + i];
+    }
+    out[n] = 0;
+    return 1;
+}
+
+static void zonePascal(uint8_t *p, unsigned room, const char *text)
+{
+    unsigned n = 0;
+
+    while (text[n] != 0 && n + 1 < room) {
+        p[1 + n] = (uint8_t)text[n];
+        n++;
+    }
+    p[0] = (uint8_t)n;
+}
+
+static int zoneRuleCall(struct LisaMachine *m, unsigned set)
+{
+    uint32_t at = m68k_get_reg(NULL, M68K_REG_A0);
+    uint8_t block[LISA_ZONE_BLOCK];
+    char name[32], rule[48];
+    int r;
+
+    if (m->zone_rule == 0 || set > 1) {
+        return 0;
+    }
+    if (set) {
+        if (!lisaGuestCopy(m, at, block, sizeof(block), 0) || !zoneText(block, 32, name) ||
+            !zoneText(block + 32, 48, rule) || rule[0] == 0) {
+            return 0;
+        }
+        r = m->zone_rule(m, 1, name, rule);
+        return r == 2 ? 2 : (r != 0 ? 1 : 0);
+    }
+    name[0] = rule[0] = 0;
+    if (!m->zone_rule(m, 0, name, rule)) {
+        return 0;
+    }
+    name[31] = rule[47] = 0;
+    memset(block, 0, sizeof(block));
+    zonePascal(block, 32, name);
+    zonePascal(block + 32, 48, rule);
+    return lisaGuestCopy(m, at, block, sizeof(block), 1) ? 1 : 0;
+}
+
 /* Musashi's callback for a word it has no instruction for: 1 when it was ours and is done */
 static int illegalInstruction(int opcode)
 {
@@ -3556,6 +3617,9 @@ static int illegalInstruction(int opcode)
             return 1;
         } else if (r == LISA_CALL_COLOUR_ON) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourSwitch(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
+            return 1;
+        } else if (r == LISA_CALL_ZONE_RULE) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)zoneRuleCall(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
         } else if (r == LISA_CALL_COLOUR_DRAW) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourDraw(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu,

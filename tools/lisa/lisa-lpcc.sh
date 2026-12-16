@@ -208,5 +208,9 @@ for tool in $tools; do
     *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
+    # 16 December 2026: the clock's time zones (tools/lisa/mkzones.py), put on the disk beside it as {T70}zones
+    if [ "$n" = a68clock ] && [ -e "$out/$n.obj" ]; then
+        $py "$t/mkzones.py" build "$t/a68clock/zones.txt" "$out/$n.zones" > /dev/null
+    fi
     printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
 done

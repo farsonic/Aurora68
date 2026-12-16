@@ -1336,26 +1336,135 @@ static void programPace(const char *what, volatile uint32_t *wanted, uint32_t as
     kprintf("[LISA] a Lisa program asked for %s at %u/16 of its own: not one of the five, left\n", what, asked);
 }
 
-/* 15 December 2026: the zone for LISA_CALL_ZONE (lisa_board.h, level 7), so that Aurora68's Clock can make the
- * UTC an NTP server gives local, as the kernel's own network time does (ntpSetup). From lisa.tz=, read once; the
- * summer time is the one in force at the Lisa's clock less the standard offset, near enough to UTC for it. */
+/* 16 December 2026: the zone, in one place for LISA_CALL_ZONE, LISA_CALL_ZONE_RULE and the network time. The owner
+ * asked for the Clock to set the zone "using same breakdown as Linux uses": Aurora68 Clock chooses a zone of the tz
+ * database and tells it here (lisa_board.h, level 13), and it is kept in lisa-tz.txt on the card ("Region/City RULE"),
+ * which comes before lisa.tz= at the next start. Core 0 reads it at the start (zoneLoad) and answers the calls;
+ * zone_seq tells core 3 of a new one, which it saves and makes the network's time local with (docs/28, section 72). */
+static struct TimeZone lisa_zone;
+static int lisa_zone_known;
+static char lisa_zone_name[32];
+static char lisa_zone_rule[48];
+static volatile uint32_t zone_seq;          /* core 0 to core 3: a zone chosen on the Lisa */
+static volatile uint32_t ntp_seq;           /* core 3 to core 0: a new time (the network time, below) */
+
+static void zoneCopy(char *to, const char *from, unsigned room)
+{
+    unsigned n = 0;
+
+    while (from[n] != 0 && n + 1 < room) {
+        to[n] = from[n];
+        n++;
+    }
+    to[n] = 0;
+}
+
+/* Core 0, at the start: lisa-tz.txt, or lisa.tz= */
+static void zoneLoad(void)
+{
+    char text[96];
+    int32_t n = card_file_count != 0 ? psmac_card_read_file("lisa-tz.txt", (uint8_t *)text, sizeof(text) - 1) : -1;
+    const char *option = psmac_option("lisa.tz");
+
+    if (n > 0) {
+        char *rule = text;
+
+        text[n] = 0;
+        while (n > 0 && (text[n - 1] == '\n' || text[n - 1] == '\r' || text[n - 1] == ' ')) {
+            text[--n] = 0;
+        }
+        for (int32_t i = 0; i < n; i++) {
+            if (text[i] == ' ') {
+                text[i] = 0;
+                rule = text + i + 1;
+                break;
+            }
+        }
+        if (rule != text && psmac_tz_parse(rule, &lisa_zone)) {
+            zoneCopy(lisa_zone_name, text, sizeof(lisa_zone_name));
+            zoneCopy(lisa_zone_rule, rule, sizeof(lisa_zone_rule));
+            lisa_zone_known = 1;
+            kprintf("[LISA] clock: the zone %s (%s), chosen on the Lisa (lisa-tz.txt)%s\n", lisa_zone_name,
+                    lisa_zone_rule, option != 0 ? "; lisa.tz= is not used" : "");
+            return;
+        }
+        kprintf("[LISA] clock: lisa-tz.txt is not a zone the kernel understands: left aside\n");
+    }
+    if (option != 0 && psmac_tz_parse(option, &lisa_zone)) {
+        lisa_zone_name[0] = 0;
+        zoneCopy(lisa_zone_rule, option, sizeof(lisa_zone_rule));
+        lisa_zone_known = 1;
+    }
+}
+
+/* 15 December 2026: LISA_CALL_ZONE (lisa_board.h, level 7), so that Aurora68's Clock can make the UTC an NTP server
+ * gives local, as the kernel's own network time does (ntpSetup). The summer time is the one in force at the Lisa's
+ * clock less the standard offset, near enough to UTC for it. */
 static int hostZone(struct LisaMachine *m)
 {
-    static struct TimeZone zone;
-    static int read, known;
     int summer = 0;
 
     (void)m;
-    if (!read) {
-        const char *text = psmac_option("lisa.tz");
-
-        read = 1;
-        known = text != 0 && psmac_tz_parse(text, &zone);
-    }
-    if (!known) {
+    if (!lisa_zone_known) {
         return LISA_ZONE_UNKNOWN;
     }
-    return psmac_tz_offset(&zone, (clock_known ? clockNow() : 0) - zone.std_east, &summer) / 60;
+    return psmac_tz_offset(&lisa_zone, (clock_known ? clockNow() : 0) - lisa_zone.std_east, &summer) / 60;
+}
+
+/* Core 0, LISA_CALL_ZONE_RULE (level 13): 1 taken, 2 taken and the clock will be set to it here (the network's time
+ * is known); 0 a rule not understood. Asked, the zone in use. */
+static int hostZoneRule(struct LisaMachine *m, int set, char *name, char *rule)
+{
+    struct TimeZone zone;
+
+    (void)m;
+    if (!set) {
+        if (!lisa_zone_known) {
+            return 0;
+        }
+        zoneCopy(name, lisa_zone_name, 32);
+        zoneCopy(rule, lisa_zone_rule, 48);
+        return 1;
+    }
+    if (!psmac_tz_parse(rule, &zone)) {
+        kprintf("[LISA] clock: the Lisa chose the zone %s, whose rule %s the kernel does not understand\n", name, rule);
+        return 0;
+    }
+    lisa_zone = zone;
+    zoneCopy(lisa_zone_name, name, sizeof(lisa_zone_name));
+    zoneCopy(lisa_zone_rule, rule, sizeof(lisa_zone_rule));
+    lisa_zone_known = 1;
+    __atomic_store_n(&zone_seq, zone_seq + 1, __ATOMIC_RELEASE);
+    kprintf("[LISA] clock: the Lisa chose the zone %s (%s)\n", lisa_zone_name, lisa_zone_rule);
+    return __atomic_load_n(&ntp_seq, __ATOMIC_ACQUIRE) != 0 ? 2 : 1;
+}
+
+/* Core 3: lisa-tz.txt when the Lisa has chosen a zone (hostZoneRule) */
+static void zoneSave(void)
+{
+    static uint32_t saved;
+    uint32_t chosen = __atomic_load_n(&zone_seq, __ATOMIC_ACQUIRE);
+    char text[96];
+    unsigned n = 0;
+
+    if (chosen == saved || !psmac_card_writable()) {
+        return;
+    }
+    for (const char *o = lisa_zone_name; *o != 0 && n < 40; o++) {
+        text[n++] = *o;
+    }
+    text[n++] = ' ';
+    for (const char *o = lisa_zone_rule; *o != 0 && n < sizeof(text) - 1; o++) {
+        text[n++] = *o;
+    }
+    text[n++] = '\n';
+    if (__atomic_load_n(&zone_seq, __ATOMIC_ACQUIRE) != chosen) {
+        return;                             /* chosen again meanwhile: the next turn */
+    }
+    saved = chosen;
+    if (psmac_card_put_file("lisa-tz.txt", text, n) == 0) {
+        kprintf("[LISA] clock: the zone %s saved in lisa-tz.txt\n", lisa_zone_name);
+    }
 }
 
 /* What the information call says of the computer the Lisa runs on: the Pi's model by its board type, and this
@@ -1383,6 +1492,7 @@ static void describeHost(struct LisaMachine *m)
     }
     m->host_kind = LISA_HOST_PI;
     m->zone = hostZone;
+    m->zone_rule = hostZoneRule;
     m->host_model = 0;
     m->host_name = "Raspberry Pi";
     m->host_version = version;
@@ -1730,11 +1840,12 @@ static struct TimeZone ntp_zone;
 static char ntp_zone_text[40];
 static uint32_t ntp_seen;                   /* core 3: answers taken */
 static uint64_t ntp_next;                   /* core 3: when to ask again */
-static volatile uint32_t ntp_seq;           /* core 3 to core 0: a new time */
 static uint32_t ntp_taken;                  /* core 0 */
 static volatile int64_t ntp_local;          /* local seconds from 1970 at the counter's ntp_at */
 static volatile uint64_t ntp_at;
 static volatile int ntp_summer;
+static int64_t ntp_utc;                     /* core 3: the network's time at ntp_at, UTC */
+static uint32_t ntp_zone_seen;              /* core 3: the zone chosen on the Lisa last taken (zone_seq) */
 static char ntp_from[72];
 
 static void zoneText(char *out, int32_t east)
@@ -1759,8 +1870,12 @@ static void ntpSetup(void)
                 "lisa.ntp=on asks over the wired port\n");
         return;
     }
-    if (zone != 0 && psmac_tz_parse(zone, &ntp_zone)) {
-        if (ntp_zone.has_dst) {
+    ntp_zone_seen = __atomic_load_n(&zone_seq, __ATOMIC_ACQUIRE);
+    if (lisa_zone_known) {
+        ntp_zone = lisa_zone;
+        if (lisa_zone_name[0] != 0) {
+            zoneCopy(ntp_zone_text, lisa_zone_name, sizeof(ntp_zone_text));
+        } else if (ntp_zone.has_dst) {
             sprintf(ntp_zone_text, "%s/%s", ntp_zone.std_name, ntp_zone.dst_name);
         } else {
             zoneText(ntp_zone_text, ntp_zone.std_east);
@@ -1800,6 +1915,27 @@ static void ntpService(void)
     if (!ntp_wanted) {
         return;
     }
+    uint32_t chosen = __atomic_load_n(&zone_seq, __ATOMIC_ACQUIRE);
+
+    if (chosen != ntp_zone_seen) {
+        /* a zone chosen on the Lisa: the network's time made local again with it, and the clock set to that */
+        struct TimeZone zone = lisa_zone;
+        char name[32];
+
+        zoneCopy(name, lisa_zone_name, sizeof(name));
+        if (__atomic_load_n(&zone_seq, __ATOMIC_ACQUIRE) == chosen) {
+            ntp_zone_seen = chosen;
+            ntp_zone = zone;
+            zoneCopy(ntp_zone_text, name, sizeof(ntp_zone_text));
+            if (ntp_seen != 0) {
+                int summer = 0;
+
+                ntp_local = ntp_utc + psmac_tz_offset(&ntp_zone, ntp_utc, &summer);
+                ntp_summer = summer;
+                __atomic_store_n(&ntp_seq, ntp_seq + 1, __ATOMIC_RELEASE);
+            }
+        }
+    }
     if (ntp_own_stack) {
         int card = machine != 0 && machine->card_handle != 0;
 
@@ -1824,6 +1960,7 @@ static void ntpService(void)
     }
     ntp_from[k] = 0;
     ntp_local = utc + east;
+    ntp_utc = utc;
     ntp_at = at;
     ntp_summer = summer;
     __atomic_store_n(&ntp_seq, seq, __ATOMIC_RELEASE);
@@ -3366,6 +3503,7 @@ void psmac_lisa_core3(void)
             cardService();
             clockSave();
             speedSave();
+            zoneSave();
             offService();
         }
         bt_pi_uart_pump();
@@ -3490,6 +3628,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
         cardParameterMemory(machine);
         cardNet(machine);
     }
+    zoneLoad();
     if (remoteWanted() || psmac_option("mac.remotefile") != 0) {
         /* room for a disk image that comes in through the remote control, until it is whole and judged */
         uintptr_t staging = carve(((profile_bytes + 511) & ~511u) + FLOPPY_BYTES);

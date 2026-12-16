@@ -174,7 +174,9 @@ The Lagoon tool on the desktop then lists servers, connects to `smb://host/share
 (docs/28, section 51).
 
 With a network the kernel also sets the Lisa's clock from a time server: `lisa.tz=+10` (or a rule with
-summer time) gives the time zone. With `remote=on remote.token=WORD` (eight characters or more),
+summer time) gives the time zone. Aurora68 Clock's Time Zone... chooses one on the Lisa by region and place, as
+Linux does; the kernel keeps that choice in `lisa-tz.txt` on the card and uses it before `lisa.tz=` (docs/28,
+section 72). With `remote=on remote.token=WORD` (eight characters or more),
 `tools/aurora68.py` on another computer can take screenshots, click and type, and move files and disk
 images to and from the Lisa (docs/13).
 

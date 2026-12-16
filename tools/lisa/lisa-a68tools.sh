@@ -362,6 +362,10 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
     if [ -e "$t/icons/${2%.obj}.txt" ]; then
         $py "$t/lisaicon.py" "$t/icons/${2%.obj}.txt" "$out/${2%.obj}.icon"
     fi
+    # 16 December 2026: the clock's time zones (tools/lisa/mkzones.py), put on the disk beside it as {T70}zones
+    if [ "$2" = a68clock.obj ]; then
+        $py "$t/mkzones.py" build "$t/a68clock/zones.txt" "$out/a68clock.zones" > /dev/null
+    fi
     printf '%s\t%s\t%s\n' "$3" "$out/$2" "$4" >> "$out/tools.txt"
     echo "lisa-a68tools: $out/$2 ($(wc -c < "$out/$2" | tr -d ' ') bytes): tool $3, $4"
 }
@@ -380,8 +384,10 @@ if [ -n "$office" ]; then
     while IFS="$(printf '\t')" read -r number object name; do
         icon=
         [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
+        zones=
+        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
         $py "$t/lisaput.py" "$out/a68tools-step.dc42" "$out/a68tools-step2.dc42" "{T$number}obj=$object" \
-            ${icon:+"$icon"} | tail -1
+            ${icon:+"$icon"} ${zones:+"$zones"} | tail -1
         $py "$t/lisadesk.py" "$out/a68tools-step2.dc42" "$out/a68tools-step.dc42" --tool "$number" "$name"
     done < "$out/tools.txt"
     mv "$out/a68tools-step.dc42" "$installed"

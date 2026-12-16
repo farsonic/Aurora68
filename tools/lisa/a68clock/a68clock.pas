@@ -33,6 +33,20 @@
 { is in one ink, which the hand gives back when it moves on. Clock's Draw in Colour (Apple-K) draws the   }
 { window in black and white again; on a Lisa as Apple made it everything is as it was.                    }
 {                                                                                                      }
+{ Time zones (16 December 2026: the owner, "add a settings screen for the Aurora clock with the ability to  }
+{ set the timezone using same breakdown as Linux uses"). Clock's Time Zone... turns the window into a list of }
+{ the tz database's zones as Linux names them: a region on the left (Africa ... Pacific, and Etc for fixed   }
+{ offsets), its places on the right, two columns to a page, Back and More between pages, a letter typed to  }
+{ jump to the places that begin with it. The zones are a file that goes with the Clock (its name is the     }
+{ Clock's prefix, T70 in braces, and zones), made by tools/lisa/mkzones.py: for each zone its name, the     }
+{ POSIX rule in force and the rule's numbers. Use This Zone keeps the choice in a second such file (tz), so }
+{ that the Clock knows its zone on any Lisa, and the time from the network takes it. On an Aurora68 of level }
+{ 13 the Pi is told too (register 31, A68Zone): the Pi keeps it on the card and its own network time and    }
+{ register 24 follow it from then on; when the Pi answers 2 it sets the clock itself. Otherwise the Clock   }
+{ moves the Lisa's clock by the difference between the zone before, when that is known, and the new one.    }
+{ ZoneAt works out summer time from the rule's numbers as mkzones.py's check does, which agrees with Python's }
+{ zoneinfo every half hour of 2027 to 2036 for all but the two zones that follow Ramadan.                    }
+{                                                                                                            }
 { What a tool owes the desktop is as in a68info.pas. Lisa Pascal reads the first eight characters of   }
 { a name: every name here differs within them. Built on the Workshop by tools/lisa/lisa-a68tools.sh.   }
 
@@ -66,7 +80,16 @@ CONST
   regZone   = 24;         { LISA_CALL_ZONE, level 7: minutes east of UTC, $8000 not known }
   regColour = 25;         { LISA_CALL_COLOUR, level 8: 1 if the colour plane is offered; written, a pair }
   regWide   = 26;         { LISA_CALL_COLOURS, level 9: the same with 256 colours, a byte each }
-  colItem   = 6;          { Clock's Draw in Colour }
+  colItem   = 7;          { Clock's Draw in Colour }
+  zoneItem  = 5;          { Clock's Time Zone... (16 December 2026) }
+  regZRule  = 31;         { LISA_CALL_ZONE_RULE, level 13: the zone chosen here, to the Pi and back }
+  zFile     = '{T70}zones';   { the zones, made by tools/lisa/mkzones.py }
+  tzFile    = '{T70}tz';      { the zone chosen }
+  zMagic    = $4136385A;  { 'A68Z' }
+  tzMagic   = $41363854;  { 'A68T' }
+  maxCity   = 159;        { a region's places at most: America has 144 in tzdata 2026e }
+  rListW    = 112;        { the regions' list }
+  cityLeft  = 136;        { the places' two columns, to 10 from the right }
   cWhite    = 0;          { the plane's colours: LisaGraf's eight first }
   cBlack    = 1;
   cYellow   = 2;
@@ -81,6 +104,22 @@ TYPE
   LineStr  = STRING[100];
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
+  ZoneRec  = RECORD                       { a zone as mkzones.py writes it: 100 bytes }
+               zName: STRING[31];         { Region/City }
+               zRule: STRING[47];         { the POSIX TZ rule }
+               zStd, zDst: INTEGER;       { minutes east of UTC, the same with no summer time }
+               zSMon, zSWeek, zSDay, zSAt: INTEGER;   { summer from: month (0 none), week (5 last), day (0 Sunday), }
+               zEMon, zEWeek, zEDay, zEAt: INTEGER;   { minutes; to: the same, in summer time }
+             END;
+  RegRec   = RECORD rName: STRING[15]; rFirst, rCount: INTEGER; END;
+  ZoneHead = RECORD                       { the file's first 256 bytes }
+               hMagic: LONGINT;
+               hVer, hRegs, hZones, hSize: INTEGER;
+               hPad: LONGINT;
+               hReg: ARRAY [0..11] OF RegRec;
+             END;
+  TzRec    = RECORD tMagic, tVer: LONGINT; tZone: ZoneRec; END;
+  CityStr  = STRING[23];                  { a place without its region }
 
 VAR
   asideName: Str255;      { the title File/Print's Set Aside names }
@@ -132,9 +171,29 @@ VAR
   cInk      : INTEGER;
   cSky      : INTEGER;
   cMoon     : INTEGER;
+  zHead     : ZoneHead;   { the time zones' regions (16 December 2026) }
+  zHave     : BOOLEAN;    { read, and sound }
+  zChunk    : ARRAY [0..15] OF ZoneRec;
+  cities    : ARRAY [0..maxCity] OF CityStr;   { the places of cityReg }
+  cityN     : INTEGER;
+  cityReg   : INTEGER;    { -1 none read }
+  zoneOn    : BOOLEAN;    { the window shows the zones, not the clock }
+  zKnown    : BOOLEAN;    { myZone is the zone in use: chosen here, or the Pi's found in the list }
+  myZone    : ZoneRec;
+  zBlk      : ZoneRec;    { the Pi's zone, asked for }
+  zOffer    : BOOLEAN;    { the Pi takes the zone (level 13) }
+  piRule    : STRING[47]; { the Pi's rule, when its zone has no name (lisa.tz= alone) }
+  pickReg   : INTEGER;    { the region shown }
+  pickCity  : INTEGER;    { the place chosen in it, -1 none }
+  pickZone  : ZoneRec;
+  cityTop   : INTEGER;    { the first place on the page }
+  zRows     : INTEGER;    { rows in a list }
+  listTop   : INTEGER;
+  btnTop    : INTEGER;
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
+FUNCTION A68Zone (block: LONGINT; doSet: INTEGER): INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 
@@ -679,6 +738,8 @@ END;
 
 { the whole window but the second hand, as the time last read has it; washed: the plane's colours under it
   taken away first (Wash) }
+PROCEDURE DrawZones; FORWARD;
+
 PROCEDURE DrawAll (washed: BOOLEAN);
 BEGIN
   IF myWindow <> NIL THEN
@@ -696,9 +757,13 @@ BEGIN
           calYear := nowYear;
           calMonth := nowMonth;
         END;
-      DrawRim;
-      DrawFace;
-      DrawPanel;
+      IF zoneOn THEN DrawZones
+      ELSE
+        BEGIN
+          DrawRim;
+          DrawFace;
+          DrawPanel;
+        END;
       MoveTo (faceLeft, noteTop + lineBase);
       DrawString (noteText);
       onYear := nowYear;
@@ -725,12 +790,15 @@ BEGIN
   faceCY := winHigh DIV 2;
   noteTop := winHigh;
   winHigh := winHigh + lineHigh + 4;
+  listTop := wordTop + 2 * lineHigh + 6;    { the time zones' lists, between two lines and the buttons }
+  btnTop := noteTop - lineHigh - 12;
+  zRows := (btnTop - 6 - listTop) DIV lineHigh;
 END;
 
 { what the clock does when nothing else is waiting }
 PROCEDURE ClockTick;
 BEGIN
-  IF myWindow <> NIL THEN
+  IF (myWindow <> NIL) AND NOT zoneOn THEN
     BEGIN
       ReadNow;
       IF (nowMin <> onMin) OR (nowHour <> onHour) OR (nowDoy <> onDoy) OR (nowYear <> onYear) THEN
@@ -792,7 +860,7 @@ BEGIN
         END;
       turned := (calYear <> nowYear) OR (calMonth <> nowMonth);
     END;
-  IF myWindow <> NIL THEN
+  IF (myWindow <> NIL) AND NOT zoneOn THEN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
@@ -960,6 +1028,52 @@ BEGIN
   doy := days - YearDays (y) + 1;
 END;
 
+{ the day, from 1 January 1900, of a rule's day in a year: the week'th weekday of the month, 5 the last }
+FUNCTION RuleDay (y, mon, week, wday: INTEGER): LONGINT;
+VAR first: LONGINT;
+    sun1, day: INTEGER;
+BEGIN
+  first := YearDays (y) + DaysTo (y, mon);
+  sun1 := (first MOD 7 + 1) MOD 7;        { the month's first day, 0 Sunday as POSIX counts }
+  day := 1 + (wday + 7 - sun1) MOD 7 + (week - 1) * 7;
+  WHILE day > MonthLen (y, mon) DO day := day - 7;
+  RuleDay := first + day - 1;
+END;
+
+{ a zone's minutes east of UTC at t, minutes from 1 January 1900 UTC (mkzones.py's zone_at) }
+FUNCTION ZoneAt (VAR z: ZoneRec; t: LONGINT): INTEGER;
+VAR y, doy: INTEGER;
+    st, en: LONGINT;
+    summer: BOOLEAN;
+BEGIN
+  IF z.zSMon = 0 THEN ZoneAt := z.zStd
+  ELSE
+    BEGIN
+      DayToYear ((t + z.zStd) DIV 1440, y, doy);
+      st := RuleDay (y, z.zSMon, z.zSWeek, z.zSDay) * 1440 + z.zSAt - z.zStd;
+      en := RuleDay (y, z.zEMon, z.zEWeek, z.zEDay) * 1440 + z.zEAt - z.zDst;
+      IF st < en THEN summer := (t >= st) AND (t < en)
+      ELSE summer := (t >= st) OR (t < en);
+      IF summer THEN ZoneAt := z.zDst ELSE ZoneAt := z.zStd;
+    END;
+END;
+
+{ the clock set; when this Lisa OS refuses the real year, the year of the clock chip's sixteen with the same
+  four bits, which Apple's Lisa OS shows for it (old) }
+PROCEDURE PutTime (VAR rec: Time_Rec; VAR err: INTEGER; VAR old: BOOLEAN);
+VAR ny: INTEGER;
+BEGIN
+  ny := rec.year;
+  Set_Time (err, rec);
+  old := FALSE;
+  IF (err <> 0) AND (ny > 1995) AND ((ny - 1980) MOD 16 <> 0) THEN
+    BEGIN
+      rec.year := 1980 + (ny - 1980) MOD 16;   { Apple's Lisa OS: the same four bits, 1981 to 1995 }
+      Set_Time (err, rec);
+      old := err = 0;
+    END;
+END;
+
 { Clock's Set the Time from the Network }
 PROCEDURE NtpSet;
 VAR err, e2, q, n, i, zone, msec, uy, udoy, ny, ndoy: INTEGER;
@@ -1014,9 +1128,10 @@ BEGIN
     END
   ELSE
     BEGIN
-      { the zone: Aurora68's, or the clock's own }
+      { the zone: the one chosen in Time Zone... (16 December 2026), Aurora68's, or the clock's own }
       zone := zoneNone;
-      IF there THEN
+      IF zKnown THEN zone := ZoneAt (myZone, days * 1440 + secs DIV 60)
+      ELSE IF there THEN
         IF A68Call (regLevel, 0) >= 7 THEN zone := A68Call (regZone, 0);
       asked := zone <> zoneNone;
       kept := FALSE;
@@ -1051,14 +1166,7 @@ BEGIN
       rec.minute := (secs DIV 60) MOD 60;
       rec.second := secs MOD 60;
       rec.msec := msec;
-      Set_Time (err, rec);
-      old := FALSE;
-      IF (err <> 0) AND (ny > 1995) AND ((ny - 1980) MOD 16 <> 0) THEN
-        BEGIN
-          rec.year := 1980 + (ny - 1980) MOD 16;   { Apple's Lisa OS: the same four bits, 1981 to 1995 }
-          Set_Time (err, rec);
-          old := err = 0;
-        END;
+      PutTime (rec, err, old);
       IF err <> 0 THEN
         BEGIN
           s := 'The network says ';
@@ -1171,11 +1279,12 @@ BEGIN
   PutKeyed (clkMenu, '24 Hours', 'H');
   PutBytes (clkMenu, '-', TRUE);
   PutBytes (clkMenu, 'Set the Time from the Network', TRUE);
+  PutBytes (clkMenu, 'Time Zone...', TRUE);
   PutBytes (clkMenu, '-', TRUE);
   PutKeyed (clkMenu, 'Draw in Colour', 'K');
   EndMenu (clkMenu);
   DisableItem (clkMenu, 3);
-  DisableItem (clkMenu, 5);
+  DisableItem (clkMenu, 6);
   StartMenu (calMenu, calId, 'Calendar');
   PutBytes (calMenu, 'The Month Before', TRUE);
   PutBytes (calMenu, 'The Month After', TRUE);
@@ -1190,6 +1299,7 @@ PROCEDURE ShowMarks;
 BEGIN
   CheckItem (clkMenu, 1, wantHand);
   CheckItem (clkMenu, 2, fullDay);
+  CheckItem (clkMenu, zoneItem, zoneOn);
   CheckItem (clkMenu, colItem, offered AND inColour);
   CheckItem (calMenu, 6, sunFirst);
 END;
@@ -1235,7 +1345,7 @@ PROCEDURE SwapWeek;
 BEGIN
   sunFirst := NOT sunFirst;
   ShowMarks;
-  IF myWindow <> NIL THEN
+  IF (myWindow <> NIL) AND NOT zoneOn THEN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
@@ -1269,6 +1379,646 @@ BEGIN
     END;
 END;
 
+{ ---------------- the time zone (16 December 2026) ---------------- }
+
+{ n bytes of the file from off to where: TRUE if all of them came }
+FUNCTION GetAt (name: Pathname; where, n, off: LONGINT): BOOLEAN;
+VAR err, e2, ref: INTEGER;
+    got: LONGINT;
+BEGIN
+  GetAt := FALSE;
+  OPEN (err, name, ref, [dread]);
+  IF err <= 0 THEN
+    BEGIN
+      READ_DATA (err, ref, where, n, got, absolute, off);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (got = n) THEN GetAt := TRUE;
+    END;
+END;
+
+{ written, made first if it is not there: 0, or Lisa OS's error }
+FUNCTION PutFile (name: Pathname; where, n: LONGINT): INTEGER;
+VAR err, e2, ref: INTEGER;
+    put: LONGINT;
+BEGIN
+  MAKE_FILE (err, name, 0);                 { an error if it is there already: then it is opened }
+  OPEN (err, name, ref, [dwrite]);
+  IF err <= 0 THEN
+    BEGIN
+      WRITE_DATA (err, ref, where, n, put, absolute, 0);
+      CLOSE_OBJECT (e2, ref);
+      IF (err <= 0) AND (put <> n) THEN err := 1;
+    END;
+  IF err < 0 THEN err := 0;
+  PutFile := err;
+END;
+
+{ the zones' regions, once }
+PROCEDURE ReadHead;
+VAR name: Pathname;
+BEGIN
+  IF NOT zHave THEN
+    BEGIN
+      name := zFile;
+      zHave := GetAt (name, ORD4 (@zHead), 256, 0);
+      IF zHave THEN
+        zHave := (zHead.hMagic = zMagic) AND (zHead.hVer = 1) AND (zHead.hRegs >= 1) AND (zHead.hRegs <= 12) AND
+                 (zHead.hSize = 100);
+    END;
+END;
+
+{ a zone's name without its region: Argentina/Buenos_Aires }
+PROCEDURE Place (full: Str255; VAR s: CityStr);
+VAR i: INTEGER;
+BEGIN
+  s := '';
+  i := POS ('/', full);
+  IF (i > 0) AND (LENGTH (full) - i <= 23) THEN s := COPY (full, i + 1, LENGTH (full) - i);
+END;
+
+{ as it is shown: spaces for the underlines }
+PROCEDURE Shown (VAR s: LineStr);
+VAR i: INTEGER;
+BEGIN
+  FOR i := 1 TO LENGTH (s) DO
+    IF s[i] = '_' THEN s[i] := ' ';
+END;
+
+{ the places of a region, sixteen zones a read }
+PROCEDURE LoadCities (r: INTEGER);
+VAR name: Pathname;
+    err, e2, ref, i, k, n, first, count: INTEGER;
+    got: LONGINT;
+    s: CityStr;
+BEGIN
+  IF r <> cityReg THEN
+    BEGIN
+      cityN := 0;
+      cityReg := -1;
+      first := zHead.hReg[r].rFirst;
+      count := zHead.hReg[r].rCount;
+      IF count > maxCity + 1 THEN count := maxCity + 1;
+      name := zFile;
+      OPEN (err, name, ref, [dread]);
+      IF err <= 0 THEN
+        BEGIN
+          i := 0;
+          WHILE (err <= 0) AND (i < count) DO
+            BEGIN
+              n := count - i;
+              IF n > 16 THEN n := 16;
+              READ_DATA (err, ref, ORD4 (@zChunk), ORD4 (n) * 100, got, absolute, 256 + ORD4 (first + i) * 100);
+              IF (err <= 0) AND (got = ORD4 (n) * 100) THEN
+                BEGIN
+                  FOR k := 0 TO n - 1 DO
+                    BEGIN
+                      Place (zChunk[k].zName, s);
+                      cities[i + k] := s;
+                    END;
+                END
+              ELSE err := 1;
+              i := i + n;
+            END;
+          CLOSE_OBJECT (e2, ref);
+          IF err <= 0 THEN
+            BEGIN
+              cityN := count;
+              cityReg := r;
+            END;
+        END;
+    END;
+END;
+
+{ a zone found by its name: its region shown, the place chosen, its numbers in pickZone }
+FUNCTION FindZone (want: Str255): BOOLEAN;
+VAR r, i: INTEGER;
+    s: Str255;
+    got: BOOLEAN;
+    name: Pathname;
+BEGIN
+  got := FALSE;
+  r := 0;
+  i := 0;
+  WHILE zHave AND (NOT got) AND (r < zHead.hRegs) DO
+    BEGIN
+      s := CONCAT (zHead.hReg[r].rName, '/');
+      IF POS (s, want) = 1 THEN
+        BEGIN
+          LoadCities (r);
+          i := 0;
+          WHILE (NOT got) AND (i < cityN) DO
+            BEGIN
+              IF CONCAT (s, cities[i]) = want THEN got := TRUE ELSE i := i + 1;
+            END;
+        END;
+      IF NOT got THEN r := r + 1;
+    END;
+  IF got THEN
+    BEGIN
+      name := zFile;
+      got := GetAt (name, ORD4 (@pickZone), 100, 256 + ORD4 (zHead.hReg[r].rFirst + i) * 100);
+    END;
+  IF got THEN
+    BEGIN
+      pickReg := r;
+      pickCity := i;
+      cityTop := (i DIV (2 * zRows)) * (2 * zRows);
+    END;
+  FindZone := got;
+END;
+
+{ minutes from 1 January 1900 by the Lisa's clock }
+FUNCTION LocalMins: LONGINT;
+VAR err: INTEGER;
+    now: Time_Rec;
+BEGIN
+  Get_Time (err, now);
+  LocalMins := (YearDays (now.year) + now.day - 1) * 1440 + now.hour * 60 + now.minute;
+END;
+
+{ the zone in use now, minutes east, and UTC now: by the zone chosen here, by the Pi's, or zoneNone, the Lisa's
+  time then taken as UTC }
+FUNCTION ZoneNow (VAR utc: LONGINT): INTEGER;
+VAR here: LONGINT;
+    z: INTEGER;
+BEGIN
+  here := LocalMins;
+  z := zoneNone;
+  IF zKnown THEN z := ZoneAt (myZone, here - ZoneAt (myZone, here - myZone.zStd))
+  ELSE IF there THEN
+    IF A68Call (regLevel, 0) >= 7 THEN z := A68Call (regZone, 0);
+  IF z = zoneNone THEN utc := here ELSE utc := here - z;
+  ZoneNow := z;
+END;
+
+{ +1:00, -0:30 }
+PROCEDURE ShiftWords (VAR s: LineStr; mins: INTEGER);
+BEGIN
+  IF mins < 0 THEN
+    BEGIN
+      AddChar (s, '-');
+      mins := -mins;
+    END
+  ELSE AddChar (s, '+');
+  AddNum (s, mins DIV 60, 1);
+  AddChar (s, ':');
+  AddNum (s, mins MOD 60, 2);
+END;
+
+{ the Lisa's clock moved by so many minutes }
+PROCEDURE MoveClock (mins: INTEGER; VAR err: INTEGER);
+VAR was, rec: Time_Rec;
+    days, secs: LONGINT;
+    y, doy: INTEGER;
+    old: BOOLEAN;
+BEGIN
+  Get_Time (err, was);
+  IF err = 0 THEN
+    BEGIN
+      days := YearDays (was.year) + was.day - 1;
+      secs := ORD4 (was.hour) * 3600 + was.minute * 60 + was.second + ORD4 (mins) * 60;
+      WHILE secs < 0 DO
+        BEGIN
+          secs := secs + 86400;
+          days := days - 1;
+        END;
+      WHILE secs >= 86400 DO
+        BEGIN
+          secs := secs - 86400;
+          days := days + 1;
+        END;
+      DayToYear (days, y, doy);
+      rec.year := y;
+      rec.day := doy;
+      rec.hour := secs DIV 3600;
+      rec.minute := (secs DIV 60) MOD 60;
+      rec.second := secs MOD 60;
+      rec.msec := was.msec;
+      PutTime (rec, err, old);
+    END;
+END;
+
+{ the zone chosen before, as the Clock started: told to the Pi again when the Pi's own is another (the disk
+  was moved to another card) }
+PROCEDURE LoadTz;
+VAR name: Pathname;
+    rec: TzRec;
+    same: BOOLEAN;
+    n: INTEGER;
+BEGIN
+  name := tzFile;
+  zKnown := GetAt (name, ORD4 (@rec), 108, 0);
+  IF zKnown THEN zKnown := (rec.tMagic = tzMagic) AND (rec.tVer = 1) AND (LENGTH (rec.tZone.zRule) > 0);
+  IF zKnown THEN
+    BEGIN
+      myZone := rec.tZone;
+      IF zOffer THEN
+        BEGIN
+          same := A68Zone (ORD4 (@zBlk), 0) = 1;
+          IF same THEN same := (zBlk.zName = myZone.zName) AND (zBlk.zRule = myZone.zRule);
+          IF NOT same THEN n := A68Zone (ORD4 (@myZone), 1);
+        END;
+    END;
+END;
+
+PROCEDURE ZonePort;
+BEGIN
+  SetPort (myWindow);
+  ClipRect (myWindow^.portRect);
+  Plain;
+  PenNormal;
+END;
+
+{ the two lines at the top: the zone in use, and the place chosen }
+PROCEDURE ZoneLines;
+VAR r: Rect;
+    s, t: LineStr;
+    utc: LONGINT;
+    z, n: INTEGER;
+BEGIN
+  SetRect (r, 0, 0, winWidth, listTop - 2);
+  EraseRect (r);
+  s := 'In use: ';
+  z := ZoneNow (utc);
+  IF zKnown THEN
+    BEGIN
+      t := myZone.zName;
+      Shown (t);
+      AddText (s, t);
+      AddText (s, ', ');
+    END
+  ELSE IF LENGTH (piRule) > 0 THEN
+    BEGIN
+      AddText (s, 'the Pi''s lisa.tz= ');
+      AddText (s, piRule);
+      AddText (s, ', ');
+    END;
+  IF z = zoneNone THEN AddText (s, 'none: the Lisa''s time is taken as it is')
+  ELSE ZoneWords (s, z);
+  MoveTo (faceLeft, wordTop + lineBase);
+  DrawString (s);
+  IF pickCity >= 0 THEN
+    BEGIN
+      s := pickZone.zName;
+      Shown (s);
+      AddText (s, ': ');
+      n := ZoneAt (pickZone, utc);
+      ZoneWords (s, n);
+      AddText (s, ' now');
+      IF pickZone.zSMon = 0 THEN AddText (s, ', all year')
+      ELSE IF n = pickZone.zDst THEN
+        BEGIN
+          AddText (s, ' (summer time), ');
+          ZoneWords (s, pickZone.zStd);
+          AddText (s, ' otherwise');
+        END
+      ELSE
+        BEGIN
+          AddText (s, ', ');
+          ZoneWords (s, pickZone.zDst);
+          AddText (s, ' in summer time');
+        END;
+    END
+  ELSE IF NOT zHave THEN s := 'The list of zones is not on this disk: put the Clock on it again.'
+  ELSE s := 'Choose a region, then a place.';
+  MoveTo (faceLeft, wordTop + lineHigh + lineBase);
+  DrawString (s);
+END;
+
+PROCEDURE DrawRegs;
+VAR r: Rect;
+    i: INTEGER;
+    s: LineStr;
+BEGIN
+  SetRect (r, faceLeft, listTop, faceLeft + rListW, listTop + zRows * lineHigh);
+  EraseRect (r);
+  IF zHave THEN
+    FOR i := 0 TO zHead.hRegs - 1 DO
+      IF i < zRows THEN
+        BEGIN
+          s := zHead.hReg[i].rName;
+          MoveTo (faceLeft + 4, listTop + i * lineHigh + lineBase);
+          DrawString (s);
+          IF i = pickReg THEN
+            BEGIN
+              SetRect (r, faceLeft, listTop + i * lineHigh, faceLeft + rListW, listTop + (i + 1) * lineHigh);
+              InvertRect (r);
+            END;
+        END;
+END;
+
+FUNCTION ColWide: INTEGER;
+BEGIN
+  ColWide := (winWidth - 10 - cityLeft) DIV 2;
+END;
+
+PROCEDURE DrawCities;
+VAR r: Rect;
+    i, k, col, row: INTEGER;
+    s: LineStr;
+BEGIN
+  SetRect (r, cityLeft, listTop, winWidth - 10, listTop + zRows * lineHigh);
+  EraseRect (r);
+  FOR k := 0 TO 2 * zRows - 1 DO
+    BEGIN
+      i := cityTop + k;
+      IF i < cityN THEN
+        BEGIN
+          col := k DIV zRows;
+          row := k MOD zRows;
+          s := cities[i];
+          Shown (s);
+          MoveTo (cityLeft + col * ColWide + 4, listTop + row * lineHigh + lineBase);
+          DrawString (s);
+          IF i = pickCity THEN
+            BEGIN
+              SetRect (r, cityLeft + col * ColWide, listTop + row * lineHigh, cityLeft + (col + 1) * ColWide,
+                       listTop + (row + 1) * lineHigh);
+              InvertRect (r);
+            END;
+        END;
+    END;
+END;
+
+{ the buttons: 1 Back, 2 More (the places' pages), 3 Cancel, 4 Use This Zone }
+PROCEDURE BtnRect (k: INTEGER; VAR r: Rect);
+BEGIN
+  CASE k OF
+    1: SetRect (r, cityLeft, btnTop, cityLeft + 70, btnTop + lineHigh + 6);
+    2: SetRect (r, cityLeft + 80, btnTop, cityLeft + 150, btnTop + lineHigh + 6);
+    3: SetRect (r, winWidth - 214, btnTop, winWidth - 134, btnTop + lineHigh + 6);
+    OTHERWISE SetRect (r, winWidth - 124, btnTop, winWidth - 10, btnTop + lineHigh + 6);
+  END;
+END;
+
+FUNCTION BtnOn (k: INTEGER): BOOLEAN;
+BEGIN
+  CASE k OF
+    1: BtnOn := cityTop > 0;
+    2: BtnOn := cityTop + 2 * zRows < cityN;
+    3: BtnOn := TRUE;
+    OTHERWISE BtnOn := pickCity >= 0;
+  END;
+END;
+
+{ a button, or nothing where it would be while it does nothing; the one Return gives has the heavier rim }
+PROCEDURE DrawBtn (k: INTEGER);
+VAR r: Rect;
+    s: LineStr;
+BEGIN
+  BtnRect (k, r);
+  EraseRect (r);
+  IF BtnOn (k) THEN
+    BEGIN
+      CASE k OF
+        1: s := 'Back';
+        2: s := 'More';
+        3: s := 'Cancel';
+        OTHERWISE s := 'Use This Zone';
+      END;
+      IF k = 4 THEN PenSize (2, 2);
+      FrameRoundRect (r, 12, 8);
+      PenNormal;
+      MoveTo (r.left + (r.right - r.left - StringWidth (s)) DIV 2, r.top + 3 + lineBase);
+      DrawString (s);
+    END;
+END;
+
+PROCEDURE DrawBtns;
+VAR k: INTEGER;
+BEGIN
+  FOR k := 1 TO 4 DO DrawBtn (k);
+END;
+
+{ the window as the zones show it (DrawAll, which has erased it, draws the note under it) }
+PROCEDURE DrawZones;
+VAR r: Rect;
+BEGIN
+  Plain;
+  PenNormal;
+  ZoneLines;
+  SetRect (r, faceLeft - 1, listTop - 1, faceLeft + rListW + 1, listTop + zRows * lineHigh + 1);
+  FrameRect (r);
+  SetRect (r, cityLeft - 1, listTop - 1, winWidth - 9, listTop + zRows * lineHigh + 1);
+  FrameRect (r);
+  DrawRegs;
+  DrawCities;
+  DrawBtns;
+END;
+
+PROCEDURE PickReg (r: INTEGER);
+BEGIN
+  IF zHave AND (r >= 0) AND (r < zHead.hRegs) AND (r <> pickReg) THEN
+    BEGIN
+      pickReg := r;
+      pickCity := -1;
+      cityTop := 0;
+      LoadCities (r);
+      DrawRegs;
+      DrawCities;
+      ZoneLines;
+      DrawBtns;
+    END;
+END;
+
+PROCEDURE PickPlace (i: INTEGER);
+VAR name: Pathname;
+BEGIN
+  IF (i >= 0) AND (i < cityN) THEN
+    BEGIN
+      name := zFile;
+      IF GetAt (name, ORD4 (@pickZone), 100, 256 + ORD4 (zHead.hReg[pickReg].rFirst + i) * 100) THEN
+        BEGIN
+          pickCity := i;
+          IF (i < cityTop) OR (i >= cityTop + 2 * zRows) THEN cityTop := (i DIV (2 * zRows)) * (2 * zRows);
+          DrawCities;
+          ZoneLines;
+          DrawBtns;
+        END;
+    END;
+END;
+
+{ the places' pages: -1 back, 1 on }
+PROCEDURE TurnPage (dir: INTEGER);
+VAR n: INTEGER;
+BEGIN
+  n := cityTop + dir * 2 * zRows;
+  IF (n >= 0) AND (n < cityN) THEN
+    BEGIN
+      cityTop := n;
+      DrawCities;
+      DrawBtns;
+    END;
+END;
+
+{ Clock's Time Zone...: the zone in use found in the list, or the Pi's }
+PROCEDURE OpenZones;
+VAR want: Str255;
+BEGIN
+  IF (myWindow <> NIL) AND NOT zoneOn THEN
+    BEGIN
+      ReadHead;
+      piRule := '';
+      pickReg := -1;
+      pickCity := -1;
+      cityTop := 0;
+      IF zKnown THEN
+        BEGIN
+          want := myZone.zName;
+          IF NOT FindZone (want) THEN pickCity := -1;
+        END
+      ELSE IF zOffer THEN
+        IF A68Zone (ORD4 (@zBlk), 0) = 1 THEN
+          BEGIN
+            want := zBlk.zName;
+            IF LENGTH (want) = 0 THEN piRule := zBlk.zRule
+            ELSE IF FindZone (want) THEN
+              BEGIN
+                myZone := pickZone;
+                zKnown := TRUE;
+              END
+            ELSE piRule := zBlk.zRule;
+          END;
+      IF (pickReg < 0) AND zHave THEN
+        BEGIN
+          pickReg := 0;
+          LoadCities (0);
+        END;
+      HandOff;
+      zoneOn := TRUE;
+      noteText := '';
+      ShowMarks;
+      DrawAll (TRUE);
+    END;
+END;
+
+{ Cancel, or Apple-period: the clock again }
+PROCEDURE EndZones;
+BEGIN
+  IF zoneOn THEN
+    BEGIN
+      zoneOn := FALSE;
+      ShowMarks;
+      ReadNow;
+      DrawAll (TRUE);
+    END;
+END;
+
+{ Use This Zone: kept in the file, told to the Pi, the clock moved by the difference when the Pi does not }
+PROCEDURE UseZone;
+VAR name: Pathname;
+    rec: TzRec;
+    s, t: LineStr;
+    err, e2, was, now, answer: INTEGER;
+    utc: LONGINT;
+BEGIN
+  IF zoneOn AND (pickCity >= 0) THEN
+    BEGIN
+      was := ZoneNow (utc);
+      now := ZoneAt (pickZone, utc);
+      rec.tMagic := tzMagic;
+      rec.tVer := 1;
+      rec.tZone := pickZone;
+      name := tzFile;
+      err := PutFile (name, ORD4 (@rec), 108);
+      myZone := pickZone;
+      zKnown := TRUE;
+      answer := 0;
+      IF zOffer THEN answer := A68Zone (ORD4 (@myZone), 1);
+      s := 'Time zone ';
+      t := myZone.zName;
+      Shown (t);
+      AddText (s, t);
+      IF answer = 2 THEN AddText (s, ': the Pi sets the clock.')
+      ELSE IF was = zoneNone THEN AddText (s, ': the clock was left as it was.')
+      ELSE IF now = was THEN AddText (s, ': the time is the same.')
+      ELSE
+        BEGIN
+          MoveClock (now - was, e2);
+          IF e2 = 0 THEN
+            BEGIN
+              AddText (s, ': the clock moved ');
+              ShiftWords (s, now - was);
+              AddChar (s, '.');
+            END
+          ELSE AddText (s, ': the clock could not be moved.');
+        END;
+      IF err <> 0 THEN
+        BEGIN
+          s := 'The zone is in use but was not kept on the disk (Lisa OS error ';
+          AddNum (s, err, 1);
+          AddText (s, ').');
+        END;
+      noteText := s;
+      zoneOn := FALSE;
+      ShowMarks;
+      ReadNow;
+      turned := FALSE;
+      DrawAll (TRUE);
+    END;
+END;
+
+PROCEDURE ZoneClick (pt: Point);
+VAR r: Rect;
+    k, hit, col, row: INTEGER;
+BEGIN
+  ZonePort;
+  hit := 0;
+  FOR k := 1 TO 4 DO
+    BEGIN
+      BtnRect (k, r);
+      IF PtInRect (pt, r) AND BtnOn (k) THEN hit := k;
+    END;
+  IF hit = 1 THEN TurnPage (-1)
+  ELSE IF hit = 2 THEN TurnPage (1)
+  ELSE IF hit = 3 THEN EndZones
+  ELSE IF hit = 4 THEN UseZone
+  ELSE IF (pt.v >= listTop) AND (pt.v < listTop + zRows * lineHigh) THEN
+    BEGIN
+      row := (pt.v - listTop) DIV lineHigh;
+      IF (pt.h >= faceLeft) AND (pt.h < faceLeft + rListW) THEN PickReg (row)
+      ELSE IF (pt.h >= cityLeft) AND (pt.h < winWidth - 10) THEN
+        BEGIN
+          col := (pt.h - cityLeft) DIV ColWide;
+          IF col > 1 THEN col := 1;
+          IF cityTop + col * zRows + row < cityN THEN PickPlace (cityTop + col * zRows + row);
+        END;
+    END;
+END;
+
+{ Return or Enter: Use This Zone; , and . the pages; a letter: the first place from it on }
+PROCEDURE ZoneKey (c: CHAR);
+VAR i, n: INTEGER;
+    s: CityStr;
+    d: CHAR;
+BEGIN
+  ZonePort;
+  IF (c = CHR (13)) OR (c = CHR (3)) THEN UseZone
+  ELSE IF (c = ',') OR (c = '<') THEN TurnPage (-1)
+  ELSE IF (c = '.') OR (c = '>') THEN TurnPage (1)
+  ELSE
+    BEGIN
+      IF (c >= 'a') AND (c <= 'z') THEN c := CHR (ORD (c) - 32);
+      IF (c >= 'A') AND (c <= 'Z') THEN
+        BEGIN
+          n := -1;
+          i := 0;
+          WHILE (n < 0) AND (i < cityN) DO
+            BEGIN
+              s := cities[i];
+              IF LENGTH (s) > 0 THEN
+                BEGIN
+                  d := s[1];
+                  IF (d >= 'a') AND (d <= 'z') THEN d := CHR (ORD (d) - 32);
+                  IF d >= c THEN n := i;
+                END;
+              i := i + 1;
+            END;
+          IF n >= 0 THEN PickPlace (n);
+        END;
+    END;
+END;
+
 PROCEDURE DoMenu (menu, item: INTEGER);
 BEGIN
   IF menu = fileId THEN
@@ -1282,6 +2032,7 @@ BEGIN
       1: SwapHand;
       2: SwapDay;
       netItem: NtpSet;
+      zoneItem: OpenZones;
       colItem: SwapColour;
     END
   ELSE IF menu = calId THEN
@@ -1302,18 +2053,23 @@ END;
 PROCEDURE DoClick (pt: Point);
 VAR r: Rect;
 BEGIN
-  SetRect (r, panLeft, calTop, panLeft + panWide, calTop + lineHigh);
-  IF PtInRect (pt, r) THEN
+  IF zoneOn THEN ZoneClick (pt)
+  ELSE
     BEGIN
-      IF pt.h < panLeft + panWide DIV 3 THEN TurnCal (-1)
-      ELSE IF pt.h >= panLeft + 2 * (panWide DIV 3) THEN TurnCal (1)
-      ELSE TurnCal (0);
+      SetRect (r, panLeft, calTop, panLeft + panWide, calTop + lineHigh);
+      IF PtInRect (pt, r) THEN
+        BEGIN
+          IF pt.h < panLeft + panWide DIV 3 THEN TurnCal (-1)
+          ELSE IF pt.h >= panLeft + 2 * (panWide DIV 3) THEN TurnCal (1)
+          ELSE TurnCal (0);
+        END;
     END;
 END;
 
 PROCEDURE DoKey (c: CHAR);
 BEGIN
-  IF (c = ',') OR (c = '<') OR (c = '-') THEN TurnCal (-1)
+  IF zoneOn THEN ZoneKey (c)
+  ELSE IF (c = ',') OR (c = '<') OR (c = '-') THEN TurnCal (-1)
   ELSE IF (c = '.') OR (c = '>') OR (c = '+') OR (c = '=') THEN TurnCal (1)
   ELSE IF c = '[' THEN TurnCal (-12)
   ELSE IF c = ']' THEN TurnCal (12)
@@ -1344,6 +2100,7 @@ BEGIN
     fcClose, fcSuspend:
       BEGIN
         handAt := -1;
+        zoneOn := FALSE;
         TellFiler (err, docClosd, allOk, myWindow);
         myWindow := NIL;
       END;
@@ -1369,7 +2126,8 @@ BEGIN
       IF myWindow <> NIL THEN
         BEGIN
           { with the Apple key, the menu item that shows this key; a key alone is the tool's own }
-          IF theEvent.appleKey THEN
+          IF theEvent.appleKey AND zoneOn AND (theEvent.ascii = '.') THEN EndZones
+          ELSE IF theEvent.appleKey THEN
             BEGIN
               MenuKey (theEvent.ascii, menu, item);
               IF menu <> 0 THEN DoMenu (menu, item);
@@ -1479,6 +2237,20 @@ BEGIN
       cMoon := cYellow;
     END;
   IF NOT offered THEN DisableItem (clkMenu, colItem);
+  { the time zone (16 December 2026): the Pi takes it from level 13; the one chosen before }
+  zoneOn := FALSE;
+  zHave := FALSE;
+  cityN := 0;
+  cityReg := -1;
+  pickReg := 0;
+  pickCity := -1;
+  cityTop := 0;
+  zRows := 1;
+  piRule := '';
+  zOffer := FALSE;
+  IF there THEN
+    IF A68Call (regLevel, 0) >= 13 THEN zOffer := A68Call (regZRule, 0) = 1;
+  LoadTz;
   noteText := '';
   noteTop := 0;
   ReadNow;

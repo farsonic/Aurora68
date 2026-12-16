@@ -173,6 +173,11 @@ struct LisaMachine {
     uint32_t frame_owner, frame_seen_ms;                /* who has claimed the frames, and when it last used them */
     /* level 7: the host's time zone now, in minutes east of UTC, or LISA_ZONE_UNKNOWN; 0 for a host with none */
     int (*zone)(struct LisaMachine *m);
+    /* level 13 (below, LISA_CALL_ZONE_RULE): the zone the Lisa chose. set 1: name ("Region/City", at most 31
+     * characters) and rule (a POSIX TZ string, at most 47) are the Lisa's, 1 if taken, 2 if taken and the host
+     * sets the clock itself; set 0: the host's zone
+     * into name[32] and rule[48], 1 if it has one. 0: the call is not offered */
+    int (*zone_rule)(struct LisaMachine *m, int set, char *name, char *rule);
     /* level 8: the colour plane (below, lisaSetColour): a pair a pixel (level 9: two bytes, LISA_COLOUR_WIDE),
      * the screen's width a line; the screen's bits at the last scan; a count a line, raised when its pairs change.
      * on: in use since the last reset, scanned at each retrace; pair: what pixels that change are given; the
@@ -296,7 +301,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 12u
+#define LISA_CALL_LEVEL 13u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -451,6 +456,16 @@ struct LisaMachine {
  * LISA_COLOUR_INK(i) is palette colour i (0 to 255). Bit 0 is set, as in blackColor (33), so a Lisa without the
  * plane draws such an ink as black and as it draws black. */
 #define LISA_COLOUR_INK(i) (0x41360001u | ((uint32_t)(i) & 0xffu) << 8)
+/* 16 December 2026, level 13: the zone chosen on the Lisa. The owner asked for "a settings screen for the Aurora
+ * clock with the ability to set the timezone using same breakdown as Linux uses". Aurora68 Clock lists the tz
+ * database's zones (tools/lisa/mkzones.py) and tells the host the one chosen, so that the host's own network time
+ * and LISA_CALL_ZONE follow it from then on, and from the next start (the Pi keeps it on the card). With D0.W =
+ * LISA_CALL_WRITE | LISA_CALL_ZONE_RULE, A0 is a block of LISA_ZONE_BLOCK bytes in the program's memory: the zone's
+ * name as a Pascal string in 32 bytes, its POSIX TZ rule as one in 48. D1.W 1: the host takes the zone, D0 1 if it
+ * understood the rule, 2 if it also sets the Lisa's clock
+ * to the new zone itself (it has network time; the program must then leave the clock alone), else 0; D1.W 0: the host writes the zone it uses into the block (a zone from lisa.tz= alone
+ * has an empty name), D0 1, or 0 if it has none. Read, the register is 1 when the call is offered. */
+#define LISA_ZONE_BLOCK 80
 #define LISA_COLOUR_INK_MASK 0xffff00ffu
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
@@ -494,6 +509,7 @@ enum {
     LISA_CALL_COLOUR_ON = 29,       /* level 11: 0 no plane, 1 on, 2 switched off; written (D1 1 or 0), 1 taken */
     LISA_CALL_COLOUR_DRAW = 30,     /* level 12: 1 if LisaGraf may report; written (D1 kind | phase << 8,
                                        A0 the routine's parameters, A1 thePort), 1 when the end is wanted */
+    LISA_CALL_ZONE_RULE = 31,       /* level 13: 1 if offered; written (A0 the block, D1 1 set or 0 get), 1 done */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

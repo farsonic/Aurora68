@@ -679,7 +679,7 @@ fi
 a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t"/icons/* \
+        "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t"/icons/* \
         "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
@@ -747,8 +747,11 @@ if [ -n "$a68tools" ]; then
         mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
         icon=
         [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
+        # the clock's time zones beside it (16 December 2026, tools/lisa/mkzones.py)
+        zones=
+        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
         $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
-            "{T$number}obj=$object" ${icon:+"$icon"} >> "$out/put.log"
+            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
         $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
             --tool "$number" "$name" >> "$out/put.log"
         rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"

@@ -66,4 +66,23 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A0)
+;
+; 16 December 2026, for the Clock's time zone (register 31, level 13; the owner asked for "a settings screen for
+; the Aurora clock with the ability to set the timezone using same breakdown as Linux uses"):
+;
+;       FUNCTION A68Zone(block: LONGINT; doSet: INTEGER): INTEGER; EXTERNAL;
+;
+; block is the address of 80 bytes, the zone's name and its POSIX rule as Pascal strings in 32 and 48
+; (lisa_board.h, LISA_ZONE_BLOCK); doSet 1 gives the Pi the zone (1 taken, 2 taken and the Pi sets the clock
+; itself, 0 not), 0 asks for the Pi's (1, or 0 when it has none). Register 31 written, A0 the block, D1 doSet.
+; Only after A68There gave 1 and the level is 13 or more.
+;
+        .FUNC   A68ZONE,3
+        MOVE.L  (SP)+,A1        ; where to return to
+        MOVE.W  (SP)+,D1        ; doSet
+        MOVE.L  (SP)+,A0        ; the block
+        MOVE.W  #$801F,D0
+        .WORD   $71A6
+        MOVE.W  D0,(SP)         ; the function's result
+        JMP     (A1)
         .END

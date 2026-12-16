@@ -214,6 +214,47 @@ static int zoneEast(struct LisaMachine *m)
     return zone_minutes;
 }
 
+/* level 13: the zone the Lisa chose (lisa_board.h, LISA_CALL_ZONE_RULE), a stand-in for the host's keeping */
+static char kept_name[32], kept_rule[48];
+static int zone_sets_clock;             /* 1: the stand-in has network time and answers 2 */
+
+static int zoneRule(struct LisaMachine *m, int set, char *name, char *rule)
+{
+    (void)m;
+    if (set) {
+        if (strchr(rule, ',') == 0 && strcmp(rule, "UTC0") != 0) {
+            return 0;                   /* the stand-in understands rules with summer time, and UTC0 */
+        }
+        strcpy(kept_name, name);
+        strcpy(kept_rule, rule);
+        return zone_sets_clock ? 2 : 1;
+    }
+    if (kept_rule[0] == 0) {
+        return 0;
+    }
+    strcpy(name, kept_name);
+    strcpy(rule, kept_rule);
+    return 1;
+}
+
+/* the block at EXCH: name and rule as Pascal strings (lengths as given, so that a wrong one can be tried) */
+static void zoneBlock(unsigned name_len, const char *name, unsigned rule_len, const char *rule)
+{
+    memset(ram + EXCH, 0xee, LISA_ZONE_BLOCK);
+    ram[EXCH] = (uint8_t)name_len;
+    memcpy(ram + EXCH + 1, name, strlen(name));
+    ram[EXCH + 32] = (uint8_t)rule_len;
+    memcpy(ram + EXCH + 33, rule, strlen(rule));
+}
+
+static long zoneCall(struct LisaMachine *m, unsigned set)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_ZONE_RULE, 0x323c, (uint16_t)set,
+                              0x41f9, (uint16_t)(EXCH >> 16), (uint16_t)EXCH, 0x71a6 };
+
+    return run(m, code, 8);
+}
+
 /* the frame call (level 6): D1 the operation, A0 the buffer, D2 a length, D3 frame_token; D0 */
 static long frameCall(struct LisaMachine *m, unsigned op, uint32_t address, unsigned len)
 {
@@ -258,7 +299,7 @@ int main(void)
     s->writable = 1;
 
     /* no native calls, or no room: not offered */
-    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 12);
+    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 13);
     /* level 7: the zone, $8000 from a host that has none, minutes east as a signed word */
     check("no zone: $8000", readRegister(m, LISA_CALL_ZONE), LISA_ZONE_UNKNOWN);
     m->zone = zoneEast;
@@ -266,6 +307,42 @@ int main(void)
     zone_minutes = -330;
     check("a zone west: -330", readRegister(m, LISA_CALL_ZONE), -330);
     m->zone = 0;
+    /* level 13: the zone the Lisa chose, to the host and back */
+    check("zone rule: not offered", readRegister(m, LISA_CALL_ZONE_RULE), 0);
+    zoneBlock(16, "Australia/Sydney", 28, "AEST-10AEDT,M10.1.0,M4.1.0/3");
+    check("zone rule: not offered, set refused", zoneCall(m, 1), 0);
+    m->zone_rule = zoneRule;
+    check("zone rule: offered", readRegister(m, LISA_CALL_ZONE_RULE), 1);
+    check("zone rule: none kept yet", zoneCall(m, 0), 0);
+    check("zone rule: set", zoneCall(m, 1), 1);
+    check("zone rule: the name", strcmp(kept_name, "Australia/Sydney"), 0);
+    check("zone rule: the rule", strcmp(kept_rule, "AEST-10AEDT,M10.1.0,M4.1.0/3"), 0);
+    zoneBlock(16, "Europe/Nowhere", 4, "XYZ5");
+    check("zone rule: a rule the host does not take", zoneCall(m, 1), 0);
+    check("zone rule: the one before kept", strcmp(kept_name, "Australia/Sydney"), 0);
+    zoneBlock(32, "Australia/Sydney", 28, "AEST-10AEDT,M10.1.0,M4.1.0/3");
+    check("zone rule: a name too long", zoneCall(m, 1), 0);
+    zoneBlock(16, "Australia/Sydney", 48, "AEST-10AEDT,M10.1.0,M4.1.0/3");
+    check("zone rule: a rule too long", zoneCall(m, 1), 0);
+    zoneBlock(16, "Australia/Sydney", 0, "");
+    check("zone rule: no rule", zoneCall(m, 1), 0);
+    zoneBlock(7, "Etc/UTC", 4, "UT\n0");
+    check("zone rule: a control character", zoneCall(m, 1), 0);
+    zoneBlock(7, "Etc/UTC", 4, "UTC0");
+    check("zone rule: Etc/UTC", zoneCall(m, 1), 1);
+    zoneBlock(0, "", 0, "");
+    check("zone rule: get", zoneCall(m, 0), 1);
+    check("zone rule: get, the name's length", ram[EXCH], 7);
+    check("zone rule: get, the name", memcmp(ram + EXCH + 1, "Etc/UTC", 7), 0);
+    check("zone rule: get, the rest of the name zero", ram[EXCH + 8] | ram[EXCH + 31], 0);
+    check("zone rule: get, the rule's length", ram[EXCH + 32], 4);
+    check("zone rule: get, the rule", memcmp(ram + EXCH + 33, "UTC0", 4), 0);
+    check("zone rule: D1 2 refused", zoneCall(m, 2), 0);
+    zone_sets_clock = 1;
+    zoneBlock(16, "Australia/Sydney", 28, "AEST-10AEDT,M10.1.0,M4.1.0/3");
+    check("zone rule: set, the host sets the clock: 2", zoneCall(m, 1), 2);
+    zone_sets_clock = 0;
+    m->zone_rule = 0;
     check("frames not offered without a network", readRegister(m, LISA_CALL_FRAME), 0);
     check("the frame call without one: LISA_FRAME_NONE", frameCall(m, LISA_FRAME_INFO, EXCH, 8), LISA_FRAME_NONE);
     check("not offered without native calls", readRegister(m, LISA_CALL_LTCP), 0);
