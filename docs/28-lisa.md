@@ -5532,3 +5532,24 @@ one disk not taken; `--one-by-one`): each ended with the ProFile and `software.t
 Not tried yet with the Office System itself: whether a second disk is taken as well after the first has been
 ejected in the same start is what the owner's next build will show. Changing these scripts makes step 7 run again
 once.
+
+## 76. The tools put on last left no disk, 16 December 2026
+
+The owner's next build ended with no `lisa-profile.dc42` in its folder, only `lisa-profile.step1.dc42` and
+`lisa-profile.step2.dc42` beside the parameter memory ("previous run generated three files?"). Those are the
+halves of putting a tool on the disk: `lisaput.py` had put the first tool's program on, and `lisadesk.py`, which
+adds its entry to the desktop's list, had stopped. Section 74 had moved that to the end, onto a disk to which the
+Office System had by then copied ten applications, and `lisadesk.py` writes only a list of one page (about 25
+entries, section 26). On the Office System's own disk, where the tools had always been put, the list is short.
+
+So the entries go in at step 6 again, on that disk. To keep what section 74 was for, they are made from a copy
+of the tools as they were when this list of tools (numbers, names, icons, zones) was first made, kept in
+`OUT/a68first`: the disk of step 6, the applications copied onto it and the system library made from it stay the
+same while only a tool's program changes. At the end the programs, icons and zones made now are put in place of
+those (`lisaput.py --replace`, which keeps each file's number, dates and label, and the desktop's entry for it).
+The size the desktop's entry gives for a tool is then that of its first copy, until the list of tools changes.
+
+Tried with stand-ins for `lisaput.py` and `lisadesk.py`: the first copy is kept while a program changes, is
+made again when an icon goes, and the end replaces every program, icon and zones file. The next build makes the
+applications' step once more, since its note now names the list of tools. Nothing needs to be removed from the
+output folder by hand: step 6 starts the disk afresh.

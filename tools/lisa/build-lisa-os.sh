@@ -730,8 +730,8 @@ if [ "$filer" = colour ] && [ -z "$desktop" ]; then
     filerobj=$out/filer/filer.obj
 fi
 
-# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile (Aurora68's
-#         own tools go on last, below)
+# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and
+#         Aurora68's tools beside them (as they were first made: the ones made now replace them at the end)
 echo "build-lisa-os: 6 of 7: what was built onto the Office System's ProFile"
 for f in lisa-profile.dc42 lisa-pm.bin; do
     [ ! -e "$out/$f" ] || mv "$out/$f" "$out/$f.old"
@@ -747,6 +747,47 @@ if ! cmp -s "$out/check.os" "$out/kernel/system.os.obj"; then
     exit 1
 fi
 rm -f "$out/check.os"
+# 16 December 2026, the evening: section 74 put the tools on only at the end, and the owner's next build stopped
+# there with no disk: the desktop's list on a disk that has had ten applications copied to it is longer than the
+# one page lisadesk.py writes. So the tools' entries go in here again, on the Office System's own disk, but from
+# a copy of the tools kept as they were when this list of tools was first made (OUT/a68first), so that this disk,
+# and the applications' step and the system library made from it, stay as they were while only a tool's program
+# changes; the programs made now are put in place of those at the end (lisaput.py --replace keeps the entry,
+# the label and the dates)
+a68first=
+if [ -n "$a68tools" ]; then
+    list=$(while IFS="$(printf '\t')" read -r number object name; do
+        printf '%s %s %s %s|' "$number" "$name" "$([ -e "${object%.obj}.icon" ] && echo icon)" \
+            "$([ -e "${object%.obj}.zones" ] && echo zones)"
+    done < "$a68tools")
+    if [ ! -f "$out/a68first/list.txt" ] || [ "$(cat "$out/a68first/list.txt")" != "$list" ]; then
+        mkdir -p "$out/a68first"
+        : > "$out/a68first/tools.txt"
+        while IFS="$(printf '\t')" read -r number object name; do
+            base=$(basename "${object%.obj}")
+            cp "$object" "$out/a68first/$base.obj"
+            for ext in icon zones; do
+                rm -f "${out:?}/a68first/$base.$ext"
+                [ ! -e "${object%.obj}.$ext" ] || cp "${object%.obj}.$ext" "$out/a68first/$base.$ext"
+            done
+            printf '%s\t%s\t%s\n' "$number" "$out/a68first/$base.obj" "$name" >> "$out/a68first/tools.txt"
+        done < "$a68tools"
+        echo "$list" > "$out/a68first/list.txt"
+    fi
+    a68first=$out/a68first/tools.txt
+    while IFS="$(printf '\t')" read -r number object name; do
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        icon=
+        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
+        zones=
+        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
+        $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
+            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
+        $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
+            --tool "$number" "$name" >> "$out/put.log"
+        rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
+    done < "$a68first"
+fi
 
 # ---- 7. the applications, copied from their disks by the Office System itself, running on the new kernel.
 #         The step's results are kept with what they were made from: the five steps before it (step 6 only
@@ -754,7 +795,7 @@ rm -f "$out/check.os"
 softnames= softleft=
 if [ -n "$softplan" ]; then
     made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" \
-        ${filerobj:+"$out/filer/made.txt"} 2> /dev/null |
+        ${filerobj:+"$out/filer/made.txt"} ${a68first:+"$out/a68first/list.txt"} 2> /dev/null |
         cksum | awk '{print $1}')
     # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh copies those that do)
     line="software $cpu $ram $years $owntool $made $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
@@ -850,24 +891,19 @@ if [ -n "$desktop" ]; then
     cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
 fi
 
-# ---- Aurora68's own tools (16 December 2026: moved here from step 6). Each program under a tool number no
-#      Apple tool has, its icon and the Clock's zones beside it, and its entry in the desktop's list. Put on
-#      last, so that a change to a tool leaves the applications' copying (7), the system library and the
-#      Desktop Manager as they were made: until then each change ran all of them again, ten minutes and more
+# ---- Aurora68's tools as they were made now, in place of those step 6 put on (16 December 2026): a change to a
+#      tool leaves the applications' copying (7), the system library and the Desktop Manager as they were made
 if [ -n "$a68tools" ]; then
+    set --
     while IFS="$(printf '\t')" read -r number object name; do
-        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
-        icon=
-        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
-        zones=
-        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
-        $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
-            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
-        $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
-            --tool "$number" "$name" >> "$out/put.log"
-        rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
+        set -- "$@" "{T$number}obj=$object"
+        [ ! -e "${object%.obj}.icon" ] || set -- "$@" "{T$number}ICON=${object%.obj}.icon"
+        [ ! -e "${object%.obj}.zones" ] || set -- "$@" "{T$number}zones=${object%.obj}.zones"
     done < "$a68tools"
-    echo "build-lisa-os: Aurora68's tools are on the disk"
+    mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+    $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --replace "$@" >> "$out/put.log"
+    rm -f "$out/lisa-profile.step1.dc42"
+    echo "build-lisa-os: Aurora68's tools on the disk are the ones just made"
 fi
 
 # ---- --native-net: Riptide for the Lisa's own 68000, last, so that every way the disk was made above has it
