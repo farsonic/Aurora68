@@ -1,0 +1,15 @@
+426a
+       MOVE.L  #$4136383F,D0                   ;A68: 'A68?' (colour-lib.edits)
+       .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+       CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+       BNE.S   @1                              ;A68: NOT THERE
+       MOVE.W  #30,D0                          ;A68: REGISTER 30 READ
+       .WORD   $71A6                           ;A68: THE CALL
+       TST.W   D0                              ;A68: 1: THE PLANE SHOWS THE INKS
+       BEQ.S   @1                              ;A68: NO
+       MOVE.L  GRAFGLOBALS(A5),A0              ;A68: THE GLOBALS
+       MOVE.L  THEPORT(A0),A0                  ;A68: AND THEPORT
+       TST     COLRBIT(A0)                     ;A68: COLRBIT 0?
+       BEQ     COLOROK                         ;A68: YES: THE MODE AS IT IS
+@1      NOP                                     ;A68: APPLE'S COLORMAP FROM HERE
+.

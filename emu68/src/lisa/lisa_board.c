@@ -725,6 +725,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->colour_offered;
     case LISA_CALL_COLOUR_ON:
         return !m->colour_offered ? 0 : m->colour_off ? 2 : 1;
+    case LISA_CALL_COLOUR_DRAW:
+        return m->colour_offered && !m->colour_off;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -2363,6 +2365,9 @@ static void colourScan(struct LisaMachine *m)
         colourStart(m);
         return;
     }
+    if (m->colour_exact) {
+        return;                 /* level 12: LisaGraf says what it draws (colourDraw) */
+    }
     m->colour_scans++;
     m->colour_finds = 0;
     if (m->colour_move_at != 0 && m->cycles - m->colour_move_at >= LISA_CPU_HZ / 2) {
@@ -2618,6 +2623,10 @@ static int colourSwitch(struct LisaMachine *m, uint32_t value)
         return 1;
     }
     m->colour_off = 1;
+    m->colour_exact = 0;
+    m->colour_depth = 0;
+    memset(m->colour_stash, 0, sizeof(m->colour_stash));
+    m->colour_pool = 0;
     m->colour_pair = LISA_COLOUR_PLAIN;
     m->colour_hidden = 0;
     m->colour_in_int = 0;
@@ -2630,10 +2639,787 @@ static int colourSwitch(struct LisaMachine *m, uint32_t value)
     return 1;
 }
 
+/* ---------------- 16 December 2026, level 12: what LisaGraf draws (lisa_board.h, LISA_CALL_COLOUR_DRAW) ----------------
+ *
+ * The owner, after the pairs had been guessed from screen changes for two days: "Copies are still messed up. I think
+ * you need to go deep into the display manager and implement colour fully". Every change LisaGraf makes to a bitmap
+ * goes through RgnBlt, StretchBits, DrawArc or DrawLine (BitBlt is called only by RgnBlt; CopyBits, the text, the
+ * rectangles, the regions, ScrollRect, a window's move and a menu's saved bits all come to the first two). With
+ * colour-lib.edits each tells the board when it begins and ends, with its parameters, so the plane need not guess:
+ * the pixels a call covers, the region it is clipped to, where a copy comes from and the pair it draws in are all
+ * known. The screen's bits from before the call are kept where it can draw (colour_last, in the screen's layout)
+ * for the modes that keep what was there, and a bitmap off the screen gets pairs of its own (a stash, in
+ * colour_under) when colour is copied or drawn into it, so that a menu's saved bits give back the colours under
+ * the menu. The scratch the scans used is free while the plane is exact: colour_kept holds a copy's source pairs,
+ * colour_src the regions' words, colour_queue the inversion points, colour_tiles a line's mask, kept_bits and
+ * under_bits a bitmap's bits before and after. */
+#define COLOUR_RGN_WORDS 16384u         /* a region is at most 32,767 bytes */
+#define COLOUR_RGN_POINTS 2048u         /* inversion points on a line, at most; past that, the region's box */
+#define COLOUR_ACROSS 4096              /* pixels across a call's clip, at most */
+#define COLOUR_BITMAP_BYTES LISA_DESKTOP_MAX_BYTES     /* a bitmap off the screen that can have pairs */
+#define COLOUR_DRAW_STALE (LISA_CPU_HZ / 4u)          /* a call not ended in this time never will be */
+
+static inline int16_t colourBe16(const uint8_t *p)
+{
+    return (int16_t)(p[0] << 8 | p[1]);
+}
+
+static inline uint32_t colourBe32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+/* a rectangle (top, left, bottom, right) cut down to another */
+static void colourSect(int16_t *r, int top, int left, int bottom, int right)
+{
+    r[0] = (int16_t)(r[0] > top ? r[0] : top);
+    r[1] = (int16_t)(r[1] > left ? r[1] : left);
+    r[2] = (int16_t)(r[2] < bottom ? r[2] : bottom);
+    r[3] = (int16_t)(r[3] < right ? r[3] : right);
+}
+
+static inline int colourEmpty(const int16_t *r)
+{
+    return r[0] >= r[2] || r[1] >= r[3];
+}
+
+/* LisaGraf's eight colours (fgColor, bkColor: whiteColor 30 ... blueColor 409) as the palette's codes, and the
+ * palette's own (LISA_COLOUR_INK) */
+static unsigned colourInk(uint32_t ink, unsigned otherwise)
+{
+    static const uint16_t inks[8] = { 30, 33, 69, 137, 205, 273, 341, 409 };
+
+    if ((ink & LISA_COLOUR_INK_MASK) == LISA_COLOUR_INK(0)) {
+        return (ink >> 8) & 0xffu;
+    }
+    for (unsigned i = 0; i < 8; i++) {
+        if (ink == inks[i]) {
+            return i;
+        }
+    }
+    return otherwise;
+}
+
+/* the bits of a bitmap off the screen, hashed a page at a time as the MMU places them; 0 when not all in RAM */
+static uint32_t colourHash(struct LisaMachine *m, uint32_t base, uint32_t bytes)
+{
+    uint32_t h = 2166136261u;
+    uint32_t offset;
+
+    for (uint32_t done = 0; done < bytes;) {
+        uint32_t part = 512 - ((base + done) & 511);
+
+        part = part > bytes - done ? bytes - done : part;
+        if (!lisaGuestSpan(m, base + done, part, 0, &offset)) {
+            return 0;
+        }
+        for (uint32_t i = 0; i < part; i++) {
+            h = (h ^ m->ram[offset + i]) * 16777619u;
+        }
+        done += part;
+    }
+    return h | 1u;
+}
+
+static uint32_t colourBitsBytes(const struct LisaColourBits *b)
+{
+    return (uint32_t)b->row_bytes * (uint32_t)(b->bottom - b->top);
+}
+
+/* the stash kept for a bitmap, if its bits are as they were left; one whose bits changed otherwise is let go */
+static int colourStashFind(struct LisaMachine *m, const struct LisaColourBits *b)
+{
+    for (int i = 0; i < LISA_COLOUR_STASHES; i++) {
+        struct LisaColourStash *s = &m->colour_stash[i];
+
+        if (s->used && s->phys == b->phys && s->row_bytes == b->row_bytes && s->top == b->top &&
+                s->left == b->left && s->bottom == b->bottom && s->right == b->right) {
+            if (colourHash(m, b->base, colourBitsBytes(b)) != s->hash) {
+                s->used = 0;
+                return -1;
+            }
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* the stashes in use moved down to the pool's start, in the order they were made */
+static void colourStashCompact(struct LisaMachine *m)
+{
+    uint32_t to = 0;
+    uint32_t from = 0;
+
+    for (;;) {
+        int next = -1;
+
+        for (int i = 0; i < LISA_COLOUR_STASHES; i++) {
+            const struct LisaColourStash *s = &m->colour_stash[i];
+
+            if (s->used && s->pool >= from && (next < 0 || s->pool < m->colour_stash[next].pool)) {
+                next = i;
+            }
+        }
+        if (next < 0) {
+            break;
+        }
+        struct LisaColourStash *s = &m->colour_stash[next];
+        uint32_t pairs = (uint32_t)(s->right - s->left) * (uint32_t)(s->bottom - s->top);
+
+        from = s->pool + 1;
+        memmove(m->colour_under + to, m->colour_under + s->pool, pairs * sizeof(uint16_t));
+        s->pool = to;
+        to += pairs;
+    }
+    m->colour_pool = to;
+}
+
+/* a new stash, every pair black on white; when the pool is full every stash is let go first */
+static int colourStashNew(struct LisaMachine *m, const struct LisaColourBits *b)
+{
+    uint32_t pairs = (uint32_t)(b->right - b->left) * (uint32_t)(b->bottom - b->top);
+    int free = -1;
+    int any = 0;
+
+    if (colourBitsBytes(b) > COLOUR_BITMAP_BYTES || pairs > LISA_COLOUR_PIXELS) {
+        return -1;
+    }
+    for (int i = 0; i < LISA_COLOUR_STASHES; i++) {
+        any |= m->colour_stash[i].used;
+        if (!m->colour_stash[i].used && free < 0) {
+            free = i;
+        }
+    }
+    if (!any) {
+        m->colour_pool = 0;
+    }
+    if (free < 0) {             /* the oldest goes */
+        free = 0;
+        for (int i = 1; i < LISA_COLOUR_STASHES; i++) {
+            free = m->colour_stash[i].pool < m->colour_stash[free].pool ? i : free;
+        }
+        m->colour_stash[free].used = 0;
+    }
+    if (LISA_COLOUR_PIXELS - m->colour_pool < pairs) {
+        colourStashCompact(m);
+    }
+    if (LISA_COLOUR_PIXELS - m->colour_pool < pairs) {
+        memset(m->colour_stash, 0, sizeof(m->colour_stash));
+        m->colour_pool = 0;
+        free = 0;
+    }
+    struct LisaColourStash *s = &m->colour_stash[free];
+
+    s->phys = b->phys;
+    s->row_bytes = b->row_bytes;
+    s->top = b->top;
+    s->left = b->left;
+    s->bottom = b->bottom;
+    s->right = b->right;
+    s->pool = m->colour_pool;
+    s->used = 1;
+    m->colour_pool += pairs;
+    for (uint32_t i = 0; i < pairs; i++) {
+        m->colour_under[s->pool + i] = LISA_COLOUR_PLAIN;
+    }
+    return free;
+}
+
+/* a BitMap record (baseAddr, rowBytes, bounds) at `at`: 0 when it cannot be read */
+static int colourBitsRead(struct LisaMachine *m, uint32_t at, struct LisaColourBits *b)
+{
+    uint8_t r[14];
+    uint32_t offset;
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen = lisaScreen(m, &width, &height);
+    uint32_t line = (uint32_t)width / 8;
+    uint32_t sbase = (uint32_t)(screen - m->ram);
+
+    if (!lisaGuestCopy(m, at, r, sizeof(r), 0)) {
+        return 0;
+    }
+    b->base = colourBe32(r) & 0xffffffu;
+    b->row_bytes = colourBe16(r + 4);
+    b->top = colourBe16(r + 6);
+    b->left = colourBe16(r + 8);
+    b->bottom = colourBe16(r + 10);
+    b->right = colourBe16(r + 12);
+    b->screen = 0;
+    b->stash = -1;
+    b->phys = 0xffffffffu;
+    if (b->row_bytes <= 0 || b->bottom <= b->top || b->right <= b->left) {
+        return 0;
+    }
+    if (lisaGuestSpan(m, b->base, 1, 0, &offset)) {
+        b->phys = offset;
+    }
+    if (b->phys >= sbase && b->phys - sbase < line * (uint32_t)height && (uint32_t)b->row_bytes == line) {
+        b->screen = 1;
+        b->x0 = (int16_t)((b->phys - sbase) % line * 8);
+        b->y0 = (int16_t)((b->phys - sbase) / line);
+    } else if (b->phys != 0xffffffffu) {
+        b->stash = (int8_t)colourStashFind(m, b);
+    }
+    return 1;
+}
+
+/* a region's box (handle `h`): 0 when it cannot be read */
+static int colourRgnBox(struct LisaMachine *m, uint32_t h, int16_t *box)
+{
+    uint8_t r[10];
+    uint8_t p[4];
+
+    if (!lisaGuestCopy(m, h & 0xffffffu, p, 4, 0) || !lisaGuestCopy(m, colourBe32(p) & 0xffffffu, r, 10, 0)) {
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        box[i] = colourBe16(r + 2 + 2 * i);
+    }
+    return 1;
+}
+
+/* where a call's destination is: the screen's coordinates of a pixel of the destination's */
+static inline int colourDstX(const struct LisaColourBits *b, int h)
+{
+    return b->x0 + h - b->left;
+}
+
+static inline int colourDstY(const struct LisaColourBits *b, int v)
+{
+    return b->y0 + v - b->top;
+}
+
+/* the bits from before a call where it can draw: the screen's into colour_last at their places, a bitmap's into
+ * colour_kept_bits at the bitmap's own (only for one small enough) */
+static int colourSnap(struct LisaMachine *m, struct LisaColourDraw *d)
+{
+    const struct LisaColourBits *b = &d->dst;
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen = lisaScreen(m, &width, &height);
+    uint32_t line = (uint32_t)width / 8;
+
+    if (b->screen) {
+        int x0 = colourDstX(b, d->clip[1]) / 8;
+        int x1 = (colourDstX(b, d->clip[3]) + 7) / 8;
+
+        for (int v = d->clip[0]; v < d->clip[2]; v++) {
+            uint32_t at = (uint32_t)colourDstY(b, v) * line;
+
+            memcpy(m->colour_last + at + x0, screen + at + x0, (size_t)(x1 - x0));
+        }
+        return 1;
+    }
+    if (colourBitsBytes(b) > COLOUR_BITMAP_BYTES) {
+        return 0;
+    }
+    for (int v = d->clip[0]; v < d->clip[2]; v++) {
+        uint32_t at = (uint32_t)(v - b->top) * (uint32_t)b->row_bytes;
+        uint32_t x0 = (uint32_t)(d->clip[1] - b->left) / 8;
+        uint32_t x1 = (uint32_t)(d->clip[3] - b->left + 7) / 8;
+
+        if (!lisaGuestCopy(m, b->base + at + x0, m->colour_kept_bits + at + x0, x1 - x0, 0)) {
+            return 0;
+        }
+    }
+    return 2;
+}
+
+/* a region's words read into colour_src (slot i), in the host's order, with its walk started */
+struct ColourRgn {
+    const uint16_t *data;
+    uint32_t words, next;
+    int rect;
+    int16_t box[4];
+    uint16_t *list, *spare;
+    uint32_t points;
+};
+
+static int colourRgnLoad(struct LisaMachine *m, uint32_t h, int i, struct ColourRgn *r)
+{
+    uint8_t p[4];
+    uint8_t head[10];
+    uint32_t at;
+    int size;
+    uint16_t *words = (uint16_t *)(void *)m->colour_src + (uint32_t)i * COLOUR_RGN_WORDS;
+    uint8_t *raw = (uint8_t *)words;
+
+    if (!lisaGuestCopy(m, h & 0xffffffu, p, 4, 0)) {
+        return 0;
+    }
+    at = colourBe32(p) & 0xffffffu;
+    if (!lisaGuestCopy(m, at, head, 10, 0)) {
+        return 0;
+    }
+    size = (uint16_t)colourBe16(head);
+    for (int k = 0; k < 4; k++) {
+        r->box[k] = colourBe16(head + 2 + 2 * k);
+    }
+    r->list = m->colour_queue + (uint32_t)i * 2u * COLOUR_RGN_POINTS;
+    r->spare = r->list + COLOUR_RGN_POINTS;
+    r->points = 0;
+    r->next = 0;
+    r->data = words;
+    r->rect = size <= 10 || size > 32767;
+    r->words = 0;
+    if (r->rect) {
+        return 1;
+    }
+    r->words = (uint32_t)(size - 10) / 2;
+    if (!lisaGuestCopy(m, at + 10, raw, r->words * 2, 0)) {
+        return 0;
+    }
+    for (uint32_t k = 0; k < r->words; k++) {
+        words[k] = (uint16_t)(raw[2 * k] << 8 | raw[2 * k + 1]);
+    }
+    return 1;
+}
+
+/* the region's inversion points in force on line v (QuickDraw's format: a line's number, the points where the
+ * inside changes from that line on, $7FFF; the lines in order; $7FFF): each line's points are merged in, a point
+ * met twice going out */
+static void colourRgnTo(struct ColourRgn *r, int v)
+{
+    while (!r->rect && r->next < r->words && r->data[r->next] != 0x7fffu && (int16_t)r->data[r->next] <= v) {
+        uint32_t a = 0;
+        uint32_t n = 0;
+        uint32_t k = r->next + 1;
+        uint16_t *swap;
+
+        while (k < r->words && r->data[k] != 0x7fffu) {
+            int16_t x = (int16_t)r->data[k];
+
+            while (a < r->points && (int16_t)r->list[a] < x && n < COLOUR_RGN_POINTS) {
+                r->spare[n++] = r->list[a++];
+            }
+            if (a < r->points && (int16_t)r->list[a] == x) {
+                a++;
+            } else if (n < COLOUR_RGN_POINTS) {
+                r->spare[n++] = (uint16_t)x;
+            } else {
+                r->rect = 1;        /* too many: its box from here on */
+                return;
+            }
+            k++;
+        }
+        while (a < r->points && n < COLOUR_RGN_POINTS) {
+            r->spare[n++] = r->list[a++];
+        }
+        if (a < r->points) {
+            r->rect = 1;
+            return;
+        }
+        r->next = k + 1;
+        swap = r->list;
+        r->list = r->spare;
+        r->spare = swap;
+        r->points = n;
+    }
+}
+
+/* the inside of region r on line v, ANDed into mask (x0 its first pixel, `across` long) */
+static void colourRgnMask(struct ColourRgn *r, int v, uint8_t *mask, uint8_t *tmp, int x0, int across)
+{
+    if (v < r->box[0] || v >= r->box[2]) {
+        memset(mask, 0, (size_t)across);
+        return;
+    }
+    colourRgnTo(r, v);
+    memset(tmp, 0, (size_t)across);
+    for (uint32_t k = 0; r->rect ? k == 0 : k + 1 < r->points; k += 2) {
+        int a = r->rect ? r->box[1] : (int16_t)r->list[k];
+        int b = r->rect ? r->box[3] : (int16_t)r->list[k + 1];
+
+        a = a < x0 ? x0 : a;
+        b = b > x0 + across ? x0 + across : b;
+        if (a < b) {
+            memset(tmp + (a - x0), 1, (size_t)(b - a));
+        }
+    }
+    for (int x = 0; x < across; x++) {
+        mask[x] &= tmp[x];
+    }
+}
+
+/* the pairs a copy's source has over its srcRect, into colour_kept (srcRect's width a line): 0 when too large */
+static int colourSourcePairs(struct LisaMachine *m, const struct LisaColourDraw *d)
+{
+    const struct LisaColourBits *s = &d->src;
+    int sw = d->src_rect[3] - d->src_rect[1];
+    int sh = d->src_rect[2] - d->src_rect[0];
+    uint32_t i = 0;
+
+    if (sw <= 0 || sh <= 0 || (uint32_t)sw * (uint32_t)sh > LISA_COLOUR_PIXELS) {
+        return 0;
+    }
+    for (int v = d->src_rect[0]; v < d->src_rect[2]; v++) {
+        for (int h = d->src_rect[1]; h < d->src_rect[3]; h++, i++) {
+            uint16_t pair = LISA_COLOUR_PLAIN;
+
+            if (v >= s->top && v < s->bottom && h >= s->left && h < s->right) {
+                if (s->screen) {
+                    int x = colourDstX(s, h);
+                    int y = colourDstY(s, v);
+
+                    if (x >= 0 && x < m->colour_w && y >= 0 && y < m->colour_h) {
+                        pair = m->colour_plane[(uint32_t)y * (uint32_t)m->colour_w + (uint32_t)x];
+                    }
+                } else if (s->stash >= 0) {
+                    const struct LisaColourStash *st = &m->colour_stash[s->stash];
+
+                    pair = m->colour_under[st->pool + (uint32_t)(v - s->top) * (uint32_t)(s->right - s->left)
+                                           + (uint32_t)(h - s->left)];
+                }
+            }
+            m->colour_kept[i] = pair;
+        }
+    }
+    return 1;
+}
+
+/* a call ended: the pairs where it drew */
+static void colourDrawApply(struct LisaMachine *m, struct LisaColourDraw *d)
+{
+    struct LisaColourBits *b = &d->dst;
+    struct ColourRgn rgn[3];
+    int regions = 0;
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen = lisaScreen(m, &width, &height);
+    uint32_t line = (uint32_t)width / 8;
+    int across = d->clip[3] - d->clip[1];
+    uint8_t *mask = m->colour_tiles;
+    uint8_t *tmp = m->colour_tiles + COLOUR_ACROSS;
+    unsigned type = d->mode & 3u;
+    int diff = d->kind >= LISA_DRAW_ARC || type != 0;
+    int src = d->src_pairs;
+    int sw = d->src_rect[3] - d->src_rect[1];
+    int sh = d->src_rect[2] - d->src_rect[0];
+    int dw = d->dst_rect[3] - d->dst_rect[1];
+    int dh = d->dst_rect[2] - d->dst_rect[0];
+    uint16_t *pairs;
+    uint32_t pline;
+    const uint8_t *after;
+    const uint8_t *before;
+    uint32_t bline;
+    int any = 0;
+    int first = -1;
+    int last = -1;
+
+    if (diff && d->snap == 0) {
+        return;                 /* what was there is not known */
+    }
+    for (int i = 0; i < 3; i++) {
+        if (d->rgn[i] != 0) {
+            if (!colourRgnLoad(m, d->rgn[i], regions, &rgn[regions])) {
+                return;
+            }
+            regions++;
+        }
+    }
+    if (src && !colourSourcePairs(m, d)) {
+        src = 0;
+    }
+    if (src && b->stash < 0 && !b->screen) {
+        for (uint32_t i = 0; i < (uint32_t)sw * (uint32_t)sh && !any; i++) {
+            any = m->colour_kept[i] != LISA_COLOUR_PLAIN;
+        }
+        if (!any && d->pair == LISA_COLOUR_PLAIN) {
+            return;             /* black and white into a bitmap that has no pairs: it still has none */
+        }
+        any = 0;
+    }
+    if (b->screen) {
+        pairs = m->colour_plane;
+        pline = (uint32_t)m->colour_w;
+        after = screen;
+        before = m->colour_last;
+        bline = line;
+    } else {
+        if (b->stash < 0) {
+            b->stash = (int8_t)colourStashNew(m, b);
+            if (b->stash < 0) {
+                return;
+            }
+        }
+        pairs = m->colour_under + m->colour_stash[b->stash].pool;
+        pline = (uint32_t)(b->right - b->left);
+        bline = (uint32_t)b->row_bytes;
+        before = m->colour_kept_bits;
+        after = m->colour_under_bits;
+        if (diff) {             /* the bits now, read where the call drew */
+            for (int v = d->clip[0]; v < d->clip[2]; v++) {
+                uint32_t at = (uint32_t)(v - b->top) * bline;
+                uint32_t x0 = (uint32_t)(d->clip[1] - b->left) / 8;
+                uint32_t x1 = (uint32_t)(d->clip[3] - b->left + 7) / 8;
+
+                if (!lisaGuestCopy(m, b->base + at + x0, m->colour_under_bits + at + x0, x1 - x0, 0)) {
+                    m->colour_stash[b->stash].used = 0;
+                    return;
+                }
+            }
+        }
+    }
+    for (int v = d->clip[0]; v < d->clip[2]; v++) {
+        int y = b->screen ? colourDstY(b, v) : v - b->top;
+        int changed = 0;
+
+        memset(mask, 1, (size_t)across);
+        for (int i = 0; i < regions; i++) {
+            colourRgnMask(&rgn[i], v, mask, tmp, d->clip[1], across);
+        }
+        for (int i = 0; i < across; i++) {
+            int h = d->clip[1] + i;
+            int x = b->screen ? colourDstX(b, h) : h - b->left;
+            uint16_t *p = &pairs[(uint32_t)y * pline + (uint32_t)x];
+            uint16_t give = d->pair;
+            uint16_t now = *p;
+            int b0 = 0;
+            int b1 = 0;
+
+            if (!mask[i]) {
+                continue;
+            }
+            if (src) {
+                int sx = sw == dw ? h - d->dst_rect[1] : (int)((long)(h - d->dst_rect[1]) * sw / dw);
+                int sy = sh == dh ? v - d->dst_rect[0] : (int)((long)(v - d->dst_rect[0]) * sh / dh);
+
+                if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
+                    give = m->colour_kept[(uint32_t)sy * (uint32_t)sw + (uint32_t)sx];
+                }
+            }
+            if (diff) {
+                uint32_t at = (uint32_t)y * bline + (uint32_t)x / 8;
+                unsigned bit = 7u - ((unsigned)x & 7u);
+
+                b0 = before[at] >> bit & 1;
+                b1 = after[at] >> bit & 1;
+            }
+            if (!diff) {
+                now = give;                                     /* the copy modes: all they cover */
+            } else if (d->kind >= LISA_DRAW_ARC && type == 0) {
+                now = b0 != b1 ? give : now;                    /* a shape's copy: what it changed */
+            } else if (type == 1) {
+                now = !b0 && b1 ? (uint16_t)((now & 0xff00u) | (give & 0xffu)) : now;     /* OR: the ink */
+            } else if (type == 3) {
+                now = b0 && !b1 ? (uint16_t)((now & 0xffu) | (give & 0xff00u)) : now;     /* BIC: the paper */
+            } else if (b0 != b1 && d->pair != LISA_COLOUR_PLAIN) {
+                now = d->pair;                                  /* XOR, while a pair is set */
+            }
+            if (now != *p) {
+                *p = now;
+                changed = 1;
+            }
+        }
+        if (changed) {
+            any = 1;
+            first = first < 0 ? y : first;
+            last = y;
+        }
+    }
+    if (b->screen) {
+        if (any) {
+            __atomic_thread_fence(__ATOMIC_RELEASE);
+            for (int y = first; y <= last; y++) {
+                m->colour_rows[y]++;
+            }
+        }
+    } else if (b->stash >= 0) {
+        m->colour_stash[b->stash].hash = colourHash(m, b->base, colourBitsBytes(b));
+    }
+}
+
+/* a call begun: 1 when its end is wanted */
+static int colourDrawBegin(struct LisaMachine *m, unsigned kind, uint32_t params, uint32_t port)
+{
+    static const uint8_t sizes[5] = { 0, 34, 30, 20, 8 };
+    uint8_t p[34];
+    uint8_t g[92];
+    int have_port;
+    int port_plain = 1;
+    uint16_t pair;
+    struct LisaColourDraw *d;
+    int width = 0;
+    int height = 0;
+    const uint8_t *screen;
+
+    if (!m->colour_offered || m->colour_off || kind < LISA_DRAW_RGNBLT || kind > LISA_DRAW_LINE) {
+        return 0;
+    }
+    if (m->colour_depth > 0) {
+        const struct LisaColourDraw *o = &m->colour_draw[m->colour_depth - 1];
+
+        if (m->cycles - o->at >= COLOUR_DRAW_STALE || m->colour_depth == 2) {
+            m->colour_depth = 0;            /* never ended */
+        } else if (o->kind == LISA_DRAW_STRETCH) {
+            return 0;                       /* StretchBits's own RgnBlt: the outer call covers it */
+        } else if (o->kind != LISA_DRAW_LINE) {
+            m->colour_depth = 0;
+        }
+    }
+    screen = lisaScreen(m, &width, &height);
+    if (!m->colour_on || screen != m->colour_screen || width != m->colour_w || height != m->colour_h) {
+        colourStart(m);
+        if (!m->colour_on) {
+            return 0;
+        }
+    }
+    m->colour_exact = 1;
+    params &= 0xffffffu;
+    port &= 0xffffffu;
+    if (!lisaGuestCopy(m, params, p, sizes[kind], 0)) {
+        return 0;
+    }
+    have_port = lisaGuestCopy(m, port, g, sizeof(g), 0);
+    if (!have_port && kind >= LISA_DRAW_ARC) {
+        return 0;
+    }
+    pair = m->colour_in_int ? LISA_COLOUR_PLAIN : m->colour_pair;
+    if (have_port && colourBe16(g + 88) == 0) {
+        uint16_t inks = LISA_COLOUR_WIDE(colourInk(colourBe32(g + 80), LISA_COLOUR_BLACK),
+                                         colourInk(colourBe32(g + 84), LISA_COLOUR_WHITE));
+
+        port_plain = inks == LISA_COLOUR_PLAIN;
+        if (pair == LISA_COLOUR_PLAIN) {
+            pair = inks;
+        }
+    }
+    d = &m->colour_draw[m->colour_depth];
+    memset(d, 0, sizeof(*d));
+    d->params = params;
+    d->port = port;
+    d->kind = (uint8_t)kind;
+    d->pair = pair;
+    d->src.stash = -1;
+    d->dst.stash = -1;
+    if (kind <= LISA_DRAW_STRETCH) {
+        const uint8_t *q = kind == LISA_DRAW_RGNBLT ? p + 4 : p;       /* RgnBlt has its pattern before mode */
+        uint8_t r[8];
+
+        d->mode = (uint8_t)(colourBe16(q + 12) & 15);
+        {
+
+            if (!lisaGuestCopy(m, colourBe32(q + 14) & 0xffffffu, r, 8, 0)) {
+                return 0;
+            }
+            for (int i = 0; i < 4; i++) {
+                d->dst_rect[i] = colourBe16(r + 2 * i);
+            }
+            if (!lisaGuestCopy(m, colourBe32(q + 18) & 0xffffffu, r, 8, 0)) {
+                return 0;
+            }
+            for (int i = 0; i < 4; i++) {
+                d->src_rect[i] = colourBe16(r + 2 * i);
+            }
+        }
+        if (!colourBitsRead(m, colourBe32(q + 22) & 0xffffffu, &d->dst)) {
+            return 0;
+        }
+        if (d->mode < 8 && !colourBitsRead(m, colourBe32(q + 26) & 0xffffffu, &d->src)) {
+            d->src.screen = 0;  /* a source that cannot be read gives no pairs */
+            d->src.stash = -1;
+        }
+        d->rgn[0] = colourBe32(p + 8);
+        d->rgn[1] = colourBe32(p + 4);
+        d->rgn[2] = colourBe32(p);
+        memcpy(d->clip, d->dst_rect, sizeof(d->clip));
+        d->src_pairs = d->mode < 8 && port_plain && (d->src.screen || d->src.stash >= 0);
+    } else {
+        if (!colourBitsRead(m, port + 2, &d->dst)) {
+            return 0;
+        }
+        d->rgn[0] = colourBe32(g + 24);
+        d->rgn[1] = colourBe32(g + 28);
+        if (kind == LISA_DRAW_ARC) {
+            uint8_t r[8];
+
+            d->mode = (uint8_t)(colourBe16(p + 8) & 15);
+            if (!lisaGuestCopy(m, colourBe32(p + 16) & 0xffffffu, r, 8, 0)) {
+                return 0;
+            }
+            for (int i = 0; i < 4; i++) {
+                d->clip[i] = colourBe16(r + 2 * i);
+            }
+        } else {
+            int v2 = colourBe16(p), h2 = colourBe16(p + 2), v1 = colourBe16(p + 4), h1 = colourBe16(p + 6);
+
+            d->mode = (uint8_t)(colourBe16(g + 56) & 15);
+            d->clip[0] = (int16_t)(v1 < v2 ? v1 : v2);
+            d->clip[1] = (int16_t)(h1 < h2 ? h1 : h2);
+            d->clip[2] = (int16_t)((v1 > v2 ? v1 : v2) + colourBe16(g + 52));
+            d->clip[3] = (int16_t)((h1 > h2 ? h1 : h2) + colourBe16(g + 54));
+        }
+    }
+    colourSect(d->clip, d->dst.top, d->dst.left, d->dst.bottom, d->dst.right);
+    if (d->dst.screen) {
+        colourSect(d->clip, d->dst.top - d->dst.y0, d->dst.left - d->dst.x0, d->dst.top - d->dst.y0 + height,
+                   d->dst.left - d->dst.x0 + width);
+    } else if (d->dst.stash < 0 && d->pair == LISA_COLOUR_PLAIN && !d->src_pairs) {
+        return 0;               /* black and white into a bitmap off the screen that has no pairs */
+    }
+    for (int i = 0; i < 3; i++) {
+        int16_t box[4];
+
+        if (d->rgn[i] == 0) {
+            continue;
+        }
+        if (!colourRgnBox(m, d->rgn[i], box)) {
+            return 0;
+        }
+        colourSect(d->clip, box[0], box[1], box[2], box[3]);
+    }
+    if (colourEmpty(d->clip) || d->clip[3] - d->clip[1] > COLOUR_ACROSS) {
+        return 0;
+    }
+    if (kind >= LISA_DRAW_ARC || (d->mode & 3) != 0) {
+        d->snap = (uint8_t)colourSnap(m, d);
+    }
+    d->at = m->cycles;
+    m->colour_depth++;
+    m->colour_draws++;
+    return 1;
+}
+
+/* a call ended (its parameters at `params`, as when it began) */
+static int colourDrawEnd(struct LisaMachine *m, uint32_t params)
+{
+    params &= 0xffffffu;
+    for (int k = m->colour_depth - 1; k >= 0; k--) {
+        if (m->colour_draw[k].params == params) {
+            m->colour_depth = (uint8_t)k;
+            if (m->colour_on && m->colour_exact && !m->colour_off) {
+                colourDrawApply(m, &m->colour_draw[k]);
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* LISA_CALL_COLOUR_DRAW written: D1 kind | phase << 8, A0 the parameters, A1 thePort */
+static int colourDraw(struct LisaMachine *m, uint32_t value, uint32_t params, uint32_t port)
+{
+    unsigned phase = (value >> 8) & 0xffu;
+
+    m->colour_calls++;
+    if (phase == 1) {
+        return colourDrawBegin(m, value & 0xffu, params, port);
+    }
+    if (phase == 2) {
+        return colourDrawEnd(m, params);
+    }
+    return 0;
+}
+
 /* at a reset: black and white again, until a program sets a pair, and the palette as it was */
 static void colourReset(struct LisaMachine *m)
 {
     colourPaletteDefault(m);
+    m->colour_exact = 0;
+    m->colour_depth = 0;
+    memset(m->colour_stash, 0, sizeof(m->colour_stash));
+    m->colour_pool = 0;
     m->colour_pair = LISA_COLOUR_PLAIN;
     m->colour_hidden = 0;
     m->colour_in_int = 0;
@@ -2681,6 +3467,10 @@ int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
     m->colour_coloured = (uint16_t *)(void *)(b + LISA_DESKTOP_MAX_BYTES * 7u + LISA_COLOUR_TILES * 3u);
     memset(m->colour_rows, 0, LISA_COLOUR_ROWS * 4);
     colourPaletteDefault(m);
+    m->colour_exact = 0;
+    m->colour_depth = 0;
+    memset(m->colour_stash, 0, sizeof(m->colour_stash));
+    m->colour_pool = 0;
     m->colour_on = 0;
     m->colour_pair = LISA_COLOUR_PLAIN;
     m->colour_hidden = 0;
@@ -2766,6 +3556,11 @@ static int illegalInstruction(int opcode)
             return 1;
         } else if (r == LISA_CALL_COLOUR_ON) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourSwitch(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
+            return 1;
+        } else if (r == LISA_CALL_COLOUR_DRAW) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)colourDraw(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu,
+                                                           m68k_get_reg(NULL, M68K_REG_A0),
+                                                           m68k_get_reg(NULL, M68K_REG_A1)));
             return 1;
         }
     }

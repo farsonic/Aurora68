@@ -27,6 +27,13 @@
 # and after it is selected or unselected (InvertObject, which inverts the mask in place and so would leave the
 # icon black and white). The two calls it needs are added to the program's own assembly file, A68There and
 # A68Call as Aurora68's tools have them (tools/lisa/a68info/a68call.asm), under names of their own.
+#
+# Later on 16 December 2026: the icons were in colour when a disk's window opened and in black and white when a
+# window that had covered them moved away. The Window Manager keeps what a window draws as a Picture and plays it
+# back to draw the window again; the calls to the board are not in the Picture. So each layer's colour is also
+# set as the port's ink, ForeColor with the code lisa_board.h names LISA_COLOUR_INK (0x41360001 plus 256 times the
+# palette colour), which the Picture keeps and the board reads from the port while the layer is played back. A
+# Lisa without the plane never gets here; it would draw that ink as black.
 
 file APDM/DESK.TEXT
 
@@ -38,6 +45,7 @@ before 4087 1 2f596f1c8bcf1d16
 |
 |PROCEDURE TintIcon(h, v, font: INTEGER);
 |VAR n, k, colour, done, mode: INTEGER;
+|    ink: LongInt;                                     { the port's own ink, put back at the end }
 |BEGIN
 |TextFont(font);                                       { the tool's icon font }
 |IF CharWidth(CHR(4)) <> 65 THEN EXIT(TintIcon);       { no layers: Apple's icon, or one without colour }
@@ -47,6 +55,7 @@ before 4087 1 2f596f1c8bcf1d16
 |IF A68DmThere <> 1 THEN EXIT(TintIcon);                { a real Lisa: the call would end the program }
 |IF A68DmCall(26, 0) <> 256 THEN EXIT(TintIcon);        { no colour plane }
 |mode := thePort^.txMode;
+|ink := thePort^.fgColor;
 |HideCursor;                                           { while the layers are drawn }
 |TextMode(srcXor);                                     { each layer twice: the bits end as before }
 |FOR k := 1 TO n DO
@@ -54,11 +63,13 @@ before 4087 1 2f596f1c8bcf1d16
 |   colour := CharWidth(CHR(6 + k));
 |   done := A68DmCall(-32742, colour);                  { register 26 written: the colour on white }
 |   done := A68DmCall(-32740, 1);                       { register 28: the pointer is hidden }
+|   ForeColor(ORD4(16694) * 65536 + 256 * ORD4(colour) + 1);   { and as the port's ink: kept in a Picture }
 |   MoveTo(h, v); DrawChar(CHR(6 + k));
 |   done := A68DmCall(-32742, colour);                  { the layer's pixels take the colour here }
 |   MoveTo(h, v); DrawChar(CHR(6 + k));                 { and are as they were }
 |   END;
 |done := A68DmCall(-32742, 1);                          { black on white again }
+|ForeColor(ink);                                        { the port's ink as it was }
 |TextMode(mode);
 |ShowCursor;
 |END;

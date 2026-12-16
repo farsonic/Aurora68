@@ -5214,3 +5214,73 @@ and on a 100 MB disk built for 1440 by 720 with 128 MB, so the alert was not see
 window, answers the open request, says "Starting the network...", and starts the network on the next turn of
 its main loop. In lisarun the window shows the greeting, that line, the card's name and the prompt. Whether
 this was the whole cause is for the Pi to show.
+
+## 69. LisaGraf tells the colour plane what it draws, 16 December 2026
+
+After section 67 the owner wrote "Copies are still messed up. I think you need to go deep into the display
+manager and implement colour fully", then "Colours I mean". Until then the plane learned only what the screen
+showed: the pixels that changed while a program had set a pair took that pair, and everything else (what a
+window's move carried along, what a menu covered and gave back, what the pointer passed over) was guessed by
+comparing the screen with itself, with the rules of sections 65 and 67. Every guess had a case it got wrong.
+
+LisaGraf changes a bitmap in four routines only. RgnBlt fills or copies a rectangle clipped to three regions:
+rectangles, regions, horizontal and vertical lines, ScrollRect, and every CopyBits whose source and destination
+are the same size come to it. StretchBits does CopyBits (and with it a window's move, and a menu's bits saved
+and put back) and draws text. DrawArc draws ovals, rounded rectangles and arcs; DrawLine the other lines. BitBlt
+is called only from RgnBlt. So the library is built with one more set of rules, `tools/lisa/edits/colour-lib.edits`:
+each of the four gets some forty lines at its start. They ask the probe, write register 30 (level 12,
+`LISA_CALL_COLOUR_DRAW`) with the routine's kind, A0 pointing at its parameters and A1 at thePort, and the board
+answers whether it wants to hear the end. If it does, the rest of the routine (under a new label, A68BODY) is
+called with a copy of the parameters, and the board is told it has ended; if not (a real Lisa, colour switched
+off, black and white drawing into a bitmap off the screen that has no colour) the routine goes on as if the lines
+were not there. Every register comes back as the routine left it, since the assembly callers count on RgnBlt
+changing only A0.
+
+The first try renamed each routine (RGNBLT0 and so on) and added a routine of the old name in front of it. The
+library linked, and the Office System drew its grey desktop on it and then started over and over, 91 times in
+ten minutes. The library had five entries more than Apple's; the programs on the disk, linked against Apple's
+library, reach it through its entries, and found other routines where they expected theirs. So nothing is added
+that the Linker counts as an entry: the new lines are inside the four routines, and the label is the routine's
+own.
+
+At the start the board reads the parameters, the bitmaps (the screen is the one whose base is in the screen's
+memory with the screen's row length), the rectangle and the boxes of the three regions, and keeps the screen's
+bits there when the mode keeps what was under it. At the end it walks the regions line by line (QuickDraw's
+inversion points) and, for each pixel the call could change, sets the pair as colour QuickDraw would have set
+the pixel: the copy modes give it the pair drawn in, or for a copy the source's pair at that place (scaled for
+StretchBits), so a window's move takes its colours with it and the desktop painted behind it is black on white;
+OR gives a pixel it set the foreground, BIC a pixel it cleared the background; XOR leaves the pairs, unless a
+pair is set (the desktop's colour icons, section 62, are drawn in XOR twice for that). Ovals and lines give what
+they changed the pair. The pair drawn in is the program's own (register 25 or 26), else thePort's fgColor and
+bkColor. A bitmap off the screen gets pairs of its own when colour is copied or drawn into it (a stash, kept by
+where it is in RAM, its row length and bounds), trusted while its bits hash as they did after the last call that
+drew in it: a menu's saved bits give back the colours under the menu, and saved bits a program changed behind
+LisaGraf's back give black on white. From the first such call the screen is not scanned any more.
+
+ColorMap, which turns LisaGraf's eight inks into black or white (or a separation by colrBit, for the colour
+ribbon), leaves the mode as it is when register 30 reads 1 and colrBit is 0. An ink is then drawn as black is
+and shown in its colour, so ForeColor and BackColor work for any program without the program asking anything.
+
+The rules are for the library built from source with `--desktop` (section 41), which the owner's build makes; a
+build without `--desktop` keeps Apple's library and the guesses of sections 65 and 67. `tools/lisa/drawtest.c`
+lays parameters out in RAM as LisaGraf's callers push them and checks a pattern copy, thePort's colours, a
+window moved over itself, a copy clipped to an L-shaped region, a menu's bits saved and given back, saved bits
+changed behind LisaGraf's back, OR, BIC, XOR, a line clipped to visRgn, StretchBits's own RgnBlt not followed
+twice, no scans while exact, the switch and a reset.
+
+Tried in lisarun on the 720 by 364 test disk, with the library and the Desktop Manager built from source: the
+Office System started, a disk's window opened with the tools' icons in colour, and Aurora68 Colours showed its
+eight swatches, pie, ovals, target and text bar in their colours. The window was dragged by its title across
+the disk's window and back: the colours went with it, nothing was left behind, and what it uncovered was black
+on white. The File/Print and Desk menus were pulled down over it and let go outside them: each menu was black
+and white, and the colours under it came back. Save & Put Away left its place plain.
+
+One thing was found there. The icons that the moved window uncovered came back in black and white. A trace of
+the calls showed why: the Window Manager records what a window draws as a Picture and plays the Picture back
+when the window is to be drawn again. The desktop's TintIcon set each layer's colour with a call to the board;
+that call happens while the Picture is recorded, which draws nothing, and is not in the Picture, so the layers
+were played back with no colour set. A port's fgColor is kept in a Picture, so the board now also takes a
+colour of the palette as an ink: fgColor or bkColor set to `LISA_COLOUR_INK(i)` (0x41360001 plus 256 times the
+colour; bit 0 set as in blackColor, so a Lisa without the plane draws it as black). TintIcon sets each layer's
+ink that way as well and puts the port's own ink back after. With that the uncovered icons came back in colour.
+drawtest checks the played-back layer and that a code that is not quite the ink's is black.

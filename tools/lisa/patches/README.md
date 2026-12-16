@@ -66,6 +66,7 @@ python3 tools/lisa/lisapatch.py list
 | `filer` | 1 | The Office System's Desktop Manager: what it needs to be compiled on the Workshop |
 | `desktop-filer` | 4 | The Desktop Manager takes the screen's size from LisaGraf: windows and icons go anywhere on a larger screen |
 | `colour-icons` | 4 | The Desktop Manager draws a tool's icon in its colours where the colour plane is offered |
+| `colour-lib` | 5 | LisaGraf tells the colour plane what it draws, and draws a coloured ink as black where the plane is offered |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
@@ -85,6 +86,13 @@ colour layers (`tools/lisa/lisaicon.py`) is drawn again, layer by layer, in each
 colour, through Aurora68's information call (register 26 for the colour, register 28 to
 say the pointer is hidden: docs/28-lisa.md, section 62). On a machine that does not answer
 the call, a real Lisa among them, and for every icon of Apple's, nothing changes.
+Later on 16 December 2026 its layers also set the port's ink (ForeColor with Aurora68's code
+for a colour of the palette), which the Window Manager's Picture of a window keeps.
+`colour-lib` (16 December 2026) is for the system library: RgnBlt, StretchBits, DrawArc and
+DrawLine tell the board before and after they draw (register 30), and ColorMap leaves the
+mode as it is while the plane is offered (docs/28-lisa.md, section 69). Its scripts are for
+files under `LIBS/LIBQD`, beside `desktop-lib`'s. On a machine that does not answer the
+probe, a real Lisa among them, the routines run as Apple's.
 
 ## Applying them
 

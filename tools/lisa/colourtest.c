@@ -178,7 +178,7 @@ int main(void)
     s->kind = LISA_SEG_RAM_RW;
     s->writable = 1;
 
-    check("level 11", readRegister(m, LISA_CALL_VERSION_LEVEL), 11);
+    check("level 12", readRegister(m, LISA_CALL_VERSION_LEVEL), 12);
     check("not offered without a buffer", readRegister(m, LISA_CALL_COLOUR), 0);
     check("the call not taken without one", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 0);
     check("a buffer too small: refused", lisaSetColour(m, buffer, LISA_COLOUR_BYTES - 1), 0);

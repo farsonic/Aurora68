@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# colour-lib.edits - a first system library (SYS1LIB) whose LisaGraf tells Aurora68's colour plane what it draws
+# (docs/28-lisa.md, section 69): rules for tools/lisa/lisaedit.py, taken by tools/lisa/lisa-syslib.sh --colour
+# beside desktop-lib.edits. The lines the rules are placed by are known only by their line numbers and hashes;
+# the new lines are ours.
+#
+# Backstory (16 December 2026). The colour plane gave a pixel the pair a program had set while the pixel
+# changed, and from 15 December guessed the rest from the screen: what a window's move carried, what a menu
+# covered and gave back. The guesses went wrong often enough that the owner wrote "Copies are still messed up. I
+# think you need to go deep into the display manager and implement colour fully". Every change LisaGraf makes
+# to a bitmap is made by four routines: RgnBlt (rectangles, regions, lines, ScrollRect and, through StretchBits,
+# every CopyBits of the same size), StretchBits (CopyBits, the text), DrawArc (ovals, rounded rectangles, arcs)
+# and DrawLine. Each gets a few lines at its start, which ask Aurora68's probe, tell the board through register
+# 30 (LISA_CALL_COLOUR_DRAW) that the call begins, with its parameters and thePort, call the rest of the routine
+# (A68BODY) with a copy of the parameters, and tell the board it has ended. The first try renamed each routine
+# and added one of the old name: the library then had five names more, every program linked against Apple's
+# library called the wrong places in it, and the Lisa started over and over. No name is added now: the new
+# lines are inside the routines, under labels of their own. The board then knows which pixels the call could change
+# (the rectangle and the three regions), where a copy came from, and the mode and the pair it drew in, and sets
+# the pairs as Apple's colour QuickDraw would have set the pixels.
+#
+# ColorMap, which makes LisaGraf's eight inks black or white (or a separation for a colour printer, by
+# colrBit), leaves the mode as it is when the board reads register 30 as 1 and colrBit is 0: an ink is then
+# drawn as black is, and the plane shows it in its colour.
+#
+# On a real Lisa, on an emulator without the probe and with colour switched off the routines do exactly what
+# they did (the probe or the call answers no, and the routine is jumped to with the stack as it came). The
+# routines are called with every register as they came; what they leave is given back, so that the assembly
+# callers that count on RgnBlt changing only A0 still can.
+
+file LIBQD/RGNBLT.TEXT
+
+# the new lines at the routine's start, after its .REF lines
+after 13 1 7c57e6bbc466e717
+|;
+|; Aurora68, 16 December 2026: RgnBlt reports what it draws to the colour plane
+|; (docs/28-lisa.md section 69, colour-lib.edits); the routine itself is A68BODY
+|;
+|        MOVEM.L D0-D1/A0-A1,-(SP)               ;A68: KEEP THE REGISTERS
+|        MOVE.L  #$4136383F,D0                   ;A68: 'A68?'
+|        .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+|        CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+|        BNE.S   @9                              ;A68: NOT THERE, AS APPLE MADE IT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0101,D1                       ;A68: BEGUN
+|        .WORD   $71A6                           ;A68: THE CALL
+|        TST.W   D0                              ;A68: IS THE END WANTED?
+|        BEQ.S   @9                              ;A68: NO
+|        MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: THE REGISTERS AS THEY CAME
+|        MOVE.L  D0,-(SP)                        ;A68: D0 KEPT FOR THE COPY
+|        LEA     42(SP),A0                       ;A68: PAST THE PARAMETERS
+|        MOVEQ   #16,D0                          ;A68: THEIR WORDS LESS ONE
+|@1      MOVE.W  -(A0),-(SP)                     ;A68: PUSHED AGAIN
+|        DBRA    D0,@1                           ;A68: FOR EACH
+|        MOVE.L  34(SP),D0                       ;A68: D0 AS IT CAME
+|        JSR     A68BODY                         ;A68: THE ROUTINE, WHICH POPS THE COPY
+|        MOVEM.L D0-D1/A1,-(SP)                  ;A68: KEEP WHAT IT LEFT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS AGAIN
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0201,D1                       ;A68: ENDED
+|        .WORD   $71A6                           ;A68: THE CALL
+|        MOVEM.L (SP)+,D0-D1/A1                  ;A68: AS THE ROUTINE LEFT THEM
+|        ADDQ.L  #4,SP                           ;A68: THE D0 KEPT
+|        MOVE.L  (SP)+,A0                        ;A68: THE RETURN ADDRESS
+|        LEA     34(SP),SP                       ;A68: THE PARAMETERS POPPED
+|        JMP     (A0)                            ;A68: BACK
+|@9      MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: AS THEY CAME
+|A68BODY NOP                                     ;A68: APPLE'S ROUTINE FROM HERE
+
+file LIBQD/STRETCH.TEXT
+
+# the new lines at the routine's start, after its .REF lines
+after 10 1 20dd49767e5a1aba
+|;
+|; Aurora68, 16 December 2026: StretchBits reports what it draws to the colour plane
+|; (docs/28-lisa.md section 69, colour-lib.edits); the routine itself is A68BODY
+|;
+|        MOVEM.L D0-D1/A0-A1,-(SP)               ;A68: KEEP THE REGISTERS
+|        MOVE.L  #$4136383F,D0                   ;A68: 'A68?'
+|        .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+|        CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+|        BNE.S   @9                              ;A68: NOT THERE, AS APPLE MADE IT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0102,D1                       ;A68: BEGUN
+|        .WORD   $71A6                           ;A68: THE CALL
+|        TST.W   D0                              ;A68: IS THE END WANTED?
+|        BEQ.S   @9                              ;A68: NO
+|        MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: THE REGISTERS AS THEY CAME
+|        MOVE.L  D0,-(SP)                        ;A68: D0 KEPT FOR THE COPY
+|        LEA     38(SP),A0                       ;A68: PAST THE PARAMETERS
+|        MOVEQ   #14,D0                          ;A68: THEIR WORDS LESS ONE
+|@1      MOVE.W  -(A0),-(SP)                     ;A68: PUSHED AGAIN
+|        DBRA    D0,@1                           ;A68: FOR EACH
+|        MOVE.L  30(SP),D0                       ;A68: D0 AS IT CAME
+|        JSR     A68BODY                         ;A68: THE ROUTINE, WHICH POPS THE COPY
+|        MOVEM.L D0-D1/A1,-(SP)                  ;A68: KEEP WHAT IT LEFT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS AGAIN
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0202,D1                       ;A68: ENDED
+|        .WORD   $71A6                           ;A68: THE CALL
+|        MOVEM.L (SP)+,D0-D1/A1                  ;A68: AS THE ROUTINE LEFT THEM
+|        ADDQ.L  #4,SP                           ;A68: THE D0 KEPT
+|        MOVE.L  (SP)+,A0                        ;A68: THE RETURN ADDRESS
+|        LEA     30(SP),SP                       ;A68: THE PARAMETERS POPPED
+|        JMP     (A0)                            ;A68: BACK
+|@9      MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: AS THEY CAME
+|A68BODY NOP                                     ;A68: APPLE'S ROUTINE FROM HERE
+
+file LIBQD/DRAWARC.TEXT
+
+# the new lines at the routine's start, after its .REF lines
+after 34 1 b51520333ee9b8e7
+|;
+|; Aurora68, 16 December 2026: DrawArc reports what it draws to the colour plane
+|; (docs/28-lisa.md section 69, colour-lib.edits); the routine itself is A68BODY
+|;
+|        MOVEM.L D0-D1/A0-A1,-(SP)               ;A68: KEEP THE REGISTERS
+|        MOVE.L  #$4136383F,D0                   ;A68: 'A68?'
+|        .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+|        CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+|        BNE.S   @9                              ;A68: NOT THERE, AS APPLE MADE IT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0103,D1                       ;A68: BEGUN
+|        .WORD   $71A6                           ;A68: THE CALL
+|        TST.W   D0                              ;A68: IS THE END WANTED?
+|        BEQ.S   @9                              ;A68: NO
+|        MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: THE REGISTERS AS THEY CAME
+|        MOVE.L  D0,-(SP)                        ;A68: D0 KEPT FOR THE COPY
+|        LEA     28(SP),A0                       ;A68: PAST THE PARAMETERS
+|        MOVEQ   #9,D0                           ;A68: THEIR WORDS LESS ONE
+|@1      MOVE.W  -(A0),-(SP)                     ;A68: PUSHED AGAIN
+|        DBRA    D0,@1                           ;A68: FOR EACH
+|        MOVE.L  20(SP),D0                       ;A68: D0 AS IT CAME
+|        JSR     A68BODY                         ;A68: THE ROUTINE, WHICH POPS THE COPY
+|        MOVEM.L D0-D1/A1,-(SP)                  ;A68: KEEP WHAT IT LEFT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS AGAIN
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0203,D1                       ;A68: ENDED
+|        .WORD   $71A6                           ;A68: THE CALL
+|        MOVEM.L (SP)+,D0-D1/A1                  ;A68: AS THE ROUTINE LEFT THEM
+|        ADDQ.L  #4,SP                           ;A68: THE D0 KEPT
+|        MOVE.L  (SP)+,A0                        ;A68: THE RETURN ADDRESS
+|        LEA     20(SP),SP                       ;A68: THE PARAMETERS POPPED
+|        JMP     (A0)                            ;A68: BACK
+|@9      MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: AS THEY CAME
+|A68BODY NOP                                     ;A68: APPLE'S ROUTINE FROM HERE
+
+file LIBQD/DRAWLINE.TEXT
+
+# the new lines at the routine's start, after its .REF lines
+after 14 1 bcad1694cc13a7bd
+|;
+|; Aurora68, 16 December 2026: DrawLine reports what it draws to the colour plane
+|; (docs/28-lisa.md section 69, colour-lib.edits); the routine itself is A68BODY
+|;
+|        MOVEM.L D0-D1/A0-A1,-(SP)               ;A68: KEEP THE REGISTERS
+|        MOVE.L  #$4136383F,D0                   ;A68: 'A68?'
+|        .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+|        CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+|        BNE.S   @9                              ;A68: NOT THERE, AS APPLE MADE IT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0104,D1                       ;A68: BEGUN
+|        .WORD   $71A6                           ;A68: THE CALL
+|        TST.W   D0                              ;A68: IS THE END WANTED?
+|        BEQ.S   @9                              ;A68: NO
+|        MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: THE REGISTERS AS THEY CAME
+|        MOVE.L  D0,-(SP)                        ;A68: D0 KEPT FOR THE COPY
+|        LEA     16(SP),A0                       ;A68: PAST THE PARAMETERS
+|        MOVEQ   #3,D0                           ;A68: THEIR WORDS LESS ONE
+|@1      MOVE.W  -(A0),-(SP)                     ;A68: PUSHED AGAIN
+|        DBRA    D0,@1                           ;A68: FOR EACH
+|        MOVE.L  8(SP),D0                        ;A68: D0 AS IT CAME
+|        JSR     A68BODY                         ;A68: THE ROUTINE, WHICH POPS THE COPY
+|        MOVEM.L D0-D1/A1,-(SP)                  ;A68: KEEP WHAT IT LEFT
+|        LEA     20(SP),A0                       ;A68: THE PARAMETERS AGAIN
+|        MOVE.L  GRAFGLOBALS(A5),A1              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A1),A1                  ;A68: AND THEPORT
+|        MOVE.W  #$801E,D0                       ;A68: REGISTER 30 WRITTEN
+|        MOVE.W  #$0204,D1                       ;A68: ENDED
+|        .WORD   $71A6                           ;A68: THE CALL
+|        MOVEM.L (SP)+,D0-D1/A1                  ;A68: AS THE ROUTINE LEFT THEM
+|        ADDQ.L  #4,SP                           ;A68: THE D0 KEPT
+|        MOVE.L  (SP)+,A0                        ;A68: THE RETURN ADDRESS
+|        LEA     8(SP),SP                        ;A68: THE PARAMETERS POPPED
+|        JMP     (A0)                            ;A68: BACK
+|@9      MOVEM.L (SP)+,D0-D1/A0-A1               ;A68: AS THEY CAME
+|A68BODY NOP                                     ;A68: APPLE'S ROUTINE FROM HERE
+
+file LIBQD/UTIL.TEXT
+
+# ColorMap: the mode as it is when the board shows the inks and colrBit is 0 (D0 and A0 are kept already)
+after 426 1 95429df0879e423b
+|        MOVE.L  #$4136383F,D0                   ;A68: 'A68?' (colour-lib.edits)
+|        .WORD   $C140                           ;A68: EXG D0,D0, THE PROBE
+|        CMP.L   #$41363821,D0                   ;A68: 'A68!' ON AURORA68 ONLY
+|        BNE.S   @1                              ;A68: NOT THERE
+|        MOVE.W  #30,D0                          ;A68: REGISTER 30 READ
+|        .WORD   $71A6                           ;A68: THE CALL
+|        TST.W   D0                              ;A68: 1: THE PLANE SHOWS THE INKS
+|        BEQ.S   @1                              ;A68: NO
+|        MOVE.L  GRAFGLOBALS(A5),A0              ;A68: THE GLOBALS
+|        MOVE.L  THEPORT(A0),A0                  ;A68: AND THEPORT
+|        TST     COLRBIT(A0)                     ;A68: COLRBIT 0?
+|        BEQ     COLOROK                         ;A68: YES: THE MODE AS IT IS
+|@1      NOP                                     ;A68: APPLE'S COLORMAP FROM HERE

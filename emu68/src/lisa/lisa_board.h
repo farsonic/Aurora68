@@ -35,6 +35,38 @@
 #define LISA_RAM_MAX (2u * 1024 * 1024)      /* the Lisa's most, and what lisaInit sets */
 #define LISA_RAM_LIMIT (128u * 1024 * 1024)  /* the most lisaSetRamSize takes (15 MiB until a kernel had 32-bit page numbers) */
 
+/* 16 December 2026, level 12 (below, LISA_CALL_COLOUR_DRAW; lisa_board.c, colourDraw): a BitMap named by a
+ * drawing call of LisaGraf's, as the board found it. base: the logical address; phys: where that is in RAM;
+ * row_bytes and the bounds as LisaGraf has them; screen: 1 when it is the screen, the bounds' top left being at
+ * x0, y0 on it; stash: the pairs kept for it (colour_stash), or -1 */
+struct LisaColourBits {
+    uint32_t base, phys;
+    int16_t row_bytes, top, left, bottom, right;
+    int16_t x0, y0;
+    int8_t screen, stash;
+};
+/* a call begun: its parameters (at most RgnBlt's 34 bytes) and thePort, the mode and the pair it draws in,
+ * the source and destination, where it can draw (clip, in the destination's coordinates), the regions it is
+ * clipped to (handles, 0 none), whether the bits there were kept (snap: 1 the screen's in colour_last, 2 the
+ * bitmap's in colour_kept_bits) and whether the source's pairs are taken (src_pairs) */
+struct LisaColourDraw {
+    uint32_t params, port;
+    uint64_t at;
+    uint8_t kind, mode, snap, src_pairs;
+    uint16_t pair;
+    struct LisaColourBits src, dst;
+    int16_t src_rect[4], dst_rect[4], clip[4];  /* top, left, bottom, right */
+    uint32_t rgn[3];
+};
+/* the pairs of a bitmap off the screen (a menu's saved bits, a program's picture drawn before it is shown):
+ * found again by where it is in RAM, its row length and bounds, and trusted while its bits hash to `hash` */
+#define LISA_COLOUR_STASHES 24
+struct LisaColourStash {
+    uint32_t phys, pool, hash;
+    int16_t row_bytes, top, left, bottom, right;
+    uint8_t used;
+};
+
 struct LisaMachine {
     uint8_t *ram;                   /* ram_size bytes, big-endian words */
     uint32_t ram_size;
@@ -205,6 +237,16 @@ struct LisaMachine {
     uint32_t colour_coloured_scan;
     uint8_t colour_button;
     uint64_t colour_button_at;
+    /* 16 December 2026, level 12 (lisa_board.c, colourDraw): LisaGraf says what it draws. exact: it has, since
+     * the plane started, and the scans are not made; draw: the calls begun and not yet ended (a second only
+     * inside DrawLine); stash: the pairs of bitmaps off the screen that hold colour, in colour_under from pool
+     * on; draws, the calls followed */
+    uint8_t colour_exact;
+    uint8_t colour_depth;
+    struct LisaColourDraw colour_draw[2];
+    struct LisaColourStash colour_stash[LISA_COLOUR_STASHES];
+    uint32_t colour_pool;
+    uint32_t colour_draws;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -254,7 +296,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 11u
+#define LISA_CALL_LEVEL 12u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -385,6 +427,31 @@ struct LisaMachine {
  * COLOURS, COLOUR_HIDDEN) still come back 1, so that a program carries on as before, in black and white, and the
  * other registers read as before: a program cannot tell, and needs nothing new. The switch outlasts a reset of the
  * Lisa (the owner's choice, not the program's), but not a restart of the Pi; lisa.colour=off is for that. */
+/* 16 December 2026, level 12: LisaGraf reports its drawing. The owner, of the pairs guessed from what changed on
+ * the screen: "Copies are still messed up. I think you need to go deep into the display manager and implement
+ * colour fully". Every change LisaGraf makes to a bitmap is made by one of four routines (RgnBlt, StretchBits,
+ * DrawArc, DrawLine); tools/lisa/edits/colour-lib.edits has each call LISA_CALL_COLOUR_DRAW before and after
+ * it runs. Written with D1.W = kind (LISA_DRAW_*) | phase << 8 (1 begun, 2 ended), A0 the routine's own
+ * parameters on the stack and A1 thePort: begun, D0 comes back 1 when the board wants the end call, 0 when not
+ * (no plane, switched off, nothing in colour to follow, or a call inside one already followed). From the first
+ * such call the plane is exact: copies move their source's pairs (the screen's, or a bitmap's off the screen kept
+ * since it was copied or drawn in colour), the copy modes give what they cover the pair drawn in (the program's,
+ * LISA_CALL_COLOUR, or else thePort's fgColor and bkColor), OR gives a pixel it sets the foreground, BIC one it
+ * clears the background, XOR keeps them unless a pair is set; the screen is not scanned any more. Read, the
+ * register is 1 when the plane is offered and not switched off: LisaGraf's ColorMap then leaves the mode as it
+ * is, so that a coloured ink is drawn as black and the plane shows it. */
+#define LISA_DRAW_RGNBLT 1
+#define LISA_DRAW_STRETCH 2
+#define LISA_DRAW_ARC 3
+#define LISA_DRAW_LINE 4
+/* Later on 16 December 2026: the Office System's desktop drew Aurora68's icons in colour when a disk's window
+ * opened, and in black and white when a window moved off them. The Window Manager records what a window draws as a
+ * Picture (WmOpenPicture) and plays it back when the window needs drawing again; a call to the board is not in the
+ * Picture, a port's fgColor and bkColor are. So an ink may be any colour of the palette: fgColor or bkColor set to
+ * LISA_COLOUR_INK(i) is palette colour i (0 to 255). Bit 0 is set, as in blackColor (33), so a Lisa without the
+ * plane draws such an ink as black and as it draws black. */
+#define LISA_COLOUR_INK(i) (0x41360001u | ((uint32_t)(i) & 0xffu) << 8)
+#define LISA_COLOUR_INK_MASK 0xffff00ffu
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
@@ -425,6 +492,8 @@ enum {
     LISA_CALL_PALETTE = 27,         /* level 9: written (D1 colour << 24 | $RRGGBB), 1 taken */
     LISA_CALL_COLOUR_HIDDEN = 28,   /* level 10: 1 if offered; written (D1 1: the pointer is hidden), 1 taken */
     LISA_CALL_COLOUR_ON = 29,       /* level 11: 0 no plane, 1 on, 2 switched off; written (D1 1 or 0), 1 taken */
+    LISA_CALL_COLOUR_DRAW = 30,     /* level 12: 1 if LisaGraf may report; written (D1 kind | phase << 8,
+                                       A0 the routine's parameters, A1 thePort), 1 when the end is wanted */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };

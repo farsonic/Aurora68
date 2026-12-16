@@ -14,7 +14,7 @@
 # Apple's Office System disks. The Office System then started on it. Nothing of Apple's is in this file.
 #
 #   tools/lisa/lisa-syslib.sh --roms DIR --src DIR --profile FILE --pm FILE --out DIR [--edits RULES]...
-#                             [--desktop] [--office FILE --office-pm FILE] [--years real|YYYY]
+#                             [--desktop] [--colour] [--office FILE --office-pm FILE] [--years real|YYYY]
 #                             [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --src is the top of the release (the folder holding LISA_OS). --profile and --pm are a 10 MB Workshop ProFile
@@ -23,7 +23,9 @@
 # (tools/lisa/lisaedit.py) that change the library's source on the way in. --desktop adds
 # tools/lisa/edits/desktop-lib.edits: a library that draws on the screen the drivers say there is, for a kernel
 # built with tools/lisa/lisa-osbuild.sh --desktop (with any other kernel it draws on 720 by 364 as Apple's
-# does). --cpu and --ram are for the start in step 4, when the Office System's disk has a kernel built for
+# does). --colour adds tools/lisa/edits/colour-lib.edits (16 December 2026): LisaGraf tells Aurora68's colour
+# plane what it draws, so that colours follow copies, moves and menus exactly (on a real Lisa it draws as
+# Apple's does). --cpu and --ram are for the start in step 4, when the Office System's disk has a kernel built for
 # that processor or that much memory.
 #
 # What it does, each step a run of the Lisa:
@@ -61,6 +63,7 @@ while [ $# -gt 0 ]; do
     --speed) speed=$2; shift 2 ;;
     --edits) edits="$edits --edits $2"; shift 2 ;;
     --desktop) edits="$edits --edits $top/tools/lisa/edits/desktop-lib.edits"; shift ;;
+    --colour) edits="$edits --edits $top/tools/lisa/edits/colour-lib.edits"; shift ;;
     --cpu) startopts="$startopts --cpu $2 --cpu-compat=loader"; shift 2 ;;
     --ram) startopts="$startopts --ram $2"; shift 2 ;;
     --office) office=$2; shift 2 ;;

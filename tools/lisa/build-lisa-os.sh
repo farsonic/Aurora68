@@ -129,7 +129,9 @@
 #                   Lisa), and puts it on the disk in place of Apple's. apple (the default with --compiler
 #                   workshop) keeps the one on the Office System's disks, a somewhat later build than the
 #                   source; the icons are then drawn in black. With --desktop the Desktop Manager is built
-#                   from source either way, and colour adds the colours to it
+#                   from source either way, and colour adds the colours to it; the system library built
+#                   for --desktop then also has tools/lisa/edits/colour-lib.edits, by which LisaGraf tells
+#                   the colour plane what it draws (16 December 2026)
 #   --check         only check that everything needed is there
 #   --fresh         do every step again (a step whose results are in OUT, made with the same options and the
 #                   same files, is otherwise not repeated)
@@ -799,8 +801,13 @@ fi
 #      the finished disk (14 December 2026). After the applications, whose copying is told where it is by the
 #      Lisa's own screen; the Office System is started on the new library, at the Lisa's own size, by the step
 if [ -n "$desktop" ]; then
-    line="syslib $cpu $ram $years $(cksum < "$out/lisa-profile.dc42" | awk '{print $1}') $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-syslib.sh" "$t/lisalib.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t/lisaput.py" "$t"/edits/desktop-lib.edits)"
+    # 16 December 2026: with the colours (--filer colour, the default with the cross compiler), LisaGraf tells
+    # the colour plane what it draws (tools/lisa/edits/colour-lib.edits)
+    colourlib=
+    [ "$filer" != colour ] || colourlib=--colour
+    line="syslib $cpu $ram $years $filer $(cksum < "$out/lisa-profile.dc42" | awk '{print $1}') $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
+        "$t/lisa-syslib.sh" "$t/lisalib.py" "$t/lisaedit.py" "$t/lisaobj.py" "$t/lisaput.py" "$t"/edits/desktop-lib.edits \
+        "$t"/edits/colour-lib.edits)"
     if done_already syslib "$line" && [ -f "$out/syslib/office-profile.dc42" ] && [ -f "$out/syslib/office-pm.bin" ] &&
             [ -f "$out/syslib/lib-profile.dc42" ] && [ -f "$out/syslib/lib-pm.bin" ]; then
         echo "build-lisa-os: for --desktop: the system library built from source is already in $out/syslib"
@@ -813,7 +820,7 @@ if [ -n "$desktop" ]; then
         [ "$ram" = 2 ] || libcpu="$libcpu --ram $ram"
         # shellcheck disable=SC2086 # $libcpu holds option pairs
         sh "$top/tools/lisa/lisa-syslib.sh" --roms "$roms" --src "$top_src" --profile "$out/workshop/workshop-profile.dc42" \
-            --pm "$out/workshop/workshop-pm.bin" --out "$out/syslib" --desktop --office "$out/lisa-profile.dc42" \
+            --pm "$out/workshop/workshop-pm.bin" --out "$out/syslib" --desktop $colourlib --office "$out/lisa-profile.dc42" \
             --office-pm "$out/lisa-pm.bin" --years "$years" $libcpu ${speed:+--speed "$speed"} > "$out/syslib/build.txt"
         grep -e '^lisa-syslib: the library is' -e '^lisa-syslib: the Office System started' "$out/syslib/build.txt" |
             sed 's/^lisa-syslib: /  /'

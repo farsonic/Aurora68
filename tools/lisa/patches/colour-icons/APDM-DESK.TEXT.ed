@@ -12,6 +12,7 @@ FUNCTION A68DmCall(reg, value: INTEGER): INTEGER; EXTERNAL;
 
 PROCEDURE TintIcon(h, v, font: INTEGER);
 VAR n, k, colour, done, mode: INTEGER;
+   ink: LongInt;                                     { the port's own ink, put back at the end }
 BEGIN
 TextFont(font);                                       { the tool's icon font }
 IF CharWidth(CHR(4)) <> 65 THEN EXIT(TintIcon);       { no layers: Apple's icon, or one without colour }
@@ -21,6 +22,7 @@ IF (n < 1) OR (n > 32) THEN EXIT(TintIcon);
 IF A68DmThere <> 1 THEN EXIT(TintIcon);                { a real Lisa: the call would end the program }
 IF A68DmCall(26, 0) <> 256 THEN EXIT(TintIcon);        { no colour plane }
 mode := thePort^.txMode;
+ink := thePort^.fgColor;
 HideCursor;                                           { while the layers are drawn }
 TextMode(srcXor);                                     { each layer twice: the bits end as before }
 FOR k := 1 TO n DO
@@ -28,11 +30,13 @@ FOR k := 1 TO n DO
   colour := CharWidth(CHR(6 + k));
   done := A68DmCall(-32742, colour);                  { register 26 written: the colour on white }
   done := A68DmCall(-32740, 1);                       { register 28: the pointer is hidden }
+  ForeColor(ORD4(16694) * 65536 + 256 * ORD4(colour) + 1);   { and as the port's ink: kept in a Picture }
   MoveTo(h, v); DrawChar(CHR(6 + k));
   done := A68DmCall(-32742, colour);                  { the layer's pixels take the colour here }
   MoveTo(h, v); DrawChar(CHR(6 + k));                 { and are as they were }
   END;
 done := A68DmCall(-32742, 1);                          { black on white again }
+ForeColor(ink);                                        { the port's ink as it was }
 TextMode(mode);
 ShowCursor;
 END;

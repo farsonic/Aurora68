@@ -69,6 +69,9 @@ $cc $flags -Wall -Wextra -Werror -o cardtest "$top/tools/lisa/cardtest.c" lisa_b
 # 15 December 2026: the colour plane (LISA_CALL_COLOUR, lisaSetColour)
 $cc $flags -Wall -Wextra -Werror -o colourtest "$top/tools/lisa/colourtest.c" lisa_board.o lisa_mmu.o \
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
+# 16 December 2026: LisaGraf reporting what it draws (LISA_CALL_COLOUR_DRAW, level 12)
+$cc $flags -Wall -Wextra -Werror -o drawtest "$top/tools/lisa/drawtest.c" lisa_board.o lisa_mmu.o \
+    lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
 # 15 December 2026: native calls taken in turns (lisa_board.c, nativeCall, LISA_NATIVE_SLICED)
 $cc $flags -Wall -Wextra -Werror -o slicetest "$top/tools/lisa/slicetest.c" lisa_board.o lisa_mmu.o \
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
