@@ -154,7 +154,20 @@ link() {                # the program's object, then its parts, then the Worksho
         echo "lisa-lpcc: $obj was not linked ($w/$obj.log)" >&2
         exit 1
     fi
-    echo "lisa-lpcc: $obj, $(wc -c < "$out/$obj") bytes"
+    # 16 December 2026: globals are reached from A5 with 16-bit offsets, and past 32 KB the linker wraps them round
+    # without a word. The Terminal reached 32,820 with LisaTCP's and never opened (docs/28-lisa.md section 81)
+    g=$(sed -n 's/.*main globals \([0-9]*\), unit globals \([0-9]*\).*/\1 \2/p' "$w/$obj.log")
+    set -- $g
+    if [ $# -eq 2 ] && [ $(($1 + $2)) -gt 32768 ]; then
+        rm -f "$out/$obj"
+        echo "lisa-lpcc: $obj has $1 bytes of globals and its units $2, $(($1 + $2)) in all: A5 reaches 32,768" >&2
+        exit 1
+    fi
+    if [ $# -eq 2 ]; then
+        echo "lisa-lpcc: $obj, $(wc -c < "$out/$obj") bytes, globals $(($1 + $2)) of 32,768"
+    else
+        echo "lisa-lpcc: $obj, $(wc -c < "$out/$obj") bytes"
+    fi
 }
 
 # 16 December 2026: a tool is made again only when something it is made from has changed (its folder, the

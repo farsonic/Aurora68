@@ -104,6 +104,12 @@
 { Tested on the host only: bbstest.py beside this file is a telnet BBS that sends every sequence above }
 { and checks the answers, and termmodel.py translates this program into Python so that bbstest.py      }
 { --selftest runs a whole session against this very code (docs/28-lisa.md section 80).                 }
+{                                                                                                      }
+{ 16 December 2026, later. The owner: "opening the terminal on a Pi I get 'Just a moment, please' and  }
+{ it never opens". The globals had grown to 27,038 bytes and the unit LisaTCP's are 5,782: 32,820 in   }
+{ all, past the 32 KB that A5's 16-bit offsets reach, and the linker wrapped the rest round. The heap  }
+{ was an unpacked array of CHAR, two bytes each, so 6 KB for its 3,000; it is an array of INTEGER now, }
+{ 3 KB, and lisa-lpcc.sh refuses a program whose globals pass 32 KB (docs/28-lisa.md section 81).      }
 
 PROGRAM A68Term;
 
@@ -115,7 +121,7 @@ USES UnitStd, UnitHz, Storage,
      {$U A68/LTCP.OBJ} LisaTCP;
 
 CONST
-  heapSize  = 3000;       { the menus' texts live here }
+  heapSize  = 1500;       { the menus' texts live here: in words, so 3,000 bytes }
   menuRoom  = 240;
   nCols     = 80;
   nRows     = 24;
@@ -164,7 +170,7 @@ TYPE
 
 VAR
   asideName: Str255;      { the title File/Print's Set Aside names }
-  myHeap    : ARRAY [0..heapSize] OF CHAR;
+  myHeap    : ARRAY [0..heapSize] OF INTEGER;    { not CHAR: an unpacked CHAR takes two bytes too }
   scr       : PACKED ARRAY [0..scrBytes] OF CHAR;
   { each cell's colours: 0 none, 1 to 16 ANSI's colours 0 to 15, 17 to 255 xterm's (ANSI, above) }
   cellFg    : PACKED ARRAY [0..scrBytes] OF CHAR;

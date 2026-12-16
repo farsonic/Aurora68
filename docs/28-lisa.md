@@ -5699,3 +5699,47 @@ Lisa, so the drawing of the new glyphs (the faces, suits, arrows, the house) and
 checked only for their indexes, not by eye. Left out on purpose: the screen under the alternate screen is not kept
 (it would take 7.5 KB of globals more; programs that use it redraw on the way back), the scroll-back keeps
 characters and colours but not attributes, and file transfers (ZMODEM) are still to come.
+
+## 81. The Terminal that never opened, 16 December 2026
+
+Built from section 80's commit and tried on a Pi, the Terminal did not start. The owner: "opening the terminal on
+a Pi I get "Just a moment, please" and it never opens".
+
+**What was found.** Lisa Pascal reaches a program's globals, and those of the regular units it uses, from A5 with
+16-bit offsets: the main program's area lies just below A5 and each unit's below that, so together they may take
+32,768 bytes. Section 80 had put the total at "about 25 KB" and counted LisaTCP's as about 4.5 KB; both were
+guesses. To have the sizes exactly, the Terminal's declarations (its CONST, TYPE and VAR, with the Lisa's own types
+stood in for by records of their size) were compiled on their own with lpcc, and the object's StartAddress block
+read with lpcc's `lisadump.py`, which gives the main program's global size; the same for LisaTCP's VAR:
+
+| Terminal | its globals | with LisaTCP's 5,782 |
+|---|---|---|
+| be3b009 (section 79, which ran on the Pi) | 15,154 | 20,936 |
+| ebeae5a and f47b01b (section 80) | 27,038 | 32,820 |
+| this fix | 24,038 | 29,820 |
+
+LisaTCP's 5,782 bytes are its exchange area `ex` (4,160, 4,096 of them data), two `Pathname`s (512, the provider's
+data segment and the serial port) and SLIP's two 512-byte buffers. Section 80's Terminal was 52 bytes over, give or
+take the few bytes the stand-ins for `EventRecord` and `MenuInfo` may be off by. lpcc's linker (`lisalinker.py`)
+adds a unit's base to each of its 16-bit offsets and keeps the low 16 bits (`& 0xFFFF`), so nothing complained: the
+offsets past -32,768 became positive ones, above A5, where the jump table and the intrinsic units' data pointers are.
+Why that leaves the Desktop Manager waiting rather than showing an error was not followed further: no Lisa was at
+hand to watch it, and with the total under the limit there is nothing left to follow. This is inference from the
+sizes; the Pi will show whether it was the whole story.
+
+**What was changed.**
+
+- The Terminal's heap, where its menus' texts live, was `ARRAY [0..3000] OF CHAR`. An unpacked CHAR takes two
+  bytes in Lisa Pascal, so the heap was 6,000 bytes, not the 3,000 meant. It is now `ARRAY [0..1500] OF INTEGER`,
+  3,000 bytes, with `InitHeap (@myHeap[0], @myHeap[heapSize], ...)` as every other Aurora68 tool calls it. A packed
+  array would have done the same; it was not used because the `@` of a packed array's element has not been tried
+  with lpcc, and this fix has to work the first time. The other tools keep their unpacked CHAR heaps (they are far
+  from the limit: the Clock is about 10.9 KB with LisaTCP's 5.8 KB still to add, the Network about 8.9 KB).
+- `lisa-lpcc.sh` reads the line the linker already prints (`main globals N, unit globals M`) and refuses a program
+  whose two add up to more than 32,768, naming both; it prints the total for every tool it links. Changing the
+  script makes every tool be made again once (each tool's note of what it was made from includes the script).
+
+Checked: the declarations compiled again with lpcc, 24,038 bytes; the guard's lines run on their own against the
+two totals above (32,820 refused, 29,820 passed) and against a log without the line (passed, no total printed);
+`names8.py`, `pascheck.py`, lines of at most 120 columns. Not checked: the Terminal compiled whole and started on a
+Lisa, which needs the Workshop's libraries this machine does not have; the owner's next build does both.
