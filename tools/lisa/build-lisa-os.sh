@@ -730,8 +730,8 @@ if [ "$filer" = colour ] && [ -z "$desktop" ]; then
     filerobj=$out/filer/filer.obj
 fi
 
-# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile, and
-#         Aurora68's tools beside them
+# ---- 6. the new kernel, drivers and Clock over Apple's on a copy of the Office System's ProFile (Aurora68's
+#         own tools go on last, below)
 echo "build-lisa-os: 6 of 7: what was built onto the Office System's ProFile"
 for f in lisa-profile.dc42 lisa-pm.bin; do
     [ ! -e "$out/$f" ] || mv "$out/$f" "$out/$f.old"
@@ -740,23 +740,6 @@ done
 $py "$top/tools/lisa/lisaput.py" "$out/office/lisa-profile.dc42" "$out/lisa-profile.dc42" \
     --replace "system.os=$out/kernel/system.os.obj" "SYSTEM.LLD=$out/kernel/system.lld.obj" \
     ${driver:+"SYSTEM.CD_PROFILE=$driver"} ${filerobj:+"shell.Office System=$filerobj"} $clock > "$out/put.log"
-if [ -n "$a68tools" ]; then
-    # each program under a tool number no Apple tool has, its icon (when lisa-a68tools.sh made one beside
-    # the object), and its entry in the desktop's list
-    while IFS="$(printf '\t')" read -r number object name; do
-        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
-        icon=
-        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
-        # the clock's time zones beside it (16 December 2026, tools/lisa/mkzones.py)
-        zones=
-        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
-        $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
-            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
-        $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
-            --tool "$number" "$name" >> "$out/put.log"
-        rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
-    done < "$a68tools"
-fi
 cp "$out/office/lisa-pm.bin" "$out/lisa-pm.bin"
 $py "$top/tools/lisa/lisafs.py" "$out/lisa-profile.dc42" get system.os "$out/check.os"
 if ! cmp -s "$out/check.os" "$out/kernel/system.os.obj"; then
@@ -770,7 +753,7 @@ rm -f "$out/check.os"
 #         puts their results together, the same way every time) and the disks
 softnames= softleft=
 if [ -n "$softplan" ]; then
-    made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" "$out/a68tools/made.txt" \
+    made=$(cat "$out/office/made.txt" "$out/kernel/made.txt" "$out/clock/made.txt" \
         ${filerobj:+"$out/filer/made.txt"} 2> /dev/null |
         cksum | awk '{print $1}')
     # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh copies those that do)
@@ -865,6 +848,26 @@ if [ -n "$desktop" ]; then
     $py "$t/lisaput.py" "$out/syslib/office-profile.dc42" "$out/lisa-profile.dc42" \
         --replace "shell.Office System=$out/filer/filer.obj" > /dev/null
     cp "$out/syslib/office-pm.bin" "$out/lisa-pm.bin"
+fi
+
+# ---- Aurora68's own tools (16 December 2026: moved here from step 6). Each program under a tool number no
+#      Apple tool has, its icon and the Clock's zones beside it, and its entry in the desktop's list. Put on
+#      last, so that a change to a tool leaves the applications' copying (7), the system library and the
+#      Desktop Manager as they were made: until then each change ran all of them again, ten minutes and more
+if [ -n "$a68tools" ]; then
+    while IFS="$(printf '\t')" read -r number object name; do
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        icon=
+        [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
+        zones=
+        [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
+        $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
+            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
+        $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
+            --tool "$number" "$name" >> "$out/put.log"
+        rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
+    done < "$a68tools"
+    echo "build-lisa-os: Aurora68's tools are on the disk"
 fi
 
 # ---- --native-net: Riptide for the Lisa's own 68000, last, so that every way the disk was made above has it

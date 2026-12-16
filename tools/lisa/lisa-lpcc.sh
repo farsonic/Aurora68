@@ -122,15 +122,19 @@ source_file() {         # our source, as the work's A68/NAME.TEXT
     pascheck "$1"
     cp "$1" "$w/A68/$2.TEXT"
 }
+# 16 December 2026: none of the three reads the terminal. At an error the compiler asks "Type SPACE to
+# continue" and waits for a key; with its words going to the log the build only seemed to stop (an error in the
+# unit LisaTCP waited about eight minutes). Given no input it ends at the first error instead, as
+# tools/lisa/lisahost.py has it for the kernel's build
 assemble() {
-    (cd "$w" && $py "$lpcc/assembler/assembler.py" "A68/$1" '' "A68/$1" > "$1.log" 2>&1) || {
+    (cd "$w" && $py "$lpcc/assembler/assembler.py" "A68/$1" '' "A68/$1" < /dev/null > "$1.log" 2>&1) || {
         tail -20 "$w/$1.log" >&2
         echo "lisa-lpcc: A68/$1 was not assembled ($w/$1.log)" >&2
         exit 1
     }
 }
 compile() {
-    (cd "$w" && $py "$lpcc/pascal/lpc.py" "A68/$1" '' "A68/$1" > "$1.log" 2>&1) || true
+    (cd "$w" && $py "$lpcc/pascal/lpc.py" "A68/$1" '' "A68/$1" < /dev/null > "$1.log" 2>&1) || true
     if ! grep -q 'no errors found' "$w/$1.log"; then
         tail -20 "$w/$1.log" >&2
         echo "lisa-lpcc: A68/$1 was not compiled ($w/$1.log)" >&2
@@ -144,7 +148,7 @@ link() {                # the program's object, then its parts, then the Worksho
         parts="$parts A68/$part"
     done
     rm -f "$out/$obj"
-    (cd "$w" && $py "$lpcc/linker/lisalinker.py" -o "$out/$obj" $parts IOSPASLIB SYS1LIB > "$obj.log" 2>&1) || true
+    (cd "$w" && $py "$lpcc/linker/lisalinker.py" -o "$out/$obj" $parts IOSPASLIB SYS1LIB < /dev/null > "$obj.log" 2>&1) || true
     if [ ! -s "$out/$obj" ]; then
         tail -20 "$w/$obj.log" >&2
         echo "lisa-lpcc: $obj was not linked ($w/$obj.log)" >&2
@@ -153,9 +157,41 @@ link() {                # the program's object, then its parts, then the Worksho
     echo "lisa-lpcc: $obj, $(wc -c < "$out/$obj") bytes"
 }
 
+# 16 December 2026: a tool is made again only when something it is made from has changed (its folder, the
+# shared call, the unit LisaTCP for the three that use it, the libraries, the compiler, this script). Each object
+# keeps a note of what it was made from beside it (NAME.made); with every tool made again a build took ten minutes
+toolkey() {             # the tool's word: a checksum of all it is made from
+    dir=$1
+    [ "$1" != colour ] || dir=color
+    files="$t/a68$dir/* $t/a68info/a68call.asm $0 $t/pascheck.py $t/lisaicon.py $t/icons/* $t/mkzones.py"
+    case $1 in
+    clock|net|term) files="$files $t/lisatcp/*" ;;
+    mand) files="$files $(cd "$t/../.." && pwd)/sdk/native/* $t/lisaarm.py" ;;
+    esac
+    # shellcheck disable=SC2086 # $files holds paths without spaces
+    { cat $files "$w"/boot/* "$w/OBJECT/PSYSCALL.OBJ"
+      (cd "$lpcc" && find . -name '*.py' | LC_ALL=C sort | xargs cat); } | cksum | awk '{print $1}'
+}
+objof() {
+    case $1 in
+    colour) echo a68color ;;
+    *) echo "a68$1" ;;
+    esac
+}
+stale=
+for tool in $tools; do
+    n=$(objof "$tool")
+    if [ -s "$out/$n.obj" ] && [ -f "$out/$n.made" ] && [ "$(cat "$out/$n.made")" = "$(toolkey "$tool")" ]; then
+        echo "lisa-lpcc: $n.obj is as it was made, from the same sources"
+    else
+        stale="$stale $tool"
+        rm -f "$out/$n.made"
+    fi
+done
+
 source_file "$t/a68info/a68call.asm" CALL
 assemble CALL
-case " $tools " in *" clock "*|*" net "*|*" term "*)
+case " $stale " in *" clock "*|*" net "*|*" term "*)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
     source_file "$t/lisatcp/lisatcp.pas" LTCP
     assemble LTCA
@@ -202,7 +238,7 @@ mandarm() {
     $py "$t/lisaarm.py" "$w/arm/mand.armc" "$w/A68/MARM.TEXT"
 }
 
-for tool in $tools; do
+for tool in $stale; do
     case $tool in
     mand)  mandarm; source_file "$t/a68mand/mandrow.asm" MROW; source_file "$t/a68mand/a68mand.pas" MAND
            assemble MROW; assemble MARM; compile MAND; link a68mand.obj MAND CALL MROW MARM ;;
@@ -234,4 +270,8 @@ for tool in $tools; do
         $py "$t/mkzones.py" build "$t/a68clock/zones.txt" "$out/$n.zones" > /dev/null
     fi
     printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
+done
+for tool in $stale; do
+    n=$(objof "$tool")
+    [ ! -s "$out/$n.obj" ] || toolkey "$tool" > "$out/$n.made"
 done

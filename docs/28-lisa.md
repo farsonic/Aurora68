@@ -5481,3 +5481,31 @@ run it on every Pascal source before compiling and stop on anything but a warnin
 
 Not tested on a Lisa: the tools were checked by reading and by these checks, not compiled here. The disk has to be
 built again; the kernel of section 72 is unchanged.
+
+## 74. Why a build with the cross compiler took ten minutes, 16 December 2026
+
+The owner, after the builds of section 73: "the cross compiler seems slow...takes 10-15 mins for this". Section 63
+had found the compiler itself quick (the Clock, Network, Aurora68 and Lagoon in about three seconds), so the time
+was looked for around it. Three causes were found.
+
+**The compiler waited for a key.** At an error the cross compiler prints "Type SPACE to continue, CLEAR to exit, E
+to call Editor." and reads the terminal. `lisa-lpcc.sh` sent its words to a log, so the build only seemed to stop
+until a key reached it; the owner's log of section 73 says "Elapsed time: 509.950 seconds" for a unit of 2,095
+lines with six errors. Its compiler, assembler and linker are now given no input (`< /dev/null`, as
+`tools/lisa/lisahost.py` already did for the kernel's build), and at the first error the compiler ends.
+
+**Every tool was compiled again.** A change to one tool compiled all seven and the unit LisaTCP. `lisa-lpcc.sh` now
+keeps beside each object a note of what it was made from (`NAME.made`: the tool's folder, the shared call, LisaTCP
+for the Clock, Network and Terminal, the libraries, the compiler's sources, the script) and makes again only the
+tools whose note no longer agrees; LisaTCP is compiled only when one of its three tools is made. Tried with a
+stand-in compiler: a second run compiles nothing, a change to Lagoon compiles Lagoon alone.
+
+**The tools went on the disk too early.** `build-lisa-os.sh` put the tools on the disk in step 6, before the
+applications are copied (step 7, a Lisa's run for each disk) and before the system library and the Desktop Manager
+are built for `--desktop` (each a Workshop run in lisarun). Step 7's note named the tools' note, and the system
+library's named a checksum of the disk, so any change to a tool made all three again. The tools now go on last,
+after the Desktop Manager and before `--native-net`, and step 7's note no longer names them: a change to a tool
+makes the tool, puts it on the finished disk and runs the two starts that check the disk.
+
+Not timed on the owner's Mac yet. The first build after this one still makes everything once, since the notes are
+new.
