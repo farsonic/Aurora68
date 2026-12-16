@@ -1,78 +1,78 @@
-{ SPDX-License-Identifier: MPL-2.0 }
+{ SPDX-License-Identifier: MPL-2.0                                                                     }
 {                                                                                                      }
-{ a68term.pas - Aurora68 Terminal, for the Lisa Office System (the Lisa name: A68/TERM.TEXT): a window of }
-{ 24 lines of 80 characters with a command line of its own: telnet with a BBS's colours, ping and ping6, }
+{ a68term.pas - Aurora68 Terminal, for the Lisa Office System (the Lisa name: A68/TERM.TEXT): a window of}
+{ 24 lines of 80 characters with a command line of its own: telnet with a BBS's colours, ping and ping6,}
 { lookup and the network's addresses in a line. Until 16 December 2026 this was Aurora68 Network       }
 { (tools/lisa/a68net, whose history is below); the network's settings are that tool's now.             }
 {                                                                                                      }
-{ Backstory. 14 December 2026: the owner asked for "a basic TCP stack based on Riptide working in this  }
+{ Backstory. 14 December 2026: the owner asked for "a basic TCP stack based on Riptide working in this }
 { system, telnet, ping etc." Riptide runs as a network card's own program on the Pi's ARM              }
 { (emu68/src/lisa/lisacard.h), and this window was first that card's terminal: every command and word  }
-{ came from the card. 15 December 2026: the owner asked for a standard way for Lisa programs to use     }
-{ TCP/IP (Riptide's docs/LISATCP.md), and then that the kernel carry it and that this tool's ping and   }
-{ telnet move onto it. So the commands are now this program's own, written in Pascal on the LisaTCP     }
-{ unit (tools/lisa/lisatcp): the card is a provider any number of Lisa programs share, and this is one  }
-{ of them, the way a program for a real or an FPGA Lisa with another card would be written. ping6       }
+{ came from the card. 15 December 2026: the owner asked for a standard way for Lisa programs to use    }
+{ TCP/IP (Riptide's docs/LISATCP.md), and then that the kernel carry it and that this tool's ping and  }
+{ telnet move onto it. So the commands are now this program's own, written in Pascal on the LisaTCP    }
+{ unit (tools/lisa/lisatcp): the card is a provider any number of Lisa programs share, and this is one }
+{ of them, the way a program for a real or an FPGA Lisa with another card would be written. ping6      }
 { pings over IPv6 only.                                                                                }
-{ The same day, for the owner's SLIP to "a linux machine with serial interface": the serial command     }
+{ The same day, for the owner's SLIP to "a linux machine with serial interface": the serial command    }
 { (and Network's Serial Line Settings, which puts it on the command line to be edited) keeps the       }
 { settings of LisaTCP's serial line in the file LisaTCP.slip beside LisaTCP.n68, and starts the        }
 { network again with them; see the LisaTCP unit, LtSlRead.                                             }
 {                                                                                                      }
 { The screen is a glass teletype in the Lisa's 15-pitch type: return, line feed, backspace, tab and    }
-{ form feed (clear) are obeyed, printable characters are shown, the rest is dropped; a telnet server's  }
+{ form feed (clear) are obeyed, printable characters are shown, the rest is dropped; a telnet server's }
 { option offers are answered as a plain terminal's. A Lisa has no                                      }
-{ Control key: in a telnet session the Apple key with a letter sends that control character. Apple-     }
+{ Control key: in a telnet session the Apple key with a letter sends that control character. Apple-    }
 { period stops a ping or a lookup and ends a telnet session. The network is looked after while this    }
 { window is the active one; NetWait sleeps between looks, so other processes run.                      }
 {                                                                                                      }
-{ 16 December 2026: the owner reached a BBS and wrote "Going to need ASCII colours in the terminal for   }
-{ BBS support" and "Command history also". A telnet session now obeys the ANSI escape sequences BBSes   }
-{ send (ECMA-48 as the PC's ANSI.SYS and VT100 took it up): colours, the sixteen and xterm's 256,       }
+{ 16 December 2026: the owner reached a BBS and wrote "Going to need ASCII colours in the terminal for }
+{ BBS support" and "Command history also". A telnet session now obeys the ANSI escape sequences BBSes  }
+{ send (ECMA-48 as the PC's ANSI.SYS and VT100 took it up): colours, the sixteen and xterm's 256,      }
 { bold and reverse (SGR), the cursor moved and placed, the screen and the line erased, the cursor's    }
 { place saved, restored and reported. It says it is an ANSI terminal of 80 by 24 (telnet's TTYPE and   }
-{ NAWS options, RFC 1091 and RFC 1073). The colours are the colour plane's (docs/28, section 58), set   }
-{ the way the Clock sets them: a pair, the cells' rectangle painted, the pair again, erased, the text   }
-{ drawn, black on white again. A cell given no colour is black on white as before; one given a colour   }
+{ NAWS options, RFC 1091 and RFC 1073). The colours are the colour plane's (docs/28, section 58), set  }
+{ the way the Clock sets them: a pair, the cells' rectangle painted, the pair again, erased, the text  }
+{ drawn, black on white again. A cell given no colour is black on white as before; one given a colour  }
 { takes a BBS's defaults for the rest, light grey on black. On a Lisa without the plane the text is    }
 { shown without colour. The PC's line-drawing characters (code page 437) become + - | and #. On the    }
-{ command line the numeric pad's up and down arrows (a PC keyboard's arrows on the Pi) bring back the   }
+{ command line the numeric pad's up and down arrows (a PC keyboard's arrows on the Pi) bring back the  }
 { last eight commands; in a session the four arrows are sent as a VT100's.                             }
 {                                                                                                      }
-{ Later the same day the owner's photograph showed the desktop's "The Aurora68 Network tool is having   }
+{ Later the same day the owner's photograph showed the desktop's "The Aurora68 Network tool is having  }
 { technical difficulties displaying" over the new window, empty. The network was started inside the    }
 { desktop's open request, before the tool went back to its events; on the Pi the card's first start    }
-{ can take seconds, and the desktop waits only so long for a window to be drawn. The window is now      }
-{ drawn and the request answered first; the network is started on the next turn of the main loop.     }
+{ can take seconds, and the desktop waits only so long for a window to be drawn. The window is now     }
+{ drawn and the request answered first; the network is started on the next turn of the main loop.      }
 {                                                                                                      }
 { The owner's next photograph showed the same alert, and again after typing info. Answering the open   }
-{ request is not the window drawn: the desktop sends the window's update afterwards, and the next turn  }
+{ request is not the window drawn: the desktop sends the window's update afterwards, and the next turn }
 { of the loop came before it, so the update waited behind the network's start as before. The network   }
-{ is now started (StartLate) only after that update has been answered, or after yieldMax turns given    }
+{ is now started (StartLate) only after that update has been answered, or after yieldMax turns given   }
 { to the others; info, a command that finds the network down and Start Again wait their turn the same  }
-{ way, a few turns to the others first, and never start the network inside an event.                    }
+{ way, a few turns to the others first, and never start the network inside an event.                   }
 {                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
 { a68info.pas.                                                                                         }
 {                                                                                                      }
-{ 16 December 2026, the split. The owner: "perhaps it needs to be a tool that just shows the IP address }
+{ 16 December 2026, the split. The owner: "perhaps it needs to be a tool that just shows the IP address}
 { details from DHCP or allow static assignment and device, SLIP or Aurora NIC and another app for the  }
 { terminal interactivity?", then "Build the split". Aurora68 Network (tool 71) became the settings and }
-{ the status; this is the terminal, tool 74, with everything above but the serial command and Network's }
-{ Serial Line Settings, which are Aurora68 Network's now. It is a LisaTCP program of its own, beside that }
+{ the status; this is the terminal, tool 74, with everything above but the serial command and Network's}
+{ Serial Line Settings, which are Aurora68 Network's now. It is a LisaTCP program of its own, beside that}
 { one; the address it uses is whatever Network set for every program.                                  }
 {                                                                                                      }
-{ 16 December 2026, the evening. The owner's photograph of a BBS (its banner of blocks drawn in #) and  }
+{ 16 December 2026, the evening. The owner's photograph of a BBS (its banner of blocks drawn in #) and }
 { "Terminal works, might need some serious work to be fully functional with something like a telnet    }
-{ BBS". The PC's characters above 127 (code page 437) are now drawn, not replaced: the blocks, the half }
+{ BBS". The PC's characters above 127 (code page 437) are now drawn, not replaced: the blocks, the half}
 { blocks and the three shades as rectangles and patterns, the single and double lines and corners as   }
-{ lines from the cell's middle (boxTab says which arms each has), the accented letters and the Greek  }
+{ lines from the cell's middle (boxTab says which arms each has), the accented letters and the Greek   }
 { as their plain letters (pcTab). A VT100's line drawing (ESC ( 0) is drawn the same way. Added from   }
 { ECMA-48 and the VT100: the scrolling region (ESC [ r), lines and characters inserted and deleted     }
-{ (L M @ P), characters erased (X), the region scrolled (S T), next and previous line (E F), index,   }
-{ reverse index and next line (ESC D, M, E), a full reset (ESC c), the device attributes asked (ESC [ c) }
-{ and xterm's colours given as red, green and blue (38;2 and 48;2, the nearest of the 256). Telnet's    }
+{ (L M @ P), characters erased (X), the region scrolled (S T), next and previous line (E F), index,    }
+{ reverse index and next line (ESC D, M, E), a full reset (ESC c), the device attributes asked (ESC [ c)}
+{ and xterm's colours given as red, green and blue (38;2 and 48;2, the nearest of the 256). Telnet's   }
 { binary option (RFC 856) is taken both ways, so a BBS's eight-bit characters come through as sent.    }
 { The owner's next photograph showed the banner drawn and the text the BBS gave no colour of its own   }
 { black on white inside its black boxes. A PC's ANSI screen is light grey on black until told          }
@@ -110,6 +110,13 @@
 { all, past the 32 KB that A5's 16-bit offsets reach, and the linker wrapped the rest round. The heap  }
 { was an unpacked array of CHAR, two bytes each, so 6 KB for its 3,000; it is an array of INTEGER now, }
 { 3 KB, and lisa-lpcc.sh refuses a program whose globals pass 32 KB (docs/28-lisa.md section 81).      }
+{                                                                                                      }
+{ 16 December 2026, later still. The owner: "Start zmodem". ZMODEM (Chuck Forsberg's description,      }
+{ 1988) receives files by itself when a BBS or sz offers them and sends one from the Transfer menu,    }
+{ with 16- and 32-bit checks worked out in zcrc.asm (Lisa Pascal has no exclusive or). A status line   }
+{ under the screen shows the transfer and asks for the Lisa file to send. bbstest.py sends and         }
+{ receives files with it, and lrzsz's sz and rz were tried against it too (docs/28-lisa.md section     }
+{ 82).                                                                                                 }
 
 PROGRAM A68Term;
 
@@ -121,7 +128,7 @@ USES UnitStd, UnitHz, Storage,
      {$U A68/LTCP.OBJ} LisaTCP;
 
 CONST
-  heapSize  = 1500;       { the menus' texts live here: in words, so 3,000 bytes }
+  heapSize  = 1000;       { the menus' texts live here: in words: 2,000 bytes (3,000 before ZMODEM) }
   menuRoom  = 240;
   nCols     = 80;
   nRows     = 24;
@@ -132,7 +139,7 @@ CONST
   fileId    = 1;
   netId     = 2;
   rxMax     = 1024;
-  txMax     = 256;
+  txMax     = 1200;       { a piece of a file sent by ZMODEM with every byte escaped, and ZEOF }
 
   { what the window is doing }
   mdLine    = 0;          { the command line: keys are edited here }
@@ -162,6 +169,19 @@ CONST
   atStrike  = 8;
   atDim     = 16;         { in ansiAtt only: the pen's colour made darker }
   atRev     = 32;         { reverse, on a Lisa without the colour plane: the cells inverted }
+  trId      = 4;          { the Transfer menu }
+  { ZMODEM (section ZMODEM, below): the bytes that make its frames, the frames' types, the ends of pieces }
+  zBufMax   = 1100;       { a piece of a file received or sent: ZMODEM's are 1024 bytes at most }
+  zPiece    = 512;        { the pieces this end sends: escaped, they fit in txBuf }
+  zWaitMs   = 10000;      { an answer waited for this long is asked for again, five times }
+  zRxFlags  = 587202560;  { ZRINIT's ZF0 in byte 3: CANFDX + CANOVIO + CANFC32 (35); no buffer size }
+  zkPad     = 42;   zkDle     = 24;   zkBin     = 65;   zkHex     = 66;   zkBin32   = 67;
+  zfRqInit  = 0;    zfRInit   = 1;    zfSInit   = 2;    zfAck     = 3;    zfFile    = 4;    zfSkip    = 5;
+  zfNak     = 6;    zfAbort   = 7;    zfFin     = 8;    zfRPos    = 9;    zfData    = 10;   zfEof     = 11;
+  zfFErr    = 12;
+  zeCrcE    = 104;  zeCrcG    = 105;  zeCrcQ    = 106;  zeCrcW    = 107;
+  ziHunt    = 0;    ziPad     = 1;    ziPadDle  = 2;    ziBin     = 3;    ziHex     = 4;    ziData    = 5;
+  zsInit    = 1;    zsFile    = 2;    zsData    = 3;    zsEof     = 4;    zsFin     = 5;
 
 TYPE
   LineStr  = STRING[100];
@@ -293,12 +313,59 @@ VAR
   rxBuf     : PACKED ARRAY [0..rxMax] OF CHAR;
   txBuf     : PACKED ARRAY [0..txMax] OF CHAR;
   txLen     : INTEGER;
+  telBinIn  : BOOLEAN;    { the far end sends in telnet's binary: its CR is not followed by a NUL }
+  crBefore  : BOOLEAN;    { the far end's last byte was a CR }
+  trMenu    : MenuInfo;
+  stText    : LineStr;    { the status line under the screen }
+  stDirty   : BOOLEAN;
+  { ZMODEM }
+  zAuto     : BOOLEAN;    { Transfer, Receive Automatically: files the far end offers are taken at once }
+  zAsk      : BOOLEAN;    { the status line asks for the name of a Lisa file to send }
+  zAskText  : STRING[63];
+  zSpotted  : INTEGER;    { how much of a ZMODEM hex header's start has been seen in the plain text }
+  zTail     : INTEGER;    { a transfer's last bytes still to be passed over }
+  zMode     : INTEGER;    { 0 none, 1 receiving, 2 sending }
+  zIn       : INTEGER;    { zi... }
+  zEsc      : BOOLEAN;    { a ZDLE: the next byte is escaped }
+  zCans     : INTEGER;    { CANs in a row: five end the transfer }
+  zKind     : INTEGER;    { the header being read: 16 or 32 binary, 0 hex }
+  zHdr      : ARRAY [0..4] OF INTEGER;    { its type and four bytes }
+  zHLen     : INTEGER;    { its bytes so far, the check's among them }
+  zNib      : INTEGER;    { a hex header: a byte's first digit, or -1 }
+  zHexTail  : INTEGER;    { a hex header's CR and LF, still to come before a piece after it }
+  zC16      : INTEGER;    { the check being worked out }
+  zC32      : LONGINT;
+  zUse32    : BOOLEAN;    { the pieces after the last binary header have 32-bit checks }
+  zWhat     : INTEGER;    { the header the piece being read follows }
+  zDLen     : INTEGER;    { the piece's bytes so far }
+  zDEnd     : INTEGER;    { its end (zeCrcE to zeCrcW) once seen, then its check's bytes counted in zDChk }
+  zDChk     : INTEGER;
+  zBad      : BOOLEAN;    { the piece was too long or had a byte ZMODEM never escapes so }
+  zBuf      : PACKED ARRAY [0..zBufMax] OF CHAR;
+  zRef      : INTEGER;    { the Lisa file, or -1 }
+  zName     : STRING[40]; { its name as shown }
+  zPos      : LONGINT;    { receiving: the bytes written; sending: the next to send }
+  zSize     : LONGINT;    { the file's length; -1: the far end did not say }
+  zFiles    : INTEGER;    { the files received in this transfer }
+  zSt       : INTEGER;    { sending: zs... }
+  zRx32     : BOOLEAN;    { sending: the far end takes 32-bit checks (ZRINIT's CANFC32) }
+  zEscAll   : BOOLEAN;    { sending: the far end wants every control escaped (ESCCTL) }
+  zSkipped  : BOOLEAN;    { sending: the far end skipped the file }
+  zLastT    : INTEGER;    { the last header sent that waits for an answer: its type and position }
+  zLastP    : LONGINT;
+  zTime     : LONGINT;    { the machine's milliseconds when the far end was last heard }
+  zTries    : INTEGER;
+  zStart    : LONGINT;    { when the file began, for its speed }
+  zShown    : LONGINT;    { when the status line was last brought up to date }
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
+FUNCTION ZCrc16 (crc, b: INTEGER): INTEGER; EXTERNAL;
+FUNCTION ZCrc32 (crc: LONGINT; b: INTEGER): LONGINT; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 PROCEDURE AnsiReset; FORWARD;
+PROCEDURE ZEnd (why: LineStr; cancel: BOOLEAN); FORWARD;
 
 { ---------------- the screen's characters ---------------- }
 
@@ -978,6 +1045,38 @@ END;
 {$R+}
 
 { the rows that changed, and the cursor; while lines kept above the screen are looked at, every row }
+{ the status line under the screen: a transfer's progress, or a question; black on white }
+PROCEDURE DrawStatus;
+VAR r: Rect;
+    y: INTEGER;
+BEGIN
+  IF myWindow <> NIL THEN
+    BEGIN
+      SetPort (myWindow);
+      ClipRect (myWindow^.portRect);
+      TextFont (p15Tile);
+      y := topEdge + nRows * lineHigh + 1;
+      SetRect (r, 0, y, winWide, winHigh);
+      SetPair (1, 0);
+      PaintRect (r);
+      SetPair (1, 0);
+      EraseRect (r);
+      SetPair (1, 0);
+      MoveTo (0, y);
+      LineTo (winWide, y);
+      SetPair (1, 0);
+      MoveTo (leftEdge, y + 2 + lineBase);
+      DrawString (stText);
+    END;
+  stDirty := FALSE;
+END;
+
+PROCEDURE StSet (s: LineStr);
+BEGIN
+  stText := s;
+  stDirty := TRUE;
+END;
+
 PROCEDURE Repaint;
 VAR i, col: INTEGER;
     r: Rect;
@@ -1030,6 +1129,7 @@ BEGIN
       IF bbsDark THEN SetPair (1, 0);
       FOR i := 0 TO lastRow DO dirty[i] := TRUE;
       Repaint;
+      DrawStatus;
     END;
 END;
 
@@ -1061,7 +1161,7 @@ BEGIN
   lineHigh := info.ascent + info.descent + info.leading;
   IF lineHigh < 6 THEN lineHigh := 8;
   winWide := leftEdge * 2 + nCols * cellWide;
-  winHigh := topEdge * 2 + nRows * lineHigh;
+  winHigh := topEdge * 2 + (nRows + 1) * lineHigh + 4;    { and the status line }
 END;
 
 { ---------------- the network, through LisaTCP ---------------- }
@@ -1438,6 +1538,8 @@ END;
 PROCEDURE TelEnd (why: LineStr);
 VAR err: INTEGER;
 BEGIN
+  IF zMode <> 0 THEN ZEnd ('The connection closed: the transfer stopped.', FALSE);
+  zAsk := FALSE;
   NetClose (err, telSock, FALSE);
   telSock := 0;
   AnsiReset;
@@ -1469,6 +1571,7 @@ BEGIN
       IF (opt = 0) OR (opt = 1) OR (opt = 3) THEN TelPut (253) ELSE TelPut (254);
       TelPut (opt);
       IF opt = 1 THEN telEcho := TRUE;
+      IF opt = 0 THEN telBinIn := TRUE;
     END
   ELSE IF cmd = 253 THEN                                  { DO }
     BEGIN
@@ -1485,6 +1588,7 @@ BEGIN
         END;
     END
   ELSE IF (cmd = 252) AND (opt = 1) THEN telEcho := FALSE    { WONT echo }
+  ELSE IF (cmd = 252) AND (opt = 0) THEN telBinIn := FALSE    { WONT binary }
   ELSE IF (cmd = 254) AND (opt = 0) THEN telBin := FALSE;    { DONT binary }
 END;
 
@@ -2271,10 +2375,867 @@ BEGIN
     END;
 END;
 
+PROCEDURE TelSend;
+VAR err, i: INTEGER;
+    done: LONGINT;
+BEGIN
+  IF txLen > 0 THEN
+    BEGIN
+      NetSend (err, telSock, ORD4 (@txBuf), txLen, done);
+      IF (err = 0) AND (done > 0) THEN
+        BEGIN
+          FOR i := done TO txLen - 1 DO txBuf[i - done] := txBuf[i];
+          txLen := txLen - done;
+        END;
+    END;
+END;
+
+{ ---- ZMODEM ---- }
+
+{ 16 December 2026, the owner: "Start zmodem". Files to and from a BBS or a Unix host (lrzsz's sz and rz) as
+  ZMODEM's description (Chuck Forsberg, 1988) has them, written here from that description; the two checks are
+  in zcrc.asm. Receiving starts by itself when the far end offers a file (its ZRQINIT, ** ZDLE B 0 0, in what
+  it sends); Transfer, Send a Lisa File sends one. Any number of files are received, each written as it comes
+  in the pieces it is sent in (1 KB at most), under the name the far end gives (cleaned for Lisa OS), in the
+  Terminal's working directory, as the Workshop's and Lagoon's files are: seen by the Workshop, not as
+  documents on the desktop.
+  Nothing a far end sends is run (ZCOMMAND is not answered), and no file of the Lisa's is replaced. }
+
+{ one byte of ZMODEM's to the far end, escaped as ZMODEM has it (ZDLE, then the byte with bit 6 set): ZDLE,
+  DLE, XON and XOFF with and without the top bit, and CR, so that telnet's rules for a CR never meet the
+  file's bytes; every control besides when the far end asks for that (ESCCTL); 255 is telnet's IAC, sent twice }
+PROCEDURE ZOut (n: INTEGER);
+VAR esc: BOOLEAN;
+BEGIN
+  esc := (n = 24) OR (n = 16) OR (n = 17) OR (n = 19) OR (n = 144) OR (n = 145) OR (n = 147) OR (n = 13)
+         OR (n = 141);
+  IF zEscAll THEN esc := esc OR (n < 32) OR ((n >= 128) AND (n < 160));
+  IF esc THEN
+    BEGIN
+      TelPut (zkDle);
+      TelPut (n + 64);
+    END
+  ELSE IF n = 255 THEN
+    BEGIN
+      TelPut (255);
+      TelPut (255);
+    END
+  ELSE TelPut (n);
+END;
+
+{ a byte as two lower case hex digits, for a hex header }
+PROCEDURE ZHex2 (n: INTEGER);
+BEGIN
+  IF n DIV 16 < 10 THEN TelPut (48 + n DIV 16) ELSE TelPut (87 + n DIV 16);
+  IF n MOD 16 < 10 THEN TelPut (48 + n MOD 16) ELSE TelPut (87 + n MOD 16);
+END;
+
+{ byte k (0 the lowest) of a long as the 68000 keeps it, the top bit of a negative one in byte 3 }
+FUNCTION ZByteOf (v: LONGINT; k: INTEGER): INTEGER;
+VAR top: INTEGER;
+BEGIN
+  top := 0;
+  IF v < 0 THEN
+    BEGIN
+      top := 128;
+      v := v + 2147483647 + 1;
+    END;
+  IF k = 3 THEN ZByteOf := top + v DIV 16777216
+  ELSE IF k = 2 THEN ZByteOf := (v DIV 65536) MOD 256
+  ELSE IF k = 1 THEN ZByteOf := (v DIV 256) MOD 256
+  ELSE ZByteOf := v MOD 256;
+END;
+
+{ a binary header's or a piece's check: 16 bits high byte first, or, when the far end takes them (CANFC32),
+  32 bits, the complement low byte first }
+PROCEDURE ZPutChk (c: INTEGER; w: LONGINT);
+VAR i: INTEGER;
+    v: LONGINT;
+BEGIN
+  IF zRx32 THEN
+    BEGIN
+      w := -1 - w;
+      FOR i := 0 TO 3 DO ZOut (ZByteOf (w, i));
+    END
+  ELSE
+    BEGIN
+      v := c;
+      IF v < 0 THEN v := v + 65536;
+      ZOut (ZByteOf (v, 1));
+      ZOut (ZByteOf (v, 0));
+    END;
+END;
+
+{ a hex header (the receiver's, and the sender's ZRQINIT and ZFIN): * * ZDLE B, the type and the four bytes
+  (a position low byte first, or the flags ZF3 to ZF0) and the 16-bit check as hex, CR LF with the top bit
+  set, and but after ZACK and ZFIN an XON. Outside telnet's binary a CR is followed by a NUL, which telnet
+  takes away again. }
+PROCEDURE ZPutHex (t: INTEGER; p: LONGINT);
+VAR i, b, c: INTEGER;
+    w: LONGINT;
+BEGIN
+  TelPut (zkPad);
+  TelPut (zkPad);
+  TelPut (zkDle);
+  TelPut (zkHex);
+  ZHex2 (t);
+  c := ZCrc16 (0, t);
+  FOR i := 0 TO 3 DO
+    BEGIN
+      b := ZByteOf (p, i);
+      ZHex2 (b);
+      c := ZCrc16 (c, b);
+    END;
+  w := c;
+  IF w < 0 THEN w := w + 65536;
+  ZHex2 (ZByteOf (w, 1));
+  ZHex2 (ZByteOf (w, 0));
+  TelPut (13);
+  IF NOT telBin THEN TelPut (0);
+  TelPut (138);
+  IF (t <> zfAck) AND (t <> zfFin) THEN TelPut (17);
+END;
+
+{ a binary header (the sender's): * ZDLE A, or C with 32-bit checks, the type and the four bytes escaped,
+  the check }
+PROCEDURE ZPutBin (t: INTEGER; p: LONGINT);
+VAR i, b, c: INTEGER;
+    w: LONGINT;
+BEGIN
+  TelPut (zkPad);
+  TelPut (zkDle);
+  IF zRx32 THEN TelPut (zkBin32) ELSE TelPut (zkBin);
+  ZOut (t);
+  c := 0;
+  w := -1;
+  IF zRx32 THEN w := ZCrc32 (w, t) ELSE c := ZCrc16 (c, t);
+  FOR i := 0 TO 3 DO
+    BEGIN
+      b := ZByteOf (p, i);
+      ZOut (b);
+      IF zRx32 THEN w := ZCrc32 (w, b) ELSE c := ZCrc16 (c, b);
+    END;
+  ZPutChk (c, w);
+END;
+
+{ a piece (a data subpacket): zBuf's first n bytes escaped, ZDLE and its end e (ZCRCE, ZCRCG, ZCRCQ or ZCRCW),
+  the check over the bytes and e; after ZCRCW an XON }
+PROCEDURE ZPutData (n, e: INTEGER);
+VAR i, b, c: INTEGER;
+    w: LONGINT;
+BEGIN
+  c := 0;
+  w := -1;
+  FOR i := 0 TO n - 1 DO
+    BEGIN
+      b := ORD (zBuf[i]);
+      ZOut (b);
+      IF zRx32 THEN w := ZCrc32 (w, b) ELSE c := ZCrc16 (c, b);
+    END;
+  TelPut (zkDle);
+  TelPut (e);
+  IF zRx32 THEN w := ZCrc32 (w, e) ELSE c := ZCrc16 (c, e);
+  ZPutChk (c, w);
+  IF e = zeCrcW THEN TelPut (17);
+END;
+
+{ a hex header that waits for an answer, kept to be sent again if none comes (ZTick) or ZNAK comes }
+PROCEDURE ZCtl (t: INTEGER; p: LONGINT);
+BEGIN
+  zLastT := t;
+  zLastP := p;
+  ZPutHex (t, p);
+END;
+
+{ the status line while a file goes: its name, the KB so far and of how many, the speed; twice a second }
+PROCEDURE ZProgress;
+VAR s: LineStr;
+    t: LONGINT;
+BEGIN
+  t := Millis;
+  IF (t - zShown >= 500) OR (t < zShown) THEN
+    BEGIN
+      zShown := t;
+      IF zMode = 1 THEN s := 'Receiving ' ELSE s := 'Sending ';
+      s := CONCAT (s, zName, ': ');
+      AddNum (s, zPos DIV 1024);
+      IF zSize >= 0 THEN
+        BEGIN
+          s := CONCAT (s, ' of ');
+          AddNum (s, (zSize + 1023) DIV 1024);
+        END;
+      s := CONCAT (s, ' KB');
+      t := (t - zStart) DIV 1000;
+      IF t > 0 THEN
+        BEGIN
+          s := CONCAT (s, ', ');
+          AddNum (s, zPos DIV t);
+          s := CONCAT (s, ' bytes a second');
+        END;
+      s := CONCAT (s, '. Apple-period stops it.');
+      StSet (s);
+    END;
+END;
+
+{ the transfer over: the file closed (thrown away if it was coming and is not whole: half a file is no use),
+  the far end told with eight CANs and eight backspaces if this end gave up, and why on the status line }
+PROCEDURE ZEnd { (why: LineStr; cancel: BOOLEAN) };
+VAR err, i: INTEGER;
+    path: Pathname;
+BEGIN
+  IF cancel THEN
+    BEGIN
+      FOR i := 1 TO 8 DO TelPut (24);
+      FOR i := 1 TO 8 DO TelPut (8);
+    END;
+  IF zRef >= 0 THEN
+    BEGIN
+      CLOSE_OBJECT (err, zRef);
+      zRef := -1;
+      path := zName;
+      IF zMode = 1 THEN KILL_OBJECT (err, path);
+    END;
+  zMode := 0;
+  zIn := ziHunt;
+  zAsk := FALSE;
+  StSet (why);
+END;
+
+{ a piece to be read, after a header of type t }
+PROCEDURE ZPieceGo (t: INTEGER);
+BEGIN
+  zWhat := t;
+  zIn := ziData;
+  zDLen := 0;
+  zDEnd := 0;
+  zDChk := 0;
+  zBad := FALSE;
+  zC16 := 0;
+  zC32 := -1;
+END;
+
+{ ZFILE's piece: the file's name, a NUL, its length in decimal (and more this end does not use). The name is
+  made one for Lisa OS: what follows the last / \ or :, a - (Lisa OS's separator in a path) and the controls
+  made _, at most 32 characters; one already on the Lisa gets .1 to .9, and with all those taken the file is
+  skipped. Then ZRPOS 0 to have it from its start, or ZSKIP. }
+PROCEDURE ZFileOpen;
+VAR i, k, err: INTEGER;
+    s, t: LineStr;
+    c: CHAR;
+    free: BOOLEAN;
+    info: Fs_Info;
+    path: Pathname;
+BEGIN
+  s := '';
+  i := 0;
+  WHILE (i < zDLen) AND (ORD (zBuf[i]) <> 0) DO
+    BEGIN
+      c := zBuf[i];
+      IF (c = '/') OR (c = ':') OR (ORD (c) = 92) THEN s := ''
+      ELSE IF LENGTH (s) < 32 THEN
+        BEGIN
+          IF (ORD (c) < 32) OR (c = '-') OR (ORD (c) >= 127) THEN c := '_';
+          s := CONCAT (s, ' ');
+          s[LENGTH (s)] := c;
+        END;
+      i := i + 1;
+    END;
+  IF LENGTH (s) = 0 THEN s := 'ZMODEM file';
+  zSize := -1;
+  i := i + 1;
+  IF i < zDLen THEN
+    BEGIN
+      zSize := 0;
+      WHILE (i < zDLen) AND (ORD (zBuf[i]) >= 48) AND (ORD (zBuf[i]) <= 57) DO
+        BEGIN
+          IF zSize < 200000000 THEN zSize := zSize * 10 + ORD (zBuf[i]) - 48;
+          i := i + 1;
+        END;
+    END;
+  t := s;
+  k := 0;
+  free := FALSE;
+  err := 0;
+  WHILE (NOT free) AND (k < 10) DO
+    BEGIN
+      path := t;
+      LOOKUP (err, path, info);
+      IF err > 0 THEN free := TRUE
+      ELSE
+        BEGIN
+          k := k + 1;
+          IF LENGTH (s) > 30 THEN t := COPY (s, 1, 30) ELSE t := s;
+          t := CONCAT (t, '.', ' ');
+          t[LENGTH (t)] := CHR (48 + k);
+        END;
+    END;
+  zName := t;
+  IF free THEN
+    BEGIN
+      MAKE_FILE (err, path, 0);
+      IF err <= 0 THEN OPEN (err, path, zRef, [dwrite]);
+    END;
+  IF (NOT free) OR (err > 0) THEN
+    BEGIN
+      zRef := -1;
+      ZPutHex (zfSkip, 0);
+      s := CONCAT ('Not received: ', zName, ' could not be made on the Lisa (Lisa OS error ');
+      AddNum (s, err);
+      StSet (CONCAT (s, ').'));
+    END
+  ELSE
+    BEGIN
+      zPos := 0;
+      zStart := Millis;
+      zShown := 0;
+      ZCtl (zfRPos, 0);
+      ZProgress;
+    END;
+END;
+
+{ a piece's bytes into the file, where it says they go }
+PROCEDURE ZWrite;
+VAR err: INTEGER;
+    done: LONGINT;
+    s: LineStr;
+BEGIN
+  err := 0;
+  IF zDLen > 0 THEN WRITE_DATA (err, zRef, ORD4 (@zBuf), zDLen, done, absolute, zPos);
+  IF err > 0 THEN
+    BEGIN
+      s := 'The Lisa could not write the file (Lisa OS error ';
+      AddNum (s, err);
+      ZEnd (CONCAT (s, '): transfer stopped.'), TRUE);
+    END
+  ELSE zPos := zPos + zDLen;
+END;
+
+{ a piece read to its check: good, into the file (and with ZCRCQ and ZCRCW answered with ZACK); bad (a wrong
+  check, too long, a byte escaped as ZMODEM never does), ZRPOS from where the file is whole }
+PROCEDURE ZPieceEnd;
+VAR ok: BOOLEAN;
+    e: INTEGER;
+BEGIN
+  IF zUse32 THEN ok := zC32 = -558161693 ELSE ok := zC16 = 0;     { the checks' remainders: $DEBB20E3 and 0 }
+  ok := ok AND NOT zBad;
+  e := zDEnd;
+  zIn := ziHunt;
+  IF NOT ok THEN
+    BEGIN
+      IF zWhat = zfData THEN ZCtl (zfRPos, zPos) ELSE ZPutHex (zfNak, 0);
+    END
+  ELSE IF zWhat = zfSInit THEN ZPutHex (zfAck, 1)
+  ELSE IF zWhat = zfFile THEN ZFileOpen
+  ELSE IF zWhat = zfData THEN
+    BEGIN
+      zTime := Millis;
+      zTries := 0;
+      ZWrite;
+      IF zMode = 1 THEN
+        BEGIN
+          IF (e = zeCrcG) OR (e = zeCrcQ) THEN ZPieceGo (zfData);
+          IF (e = zeCrcQ) OR (e = zeCrcW) THEN ZPutHex (zfAck, zPos);
+          ZProgress;
+        END;
+    END;
+END;
+
+{ sending: ZFILE and its piece, the name (what follows the path's last -) and the length }
+PROCEDURE ZFileHdr;
+VAR i, n: INTEGER;
+    s: LineStr;
+BEGIN
+  zSt := zsFile;
+  ZPutBin (zfFile, 16777216);                            { ZF0 = ZCBIN: the bytes as they are }
+  n := 0;
+  FOR i := 1 TO LENGTH (zName) DO
+    BEGIN
+      zBuf[n] := zName[i];
+      n := n + 1;
+    END;
+  zBuf[n] := CHR (0);
+  n := n + 1;
+  s := '';
+  AddNum (s, zSize);
+  FOR i := 1 TO LENGTH (s) DO
+    BEGIN
+      zBuf[n] := s[i];
+      n := n + 1;
+    END;
+  zBuf[n] := CHR (0);
+  ZPutData (n + 1, zeCrcW);
+END;
+
+{ sending: what waits for an answer sent again }
+PROCEDURE ZResend;
+BEGIN
+  IF zSt = zsInit THEN ZPutHex (zfRqInit, 0)
+  ELSE IF zSt = zsFile THEN ZFileHdr
+  ELSE IF zSt = zsEof THEN ZPutBin (zfEof, zSize)
+  ELSE IF zSt = zsFin THEN ZPutHex (zfFin, 0);
+END;
+
+{ the words for the end of receiving }
+PROCEDURE ZGotAll;
+VAR s: LineStr;
+BEGIN
+  IF zFiles = 0 THEN s := 'No file was received.'
+  ELSE
+    BEGIN
+      s := '';
+      AddNum (s, zFiles);
+      IF zFiles = 1 THEN s := CONCAT (s, ' file received: ') ELSE s := CONCAT (s, ' files received, the last ');
+      s := CONCAT (s, zName, ', ');
+      AddNum (s, (zPos + 1023) DIV 1024);
+      s := CONCAT (s, ' KB.');
+    END;
+  ZEnd (s, FALSE);
+END;
+
+{ receiving: a header from the sender }
+PROCEDURE ZRxHdr (t: INTEGER; p: LONGINT);
+VAR err: INTEGER;
+BEGIN
+  IF t = zfRqInit THEN ZCtl (zfRInit, zRxFlags)
+  ELSE IF t = zfSInit THEN ZPieceGo (t)
+  ELSE IF t = zfFile THEN
+    BEGIN
+      IF zRef >= 0 THEN ZCtl (zfRPos, zPos) ELSE ZPieceGo (t);   { ZFILE again: ZRPOS was not heard }
+    END
+  ELSE IF t = zfData THEN
+    BEGIN
+      IF (zRef >= 0) AND (p = zPos) THEN ZPieceGo (t)
+      ELSE IF zRef >= 0 THEN ZCtl (zfRPos, zPos);           { not where this end is: from where it is }
+    END
+  ELSE IF t = zfEof THEN
+    BEGIN
+      IF (zRef >= 0) AND (p = zPos) THEN
+        BEGIN
+          CLOSE_OBJECT (err, zRef);
+          zRef := -1;
+          zFiles := zFiles + 1;
+          ZCtl (zfRInit, zRxFlags);
+        END;
+    END
+  ELSE IF t = zfFin THEN
+    BEGIN
+      ZPutHex (zfFin, 0);
+      zTail := 6;                                         { the sender's CR LF and "OO" passed over }
+      ZGotAll;
+    END
+  ELSE IF t = zfNak THEN ZPutHex (zLastT, zLastP);
+END;
+
+{ sending: a header from the receiver }
+PROCEDURE ZTxHdr (t: INTEGER; p: LONGINT);
+VAR f, err: INTEGER;
+    s: LineStr;
+BEGIN
+  IF t = zfRInit THEN
+    BEGIN
+      IF (zSt = zsInit) OR (zSt = zsFile) THEN
+        BEGIN
+          f := zHdr[4];                                   { ZF0: what the receiver can do }
+          zRx32 := ODD (f DIV 32);                        { CANFC32 }
+          zEscAll := ODD (f DIV 64);                      { ESCCTL }
+          ZFileHdr;
+        END
+      ELSE IF zSt = zsEof THEN
+        BEGIN
+          CLOSE_OBJECT (err, zRef);
+          zRef := -1;
+          zSt := zsFin;
+          ZPutHex (zfFin, 0);
+        END;
+    END
+  ELSE IF (t = zfRPos) AND ((zSt = zsFile) OR (zSt = zsData) OR (zSt = zsEof)) THEN
+    BEGIN
+      IF (p < 0) OR (p > zSize) THEN p := 0;
+      zPos := p;
+      zSt := zsData;
+      ZPutBin (zfData, zPos);
+    END
+  ELSE IF (t = zfSkip) AND (zSt <> zsFin) THEN
+    BEGIN
+      CLOSE_OBJECT (err, zRef);
+      zRef := -1;
+      zSt := zsFin;
+      zSkipped := TRUE;
+      ZPutHex (zfFin, 0);
+    END
+  ELSE IF (t = zfFin) AND (zSt = zsFin) THEN
+    BEGIN
+      TelPut (79);                                        { "OO": over and out }
+      TelPut (79);
+      IF zSkipped THEN s := CONCAT ('Not sent: the far end skipped ', zName, '.')
+      ELSE
+        BEGIN
+          s := CONCAT ('Sent ', zName, ', ');
+          AddNum (s, (zSize + 1023) DIV 1024);
+          s := CONCAT (s, ' KB.');
+        END;
+      ZEnd (s, FALSE);
+    END
+  ELSE IF t = zfNak THEN ZResend
+  ELSE IF (t = zfAbort) OR (t = zfFErr) THEN ZEnd ('The far end refused the file: transfer stopped.', TRUE);
+END;
+
+{ a header whose check was right: its type and position (or flags) }
+PROCEDURE ZHeader;
+VAR p: LONGINT;
+BEGIN
+  p := zHdr[1] + ORD4 (zHdr[2]) * 256 + ORD4 (zHdr[3]) * 65536 + ORD4 (zHdr[4] MOD 128) * 16777216;
+  zTime := Millis;
+  zTries := 0;
+  IF zMode = 1 THEN ZRxHdr (zHdr[0], p) ELSE ZTxHdr (zHdr[0], p);
+END;
+
+{ a byte as ZMODEM escapes them: the byte; -1 nothing yet (a ZDLE, or XON or XOFF, which are not the far
+  end's data); 256 and a piece's end (ZCRCE to ZCRCW); -2 an escape ZMODEM never makes }
+FUNCTION ZUnesc (n: INTEGER): INTEGER;
+BEGIN
+  ZUnesc := n;
+  IF zEsc THEN
+    BEGIN
+      zEsc := FALSE;
+      IF (n >= zeCrcE) AND (n <= zeCrcW) THEN ZUnesc := 256 + n
+      ELSE IF n = 108 THEN ZUnesc := 127                  { ZRUB0 }
+      ELSE IF n = 109 THEN ZUnesc := 255                  { ZRUB1 }
+      ELSE IF ((n >= 64) AND (n <= 95)) OR ((n >= 192) AND (n <= 223)) THEN ZUnesc := n - 64
+      ELSE ZUnesc := -2;
+    END
+  ELSE IF n = zkDle THEN
+    BEGIN
+      zEsc := TRUE;
+      ZUnesc := -1;
+    END
+  ELSE IF (n = 17) OR (n = 19) OR (n = 145) OR (n = 147) THEN ZUnesc := -1;
+END;
+
+{ a hex header's digit: two to a byte, seven bytes with the check }
+PROCEDURE ZHexIn (n: INTEGER);
+VAR v: INTEGER;
+BEGIN
+  v := -1;
+  IF (n >= 48) AND (n <= 57) THEN v := n - 48
+  ELSE IF (n >= 97) AND (n <= 102) THEN v := n - 87
+  ELSE IF (n >= 65) AND (n <= 70) THEN v := n - 55;
+  IF v < 0 THEN zIn := ziHunt
+  ELSE IF zNib < 0 THEN zNib := v
+  ELSE
+    BEGIN
+      v := zNib * 16 + v;
+      zNib := -1;
+      IF zHLen < 5 THEN zHdr[zHLen] := v;
+      zC16 := ZCrc16 (zC16, v);
+      zHLen := zHLen + 1;
+      IF zHLen = 7 THEN
+        BEGIN
+          zIn := ziHunt;
+          zUse32 := FALSE;                                { a piece after a hex header (lsz -e's ZSINIT) }
+          zHexTail := 2;                                  { comes after its CR LF, with a 16-bit check }
+          IF zC16 = 0 THEN ZHeader;
+        END;
+    END;
+END;
+
+{ a binary header's byte, unescaped: five and the check's two or four }
+PROCEDURE ZBinIn (c: INTEGER);
+BEGIN
+  IF (c < 0) OR (c > 255) THEN zIn := ziHunt
+  ELSE
+    BEGIN
+      IF zHLen < 5 THEN zHdr[zHLen] := c;
+      IF zKind = 32 THEN zC32 := ZCrc32 (zC32, c) ELSE zC16 := ZCrc16 (zC16, c);
+      zHLen := zHLen + 1;
+      IF ((zKind = 32) AND (zHLen = 9)) OR ((zKind = 16) AND (zHLen = 7)) THEN
+        BEGIN
+          zIn := ziHunt;
+          zUse32 := zKind = 32;
+          zHexTail := 0;
+          IF ((zKind = 32) AND (zC32 = -558161693)) OR ((zKind = 16) AND (zC16 = 0)) THEN ZHeader;
+        END;
+    END;
+END;
+
+{ a piece's byte, unescaped: into zBuf until its end, then the check }
+PROCEDURE ZDataIn (c: INTEGER);
+BEGIN
+  IF c = -2 THEN
+    BEGIN
+      zBad := TRUE;
+      ZPieceEnd;
+    END
+  ELSE IF zDEnd = 0 THEN
+    BEGIN
+      IF c >= 256 THEN
+        BEGIN
+          zDEnd := c - 256;
+          IF zUse32 THEN zC32 := ZCrc32 (zC32, zDEnd) ELSE zC16 := ZCrc16 (zC16, zDEnd);
+        END
+      ELSE
+        BEGIN
+          IF zDLen < zBufMax THEN
+            BEGIN
+              zBuf[zDLen] := CHR (c);
+              zDLen := zDLen + 1;
+            END
+          ELSE zBad := TRUE;
+          IF zUse32 THEN zC32 := ZCrc32 (zC32, c) ELSE zC16 := ZCrc16 (zC16, c);
+        END;
+    END
+  ELSE IF c >= 256 THEN
+    BEGIN
+      zBad := TRUE;
+      ZPieceEnd;
+    END
+  ELSE
+    BEGIN
+      IF zUse32 THEN zC32 := ZCrc32 (zC32, c) ELSE zC16 := ZCrc16 (zC16, c);
+      zDChk := zDChk + 1;
+      IF (zUse32 AND (zDChk = 4)) OR ((NOT zUse32) AND (zDChk = 2)) THEN ZPieceEnd;
+    END;
+END;
+
+{ a byte from the far end during a transfer: headers looked for (* ZDLE and A, B or C) and read, pieces read
+  after the headers that have them; five CANs in a row are the far end giving up }
+PROCEDURE ZByte (n: INTEGER);
+VAR c: INTEGER;
+BEGIN
+  IF n = zkDle THEN zCans := zCans + 1 ELSE zCans := 0;
+  IF zCans >= 5 THEN ZEnd ('The far end stopped the transfer.', FALSE)
+  ELSE IF zIn = ziHunt THEN
+    BEGIN
+      IF n = zkPad THEN zIn := ziPad;
+    END
+  ELSE IF zIn = ziPad THEN
+    BEGIN
+      IF n = zkDle THEN zIn := ziPadDle
+      ELSE IF n <> zkPad THEN zIn := ziHunt;
+    END
+  ELSE IF zIn = ziPadDle THEN
+    BEGIN
+      zHLen := 0;
+      zEsc := FALSE;
+      zC16 := 0;
+      zC32 := -1;
+      zNib := -1;
+      IF n = zkBin THEN
+        BEGIN
+          zIn := ziBin;
+          zKind := 16;
+        END
+      ELSE IF n = zkBin32 THEN
+        BEGIN
+          zIn := ziBin;
+          zKind := 32;
+        END
+      ELSE IF n = zkHex THEN
+        BEGIN
+          zIn := ziHex;
+          zKind := 0;
+        END
+      ELSE IF n = zkPad THEN zIn := ziPad
+      ELSE zIn := ziHunt;
+    END
+  ELSE IF zIn = ziHex THEN ZHexIn (n)
+  ELSE IF (zIn = ziData) AND (zHexTail > 0) AND ((n = 13) OR (n = 141) OR (n = 10) OR (n = 138)) THEN
+    zHexTail := zHexTail - 1
+  ELSE
+    BEGIN
+      c := ZUnesc (n);
+      IF c <> -1 THEN
+        BEGIN
+          IF zIn = ziBin THEN ZBinIn (c) ELSE ZDataIn (c);
+        END;
+    END;
+END;
+
+{ receiving begins: ZRINIT, this end's abilities (full duplex, receiving while writing, 32-bit checks) }
+PROCEDURE ZRecvGo;
+BEGIN
+  zMode := 1;
+  zIn := ziHunt;
+  zEsc := FALSE;
+  zCans := 0;
+  zRef := -1;
+  zFiles := 0;
+  zPos := 0;
+  zSize := -1;
+  zName := '';
+  zTime := Millis;
+  zTries := 0;
+  zShown := 0;
+  ZCtl (zfRInit, zRxFlags);
+  StSet ('Receiving: waiting for the far end. Apple-period stops it.');
+END;
+
+{ the far end's ZMODEM seen in what it sends: * * ZDLE B 0 0 (ZRQINIT: it offers a file) starts receiving,
+  when Transfer, Receive Automatically is checked; * * ZDLE B 0 1 (ZRINIT: it waits for one) is told }
+PROCEDURE ZSpot (n: INTEGER);
+BEGIN
+  CASE zSpotted OF
+    0: IF n = zkPad THEN zSpotted := 1;
+    1: IF n = zkDle THEN zSpotted := 2 ELSE IF n <> zkPad THEN zSpotted := 0;
+    2: IF n = zkHex THEN zSpotted := 3 ELSE IF n = zkPad THEN zSpotted := 1 ELSE zSpotted := 0;
+    3: IF n = 48 THEN zSpotted := 4 ELSE IF n = zkPad THEN zSpotted := 1 ELSE zSpotted := 0;
+    4: BEGIN
+         zSpotted := 0;
+         IF zAsk THEN BEGIN END
+         ELSE IF (n = 48) AND zAuto THEN ZRecvGo
+         ELSE IF n = 48 THEN StSet ('The far end offers a file: Transfer, Receive a File takes it.')
+         ELSE IF n = 49 THEN StSet ('The far end waits for a file: Transfer, Send a Lisa File sends one.');
+       END;
+    OTHERWISE
+      zSpotted := 0;
+  END;
+END;
+
+{ sending begins: the Lisa file opened, ZRQINIT sent }
+PROCEDURE ZSendGo (name: LineStr);
+VAR err, i: INTEGER;
+    s: LineStr;
+    info: Fs_Info;
+    path: Pathname;
+BEGIN
+  path := name;
+  LOOKUP (err, path, info);
+  IF err <= 0 THEN OPEN (err, path, zRef, [dread]);
+  IF err > 0 THEN
+    BEGIN
+      zRef := -1;
+      s := CONCAT ('The Lisa file ', name, ' could not be opened (Lisa OS error ');
+      AddNum (s, err);
+      StSet (CONCAT (s, ').'));
+    END
+  ELSE
+    BEGIN
+      zSize := info.size;
+      zName := '';
+      FOR i := 1 TO LENGTH (name) DO
+        IF name[i] = '-' THEN zName := ''
+        ELSE IF LENGTH (zName) < 32 THEN
+          BEGIN
+            zName := CONCAT (zName, ' ');
+            zName[LENGTH (zName)] := name[i];
+          END;
+      zMode := 2;
+      zSt := zsInit;
+      zPos := 0;
+      zRx32 := FALSE;
+      zEscAll := FALSE;
+      zSkipped := FALSE;
+      zIn := ziHunt;
+      zEsc := FALSE;
+      zCans := 0;
+      zTime := Millis;
+      zTries := 0;
+      zStart := zTime;
+      zShown := 0;
+      ZPutHex (zfRqInit, 0);
+      StSet (CONCAT ('Sending ', zName, ': waiting for the far end. Apple-period stops it.'));
+    END;
+END;
+
+{ sending: the next piece, when the bytes waiting for the far end leave room for it with every byte escaped;
+  the last ends the frame (ZCRCE) and ZEOF follows }
+PROCEDURE ZPump;
+VAR err, e: INTEGER;
+    want, got: LONGINT;
+BEGIN
+  IF (zMode = 2) AND (zSt = zsData) AND (txLen <= txMax - 1100) THEN
+    BEGIN
+      want := zSize - zPos;
+      IF want > zPiece THEN want := zPiece;
+      IF want < 0 THEN want := 0;
+      err := 0;
+      got := 0;
+      IF want > 0 THEN READ_DATA (err, zRef, ORD4 (@zBuf), want, got, absolute, zPos);
+      IF (err > 0) OR (got <> want) THEN ZEnd ('The Lisa could not read the file: transfer stopped.', TRUE)
+      ELSE
+        BEGIN
+          zPos := zPos + got;
+          IF zPos >= zSize THEN e := zeCrcE ELSE e := zeCrcG;
+          ZPutData (want, e);
+          zTime := Millis;
+          IF e = zeCrcE THEN
+            BEGIN
+              zSt := zsEof;
+              ZPutBin (zfEof, zSize);
+            END;
+          ZProgress;
+        END;
+    END;
+END;
+
+{ ten seconds with nothing from the far end: what waits for an answer sent again, five times, then the
+  transfer given up }
+PROCEDURE ZTick;
+VAR t: LONGINT;
+BEGIN
+  IF zMode <> 0 THEN
+    BEGIN
+      t := Millis;
+      IF (t - zTime > zWaitMs) OR (t < zTime) THEN
+        BEGIN
+          zTime := t;
+          zTries := zTries + 1;
+          IF zTries > 5 THEN ZEnd ('The far end stopped answering: transfer stopped.', TRUE)
+          ELSE IF zMode = 1 THEN ZPutHex (zLastT, zLastP)
+          ELSE ZResend;
+        END;
+    END;
+END;
+
+{ a byte of the far end's with telnet's own taken out: to ZMODEM during a transfer, else to the screen and
+  looked at for a transfer's start. Outside telnet's binary a CR comes as CR NUL: the NUL is not the far
+  end's. After a transfer the sender's last bytes (CR, LF, XON and the "OO") are passed over. }
+PROCEDURE TelData (n: INTEGER);
+BEGIN
+  IF crBefore AND (n = 0) AND NOT telBinIn THEN crBefore := FALSE
+  ELSE
+    BEGIN
+      crBefore := n = 13;
+      IF (zTail > 0) AND ((n = 79) OR (n = 13) OR (n = 10) OR (n = 138) OR (n = 17)) THEN zTail := zTail - 1
+      ELSE
+        BEGIN
+          zTail := 0;
+          IF zMode <> 0 THEN ZByte (n)
+          ELSE
+            BEGIN
+              ZSpot (n);
+              TelShow (n);
+            END;
+        END;
+    END;
+END;
+
+{ the status line's question, Send which Lisa file?: the keys edit its answer, Return sends the file }
+PROCEDURE ZAskKey (c: CHAR);
+VAR n: INTEGER;
+BEGIN
+  n := ORD (c);
+  IF n = 8 THEN
+    BEGIN
+      IF LENGTH (zAskText) > 0 THEN zAskText := COPY (zAskText, 1, LENGTH (zAskText) - 1);
+    END
+  ELSE IF n = 13 THEN
+    BEGIN
+      zAsk := FALSE;
+      IF LENGTH (zAskText) > 0 THEN ZSendGo (zAskText) ELSE StSet ('');
+    END
+  ELSE IF (n >= 32) AND (n < 127) AND (LENGTH (zAskText) < 60) THEN
+    BEGIN
+      zAskText := CONCAT (zAskText, ' ');
+      zAskText[LENGTH (zAskText)] := c;
+    END;
+  IF zAsk THEN StSet (CONCAT ('Send which Lisa file? ', zAskText, '_'));
+END;
+
 PROCEDURE TelByte (n: INTEGER);
 BEGIN
   CASE iacState OF
-    0: IF n = 255 THEN iacState := 1 ELSE TelShow (n);
+    0: IF n = 255 THEN iacState := 1 ELSE TelData (n);
     1: IF (n >= 251) AND (n <= 254) THEN
          BEGIN
            iacCmd := n;
@@ -2284,6 +3245,11 @@ BEGIN
          BEGIN
            iacState := 3;
            sbLen := 0;
+         END
+       ELSE IF n = 255 THEN
+         BEGIN                                            { IAC IAC: the far end's 255 }
+           iacState := 0;
+           TelData (255);
          END
        ELSE iacState := 0;
     2: BEGIN
@@ -2303,21 +3269,6 @@ BEGIN
          END
        ELSE iacState := 3;
   END;
-END;
-
-PROCEDURE TelSend;
-VAR err, i: INTEGER;
-    done: LONGINT;
-BEGIN
-  IF txLen > 0 THEN
-    BEGIN
-      NetSend (err, telSock, ORD4 (@txBuf), txLen, done);
-      IF (err = 0) AND (done > 0) THEN
-        BEGIN
-          FOR i := done TO txLen - 1 DO txBuf[i - done] := txBuf[i];
-          txLen := txLen - done;
-        END;
-    END;
 END;
 
 PROCEDURE TelStart (name: LineStr; port: LONGINT);
@@ -2342,6 +3293,10 @@ BEGIN
       Say (s);
       telEcho := FALSE;
       telBin := FALSE;
+      telBinIn := FALSE;
+      crBefore := FALSE;
+      zSpotted := 0;
+      zTail := 0;
       iacState := 0;
       AnsiReset;
       txLen := 0;
@@ -2355,7 +3310,13 @@ VAR err, i: INTEGER;
     st: NetSock;
     s: LineStr;
 BEGIN
-  IF breakNow THEN TelEnd ('Connection closed.')
+  IF breakNow AND zAsk THEN
+    BEGIN                                                 { Apple-period: the question taken back }
+      zAsk := FALSE;
+      StSet ('');
+    END
+  ELSE IF breakNow AND (zMode <> 0) THEN ZEnd ('Stopped: the transfer was given up.', TRUE)
+  ELSE IF breakNow THEN TelEnd ('Connection closed.')
   ELSE IF mode = mdConn THEN
     BEGIN
       NetState (err, telSock, st);
@@ -2483,16 +3444,29 @@ BEGIN
 END;
 
 PROCEDURE NetTurn;
-VAR err: INTEGER;
+VAR err, k: INTEGER;
     changed: BOOLEAN;
+    ms: LONGINT;
 BEGIN
-  NetWait (err, 100, changed);
+  ms := 100;
+  IF (zMode = 2) AND (zSt = zsData) THEN ms := 0;        { a file being sent: no waiting }
+  NetWait (err, ms, changed);
   IF mode = mdLook THEN LookNow
   ELSE IF mode = mdPing THEN PingNow
   ELSE IF (mode = mdConn) OR (mode = mdTel) THEN TelNow;
+  IF mode = mdTel THEN
+    BEGIN
+      ZTick;
+      FOR k := 1 TO 4 DO
+        BEGIN
+          ZPump;
+          TelSend;
+        END;
+    END;
   breakNow := FALSE;
   BlinkNow;
   IF anyDirty THEN Repaint;
+  IF stDirty THEN DrawStatus;
 END;
 
 { ---------------- menus ---------------- }
@@ -2584,6 +3558,16 @@ BEGIN
   EndMenu (scrMenu);
   DisableItem (scrMenu, 4);
   ScrChecks;
+  { ZMODEM: a file sent, a file received when the far end did not start it, its offers taken at once }
+  StartMenu (trMenu, trId, 'Transfer');
+  PutBytes (trMenu, 'Send a Lisa File...', TRUE);
+  PutBytes (trMenu, 'Receive a File', TRUE);
+  PutBytes (trMenu, 'Receive Automatically', TRUE);
+  PutBytes (trMenu, '-', TRUE);
+  PutBytes (trMenu, 'Stop the Transfer', TRUE);
+  EndMenu (trMenu);
+  DisableItem (trMenu, 4);
+  CheckItem (trMenu, 3, zAuto);
 END;
 
 PROCEDURE ShowMenus;
@@ -2591,6 +3575,7 @@ BEGIN
   InsertMenu (fileMenu, 0);
   InsertMenu (netMenu, 0);
   InsertMenu (scrMenu, 0);
+  InsertMenu (trMenu, 0);
   DrawMenuBar;
   SetPort (myWindow);
   ClipRect (myWindow^.portRect);
@@ -2670,8 +3655,30 @@ BEGIN
           ;
       END;
       ScrChecks;
+    END
+  ELSE IF menu = trId THEN
+    BEGIN
+      CASE item OF
+        1: IF (mode = mdTel) AND (zMode = 0) THEN
+             BEGIN
+               zAsk := TRUE;
+               zAskText := '';
+               StSet ('Send which Lisa file? _');
+             END
+           ELSE IF zMode <> 0 THEN StSet ('A transfer is under way: Stop the Transfer ends it.')
+           ELSE StSet ('Files go in a telnet session: telnet to the far end first.');
+        2: IF (mode = mdTel) AND (zMode = 0) THEN ZRecvGo
+           ELSE IF zMode <> 0 THEN StSet ('A transfer is under way: Stop the Transfer ends it.')
+           ELSE StSet ('Files come in a telnet session: telnet to the far end first.');
+        3: zAuto := NOT zAuto;
+        5: IF (zMode <> 0) OR zAsk THEN breakNow := TRUE;
+        OTHERWISE
+          ;
+      END;
+      CheckItem (trMenu, 3, zAuto);
     END;
   HiliteMenu (0);
+  IF stDirty THEN DrawStatus;
 END;
 
 { ---------------- events ---------------- }
@@ -2749,6 +3756,13 @@ VAR n: INTEGER;
 BEGIN
   n := ORD (c);
   IF apple AND (c = '.') THEN breakNow := TRUE
+  ELSE IF (mode = mdTel) AND zAsk THEN
+    BEGIN
+      IF NOT apple THEN ZAskKey (c);
+    END
+  ELSE IF (mode = mdTel) AND (zMode <> 0) THEN
+    BEGIN                                                 { a transfer: the keys wait }
+    END
   ELSE IF mode = mdTel THEN
     BEGIN
       IF apple THEN
@@ -2806,6 +3820,7 @@ BEGIN
         END;
     END;
   IF anyDirty THEN Repaint;
+  IF stDirty THEN DrawStatus;
 END;
 
 PROCEDURE DoFiler;
@@ -2951,6 +3966,25 @@ BEGIN
   utfOn := FALSE;
   bsDel := FALSE;
   telBin := FALSE;
+  telBinIn := FALSE;
+  crBefore := FALSE;
+  stText := '';
+  stDirty := FALSE;
+  zAuto := TRUE;
+  zAsk := FALSE;
+  zAskText := '';
+  zSpotted := 0;
+  zTail := 0;
+  zMode := 0;
+  zIn := ziHunt;
+  zRef := -1;
+  zSt := 0;
+  zUse32 := FALSE;
+  zHexTail := 0;
+  zKind := 0;
+  zCans := 0;
+  zEsc := FALSE;
+  zName := '';
   blinkOff := FALSE;
   blinkNext := 0;
   bkHead := 0;

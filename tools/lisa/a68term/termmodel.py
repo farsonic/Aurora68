@@ -10,8 +10,14 @@
 # what its writer believed the Pascal did. This translates the Pascal itself, the subset the program is written
 # in: CONST and VAR, procedures and functions with value parameters, IF, WHILE, FOR, REPEAT, CASE, arrays with
 # their bounds checked as {$R+} checks them (not under {$R-}), strings counted from 1, AND and OR with both sides
-# worked out as Lisa Pascal does, DIV and MOD truncating. A routine with VAR parameters, and every name the
-# program takes from the Lisa's units (QuickDraw, the window manager, LisaTCP), does nothing here and gives 0.
+# worked out as Lisa Pascal does, DIV and MOD truncating. Every name the program takes from the Lisa's units
+# (QuickDraw, the window manager, LisaTCP) does nothing here and gives 0, unless FAKES has it.
+#
+# Later the same day, for ZMODEM: procedures with VAR parameters of plain types (numbers, strings) are run too,
+# the arguments copied in and out; a unit's procedure called as a statement may give its VAR arguments values
+# (its fake returns them as a dict by position); @ of an array is an Addr the fakes can read and write through;
+# set constants ([dwrite]) are lists. FAKES holds zcrc.asm's two CRCs (as the 68000 gives them, signed) and
+# whatever a test adds: Lisa OS's file calls (bbstest.py's FakeDisk), the clock.
 #
 #   from termmodel import TermModel
 #   t = TermModel('a68term.pas'); answer = t.feed(b'\x1b[6n'); t.text(); t.cursor()
@@ -156,8 +162,63 @@ def b_pos(sub, s):
     return str(s).find(str(sub)) + 1
 
 
+class Box:
+    """a VAR argument: copied in, and out after the call"""
+
+    def __init__(self, v):
+        self.v = v
+
+
+class Addr:
+    """@ of an array, or of one of its elements: what Lisa OS's calls read from and write to"""
+
+    def __init__(self, arr, i):
+        self.arr, self.i = arr, i
+
+    def __add__(self, n):
+        return Addr(self.arr, self.i + n)
+
+    def read(self, n):
+        out = bytearray()
+        for k in range(n):
+            v = self.arr[self.i + k]
+            out.append(ord(v) if isinstance(v, str) else v & 255)
+        return bytes(out)
+
+    def write(self, data):
+        for k, b in enumerate(data):
+            self.arr[self.i + k] = chr(b)
+
+
+def b_ord4(x):
+    return x if isinstance(x, Addr) else int(x)
+
+
+def signed(v, bits):
+    v &= (1 << bits) - 1
+    return v - (1 << bits) if v >> (bits - 1) else v
+
+
+def zcrc16(crc, b):
+    """zcrc.asm's ZCrc16, as the 68000 leaves it: an INTEGER"""
+    c = (crc & 0xFFFF) ^ ((b & 255) << 8)
+    for _ in range(8):
+        c = ((c << 1) ^ 0x1021) & 0xFFFF if c & 0x8000 else (c << 1) & 0xFFFF
+    return signed(c, 16)
+
+
+def zcrc32(crc, b):
+    """zcrc.asm's ZCrc32: a LONGINT"""
+    c = (crc & 0xFFFFFFFF) ^ (b & 255)
+    for _ in range(8):
+        c = (c >> 1) ^ 0xEDB88320 if c & 1 else c >> 1
+    return signed(c, 32)
+
+
+FAKES = {'zcrc16': zcrc16, 'zcrc32': zcrc32}
+
 BUILTINS = {'ord': 'b_ord', 'chr': 'chr', 'odd': '(lambda x: x % 2 != 0)', 'abs': 'abs', 'length': 'b_length',
-            'concat': 'b_concat', 'copy': 'b_copy', 'ord4': 'int', 'pos': 'b_pos', 'trunc': 'int',
+            'concat': 'b_concat', 'copy': 'b_copy', 'ord4': 'b_ord4', 'pos': 'b_pos', 'trunc': 'int',
             'round': 'round'}
 
 
@@ -440,18 +501,19 @@ class Translator:
             out.append('    G.%s = %s' % (k, self.make(d)))
         out.append('    pass')
         for name, ps, locs, start, isfunc, rcheck in self.bodies:
-            if any(isvar for _, isvar, _ in ps):
+            if not self.runs(name):
                 self.stubbed.append(name)
                 continue
-            self.cur = (name, {p for p, _, _ in ps} | set(locs), isfunc)
+            self.cur = (name, {p for p, _, _ in ps} | set(locs), isfunc, {p for p, v, _ in ps if v})
             self.p = start
             try:
                 body = self.compound(2)
             except PasError as e:
                 raise PasError('%s: %s' % (name, e))
             out.append('def p_%s(%s):' % (name, ', '.join('l_' + p for p, _, _ in ps)))
-            for p, _, _ in ps:
-                out.append('    l_%s = cp(l_%s)' % (p, p))
+            for p, isvar, _ in ps:
+                if not isvar:
+                    out.append('    l_%s = cp(l_%s)' % (p, p))
             for k, d in locs.items():
                 out.append('    l_%s = %s' % (k, self.make(d)))
             out.append('    _res = 0')
@@ -465,6 +527,12 @@ class Translator:
                 out += body
             out.append('    return _res')
         return '\n'.join(out) + '\n'
+
+    def runs(self, name):
+        """a routine of the program's run here: its VAR parameters, if any, are numbers or strings"""
+        ps, isfunc, ext = self.routines[name]
+        return not ext and all(d[0] in ('integer', 'longint', 'int', 'boolean', 'char', 'str')
+                               for _, v, d in ps if v)
 
     def compound(self, ind):
         self.expect('begin')
@@ -559,16 +627,39 @@ class Translator:
         name = self.next()[1]
         if name == self.cur[0] and self.cur[2] and self.accept(':='):
             return [sp + '_res = %s' % self.expr()]
+        self.last_args = None
         target = self.designator(name)
         if self.accept(':='):
             return [sp + '%s = cp(%s)' % (target, self.expr())]
+        args = self.last_args
+        if name in self.routines and name not in self.cur[1] and args is not None and self.runs(name):
+            ps = self.routines[name][0]
+            if any(v for _, v, _ in ps):
+                lines, call = [], []
+                for k, a in enumerate(args):
+                    if k < len(ps) and ps[k][1]:
+                        lines.append(sp + '_b%d = Box(%s)' % (k, a))
+                        call.append('_b%d' % k)
+                    else:
+                        call.append(a)
+                lines.append(sp + 'p_%s(%s)' % (name, ', '.join(call)))
+                for k, a in enumerate(args):
+                    if k < len(ps) and ps[k][1] and LVALUE.match(a):
+                        lines.append(sp + '%s = _b%d.v' % (a, k))
+                return lines
+        if target.startswith('stub(') and args:
+            lines = [sp + '_o = ' + target, sp + 'if isinstance(_o, dict):']
+            for k, a in enumerate(args):
+                if LVALUE.match(a):
+                    lines.append(sp + '  if %d in _o: %s = _o[%d]' % (k, a, k))
+            return lines + [sp + '  pass']
         if name in self.routines or name in BUILTINS:
             return [sp + target if target.endswith(')') else sp + target + '()']
         return [sp + target if target.endswith(')') else sp + 'stub(%r)' % name]
 
     def name_ref(self, name):
         if name in self.cur[1]:
-            return 'l_' + name
+            return 'l_' + name + ('.v' if len(self.cur) > 3 and name in self.cur[3] else '')
         if name == self.cur[0] and self.cur[2]:
             return '_res'
         if name in self.globals or name in self.consts:
@@ -587,7 +678,8 @@ class Translator:
                         args.append(self.arg())
                     self.expect(')')
             ps, isfunc, ext = self.routines[name]
-            if ext or name in self.stubbed or any(v for _, v, _ in ps):
+            self.last_args = args
+            if not self.runs(name) or (isfunc and any(v for _, v, _ in ps)):
                 return 'stub(%r, %s)' % (name, ', '.join(args))
             return 'p_%s(%s)' % (name, ', '.join(args))
         if name in BUILTINS:
@@ -608,6 +700,7 @@ class Translator:
                     while self.accept(','):
                         args.append(self.arg())
                     self.expect(')')
+                self.last_args = args
                 return 'stub(%r, %s)' % (name, ', '.join(args))
             ref = 'stubv(%r)' % name
         while True:
@@ -623,12 +716,23 @@ class Translator:
             else:
                 return ref
 
+    def address(self):
+        """@ and a name: an Addr for an array of the program's, else 0"""
+        nm = self.next()[1]
+        ref = self.name_ref(nm)
+        if ref is None or nm in self.routines:
+            if self.peek()[1] == '[':
+                self.designator(nm)
+            return '0'
+        if self.accept('['):
+            i = self.expr()
+            self.expect(']')
+            return 'Addr(%s, %s)' % (ref, i)
+        return 'Addr(%s, %s.lo)' % (ref, ref)
+
     def arg(self):
         if self.accept('@'):
-            nm = self.next()[1]
-            if self.peek()[1] == '[':
-                self.designator(nm) if self.name_ref(nm) else None
-            return '0'
+            return self.address()
         return self.expr()
 
     REL = {'=': '==', '<>': '!=', '<': '<', '>': '>', '<=': '<=', '>=': '>='}
@@ -705,18 +809,34 @@ class Translator:
             self.expect(')')
             return e
         if k == 'sym' and w == '@':
-            self.designator(self.next()[1])
-            return '0'
+            return self.address()
+        if k == 'sym' and w == '[':
+            items = []
+            if not self.accept(']'):
+                items.append(self.expr())
+                while self.accept(','):
+                    items.append(self.expr())
+                self.expect(']')
+            return '[%s]' % ', '.join(items)
         if k == 'id':
             return self.designator(w)
         raise PasError('factor %r' % (w,))
 
 
+LVALUE = re.compile(r'^(G\.\w+|l_\w+)(\.\w+|\[[^\[\]]*\])*$')
+
+
 def stub(name, *args):
+    f = FAKES.get(name)
+    if f is not None:
+        return f(*args)
     return 0
 
 
 def stubv(name):
+    f = FAKES.get(name)
+    if f is not None:
+        return f()
     return 0
 
 
@@ -729,7 +849,7 @@ class TermModel:
         self.stubbed = tr.stubbed
         ns = {'G': G, 'PStr': PStr, 'PArr': PArr, 'Blob': Blob, 'pdiv': pdiv, 'pmod': pmod, 'cp': cp,
               'b_concat': b_concat, 'b_copy': b_copy, 'b_ord': b_ord, 'b_length': b_length, 'b_pos': b_pos,
-              'stub': stub, 'stubv': stubv}
+              'stub': stub, 'stubv': stubv, 'Box': Box, 'Addr': Addr, 'b_ord4': b_ord4}
         exec(compile(self.source, path + ' (translated)', 'exec'), ns)
         self.ns = ns
         ns['_init']()
@@ -776,5 +896,5 @@ class TermModel:
 
 if __name__ == '__main__':
     m = TermModel(sys.argv[1] if len(sys.argv) > 1 else 'a68term.pas')
-    print('translated; routines left out (VAR parameters):', ', '.join(m.stubbed))
+    print('translated; routines left out (VAR parameters of the units\' types):', ', '.join(m.stubbed))
     print(m.feed(b'\x1b[255;255H\x1b[6n'), m.cursor())

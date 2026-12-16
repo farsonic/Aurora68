@@ -332,9 +332,12 @@ if [ -n "$want_net" ]; then
     link NET CALL LTCP LTCA
 fi
 if [ -n "$want_term" ]; then
+    # ZMODEM's two CRCs (16 December 2026): Lisa Pascal has no exclusive or
+    source_file "$t/a68term/zcrc.asm" ZCRC
     source_file "$t/a68term/a68term.pas" TERM
+    assemble ZCRC
     compile TERM
-    link TERM CALL LTCP LTCA
+    link TERM CALL ZCRC LTCP LTCA
 fi
 if [ -n "$want_share" ]; then
     source_file "$t/a68share/a68share.pas" SHAR
