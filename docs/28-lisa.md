@@ -5447,3 +5447,37 @@ syntax check with clang against the kernel's headers (no new errors). Not tested
 on a Pi. This container has no Lisa ROMs or Workshop units, so `a68clock.pas` was checked by reading, by the
 eight-letter names check and by the comment and BEGIN/END checks, not compiled; the kernel was not built (no
 aarch64 cross compiler here). The new kernel and a new disk are both needed.
+
+## 73. "Technical difficulties" after every command: the history read entry -1, 16 December 2026
+
+The first build with section 72 stopped in the LisaTCP unit: "Identifier not of the appropriate class" at a call
+of `LtV4`. Section 71 had added a procedure of that name (an IPv4 long from `LisaTCP.addr` as an address) to a
+unit that already had a function `LtV4` (an IPv4 address from text). It is now `LtLongAd`. The same kind of
+mistake was in the new Clock: a variable `pickReg` and a procedure `PickReg`, one name to Lisa Pascal, which
+ignores case (the procedure is now `ChooseReg`).
+
+With that build the owner wrote: "anyt commands/actions in the new terminal bring up that error window", the
+desktop's alert of sections 68 and 70. Pressing Return keeps the line in the command history (section 67), and
+`HistKeep` asked `(histN = 0) OR (histText[histN - 1] <> cmdText)`. Lisa Pascal works out both sides of AND and
+OR, so with no history yet it read `histText[-1]`; the range check stops a program that does that, and a tool
+that stops with its window open is what the desktop reports as "having technical difficulties displaying" it.
+Each redisplay starts the tool afresh with no history, so every command did it again. The old Network tool had
+the same history from section 67, which is why `info` brought the alert in section 70: the waits blamed there
+were not its cause. The test is now made in two steps, the entry read only when there is one.
+
+The same reading found two more places where a test was meant to keep an index in bounds: Lagoon's `HostName`
+could look at a name's character 0, and LisaTCP's IPv6 parser at character 256 of a 255-character text. Both are
+now tested in two steps too.
+
+**A check before the compiler.** None of these can be compiled in this container (no Lisa units), and each cost
+the owner a build of ten minutes or more, or a session on the Pi. `tools/lisa/pascheck.py` (standard library only)
+reads a Lisa Pascal source for: names declared twice at the outer level; a local or parameter with the name of a
+routine declared before it; a `{` inside a comment or a `}` outside one, and BEGIN, CASE and RECORD against END;
+and, as a warning, a condition with AND or OR whose array index steps from a name the same condition compares,
+outside `{$R-}`. With `--unit` the LisaTCP unit's interface counts as declared too. Run on the sources as they
+were, it finds all three faults above; on the sources now it finds nothing. `lisa-lpcc.sh` and `lisa-a68tools.sh`
+run it on every Pascal source before compiling and stop on anything but a warning. Riptide's
+`tests/lisa/names8.py` stays the check of names that differ only after eight characters.
+
+Not tested on a Lisa: the tools were checked by reading and by these checks, not compiled here. The disk has to be
+built again; the kernel of section 72 is unchanged.

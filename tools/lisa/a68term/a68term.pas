@@ -1479,20 +1479,25 @@ END;
 
 { ---- the commands typed before ---- }
 
+{ 16 December 2026: Lisa Pascal works out both sides of an OR, so the test of the last line kept is made only
+  when there is one; (histN = 0) OR (histText[histN - 1] ...) read entry -1, which the range check stops by
+  ending the program, and the desktop said it was "having technical difficulties" after every command }
 PROCEDURE HistKeep;
 VAR i: INTEGER;
+    fresh: BOOLEAN;
 BEGIN
-  IF LENGTH (cmdText) > 0 THEN
-    IF (histN = 0) OR (histText[histN - 1] <> cmdText) THEN
-      BEGIN
-        IF histN = histMax THEN
-          BEGIN
-            FOR i := 1 TO histMax - 1 DO histText[i - 1] := histText[i];
-            histN := histMax - 1;
-          END;
-        histText[histN] := cmdText;
-        histN := histN + 1;
-      END;
+  fresh := LENGTH (cmdText) > 0;
+  IF fresh AND (histN > 0) THEN fresh := histText[histN - 1] <> cmdText;
+  IF fresh THEN
+    BEGIN
+      IF histN = histMax THEN
+        BEGIN
+          FOR i := 1 TO histMax - 1 DO histText[i - 1] := histText[i];
+          histN := histMax - 1;
+        END;
+      histText[histN] := cmdText;
+      histN := histN + 1;
+    END;
   histAt := histN;
 END;
 

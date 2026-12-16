@@ -98,7 +98,28 @@ fi
 LISA_BOOT=$w/boot
 export LISA_BOOT
 
+# 16 December 2026: a Pascal source read for the mistakes found otherwise only after the compiler's ten minutes or
+# more, or when the program ends on the Lisa (pascheck.py: names declared twice, routines hidden by locals,
+# comments; its warnings are printed and the build goes on)
+pascheck() {
+    case $1 in
+    *.pas)
+        unit=
+        [ "${1##*/}" = lisatcp.pas ] || unit="--unit $t/lisatcp/lisatcp.pas"
+        # shellcheck disable=SC2086 # $unit is an option and its file
+        if ! $py "$t/pascheck.py" $unit "$1" > "${TMPDIR:-/tmp}/pascheck.$$" 2>&1; then
+            cat "${TMPDIR:-/tmp}/pascheck.$$" >&2
+            rm -f "${TMPDIR:-/tmp}/pascheck.$$"
+            echo "${0##*/}: $1 has the mistakes above; nothing was compiled" >&2
+            exit 1
+        fi
+        grep warning "${TMPDIR:-/tmp}/pascheck.$$" >&2 || true
+        rm -f "${TMPDIR:-/tmp}/pascheck.$$"
+        ;;
+    esac
+}
 source_file() {         # our source, as the work's A68/NAME.TEXT
+    pascheck "$1"
     cp "$1" "$w/A68/$2.TEXT"
 }
 assemble() {

@@ -1195,8 +1195,10 @@ BEGIN
   n := 0;
   gap := -1;
   k := i;
+  { the next character is looked at only when there is one: both sides of AND are worked out (16 December 2026) }
   IF good AND (text[i] = ':') THEN
-    IF (j > i) AND (text[i + 1] = ':') THEN
+    IF j = i THEN good := FALSE
+    ELSE IF text[i + 1] = ':' THEN
       BEGIN
         gap := 0;
         k := i + 2;
@@ -1221,13 +1223,13 @@ BEGIN
           n := n + 1;
           IF k <= j THEN
             IF text[k] <> ':' THEN good := FALSE
-            ELSE IF (k < j) AND (text[k + 1] = ':') THEN
+            ELSE IF k = j THEN good := FALSE
+            ELSE IF text[k + 1] = ':' THEN
               BEGIN
                 IF gap >= 0 THEN good := FALSE;
                 gap := n;
                 k := k + 2;
               END
-            ELSE IF k = j THEN good := FALSE
             ELSE k := k + 1;
         END;
     END;

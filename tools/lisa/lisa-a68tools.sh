@@ -214,7 +214,28 @@ fi
 
 # 2. the sources as Lisa text files on a copy of the build's ProFile, and the Workshop's orders
 script=$out/a68tools.lsc
+# 16 December 2026: a Pascal source read for the mistakes found otherwise only after the compiler's ten minutes or
+# more, or when the program ends on the Lisa (pascheck.py: names declared twice, routines hidden by locals,
+# comments; its warnings are printed and the build goes on)
+pascheck() {
+    case $1 in
+    *.pas)
+        unit=
+        [ "${1##*/}" = lisatcp.pas ] || unit="--unit $t/lisatcp/lisatcp.pas"
+        # shellcheck disable=SC2086 # $unit is an option and its file
+        if ! $py "$t/pascheck.py" $unit "$1" > "${TMPDIR:-/tmp}/pascheck.$$" 2>&1; then
+            cat "${TMPDIR:-/tmp}/pascheck.$$" >&2
+            rm -f "${TMPDIR:-/tmp}/pascheck.$$"
+            echo "${0##*/}: $1 has the mistakes above; nothing was compiled" >&2
+            exit 1
+        fi
+        grep warning "${TMPDIR:-/tmp}/pascheck.$$" >&2 || true
+        rm -f "${TMPDIR:-/tmp}/pascheck.$$"
+        ;;
+    esac
+}
 source_file() {         # the host's file, the Lisa's name
+    pascheck "$1"
     $py "$t/lisatext.py" to-lisa "$1" "$out/text/$2.TEXT"
     printf 'A68/%s.TEXT\t%s\n' "$2" "$out/text/$2.TEXT" >> "$out/list.txt"
 }

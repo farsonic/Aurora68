@@ -313,7 +313,10 @@ VAR i: INTEGER;
 BEGIN
   t := s;
   i := LENGTH (t);
-  WHILE (i > 0) AND (t[i] <> '-') DO i := i - 1;
+  { both sides of an AND are worked out: t[0] is never read (16 December 2026) }
+  WHILE i > 0 DO
+    IF t[i] = '-' THEN i := -i ELSE i := i - 1;
+  i := -i;
   IF i > 0 THEN t := COPY (t, i + 1, LENGTH (t) - i);
   IF isText AND EndsWith (t, '.TEXT') THEN t := CONCAT (COPY (t, 1, LENGTH (t) - 5), '.txt');
   FOR i := 1 TO LENGTH (t) DO
