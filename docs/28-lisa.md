@@ -5566,3 +5566,31 @@ found on the Lisa itself. "how about an option to not copy the applocations also
 `--software off`, which leaves the step out whatever is in the folder. Either option makes the system library
 of `--desktop` once for the disk it gives, since the library's step is kept with what the disk was.
 Tried with the stand-ins of section 75 (one start and no openings; the run for each disk with no openings).
+
+## 78. The Terminal and a BBS's screens, 16 December 2026
+
+The owner's photograph of the Terminal on a telnet BBS showed its menu and colours right and its banner, drawn in
+the PC's block characters, as rows of `#`: section 67 had turned code page 437's blocks, shades and lines into
+`#`, `+`, `-` and `|`. With it: "Terminal works, might need some serious work to be fully functional with
+something like a telnet BBS".
+
+What was added to `tools/lisa/a68term/a68term.pas`:
+- **The PC's characters drawn.** A cell keeps the code of a block, half block, shade, line, corner or small
+  square (176 to 223, and 254) and `TmCell` draws it into the cell: the blocks as rectangles, the light, medium
+  and dark shades as patterns of a quarter, half and three quarters, the lines as arms from the cell's middle to
+  its edges, one line or two (`boxTab` gives the arms of each of the forty line characters; it was checked
+  against the characters' Unicode names). In colour each drawing is given the cell's pair as the text is. The
+  accented letters and the Greek and mathematical signs become their nearest plain character (`pcTab`).
+- **The VT100's line drawing** (`ESC ( 0`, as Linux programs use it) is drawn the same way; `ESC ( B` ends it.
+- **More of ECMA-48 and the VT100:** the scrolling region (`ESC [ r`), lines inserted and deleted inside it (`L`,
+  `M`), characters inserted, deleted and erased (`@`, `P`, `X`), the region scrolled (`S`, `T`), next and
+  previous line (`E`, `F`), index, reverse index and next line (`ESC D`, `ESC M`, `ESC E`), a full reset
+  (`ESC c`), and an answer to the device attributes (`ESC [ c`, a VT100's). Colours given as red, green and blue
+  (`38;2;R;G;B`, `48;2`) take the nearest of the 256 instead of being read as other settings, as they were.
+  Sequences with `>`, `=`, `<` or an intermediate byte are read to their end and not obeyed.
+- **Telnet's binary option** (RFC 856) is taken both ways, so the eight-bit characters arrive as the BBS sends
+  them.
+
+Checked here by `pascheck.py` and Riptide's `names8.py`, not compiled (no Lisa units in this container) and not
+seen on a screen. Still not there: the PC's characters 1 to 31 (arrows, card suits), blinking, the characters'
+double width, a scroll-back, and file transfers (ZMODEM, the BBS's way of sending files).
