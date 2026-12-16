@@ -643,7 +643,7 @@ BEGIN
 END;
 
 { an IPv4 address kept as a long (LisaTCP.addr) as a NetAddr; 0 is none }
-PROCEDURE LtV4 (v: LONGINT; VAR a: NetAddr);
+PROCEDURE LtLongAd (v: LONGINT; VAR a: NetAddr);
 VAR i: INTEGER;
     top: LONGINT;
 BEGIN
@@ -741,10 +741,10 @@ BEGIN
               IF LtAdRead (ad) THEN
                 IF ad.how = nhHand THEN
                   BEGIN
-                    LtV4 (ad.addr, a1);
-                    LtV4 (ad.mask, a2);
-                    LtV4 (ad.router, a3);
-                    LtV4 (ad.dns, a4);
+                    LtLongAd (ad.addr, a1);
+                    LtLongAd (ad.mask, a2);
+                    LtLongAd (ad.router, a3);
+                    LtLongAd (ad.dns, a4);
                     NetConfig (e2, nhHand, a1, a2, a3, a4);
                   END;
             { 15 December 2026: the stack in this program runs only while the program calls it, so its

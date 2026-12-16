@@ -1428,7 +1428,7 @@ BEGIN
 END;
 
 { a zone's name without its region: Argentina/Buenos_Aires }
-PROCEDURE Place (full: Str255; VAR s: CityStr);
+PROCEDURE PlaceOf (full: Str255; VAR s: CityStr);
 VAR i: INTEGER;
 BEGIN
   s := '';
@@ -1472,7 +1472,7 @@ BEGIN
                 BEGIN
                   FOR k := 0 TO n - 1 DO
                     BEGIN
-                      Place (zChunk[k].zName, s);
+                      PlaceOf (zChunk[k].zName, s);
                       cities[i + k] := s;
                     END;
                 END
@@ -1806,7 +1806,7 @@ BEGIN
   DrawBtns;
 END;
 
-PROCEDURE PickReg (r: INTEGER);
+PROCEDURE ChooseReg (r: INTEGER);
 BEGIN
   IF zHave AND (r >= 0) AND (r < zHead.hRegs) AND (r <> pickReg) THEN
     BEGIN
@@ -1976,7 +1976,7 @@ BEGIN
   ELSE IF (pt.v >= listTop) AND (pt.v < listTop + zRows * lineHigh) THEN
     BEGIN
       row := (pt.v - listTop) DIV lineHigh;
-      IF (pt.h >= faceLeft) AND (pt.h < faceLeft + rListW) THEN PickReg (row)
+      IF (pt.h >= faceLeft) AND (pt.h < faceLeft + rListW) THEN ChooseReg (row)
       ELSE IF (pt.h >= cityLeft) AND (pt.h < winWidth - 10) THEN
         BEGIN
           col := (pt.h - cityLeft) DIV ColWide;
