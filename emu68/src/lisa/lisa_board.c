@@ -202,6 +202,20 @@ static uint8_t desktopRead(const struct LisaMachine *m, uint32_t a)
     return (a & 1) ? (uint8_t)w : (uint8_t)(w >> 8);
 }
 
+/* the larger screen's first part for the MMU when one segment cannot map its block (lisaMmuSetBelow): to be
+   called whenever big_on changes */
+static void desktopBelow(struct LisaMachine *m)
+{
+    struct LisaVideo *video = &m->video;
+    uint32_t block = ((uint32_t)video->big_width / 8u * video->big_height + 1024u + 511u) & ~511u;
+
+    if (video->big_on && video->big_page != 0 && block > 0x20000u) {
+        lisaMmuSetBelow(&m->mmu, block - 0x20000u, ((uint32_t)video->big_page << 15) - 512u);
+    } else {
+        lisaMmuSetBelow(&m->mmu, 0, 0);
+    }
+}
+
 static void desktopWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
 {
     struct LisaVideo *video = &m->video;
@@ -221,6 +235,7 @@ static void desktopWrite(struct LisaMachine *m, uint32_t a, uint8_t v)
         uint64_t bytes = (uint64_t)video->big_width / 8 * video->big_height;
 
         video->big_on = w == 1 && video->big_width != 0 && ((uint64_t)video->big_page << 15) + bytes <= m->ram_size;
+        desktopBelow(m);
     }
 }
 
@@ -490,6 +505,7 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
         }
         if (m->video.big_on && m->mmu.setup && !(logical & 0x4000)) {
             m->video.big_on = 0;        /* and it draws on the Lisa's own screen */
+            desktopBelow(m);
         }
         if (write) {
             return 0;
@@ -3886,6 +3902,7 @@ int lisaSetDesktop(struct LisaMachine *m, unsigned width, unsigned height, int t
         m->video.big_height = 0;
         m->video.big_on = 0;
         m->video.big_tall = 0;
+        desktopBelow(m);
         return 1;
     }
     if (m->stock || width < 736 || width > 2048 || (width & 15) || height < 365 || height > 1536 ||
@@ -3896,6 +3913,7 @@ int lisaSetDesktop(struct LisaMachine *m, unsigned width, unsigned height, int t
     m->video.big_height = (uint16_t)height;
     m->video.big_on = 0;
     m->video.big_tall = tall != 0;
+    desktopBelow(m);
     return 1;
 }
 

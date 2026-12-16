@@ -133,6 +133,8 @@ struct LisaMmu {
     uint32_t extra;         /* the memory past 2 MiB, in bytes */
     uint32_t taken;         /* what of it the split lets in: 13 MiB at most until a kernel takes a size */
     uint32_t window;        /* the window's length in bytes; 0 until a kernel takes a size */
+    uint32_t below;         /* a larger screen's bytes seen in segment 124 (lisaMmuSetBelow); 0 for none */
+    uint32_t below_ram;     /* and where in the RAM they begin */
 };
 
 void lisaMmuInit(struct LisaMmu *mmu);      /* power on: registers clear (not present), context 0, SETUP set */
@@ -143,6 +145,12 @@ void lisaMmuReset(struct LisaMmu *mmu);     /* the 68000's RESET line: SETUP set
    cleared by any access at their address; 1 if the address was one of them */
 int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address);
 
+/* 16 December 2026: Aurora68's larger screen when one segment cannot map it (lisa_board.h, lisaSetDesktop). Its
+   block (the 512 bytes Lisa OS keeps below a screen, the screen, a page after it) ends at $FC0000, where the I/O
+   space begins: segment 125 maps the last 128 KiB, and the first `bytes` are seen at the top of segment 124, in
+   every context, on the pages that lie past that segment's own limit (Lisa OS keeps its shared libraries' data
+   there, 14 KiB of it). ram is where those bytes begin in the RAM. 0, 0 for none, as at lisaMmuInit and reset */
+void lisaMmuSetBelow(struct LisaMmu *mmu, uint32_t bytes, uint32_t ram);
 /* the wide mode's latch, for the board: the boot ROM's overlay switches it off (lisa_board.c) */
 void lisaMmuSetWide(struct LisaMmu *mmu, int on);
 /* the memory past 2 MiB, in bytes (0 at lisaMmuInit), a multiple of 128 KiB */

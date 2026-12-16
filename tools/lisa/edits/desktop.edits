@@ -27,6 +27,16 @@
 #    tall again as wide, or square: the mouse's counts are turned into pixels by it.
 #  - nothing at all on a machine that makes no offer: a real Lisa, lisarun without --desktop, an older Aurora68.
 #
+# 16 December 2026. The owner: "1920x1080". A screen of 1920 by 720 with the Lisa's pixels (which a 1080-line
+# monitor shows whole) is 172,800 bytes, more than the screen's one segment maps. Every other segment a user
+# process sees is the process's own, rewritten each time it is mapped, so the screen cannot have a second one.
+# Instead the block (the 512 bytes below the screen, the screen, a page after it) ends at $FC0000, where the I/O
+# space begins: the screen's segment maps its last 128 KB, the pointers point lower, and the machine shows the
+# block's first part at the top of segment 124, past what Lisa OS maps there (lisaMmuSetBelow). A block of up to
+# 192 KB, so that segment keeps 64 KB for its shared libraries' data, which takes 14 KB. The cursor's data that
+# the hardware library put at $FA0000 is put 512 bytes below the screen instead (desktop-lib.edits). A screen of
+# one segment is mapped as before. (docs/28-lisa.md section 84.)
+#
 # Not for a system with LisaBug's second screen (start-up leaves the screen alone then), and not for the
 # Workshop: its console draws its letters ninety bytes to the line.
 
@@ -66,6 +76,7 @@ after 336 1 d5c05dd04f30cec7
 |    deskwide, deskhigh : integer;        {a larger screen: its pixels, }
 |    deskword : ^integer;                 {  a word of the machine's or of the drivers', }
 |    desklen, deskbase, deskat, deskkeep : int4; {  its bytes, its place in memory, a counter and a long}
+|    deskblk : int4;                      {  and its block: 512 bytes below, the screen, a page after}
 
 # before the free memory is counted: the larger screen comes off its top
 before 405 1 bd1e6b4636fd9f37
@@ -75,8 +86,9 @@ before 405 1 bd1e6b4636fd9f37
 |      (deskhigh >= 365) and (deskhigh <= 1536) and (b_db_screen = b_screen) then
 |   begin
 |      desklen := ord4(deskwide div 8) * deskhigh;
+|      deskblk := ((desklen + 1024 + 511) div 512) * 512;
 |      deskat := ((himem - desklen - 512) div 32768) * 32768;   {the video's place is counted in 32 KB}
-|      if (desklen <= maxmmusize - 1024) and (deskat - 512 >= lomem + 4*maxmmusize) then
+|      if (deskblk <= maxmmusize + maxmmusize div 2) and (deskat - 512 >= lomem + 4*maxmmusize) then
 |      begin
 |         deskbase := deskat;
 |         himem := deskbase - 512;
@@ -98,6 +110,11 @@ before 405 1 bd1e6b4636fd9f37
 |         end;
 |         b_scrdata := himem;                              {what the screen's segment maps, below}
 |         l_scrdata := 512 + desklen + 512;                {and a page after it: LisaGraf reads past the end}
+|         if deskblk > maxmmusize then                     {more than it can: the block's last 128 KB, }
+|         begin                                            {  the machine shows the rest in segment 124}
+|            b_scrdata := himem + deskblk - maxmmusize;
+|            l_scrdata := maxmmusize;
+|         end;
 |      end;
 |   end;
 
@@ -105,10 +122,13 @@ before 405 1 bd1e6b4636fd9f37
 before 436 1 e6cf343b6a344f3a
 |   if deskbase <> 0 then
 |   begin
+|      deskat := ord4(screenmmu)*maxmmusize + 512;
+|      if deskblk > maxmmusize then                        {a block that ends at $FC0000}
+|         deskat := ord4(screenmmu + 1)*maxmmusize - deskblk + 512;
 |      poker := pointer($160);                             {where the screen is, }
-|      poker^ := ord4(screenmmu)*maxmmusize + 512;
+|      poker^ := deskat;
 |      poker := pointer($110);                             {  and the other screen, which is the same one}
-|      poker^ := ord4(screenmmu)*maxmmusize + 512;
+|      poker^ := deskat;
 |      deskword := pointer($CC07F8);  deskword^ := deskwide;         {the drivers' seven words}
 |      deskword := pointer($CC07FA);  deskword^ := deskhigh;
 |      deskword := pointer($CC07FC);  deskword^ := deskwide div 8;

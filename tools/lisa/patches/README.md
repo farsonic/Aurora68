@@ -62,7 +62,7 @@ python3 tools/lisa/lisapatch.py list
 | `mem128` | 50 | 16 to 128 MB, on Aurora68's emulated Lisa only (in `mem`'s place) |
 | `bigdisk` | 1 | The ProFile driver takes a drive of up to 262,136 blocks (128 MB) at its word |
 | `desktop` | 25 | The kernel and low-level drivers take a screen larger than 720 by 364 when the machine offers one |
-| `desktop-lib` | 15 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
+| `desktop-lib` | 19 | The first system library (LisaGraf, the Window Manager) draws on the screen the drivers report |
 | `filer` | 1 | The Office System's Desktop Manager: what it needs to be compiled on the Workshop |
 | `desktop-filer` | 4 | The Desktop Manager takes the screen's size from LisaGraf: windows and icons go anywhere on a larger screen |
 | `colour-icons` | 4 | The Desktop Manager draws a tool's icon in its colours where the colour plane is offered |
@@ -76,7 +76,8 @@ Lisa of 1983 to 1985 had: the reference says what each needs. `desktop` and `des
 change nothing on a machine that offers no larger screen, and only Aurora68's emulated
 Lisa offers one. `desktop-lib` is for the system library, which is built and installed
 apart from the kernel (`tools/lisa/lisa-syslib.sh`); its scripts are for files under
-`LIBS/LIBQD`, `LIBS/LIBWM` and `LIBS/LIBAM`, and `desktop`'s for `OS` and `LIBS/LIBHW`.
+`LIBS/LIBQD`, `LIBS/LIBWM`, `LIBS/LIBAM` and `LIBS/LIBHW/HWINTL` (16 December 2026), and
+`desktop`'s for `OS` and `LIBS/LIBHW`.
 `filer` and `desktop-filer` (15 December 2026) are for the Desktop Manager, the program
 that is the Office System's desktop, which is built by itself (`tools/lisa/lisa-filer.sh`);
 their scripts are for files under `APPS/APDM`. Like the other two for the larger screen,

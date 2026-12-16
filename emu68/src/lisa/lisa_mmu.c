@@ -63,8 +63,15 @@ void lisaMmuReset(struct LisaMmu *mmu)
 {
     mmu->setup = 1;
     mmu->seg_bits = 0;
+    lisaMmuSetBelow(mmu, 0, 0);     /* the larger screen goes off at a reset */
     /* what follows a reset is the boot ROM, which knows 12-bit origins only */
     lisaMmuSetWide(mmu, 0);
+}
+
+void lisaMmuSetBelow(struct LisaMmu *mmu, uint32_t bytes, uint32_t ram)
+{
+    mmu->below = bytes < 0x20000 ? bytes : 0;
+    mmu->below_ram = mmu->below != 0 ? ram : 0;
 }
 
 void lisaMmuSetWide(struct LisaMmu *mmu, int on)
@@ -201,6 +208,19 @@ int lisaMmuControlAccess(struct LisaMmu *mmu, uint32_t io_address)
     }
 }
 
+/* a larger screen's first bytes at the top of segment 124, where the segment's own mapping has stopped
+   (lisaMmuSetBelow); logical is a 24-bit address */
+static int below(const struct LisaMmu *mmu, uint32_t logical, uint32_t *out)
+{
+    uint32_t offset = logical & 0x1ffff;
+
+    if (mmu->below == 0 || (logical >> 17) != 124 || offset < 0x20000 - mmu->below) {
+        return 0;
+    }
+    *out = mmu->below_ram + (offset - (0x20000 - mmu->below));
+    return 1;
+}
+
 /* special I/O is decoded from the logical address, not the translated one (bits 16-15 into a 2-to-4 decoder) */
 static enum LisaTarget special(uint32_t logical, uint32_t *out)
 {
@@ -253,11 +273,14 @@ enum LisaTarget lisaMmuTranslate(const struct LisaMmu *mmu, uint32_t logical, in
             /* no limit: the special cycle's latch does not look at the limit check */
             return special(logical, out);
         case LISA_SEG_ABSENT:
-            return LISA_BUS_ERROR;
+            return below(mmu, logical, out) ? LISA_TO_RAM : LISA_BUS_ERROR;
         default:
             break;
     }
-    if (page < s->first_page || page > s->last_page || (write && !s->writable)) {
+    if (page < s->first_page || page > s->last_page) {
+        return below(mmu, logical, out) ? LISA_TO_RAM : LISA_BUS_ERROR;
+    }
+    if (write && !s->writable) {
         return LISA_BUS_ERROR;
     }
     *out = (s->base + (logical & 0x1ffff)) & s->wrap;

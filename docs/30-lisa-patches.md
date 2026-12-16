@@ -27,7 +27,8 @@ an ed script: line numbers and the new text. `ed`, `patch -e` and `ex` apply it.
 So each rule file is now also kept as ed scripts, in `tools/lisa/patches/NAME/`, one script for each source
 file it changes, with a list (`FILES`) giving for each the release's file, its line count and its SHA-256.
 There are 37 scripts in ten patches (48 in thirteen since `bigdisk`, `desktop` and `desktop-lib`, and 51 in
-fifteen since `filer` and `desktop-filer` of 15 December). `tools/lisa/patches/README.md` says how to apply them by hand and with
+fifteen since `filer` and `desktop-filer` of 15 December, and 59 in seventeen on 16 December, the last
+one `desktop-lib`'s `HWINTL`). `tools/lisa/patches/README.md` says how to apply them by hand and with
 `tools/lisa/lisapatch.py`, which also merges several patches that touch one file (each script counts lines
 in the unchanged file, so two cannot simply be run one after the other) and makes an ordinary `diff -u`
 from the owner's own copy of the release, for the owner's own use.
@@ -61,7 +62,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `mem128` | DS3, LOAD1, MM0 to MM4, MMASM, MMPRIM, MMPRIM2, PASCALDEFS, STARASM1, STARTUP | 50 | Aurora68's wide mode | no: the same |
 | `bigdisk` | SOURCE/PROFILE | 1 | nothing (it matters with a drive that reports more than 30,000 blocks) | fit (section 8) |
 | `desktop` | STARASM2, STARTUP, LIBHW/DRIVERS, MACHINE, CURSOR, MOUSE | 25 | nothing; a larger screen only where Aurora68 offers one | fit: it does nothing there (section 9) |
-| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR: the first system library, not the kernel | 15 | nothing | fit (section 9) |
+| `desktop-lib` | LIBQD/GRAFASM, LIBWM/MENUS, FOLDERS, LIBAM/ALERTMGR, LIBHW/HWINTL: the first system library, not the kernel | 19 | nothing | fit (section 9) |
 | `filer` | APDM/DESK: the Office System's Desktop Manager, not the kernel | 1 | nothing | fit (section 9.8) |
 | `desktop-filer` | APDM/GLOBALS, DESK2: the same program | 4 | nothing | fit (section 9.8) |
 
@@ -482,8 +483,8 @@ mode is of `mem`):
 
 The screen is one bit a pixel, rows from the top, `width / 8` bytes a row, as a Lisa's. The machine
 offers only what start-up will take: a width that is a multiple of 16 from 736 to 2,048, a height from
-365 to 1,536, and 130,048 bytes at most. It goes back to the Lisa's own screen at reset and when the
-boot ROM returns.
+365 to 1,536, and 130,048 bytes at most (195,584 since 16 December 2026: see the end of 9.3). It goes back
+to the Lisa's own screen at reset and when the boot ROM returns.
 
 ### 9.3 `desktop`: 25 changes in six files
 
@@ -508,6 +509,16 @@ and only for the answer reads the first two words. Anywhere else it returns 0 an
 
 The page after the screen is there because LisaGraf reads a few bytes past the end of a bitmap: docs/28,
 section 41.3, has the fault that showed it.
+
+A screen larger than one segment (16 December 2026, docs/28 section 84). The owner asked for "1920x1080";
+1920x720 of the Lisa's tall pixels is 172,800 bytes, more than a segment holds with its 512 bytes either
+side, and no second segment number is free in a program's context (the kernel rewrites segments 1 to 124
+on every switch, and the shared libraries hold most of them). The same lines of `STARTUP` now place the
+block (512 bytes, the screen, the page after it) so that it ends at `$FC0000`, the end of the screen's
+segment 125: that segment maps the block's last 128 KB, and the machine shows the block's first part at
+the top of segment 124, on the pages past that segment's own end, in every context (`lisaMmuSetBelow`).
+`$160` and `$110` then hold the screen's address inside segment 124, and the condition allows a block of
+up to a segment and a half, so 195,584 bytes of screen. A smaller screen is placed as before.
 
 `LIBHW/DRIVERS`, two additions: after line 301, names for seven words at offset 2,040 of the drivers'
 data area (the area is 2,560 bytes and the drivers use 2,026 of them), which is at `$CC0000`:
@@ -538,7 +549,7 @@ ones by one and a half across it. Line 257 now goes to an addition before line 2
 pixels of the Lisa's shape, and for square ones leaves a slow movement as it is and adds a half to a
 fast one in both directions.
 
-### 9.4 `desktop-lib`: 15 changes in four files
+### 9.4 `desktop-lib`: 19 changes in five files
 
 `LIBQD/GRAFASM`, line 64. LisaGraf's start-up fetches the screen's address from the drivers and then
 sets the size from two numbers. Beside them, behind a conditional-assembly switch set for another
@@ -560,6 +571,12 @@ corners (the Clock), and were changed the same day.
 
 `LIBAM/ALERTMGR`, line 931: the bar across the top that flashes with an alert.
 
+`LIBHW/HWINTL`, lines 282, 290, 376 and 384 (16 December 2026), two lines each: the cursor's routines in
+the library copy the pointer's picture and mask to 512 bytes below the screen, at an address written as
+`$FA0000`. With a screen that starts inside segment 124 that address is the middle of the screen, so they
+now ask the drivers where the screen is (the call `_ScreenAddr`) and use the 512 bytes below that, as
+start-up placed them. On a Lisa the answer is `$FA0000` and nothing changes.
+
 The library's interface does not change. `lisa-syslib.sh` links it, says that nine of its segments now
 hold code that is not Apple's, has the Workshop's IUManager install it, and starts the Office System
 from it; the Office System's own programs and the applications, which were linked against Apple's
@@ -570,11 +587,12 @@ library, ran on it that night.
 `lisa-osbuild.sh --desktop` and `lisa-syslib.sh --desktop` take the patches;
 `build-lisa-os.sh --desktop WxH[,tall]` does both and starts the result at that size. The library goes
 into the Office System's `INTRINSIC.LIB` as in section 38 of docs/28. By hand, the kernel's scripts are
-applied to the release's `OS` and `LIBS/LIBHW` files and the library's to `LIBS/LIBQD`, `LIBWM` and
-`LIBAM`, as section 1 says.
+applied to the release's `OS` and `LIBS/LIBHW` files and the library's to `LIBS/LIBQD`, `LIBWM`,
+`LIBAM` and `LIBHW/HWINTL`, as section 1 says.
 
 To see a larger screen: `lisarun --desktop 1024x768` (square pixels) or `--desktop 1024x512,tall` (the
 Lisa's), and on the Pi `lisa.screen=1024x768` or `lisa.screen=1024x512,tall` in cmdline.txt.
+`1920x720,tall` fills a 1920 by 1080 monitor.
 
 They go with every other patch. `STARTUP` is also changed by `osversion`, `mem` and `mem128`, at other
 lines. With the memory patches the screen still comes from the Lisa's own first 2 MB, which is where

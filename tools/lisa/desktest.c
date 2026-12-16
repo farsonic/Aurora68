@@ -12,6 +12,11 @@
  * the words read, and when the machine goes back to the Lisa's own screen by itself. No Lisa OS runs here: the
  * words are read and written as its kernel does it, through the 68000's bus, with segment 126 made I/O space
  * by hand as the boot ROM leaves it.
+ *
+ * 16 December 2026. The owner: "1920x1080". A screen of 1920 by 720 with the Lisa's pixels, which a 1080-line
+ * monitor shows whole, is more than one segment can map. Its first part is seen at the top of segment 124, past
+ * that segment's own limit (lisaMmuSetBelow); the second half of this test checks that mapping in every context,
+ * what stays a bus error, and that it goes with the screen.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -91,10 +96,14 @@ int main(void)
         {1024, 512, 1},
         {1280, 800, 1},         /* 128,000 */
         {1280, 812, 1},         /* 129,920 */
-        {1280, 813, 0},         /* 130,080: no page left after it in the segment */
+        {1280, 813, 1},         /* 130,080: past one segment, so across two */
         {1440, 720, 1},         /* 129,600 */
-        {2048, 508, 1},         /* 130,048: the most */
-        {2048, 512, 0},
+        {2048, 508, 1},         /* 130,048: the most in one segment */
+        {2048, 512, 1},
+        {1920, 720, 1},         /* 172,800 */
+        {2048, 764, 1},         /* 195,584: the most */
+        {2048, 765, 0},
+        {1920, 1080, 0},        /* 259,200 */
         {2064, 400, 0},
         {1024, 1537, 0},
         {704, 1536, 0},
@@ -125,7 +134,7 @@ int main(void)
         snprintf(text, sizeof(text), "%u by %u offered", sizes[i].wide, sizes[i].high);
         check(text, lisaSetDesktop(&m, sizes[i].wide, sizes[i].high, 0), sizes[i].taken);
     }
-    check("the most is the constant", LISA_DESKTOP_MAX_BYTES, 2048 / 8 * 508);
+    check("the most is the constant", LISA_DESKTOP_MAX_BYTES, 2048 / 8 * 764);
     check("the offer withdrawn", lisaSetDesktop(&m, 0, 0, 0), 1);
     check("withdrawn: the width", m68k_read_memory_16(WORD_WIDTH), 0);
 
@@ -180,6 +189,83 @@ int main(void)
     m68k_write_memory_16(WORD_ON, 1);
     checkScreen("tall, on", &m, 1024, 512, 12 * 32768, 1);
     m68k_write_memory_16(WORD_ON, 0);
+
+    /* a screen larger than a segment: 1920 by 720, its block 340 pages, ending at $FC0000; its first 84 pages
+       (from $F95800) are seen in segment 124 past the 28 pages Lisa OS maps there for its shared libraries */
+    check("1920 by 720, tall", lisaSetDesktop(&m, 1920, 720, 1), 1);
+    for (int c = 0; c < 4; c++) {
+        struct LisaSegment *s = &m.mmu.segment[c][124];
+
+        s->base = 0x40000;
+        s->wrap = 0x1fffff;
+        s->first_page = 0;
+        s->last_page = 27;
+        s->kind = LISA_SEG_RAM_RW;
+        s->writable = 1;
+        m.mmu.segment[c][123] = *s;
+    }
+    m.mmu.segment[2][124].kind = LISA_SEG_ABSENT;
+    {
+        uint32_t out = 0;
+        uint32_t console = 50 * 32768 - 512;
+
+        check("big: off, past the limit", lisaMmuTranslate(&m.mmu, 0xf95800, 0, 0, &out), LISA_BUS_ERROR);
+        m68k_write_memory_16(WORD_PLACE, 50);
+        m68k_write_memory_16(WORD_ON, 1);
+        checkScreen("big, on", &m, 1920, 720, 50 * 32768, 1);
+        check("big: below, in bytes", (long)m.mmu.below, 340 * 512 - 0x20000);
+        for (int c = 0; c < 4; c++) {
+            char text[80];
+            int sup = c == 0;
+
+            m.mmu.seg_bits = (uint8_t)c;
+            snprintf(text, sizeof(text), "big, context %d: the block's first byte", c);
+            check(text, lisaMmuTranslate(&m.mmu, 0xf95800, 1, sup, &out) == LISA_TO_RAM ? (long)out : -1,
+                  (long)console);
+            snprintf(text, sizeof(text), "big, context %d: the screen's first byte", c);
+            check(text, lisaMmuTranslate(&m.mmu, 0xf95a00, 0, sup, &out) == LISA_TO_RAM ? (long)out : -1,
+                  50 * 32768);
+            snprintf(text, sizeof(text), "big, context %d: the last byte below segment 125", c);
+            check(text, lisaMmuTranslate(&m.mmu, 0xf9ffff, 0, sup, &out) == LISA_TO_RAM ? (long)out : -1,
+                  (long)console + 340 * 512 - 0x20000 - 1);
+            snprintf(text, sizeof(text), "big, context %d: the page before the block", c);
+            check(text, lisaMmuTranslate(&m.mmu, 0xf957ff, 0, sup, &out), LISA_BUS_ERROR);
+            if (c != 2) {
+                snprintf(text, sizeof(text), "big, context %d: the shared data as mapped", c);
+                check(text, lisaMmuTranslate(&m.mmu, 0xf80010, 0, sup, &out) == LISA_TO_RAM ? (long)out : -1,
+                      0x40010);
+            }
+            snprintf(text, sizeof(text), "big, context %d: segment 123 untouched", c);
+            check(text, lisaMmuTranslate(&m.mmu, 0xf7ffff, 0, sup, &out), LISA_BUS_ERROR);
+        }
+        m.mmu.seg_bits = 1;
+        m.mmu.segment[1][124].last_page = 200;
+        check("big: the segment's own pages come first", lisaMmuTranslate(&m.mmu, 0xf95a00, 0, 0, &out) ==
+              LISA_TO_RAM ? (long)out : -1, 0x40000 + 0x15a00);
+        m.mmu.segment[1][124].last_page = 27;
+        m68k_write_memory_16(WORD_ON, 0);
+        check("big: off again, nothing below", (long)m.mmu.below, 0);
+        check("big: off, a bus error again", lisaMmuTranslate(&m.mmu, 0xf95800, 0, 0, &out), LISA_BUS_ERROR);
+        m68k_write_memory_16(WORD_ON, 1);
+        check("big: on for the reset", (long)m.mmu.below != 0, 1);
+        lisaReset(&m);
+        ioSpace(&m);
+        check("big: a reset leaves nothing below", (long)m.mmu.below, 0);
+        m68k_write_memory_16(WORD_ON, 1);
+        m.mmu.setup = 1;
+        (void)m68k_read_memory_8(0x000008);
+        check("big: the ROM over low memory leaves nothing below", (long)m.mmu.below, 0);
+        ioSpace(&m);
+        check("1024 by 768 again", lisaSetDesktop(&m, 1024, 768, 0), 1);
+        m68k_write_memory_16(WORD_ON, 1);
+        check("one segment's screen: nothing below", (long)m.mmu.below, 0);
+        m68k_write_memory_16(WORD_ON, 0);
+        check("2048 by 764", lisaSetDesktop(&m, 2048, 764, 0), 1);
+        m68k_write_memory_16(WORD_PLACE, 50);       /* the reset forgot the place */
+        m68k_write_memory_16(WORD_ON, 1);
+        check("the most: half a segment below", (long)m.mmu.below, 0x10000);
+        m68k_write_memory_16(WORD_ON, 0);
+    }
 
     /* a Lisa as Apple made it has none of this */
     m.stock = 1;

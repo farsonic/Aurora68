@@ -1,10 +1,13 @@
 435a
   if deskbase <> 0 then
   begin
+     deskat := ord4(screenmmu)*maxmmusize + 512;
+     if deskblk > maxmmusize then                        {a block that ends at $FC0000}
+        deskat := ord4(screenmmu + 1)*maxmmusize - deskblk + 512;
      poker := pointer($160);                             {where the screen is, }
-     poker^ := ord4(screenmmu)*maxmmusize + 512;
+     poker^ := deskat;
      poker := pointer($110);                             {  and the other screen, which is the same one}
-     poker^ := ord4(screenmmu)*maxmmusize + 512;
+     poker^ := deskat;
      deskword := pointer($CC07F8);  deskword^ := deskwide;         {the drivers' seven words}
      deskword := pointer($CC07FA);  deskword^ := deskhigh;
      deskword := pointer($CC07FC);  deskword^ := deskwide div 8;
@@ -25,8 +28,9 @@
      (deskhigh >= 365) and (deskhigh <= 1536) and (b_db_screen = b_screen) then
   begin
      desklen := ord4(deskwide div 8) * deskhigh;
+     deskblk := ((desklen + 1024 + 511) div 512) * 512;
      deskat := ((himem - desklen - 512) div 32768) * 32768;   {the video's place is counted in 32 KB}
-     if (desklen <= maxmmusize - 1024) and (deskat - 512 >= lomem + 4*maxmmusize) then
+     if (deskblk <= maxmmusize + maxmmusize div 2) and (deskat - 512 >= lomem + 4*maxmmusize) then
      begin
         deskbase := deskat;
         himem := deskbase - 512;
@@ -48,6 +52,11 @@
         end;
         b_scrdata := himem;                              {what the screen's segment maps, below}
         l_scrdata := 512 + desklen + 512;                {and a page after it: LisaGraf reads past the end}
+        if deskblk > maxmmusize then                     {more than it can: the block's last 128 KB, }
+        begin                                            {  the machine shows the rest in segment 124}
+           b_scrdata := himem + deskblk - maxmmusize;
+           l_scrdata := maxmmusize;
+        end;
      end;
   end;
 .
@@ -55,6 +64,7 @@
    deskwide, deskhigh : integer;        {a larger screen: its pixels, }
    deskword : ^integer;                 {  a word of the machine's or of the drivers', }
    desklen, deskbase, deskat, deskkeep : int4; {  its bytes, its place in memory, a counter and a long}
+   deskblk : int4;                      {  and its block: 512 bytes below, the screen, a page after}
 .
 104a
   procedure A68DESK(var wide, high : integer); external;   {the larger screen on offer, if any}

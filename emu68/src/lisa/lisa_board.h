@@ -582,12 +582,15 @@ void lisaCardStop(struct LisaMachine *m);
  * the latch is what the video shows again when the larger screen goes off. It goes off at reset and when the
  * boot ROM comes back over low memory (a restart, or Lisa OS handing a failure to the ROM, which draws on the
  * screen it knows). width is a multiple of 16 from 736 to 2048, height from 365 to 1536, and the two together
- * no more than 130,048 bytes, what one MMU segment holds beside the 512 bytes Lisa OS keeps below its screen
- * and the 512 mapped after it (LisaGraf reads a few bytes past a screen's end, and the Lisa's own 32,760 bytes
- * have eight after them; 1024 by 768 is 98,304); 0, 0 withdraws the offer, which is how a machine starts. Not with `stock`. Not inside
- * lisaRun; 0 for a size not offered. */
+ * no more than 195,584 bytes. Up to 130,048 bytes one MMU segment holds the screen beside the 512 bytes Lisa OS
+ * keeps below it and the 512 mapped after it (LisaGraf reads a few bytes past a screen's end, and the Lisa's own
+ * 32,760 bytes have eight after them; 1024 by 768 is 98,304). A larger one (16 December 2026, the owner:
+ * "1920x1080"; 1920 by 720 with the Lisa's pixels is 172,800) has its block end where the I/O space begins and
+ * its first part seen at the top of segment 124 (lisaMmuSetBelow), and a kernel built for it maps it so
+ * (docs/28-lisa.md section 84). 0, 0 withdraws the offer, which is how a machine starts. Not with `stock`. Not
+ * inside lisaRun; 0 for a size not offered. */
 int lisaSetDesktop(struct LisaMachine *m, unsigned width, unsigned height, int tall);
-#define LISA_DESKTOP_MAX_BYTES 130048u
+#define LISA_DESKTOP_MAX_BYTES 195584u
 /* the screen as the video sees it now: 1 bit a pixel, 1 is black, width / 8 bytes a line (90 on the Lisa's
  * own); width and height out */
 const uint8_t *lisaScreen(const struct LisaMachine *m, int *width, int *height);

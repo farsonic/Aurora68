@@ -3289,7 +3289,9 @@ Lisa's own first 2 MB whatever the wide mode does, which is where the kernel's f
 
 What may be offered: a width that is a multiple of 16 from 736 to 2,048, a height from 365 to 1,536, and
 no more than 130,048 bytes in all (section 41.3 says where that number comes from). 1024 by 768 is 98,304
-bytes; 1152 by 870, 1280 by 800 and 1440 by 720 fit; 1920 by 1080 does not, by a factor of two.
+bytes; 1152 by 870, 1280 by 800 and 1440 by 720 fit; 1920 by 1080 does not, by a factor of two. (16 December
+2026: the most is 195,584 bytes now, and 1920 by 720 of the Lisa's pixels, shown as 1920 by 1080, fits:
+section 84.)
 
 `lisarun` writes its picture at the size the Lisa is showing. Of the script commands those that point
 (`move`, `click`, `dclick`, `drag`, `menu`) and those that wait for the picture to stand still work at
@@ -3360,7 +3362,8 @@ just past the last byte of the screen, and then the supervisor's stack running o
 handled. LisaGraf reads a little past the end of a bitmap it is copying; on a Lisa that does no harm,
 because the 32,768 bytes the loader maps for the 32,760 of the screen leave eight to spare. The larger
 screen now has a page of 512 bytes mapped after it too, which is why the most that can be offered is
-130,048 bytes, and why `lisaSetDesktop` refuses 1280 by 813.
+130,048 bytes, and why `lisaSetDesktop` refuses 1280 by 813. (Until 16 December 2026: section 84 lets the screen run on
+below its segment, and 1280 by 813 is taken now.)
 
 ### 41.4 The build
 
@@ -5878,3 +5881,68 @@ that is not there first, and wants the error still on the status line after the 
 **Not done.** The far end's hex headers appear as text on the screen while it waits (as in other terminals);
 YMODEM and XMODEM; resuming a file half received (ZCRECOV); sending more than one Lisa file at a time; choosing the
 file from a list. Not tried on the Pi.
+
+## 84. A desktop for a 1920 by 1080 screen, 16 December 2026
+
+Offered the bus check or a larger desktop next, the owner answered "1920x1080". Their monitor is 1920 by 1080.
+
+**Why not as asked.** 1920 by 1080 of square pixels is 259,200 bytes of screen, and the Lisa's letters and icons
+were drawn for its own tall pixels (section 41.2). 1920 by 720 of the Lisa's pixels, half as tall again as wide,
+is shown as 1920 by 1080 and fills the monitor; it is 172,800 bytes. Until now the most a screen could be was
+130,048 bytes (section 41.3): the kernel maps it in segment 125, one MMU segment of 128 KB, with 512 bytes of
+console data before it and a page after it.
+
+**Looking for a second segment.** A list of every context's segments was taken from a run of `lisarun` with the
+1440x720 desktop. What it showed, with Apple's source read beside it:
+- the kernel rewrites segments 1 to 124 of a program's context each time it switches to one (`MAP_SPACE` asks
+  for 1 to 124), so only 0 and 125 to 127 stay as start-up set them;
+- the shared libraries' code holds most of 1 to 101 (the numbers in `INTRINSIC.LIB`), a program's own code takes
+  the numbers left between them, 121 and 122 were in use in every program's context, and 81 too;
+- 124 is the shared data of the libraries: 28 pages, 14 KB, the same in every context;
+- 126 is the I/O space, 127 the boot ROM; the wide mode's segments past 127 cannot be named by a program, whose
+  addresses are 24 bits.
+
+So there is no free segment to put beside 125, and the screen cannot simply run on into 126.
+
+**What was done instead.** Segment 124 is only 14 KB long, and the 114 KB past its end are never mapped. The
+machine now lets the screen's memory show through there:
+- start-up (`desktop`'s lines in `STARTUP`) places the block of 512 bytes, screen and page after it so that it
+  ends at `$FC0000`, the end of segment 125, when it is longer than a segment. Segment 125 is mapped to the
+  block's last 128 KB, and the two words that say where the screen is (`$160`, `$110`) are set to an address
+  inside segment 124. A block may be a segment and a half, so a screen of 195,584 bytes at most; a smaller one
+  is placed and mapped as before;
+- the board (`lisaMmuSetBelow` in `lisa_mmu.c`, called from `lisa_board.c` whenever the larger screen is
+  switched on or off, and cleared at reset) maps the first part of the block at the top of segment 124, in every
+  context, but only on the pages past the segment's own end, or where the segment is not mapped at all. What
+  the kernel maps there wins; nothing else is changed. For 1920x720 the block is 174,080 bytes, the part below
+  segment 125 43,008, the console data at `$F95800` and the screen at `$F95A00`;
+- one more place had the screen's address written into it: the cursor routines of the first system library
+  (`LIBHW/HWINTL`) copy the pointer's picture and mask to the 512 bytes below the screen, written as `$FA0000`.
+  With the new layout that is the middle of the screen, and the pointer would have drawn itself into it. Four
+  lines now ask the drivers where the screen is (`_ScreenAddr`) and use the 512 bytes below that. On a Lisa, and
+  with any screen that fits a segment, the answer is `$FA0000` as before.
+
+`LISA_DESKTOP_MAX_BYTES` is 195,584 now (`lisa_board.h`), which is also what `lisarun`, the kernel's
+`lisa.screen=` and `build-lisa-os.sh --desktop` take; 2048 by 764 is the largest at the widest. The Pi's HDMI
+picture needed no change: it is made at the monitor's shape, and 720 rows of tall pixels are drawn as 1080.
+
+**Checked.**
+- `desktest`: 113 checks, all passed. New ones: 1920x720 and 2048x764 taken, 2048x765 and 1920x1080 refused; for
+  1920x720 the console data and screen at `$F95800` and `$F95A00` in four contexts (one with segment 124 not
+  mapped), the screen's last byte at `$F9FFFF`, a bus error just below the block and in segment 123, the
+  libraries' data mapped as before, a segment 124 grown over the place keeping its own pages, the mapping gone
+  when the screen is switched off, at reset and when the ROM is mapped over low memory.
+- `tools/lisa_mmu_test.sh`: 2,723,352 checks, none failed; the other host tests as before.
+- `lisapatch.py check`: 59 scripts in 17 patches, each the same as its rules.
+- `build-lisa-os.sh --disk 100 --desktop 1920x720,tall --ram 128 --compiler lpcc`: the kernel, the system
+  library and the Desktop Manager built from source; the Office System reached its desktop at 1920 by 720.
+- In `lisarun` on that disk at 1920x720: the Calculator opened (with its note about its settings), the disk's
+  window was dragged by its title from the top of the screen, which lies in segment 124, to the bottom right, in
+  segment 125, and drawn whole there; the Edit menu pulled down; the Aurora68 Terminal opened from the window's
+  new place and printed its greeting. The pointer was drawn in both parts of the screen.
+- The same disk at 1440x720,tall and at the Lisa's own 720x364: the desktop, the Calculator and the pointer as
+  before.
+- The kernel built (warnings as errors). Not yet tried on the Pi.
+
+**For the Pi.** The disk must be built again with `--desktop 1920x720,tall` (the kernel and the first system
+library both change), cmdline.txt says `lisa.screen=1920x720,tall`, and the monitor runs at 1920 by 1080.

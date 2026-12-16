@@ -84,10 +84,11 @@
 #                   the end.
 #                   WxH is the size the finished disk is started with once, for a picture, and the size in
 #                   the words for cmdline.txt (lisa.screen=); the system itself takes whatever is offered: W
-#                   a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 130,048 bytes.
+#                   a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 195,584 bytes.
 #                   1024x768 has square pixels, which the Lisa's letters and pictures were not drawn for
 #                   (they come out wide and low); 1024x512,tall says the pixels are the Lisa's shape, half
-#                   as tall again as wide, and the Pi shows it as 1024 by 768. No Lisa has such a screen:
+#                   as tall again as wide, and the Pi shows it as 1024 by 768 (1920x720,tall fills a 1920 by
+#                   1080 monitor, 16 December 2026). No Lisa has such a screen:
 #                   it is Aurora68's. Not for the Workshop, whose console writes 90 bytes to the line
 #   --osversion     a version of one's own for the kernel, A.B.C (A from 1 to 327, B and C one digit), in
 #                   place of the release's 13.3.1; Aurora68's tool shows it
@@ -279,8 +280,8 @@ if [ -n "$desktop" ]; then
     deskw=$(echo "$desktop" | sed -n -E 's/^([0-9]{3,4})x([0-9]{3,4})(,tall|,square)?$/\1/p')
     deskh=$(echo "$desktop" | sed -n -E 's/^([0-9]{3,4})x([0-9]{3,4})(,tall|,square)?$/\2/p')
     if [ -z "$deskw" ] || [ "$deskw" -lt 736 ] || [ "$deskw" -gt 2048 ] || [ $((deskw % 16)) != 0 ] ||
-            [ "$deskh" -lt 365 ] || [ "$deskh" -gt 1536 ] || [ $((deskw / 8 * deskh)) -gt 130048 ]; then
-        miss "--desktop is WxH or WxH,tall: W a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 130048 (1024x768, or 1024x512,tall)"
+            [ "$deskh" -lt 365 ] || [ "$deskh" -gt 1536 ] || [ $((deskw / 8 * deskh)) -gt 195584 ]; then
+        miss "--desktop is WxH or WxH,tall: W a multiple of 16 from 736 to 2048, H from 365 to 1536, W/8 x H at most 195584 (1024x768, 1024x512,tall, or 1920x720,tall for a 1920x1080 monitor)"
     fi
 fi
 if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12][0-9][0-9]|3[01][0-9]|32[0-7])\.[0-9]\.[0-9]'; then
