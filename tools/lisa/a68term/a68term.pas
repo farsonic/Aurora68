@@ -106,10 +106,12 @@
 { --selftest runs a whole session against this very code (docs/28-lisa.md section 80).                 }
 {                                                                                                      }
 { 16 December 2026, later. The owner: "opening the terminal on a Pi I get 'Just a moment, please' and  }
-{ it never opens". The globals had grown to 27,038 bytes and the unit LisaTCP's are 5,782: 32,820 in   }
-{ all, past the 32 KB that A5's 16-bit offsets reach, and the linker wrapped the rest round. The heap  }
-{ was an unpacked array of CHAR, two bytes each, so 6 KB for its 3,000; it is an array of INTEGER now, }
-{ 3 KB, and lisa-lpcc.sh refuses a program whose globals pass 32 KB (docs/28-lisa.md section 81).      }
+{ it never opens". Two limits had been passed. The code, one segment, had grown to 38,710 bytes, and   }
+{ Lisa OS's loader keeps a code segment's size in a signed 16-bit field: the program never ran a line. }
+{ The drawing and the far end's sequences are now a second segment, TmTwo. And the globals had reached }
+{ 27,038 bytes, with LisaTCP's 5,782 past the 32 KB that A5's 16-bit offsets reach: the heap, an       }
+{ unpacked array of CHAR at two bytes each, is an array of INTEGER now, half the size. lisa-lpcc.sh    }
+{ refuses a program past either limit (docs/28-lisa.md section 81).                                    }
 
 PROGRAM A68Term;
 
@@ -553,6 +555,10 @@ END;
 
 { ---------------- the window ---------------- }
 
+{ 16 December 2026: the drawing (PlaneOf to DrawAll) and the far end's sequences (AnsiPen to TelNow) are a
+  segment of their own, TmTwo. Lisa OS's loader keeps a code segment's size in 16 bits, signed, and a
+  program whose segment had grown to 38,710 bytes never started (docs/28-lisa.md section 81) }
+{$S TmTwo}
 { the plane's colour for a cell's code (cellFg, above); fore: the text's, else the ground's. ANSI's sixteen
   are the VGA's, from the 256's cube and greys; xterm's 16 to 255 are the plane's own numbers (lisa_board.c,
   colourPaletteDefault: the same cube of six by six by six and the same greys). With sixteen colours only,
@@ -1033,6 +1039,7 @@ BEGIN
     END;
 END;
 
+{$S }    { back to the main segment }
 { the lines kept above the screen looked at, k further back (or forward, k below 0); 0 is the screen }
 PROCEDURE BkMove (k: INTEGER);
 VAR i: INTEGER;
@@ -1491,6 +1498,7 @@ END;
 { ---- ANSI's escape sequences (above) ---- }
 
 
+{$S TmTwo}    { the far end's sequences, as above }
 { the next characters' colours and attributes, from what the far end set: with none set, black on white as
   the program's own text; with any, a BBS's defaults for the rest (light grey on black), bold bright, dim
   darker, reverse swapped; with iCE colours (the Screen menu) blinking makes the ground bright instead }
@@ -2394,6 +2402,7 @@ END;
 
 { ---- the command line ---- }
 
+{$S }    { back to the main segment }
 PROCEDURE RunLine;
 VAR line, w, a1, a2: LineStr;
     n: LONGINT;

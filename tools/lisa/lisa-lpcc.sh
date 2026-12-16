@@ -163,6 +163,16 @@ link() {                # the program's object, then its parts, then the Worksho
         echo "lisa-lpcc: $obj has $1 bytes of globals and its units $2, $(($1 + $2)) in all: A5 reaches 32,768" >&2
         exit 1
     fi
+    # The same day, with the owner's disks in lisarun: Lisa OS's loader keeps a code segment's size in a signed
+    # 16-bit field, and the Terminal, one segment of 38,710 bytes, never ran a line. A program splits its code
+    # into segments with {$S NAME} (docs/28-lisa.md section 81)
+    big=$(awk '$1 == "segment" { n = 0; for (i = 2; i < NF; i++) if ($(i + 1) == "bytes,") n = $i
+                                 if (n > 32767) print $2, n }' "$w/$obj.log")
+    if [ -n "$big" ]; then
+        rm -f "$out/$obj"
+        echo "lisa-lpcc: $obj has a code segment past the 32,767 bytes Lisa OS loads, segment and size: $big" >&2
+        exit 1
+    fi
     if [ $# -eq 2 ]; then
         echo "lisa-lpcc: $obj, $(wc -c < "$out/$obj") bytes, globals $(($1 + $2)) of 32,768"
     else

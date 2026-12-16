@@ -5703,43 +5703,52 @@ characters and colours but not attributes, and file transfers (ZMODEM) are still
 ## 81. The Terminal that never opened, 16 December 2026
 
 Built from section 80's commit and tried on a Pi, the Terminal did not start. The owner: "opening the terminal on
-a Pi I get "Just a moment, please" and it never opens".
+a Pi I get "Just a moment, please" and it never opens". Two limits had been passed; the first one found was not the
+one that stopped it.
 
-**What was found.** Lisa Pascal reaches a program's globals, and those of the regular units it uses, from A5 with
+**The globals.** Lisa Pascal reaches a program's globals, and those of the regular units it uses, from A5 with
 16-bit offsets: the main program's area lies just below A5 and each unit's below that, so together they may take
-32,768 bytes. Section 80 had put the total at "about 25 KB" and counted LisaTCP's as about 4.5 KB; both were
-guesses. To have the sizes exactly, the Terminal's declarations (its CONST, TYPE and VAR, with the Lisa's own types
-stood in for by records of their size) were compiled on their own with lpcc, and the object's StartAddress block
-read with lpcc's `lisadump.py`, which gives the main program's global size; the same for LisaTCP's VAR:
+32,768 bytes. Section 80 had put the total at "about 25 KB" and LisaTCP's at about 4.5 KB; both were guesses. To
+have the sizes exactly, the Terminal's declarations (its CONST, TYPE and VAR, with the Lisa's own types stood in
+for by records of their size) were compiled on their own with lpcc, and the object's StartAddress block read with
+lpcc's `lisadump.py`; the same for LisaTCP's VAR:
 
 | Terminal | its globals | with LisaTCP's 5,782 |
 |---|---|---|
 | be3b009 (section 79, which ran on the Pi) | 15,154 | 20,936 |
 | ebeae5a and f47b01b (section 80) | 27,038 | 32,820 |
-| this fix | 24,038 | 29,820 |
+| d6da3b9 and after | 24,038 (24,010 as linked) | 29,792 as linked |
 
-LisaTCP's 5,782 bytes are its exchange area `ex` (4,160, 4,096 of them data), two `Pathname`s (512, the provider's
-data segment and the serial port) and SLIP's two 512-byte buffers. Section 80's Terminal was 52 bytes over, give or
-take the few bytes the stand-ins for `EventRecord` and `MenuInfo` may be off by. lpcc's linker (`lisalinker.py`)
-adds a unit's base to each of its 16-bit offsets and keeps the low 16 bits (`& 0xFFFF`), so nothing complained: the
-offsets past -32,768 became positive ones, above A5, where the jump table and the intrinsic units' data pointers are.
-Why that leaves the Desktop Manager waiting rather than showing an error was not followed further: no Lisa was at
-hand to watch it, and with the total under the limit there is nothing left to follow. This is inference from the
-sizes; the Pi will show whether it was the whole story.
+LisaTCP's 5,782 bytes are its exchange area `ex` (4,160, 4,096 of them data), two `Pathname`s (512) and SLIP's two
+512-byte buffers. lpcc's linker (`lisalinker.py`) adds a unit's base to each of its 16-bit offsets and keeps the
+low 16 bits, so nothing complained: offsets past -32,768 became positive ones, above A5. The Terminal's heap, where
+its menus' texts live, was `ARRAY [0..3000] OF CHAR`; an unpacked CHAR takes two bytes in Lisa Pascal, so the heap
+was 6,000 bytes, not the 3,000 meant. It became `ARRAY [0..1500] OF INTEGER`, with `InitHeap (@myHeap[0],
+@myHeap[heapSize], ...)` as every other Aurora68 tool calls it (a packed array would have done the same, but the
+`@` of a packed array's element had not been tried with lpcc). `lisa-lpcc.sh` now reads the line the linker prints
+(`main globals N, unit globals M`), refuses a program whose two add up to more than 32,768, and prints the total
+for every tool. That was d6da3b9, sent to the owner as the fix before it could be tried.
 
-**What was changed.**
+**The code segment.** The owner then sent the addresses of the files the build takes ("FYI, all the files you need
+are here": the Lisa's ROMs, the Workshop's disks 1 to 6, the Office System's five and the source release). With
+them the whole build ran here, as the owner runs it (`--disk 100 --desktop 1440x720,tall --ram 128 --compiler
+lpcc`, nine minutes), and lisarun started the disk and double-clicked the Terminal's icon. The window came up with
+the desktop's "Just a moment, please..." and its hourglass and stayed so, 450 seconds of the Lisa's time: d6da3b9
+was not the fix. The Terminal was then given marks (in a copy only): a call writing register 60, which a copy of
+`lisa_board.c` printed. None came, not even the first line of `Initialize`, so the program never ran at all. With
+its scroll-back cut to 4 lines (21,152 bytes of globals) still none came: not the globals. The linker's log had the
+answer beside it: the Terminal's code was one segment of 38,710 bytes, where every other tool's is under 32 KB
+(the Clock's, the largest, 29,048). Split in two with `{$S TmTwo}` (the drawing, `PlaneOf` to `DrawAll`, and the
+far end's sequences, `AnsiPen` to `TelNow`: 14,112 bytes, leaving 24,598), every mark came, in order: `Initialize`,
+the desktop's open request, the 24 rows drawn, the menus, the greeting, the network started. Lisa OS's loader, read
+for the reason, keeps a shared code segment's size as `sSegSize : int2` (`SOURCE-LOAD`), a signed 16-bit field,
+and passes over a segment whose size is not above 0 (`SOURCE-LOAD1`): 38,710 reads as -26,826.
 
-- The Terminal's heap, where its menus' texts live, was `ARRAY [0..3000] OF CHAR`. An unpacked CHAR takes two
-  bytes in Lisa Pascal, so the heap was 6,000 bytes, not the 3,000 meant. It is now `ARRAY [0..1500] OF INTEGER`,
-  3,000 bytes, with `InitHeap (@myHeap[0], @myHeap[heapSize], ...)` as every other Aurora68 tool calls it. A packed
-  array would have done the same; it was not used because the `@` of a packed array's element has not been tried
-  with lpcc, and this fix has to work the first time. The other tools keep their unpacked CHAR heaps (they are far
-  from the limit: the Clock is about 10.9 KB with LisaTCP's 5.8 KB still to add, the Network about 8.9 KB).
-- `lisa-lpcc.sh` reads the line the linker already prints (`main globals N, unit globals M`) and refuses a program
-  whose two add up to more than 32,768, naming both; it prints the total for every tool it links. Changing the
-  script makes every tool be made again once (each tool's note of what it was made from includes the script).
+`lisa-lpcc.sh` refuses a program with a code segment over 32,767 bytes too, naming the segment and its size.
 
-Checked: the declarations compiled again with lpcc, 24,038 bytes; the guard's lines run on their own against the
-two totals above (32,820 refused, 29,820 passed) and against a log without the line (passed, no total printed);
-`names8.py`, `pascheck.py`, lines of at most 120 columns. Not checked: the Terminal compiled whole and started on a
-Lisa, which needs the Workshop's libraries this machine does not have; the owner's next build does both.
+**Checked.** In lisarun, on the 100 MB disk built here from the owner's files with this commit's sources (68000
+kernel for 128 MB, the 1440 by 720 desktop): the Terminal opens, says "Starting the network...", reports no
+network (lisarun was started without the card), and answers `help` with its list of commands. The guards' lines
+run on their own against the logs above: one segment of 38,710 refused and two of 24,782 and 14,148 passed;
+globals of 32,820 refused, 29,820 passed. The test BBS's `--selftest` still prints `selftest: ok`. Not checked
+here: a telnet session through the card in lisarun, and the Pi.
