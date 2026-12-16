@@ -723,6 +723,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->colour_offered ? 256 : 0;
     case LISA_CALL_COLOUR_HIDDEN:
         return m->colour_offered;
+    case LISA_CALL_COLOUR_ON:
+        return !m->colour_offered ? 0 : m->colour_off ? 2 : 1;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -961,6 +963,9 @@ static int nativeRun(struct LisaMachine *m, uint8_t *block, int may_slice)
         m->card_block = 0;
     }
     card = cardBefore(m, block);
+    if (!m->service_reach && (card_load || (m->card_handle != 0 && blockLong(block + NB_HANDLE) == m->card_handle))) {
+        m->card_seen_ms = (uint32_t)(now(m) * 1000 / LISA_CPU_HZ);     /* a program's card in use */
+    }
     if (m->native != 0) {
         m->native_slice = (uint8_t)(may_slice && !card && m->native_more != 0);
         status = m->native(m, block);
@@ -1061,6 +1066,24 @@ static int serviceStart(struct LisaMachine *m)
     return 0;
 }
 
+/* a card a program loaded and has not called for LISA_CARD_LEASE_MS (lisa_board.h) is let go; 1 if the card is
+ * still a program's */
+static int cardHeld(struct LisaMachine *m)
+{
+    uint32_t ms = (uint32_t)(now(m) * 1000 / LISA_CPU_HZ);
+
+    if (m->card_handle == 0 || m->card_service) {
+        return 0;
+    }
+    if (ms - m->card_seen_ms < LISA_CARD_LEASE_MS) {
+        return 1;
+    }
+    logf_(m, "lisa: a program's network card was not called for %u s: it is let go (handle %x)",
+          (ms - m->card_seen_ms) / 1000u, m->card_handle);
+    serviceForget(m);
+    return 0;
+}
+
 static int ltcpOffered(const struct LisaMachine *m)
 {
     return m->service_room && m->native != 0 && m->host_native && (m->host_card & LISA_CARD_PROGRAM) != 0;
@@ -1082,7 +1105,7 @@ static int ltcpCall(struct LisaMachine *m)
     if (len < 64 || len > LISACARD_LTCP_EXCH) {
         return LISA_LTCP_BAD;
     }
-    if (m->card_handle != 0 && !m->card_service) {
+    if (cardHeld(m)) {
         return LISA_LTCP_TAKEN;
     }
     if (!m->card_service && serviceStart(m) != 0) {
@@ -1139,6 +1162,7 @@ static int frameCall(struct LisaMachine *m)
     if (!frameOffered(m)) {
         return LISA_FRAME_NONE;
     }
+    cardHeld(m);                        /* a tool's card that lapsed is let go */
     if (m->card_handle != 0) {
         return LISA_FRAME_TAKEN;        /* a tool's card, or the host's own (T1) */
     }
@@ -1751,11 +1775,74 @@ static int colourTileJoins(const struct ColourTile *t, int moved)
     return moved || (t->changed > 0 && t->kept > 0);
 }
 
+/* 16 December 2026: the owner, "screen redraws etc seem way way slower now compared to before we had colour".
+ * colourFind below looked at every pixel of the box round the colours, and with coloured icons in two corners of
+ * a 1440 by 720 desktop that box is the whole screen: a scan with a large change cost 32 ms on a PC (180 ms
+ * while a window moved), and every retrace of a redraw is such a scan, on the core that runs the 68000. A
+ * picture without colours carries none when it moves, so the places looked at now are the 8 by 8 blocks that
+ * can hold a pair other than the default: the tiles that hold one, and the blocks starting up to 7 pixels
+ * above or to the left of them. This makes the tiles' map, once a scan, from the pairs in the box */
+static void colourColoured(struct LisaMachine *m, int width, int height)
+{
+    int tw = (width + 7) / 8;
+    int th = (height + 7) / 8;
+    uint8_t *map = m->colour_tiles;     /* colourFollowBox's, free while colourFind runs: tiles of the box */
+    uint64_t plain = LISA_COLOUR_PLAIN * 0x0001000100010001ull;
+    int tx0 = m->colour_bx0 < 0 ? 0 : m->colour_bx0 >> 3;
+    int tx1 = m->colour_bx1 >> 3 < tw - 1 ? m->colour_bx1 >> 3 : tw - 1;
+    int ty0 = m->colour_by0 < 0 ? 0 : m->colour_by0 >> 3;
+    int ty1 = m->colour_by1 >> 3 < th - 1 ? m->colour_by1 >> 3 : th - 1;
+    uint32_t n = 0;
+
+    if (m->colour_coloured_scan == m->colour_scans) {
+        return;
+    }
+    m->colour_coloured_scan = m->colour_scans;
+    m->colour_coloured_n = 0;
+    if (m->colour_bx0 > m->colour_bx1) {
+        return;
+    }
+    for (int ty = ty0; ty <= ty1; ty++) {
+        for (int tx = tx0; tx <= tx1; tx++) {
+            int any = 0;
+
+            for (int y = ty * 8; y < ty * 8 + 8 && y < height && !any; y++) {
+                const uint16_t *pairs = m->colour_plane + (uint32_t)y * (uint32_t)width + (uint32_t)tx * 8u;
+                uint64_t a, b;
+
+                memcpy(&a, pairs, 8);   /* the width is whole words: a tile's 8 pixels are on the line */
+                memcpy(&b, pairs + 4, 8);
+                any = a != plain || b != plain;
+            }
+            map[(ty - ty0) * (tx1 - tx0 + 1) + (tx - tx0)] = (uint8_t)any;
+        }
+    }
+    /* a block starting in a tile reaches into the tiles to its right and below: the coloured tiles and those
+     * above, to the left and above to the left of them */
+    for (int ty = ty0 > 0 ? ty0 - 1 : 0; ty <= ty1; ty++) {
+        for (int tx = tx0 > 0 ? tx0 - 1 : 0; tx <= tx1; tx++) {
+            int any = 0;
+
+            for (int v = ty; v <= ty + 1 && !any; v++) {
+                for (int u = tx; u <= tx + 1 && !any; u++) {
+                    any = v >= ty0 && v <= ty1 && u >= tx0 && u <= tx1
+                          && map[(v - ty0) * (tx1 - tx0 + 1) + (u - tx0)];
+                }
+            }
+            if (any) {
+                m->colour_coloured[n++] = (uint16_t)(ty * tw + tx);
+            }
+        }
+    }
+    m->colour_coloured_n = n;
+}
+
 /* the places, among where the colours are, where tile tx, ty's picture was at the last scan: how many (up to max,
  * or max + 1 for more), and the first max of them */
-static int colourFind(const struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
+static int colourFind(struct LisaMachine *m, const uint8_t *screen, uint32_t line, int width, int height,
                       int tx, int ty, int *fx, int *fy, int max)
 {
+    int tw = (width + 7) / 8;
     unsigned a[8];
     int x0 = m->colour_bx0 - 7 < 0 ? 0 : m->colour_bx0 - 7;
     int y0 = m->colour_by0 - 7 < 0 ? 0 : m->colour_by0 - 7;
@@ -1769,27 +1856,72 @@ static int colourFind(const struct LisaMachine *m, const uint8_t *screen, uint32
     for (int r = 0; r < 8; r++) {
         a[r] = screen[(uint32_t)(ty * 8 + r) * line + (uint32_t)tx];
     }
-    for (int y = y0; y <= y1; y++) {
-        for (int x = x0; x <= x1; x++) {
-            int r;
+    colourColoured(m, width, height);
+    for (uint32_t k = 0; k < m->colour_coloured_n; k++) {
+        int tile = m->colour_coloured[k];
 
-            if (colourByte(m->colour_last, line, x, y) != a[0]) {
-                continue;
+        for (int y = tile / tw * 8; y < tile / tw * 8 + 8; y++) {
+            for (int x = tile % tw * 8; x < tile % tw * 8 + 8; x++) {
+                int r;
+
+                if (y < y0 || y > y1 || x < x0 || x > x1 || colourByte(m->colour_last, line, x, y) != a[0]) {
+                    continue;
+                }
+                for (r = 1; r < 8 && colourByte(m->colour_last, line, x, y + r) == a[r]; r++) {
+                }
+                if (r < 8) {
+                    continue;
+                }
+                if (found == max) {
+                    return max + 1;
+                }
+                fx[found] = x;
+                fy[found] = y;
+                found++;
             }
-            for (r = 1; r < 8 && colourByte(m->colour_last, line, x, y + r) == a[r]; r++) {
-            }
-            if (r < 8) {
-                continue;
-            }
-            if (found == max) {
-                return max + 1;
-            }
-            fx[found] = x;
-            fy[found] = y;
-            found++;
         }
     }
     return found;
+}
+
+/* 16 December 2026: the owner, with a photograph, "Moving a window caused this ... Left rem[n]ants behind": the
+ * Clock dragged off the Aurora68 window left its face's cream in patches over that window's white. The pixels a
+ * move leaves (src) went black and white only when they changed: the window underneath, drawn again, is white
+ * where the face was white, and those pixels kept the face's pair. Nothing says what colour they should have
+ * instead (taking back what was under them gave wrong colours before), so when the move is over, a moved
+ * window's pixels that nothing has drawn on since are black and white, as changed ones are (colourKeep) */
+static void colourVacate(struct LisaMachine *m, uint32_t line, int width, int height)
+{
+    for (int y = 0; y < height; y++) {
+        uint8_t *src = m->colour_src + (uint32_t)y * line;
+        uint16_t *pairs = m->colour_plane + (uint32_t)y * (uint32_t)width;
+        int changed = 0;
+
+        for (uint32_t i = 0; i < line; i++) {
+            if (src[i] == 0) {
+                continue;
+            }
+            for (int e = 0; e < 8; e++) {
+                int x = (int)(i * 8u) + e;
+
+                if (!(src[i] & (0x80u >> e))) {
+                    continue;
+                }
+                if (colourBit(m->colour_under_on, line, x, y)) {
+                    colourPop(m, line, width, x, y);
+                }
+                if (pairs[x] != LISA_COLOUR_PLAIN) {
+                    pairs[x] = LISA_COLOUR_PLAIN;
+                    changed = 1;
+                }
+            }
+            src[i] = 0;
+        }
+        if (changed) {
+            __atomic_thread_fence(__ATOMIC_RELEASE);
+            m->colour_rows[y]++;
+        }
+    }
 }
 
 /* the tiles taken (3 in the map) given their pairs: put back (0, 0) or from dx, dy away. The lines are gone
@@ -1803,7 +1935,7 @@ static void colourFollowApply(struct LisaMachine *m, uint32_t line, int width, i
 
     if (moving && (m->colour_move_at == 0 || m->cycles - m->colour_move_at >= LISA_CPU_HZ / 2
                    || dx != m->colour_move_dx || dy != m->colour_move_dy)) {
-        memset(m->colour_src, 0, (size_t)line * (size_t)height);       /* another move */
+        colourVacate(m, line, width, height);   /* another move */
     }
 
     for (int k = 0; k < th * 8; k++) {
@@ -2025,7 +2157,10 @@ static void colourFollowBox(struct LisaMachine *m, const uint8_t *screen, uint32
         votes[1] = 1000;
         candidates = 2;
     }
-    if (!small && m->colour_bx0 <= m->colour_bx1) {
+    /* 16 December 2026: Lisa OS moves windows, and scrolls, for a hand on the mouse button; a program drawing
+     * with the button up (an update, typing) is not looked for elsewhere, which costs most */
+    if (!small && m->colour_bx0 <= m->colour_bx1
+        && (m->colour_button || m->cycles - m->colour_button_at < LISA_CPU_HZ)) {
         struct ColourTile t;
         int counting = 0;
 
@@ -2040,6 +2175,22 @@ static void colourFollowBox(struct LisaMachine *m, const uint8_t *screen, uint32
             if (t.rows != 8 || !colourTileCounts(&t, 1) || n++ % step != 0) {
                 continue;
             }
+            /* 16 December 2026: a tile that is the last scan's picture moved as the move being followed votes
+             * for it without a search (a moved window's tiles mostly agree). Not for a move found in this scan:
+             * a wrong one found first, a stripe of a title bar matching itself a few dots along, took the votes
+             * of the tiles it also fitted, and the windows of the window-move run lost colour */
+            if (candidates > 1 && votes[1] >= 1000) {
+                struct ColourTile u;
+
+                if (colourTileTest(m, screen, line, width, height, tx0 + i % tw, ty0 + i / tw, cx[1], cy[1], &u)) {
+                    votes[1]++;
+                    continue;
+                }
+            }
+            if (m->colour_finds >= COLOUR_ANCHORS) {
+                continue;       /* the scan's searches are spent (lisa_board.h, colour_finds) */
+            }
+            m->colour_finds++;
             found = colourFind(m, screen, line, width, height, tx0 + i % tw, ty0 + i / tw, fx, fy, 3);
             for (int f = 0; f < found && found <= 3; f++) {
                 int dx = (tx0 + i % tw) * 8 - fx[f];
@@ -2212,6 +2363,16 @@ static void colourScan(struct LisaMachine *m)
         colourStart(m);
         return;
     }
+    m->colour_scans++;
+    m->colour_finds = 0;
+    if (m->colour_move_at != 0 && m->cycles - m->colour_move_at >= LISA_CPU_HZ / 2) {
+        colourVacate(m, line, width, height);   /* the move is over */
+        m->colour_move_at = 0;
+    }
+    if (m->cops.mouse_down != m->colour_button) {
+        m->colour_button = m->cops.mouse_down;
+        m->colour_button_at = m->cycles;
+    }
     keep = pair == LISA_COLOUR_PLAIN && colourPointerOnly(m, screen, line, (uint32_t)height);
     if (m->cops.mouse_reports != m->colour_mouse) {
         m->colour_mouse = m->cops.mouse_reports;
@@ -2372,6 +2533,9 @@ static int colourCall(struct LisaMachine *m, uint32_t value, int wide)
     if (!m->colour_offered || (value & (wide ? ~0xffffu : ~0xffu)) != 0) {
         return 0;
     }
+    if (m->colour_off) {
+        return 1;               /* level 11: switched off; the program goes on in black and white */
+    }
     pair = wide ? (uint16_t)value : LISA_COLOUR_WIDE(value & 15u, value >> 4);
     if (!m->colour_on) {
         if (pair == LISA_COLOUR_PLAIN) {
@@ -2406,6 +2570,9 @@ static int colourHidden(struct LisaMachine *m, uint32_t value)
         m->colour_hidden = 0;
         return 1;
     }
+    if (m->colour_off) {
+        return 1;               /* level 11: as colourCall */
+    }
     if (!m->colour_on || m->colour_pair == LISA_COLOUR_PLAIN) {
         return 0;
     }
@@ -2433,6 +2600,33 @@ static int colourPalette(struct LisaMachine *m, uint32_t value)
             colourAllRows(m);   /* every pixel of that colour is drawn again */
         }
     }
+    return 1;
+}
+
+/* level 11: colour switched off (D1 0) or on again (D1 1) for the whole machine (lisa_board.h,
+ * LISA_CALL_COLOUR_ON); 1 taken, 0 not. The plane is put away as at a reset: colour_on cleared first (the screen's
+ * core reads it, lisaColourPlane), then every row counted as changed, so that the whole screen is drawn again in
+ * black and white. */
+static int colourSwitch(struct LisaMachine *m, uint32_t value)
+{
+    m->colour_calls++;
+    if (!m->colour_offered || value > 1) {
+        return 0;
+    }
+    if (value == 1) {
+        m->colour_off = 0;
+        return 1;
+    }
+    m->colour_off = 1;
+    m->colour_pair = LISA_COLOUR_PLAIN;
+    m->colour_hidden = 0;
+    m->colour_in_int = 0;
+    m->colour_move_at = 0;
+    if (m->colour_on) {
+        __atomic_store_n(&m->colour_on, 0, __ATOMIC_RELEASE);
+        colourAllRows(m);
+    }
+    m->colour_screen = 0;
     return 1;
 }
 
@@ -2484,6 +2678,7 @@ int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
     m->colour_held = b + LISA_DESKTOP_MAX_BYTES * 6u;
     m->colour_tiles = b + LISA_DESKTOP_MAX_BYTES * 7u;
     m->colour_queue = (uint16_t *)(void *)(b + LISA_DESKTOP_MAX_BYTES * 7u + LISA_COLOUR_TILES);
+    m->colour_coloured = (uint16_t *)(void *)(b + LISA_DESKTOP_MAX_BYTES * 7u + LISA_COLOUR_TILES * 3u);
     memset(m->colour_rows, 0, LISA_COLOUR_ROWS * 4);
     colourPaletteDefault(m);
     m->colour_on = 0;
@@ -2568,6 +2763,9 @@ static int illegalInstruction(int opcode)
             return 1;
         } else if (r == LISA_CALL_COLOUR_HIDDEN) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourHidden(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
+            return 1;
+        } else if (r == LISA_CALL_COLOUR_ON) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)colourSwitch(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
         }
     }

@@ -258,7 +258,7 @@ int main(void)
     s->writable = 1;
 
     /* no native calls, or no room: not offered */
-    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 10);
+    check("level", readRegister(m, LISA_CALL_VERSION_LEVEL), 11);
     /* level 7: the zone, $8000 from a host that has none, minutes east as a signed word */
     check("no zone: $8000", readRegister(m, LISA_CALL_ZONE), LISA_ZONE_UNKNOWN);
     m->zone = zoneEast;
@@ -359,6 +359,21 @@ int main(void)
     check("after it: done", exchange(m, EXCH, 64), LISA_LTCP_DONE);
     check("started again", (long)m->service_starts, 2);
 
+    /* 16 December 2026: a tool that ended without letting the card go holds it for LISA_CARD_LEASE_MS only */
+    ends = 0;
+    frees = 0;
+    check("a tool's load again", nativeCall(m, 1, 0, LISACARD_ROM), 0);
+    check("the tool holds it", m->card_service == 0 && m->card_handle != 0, 1);
+    check("the host's card let go for it", frees, 1);
+    request(3);
+    check("in use: taken", exchange(m, EXCH, 64), LISA_LTCP_TAKEN);
+    m->card_seen_ms -= LISA_CARD_LEASE_MS;      /* the tool not heard from for the lease */
+    request(3);
+    check("lapsed: done", exchange(m, EXCH, 64), LISA_LTCP_DONE);
+    check("the tool's card let go", frees, 2);
+    check("the host's card runs", m->card_service, 1);
+    check("a third start", (long)m->service_starts, 3);
+
     /* a card that stops is started again at the next exchange */
     card_running = 0;
     m->native = 0;
@@ -367,7 +382,7 @@ int main(void)
     m->native = standIn;
     request(3);
     check("and the next exchange starts it", exchange(m, EXCH, 64), LISA_LTCP_DONE);
-    check("a third start", (long)m->service_starts, 3);
+    check("a fourth start", (long)m->service_starts, 4);
 
     /* a reset ends it */
     ends = 0;

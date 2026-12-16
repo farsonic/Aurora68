@@ -5123,3 +5123,80 @@ How it was checked:
 Not checked: a Lisa program's call on a Raspberry Pi, and Lisa OS running the Mandelbrot tool in QEMU (the
 desktop takes minutes to reach there). On a Pi, `lisa.native.selftest=20000000` in cmdline.txt puts the same
 check in the log.
+
+## 67. Slow redraws, colour left behind, colour off, the network held, and a terminal for BBSes, 16 December 2026
+
+The owner sent five reports on the night of 15 to 16 December, from a Raspberry Pi 3 A+ running kernel `545d2e5`
+with a desktop of 1440 by 720.
+
+**"screen redraws etc seem way way slower now compared to before we had colour".** The colour plane looks at
+the screen at every retrace, on the 68000's own core. To follow a window that moves (section 65) it searched the
+last screen for twelve 8 by 8 pieces of the new one, and each search looked at every place inside the box that
+holds all colour on the screen. With the coloured desktop icons in the corners (section 62) that box is the
+whole desktop. On a PC one look cost 32 ms after a redraw and 180 ms during a window move; a Pi 3 is slower
+still. Three changes:
+
+- The searches look only where there is colour: once a look, the 8 by 8 tiles that hold a pair other than black
+  on white are listed (two 64-bit compares a tile row), and a search tries only the places that start in or next
+  to them.
+- A look makes at most twelve searches. When the window being followed is already known, each piece is first
+  tried at the place it moved to before, which costs one compare.
+- Searching happens only while the mouse button is down, or within a second after it changed. Lisa OS moves
+  windows, and scrolls, for a hand on the button.
+
+On a PC, with the corner icons, a look now costs 0.16 ms with the button up, 0.7 ms with it down and 1.4 to
+2.5 ms during a move. With a large coloured window on the screen as well it costs 5 to 7 ms (it was 42 ms).
+Before and after, the QEMU test (section 65's three windows moved over coloured icons) scores the same: 4 menu,
+271 moved, 1901 away, 0 stray. A first version that let any piece found in the same look vote scored 577
+moved, so it was not kept.
+
+**"Moving a window caused this ... Left rem[n]ants behind"** (a photograph: cream from the Clock's face over the
+Aurora68 window and the desktop). When a coloured window moved, the plane gave its pairs to the window's new
+place and marked the old place as "to be given back". A pixel of the old place whose bit did not change kept the
+window's pair. When another move began, the marks were cleared, and those pixels kept the colour for good. Now
+each such pixel is given back what was under it (or black on white) when another move begins, and also half a
+second after the move ends. colourtest drags a black and yellow window, with white rows in its pair, 40 pixels
+right and 20 down. It checks that the old place is black on white afterwards, the white rows included. Without
+the change the test fails with 320 pixels left coloured.
+
+**"in the Aurora68 App on the Lisa lets have the ability to disable colour also."** Level 11 adds register 29,
+`LISA_CALL_COLOUR_ON`. It reads 0 with no plane, 1 when colour is on and 2 when it is off. Written with 0, the
+plane is put away and the whole screen is drawn in black and white again; written with 1, colour is allowed
+again. While it is off, programs' colour calls are still answered 1 and do nothing, so a program needs nothing
+new and carries on in black and white. When colour is switched on again, what a program draws from then on is in
+colour. The switch outlasts a reset of the Lisa but not a restart of the Pi; `lisa.colour=off` in cmdline.txt is
+for that. The Aurora68 tool has a Colour menu (In Colour, Apple-C; Black and White, Apple-B) when the machine
+has level 11 and a plane. colourtest checks the register, the redraw, the calls taken while off, the way back
+and a reset: 253 checks.
+
+**"Another tool has the network?"** (a photograph: in Aurora68 Network, a ping to a public address was
+answered, then a telnet to a BBS by its name gave "NAME: another tool has the network."). The message comes before the
+connection is tried, so the kernel's LisaTCP exchange call answered `LISA_LTCP_TAKEN`. The kernel answers that
+only while a Lisa program has loaded the network card's program itself and not let it go. Aurora68 Shares does
+this. The code does not show what held the card on the owner's Lisa between the ping and the telnet. It does show
+that a program which ended without letting the card go blocked every LisaTCP program until the next reset. A
+program's card now lapses after 10 s without a call from that program, as a claim on the frames already did
+(section 54). The next LisaTCP exchange or frame call frees it and goes on, and the Pi's log says "a program's
+network card was not called for N s: it is let go". cardtest checks it (146 checks). If the message comes again
+with this kernel, that line in the Pi's log, or its absence, will tell which case it was.
+
+**"Going to need ASCII colours in the terminal for BBS support" and "Command history also".** Aurora68
+Network's telnet now acts on the ANSI escape sequences BBSes send. These are ECMA-48 as the PC's ANSI.SYS and
+the VT100 used them:
+
+- SGR colours: the eight, the bright eight, bold, reverse and xterm's 256;
+- cursor movement and placement;
+- erasing the screen and the line, in the current background colour;
+- saving and restoring the cursor, and reporting where it is (`ESC [ 6 n`).
+
+It answers telnet's terminal-type question with ANSI (RFC 1091) and gives its size as 80 by 24 (NAWS,
+RFC 1073). Each cell keeps its colours. A row with colour is first washed black on white, then each run of one
+colour is painted and erased in its pair and its text drawn, the way the Clock draws. A cell with no colour set
+stays black on white. A cell with any colour set takes a BBS's defaults for the rest: light grey on black. The
+PC's code page 437 line and block characters become `+ - | #`. On the command line, the up and down arrows bring
+back the last eight commands. These are the numeric pad's arrows, which are the arrows on a PC keyboard plugged
+into the Pi. In a session the four arrows are sent as a VT100's. The tool compiles with lpcc. It has not been run
+against a BBS here.
+
+Still open from the same night: a PiStorm in a real Lisa, and a 1920 by 1080 desktop, which needs the screen
+across two of the MMU's 128 KB segments.

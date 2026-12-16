@@ -91,6 +91,14 @@ static long setHidden(struct LisaMachine *m, unsigned value)
     return runFor(m, code, 5, 2000);
 }
 
+/* level 11: colour switched on (1) or off (0), D1.W */
+static long setOn(struct LisaMachine *m, unsigned value)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_COLOUR_ON, 0x323c, (uint16_t)value, 0x71a6 };
+
+    return runFor(m, code, 5, 2000);
+}
+
 /* level 9: a colour of the palette, D1.L (MOVE.L #value,D1) */
 static long setPalette(struct LisaMachine *m, uint32_t value)
 {
@@ -170,7 +178,7 @@ int main(void)
     s->kind = LISA_SEG_RAM_RW;
     s->writable = 1;
 
-    check("level 10", readRegister(m, LISA_CALL_VERSION_LEVEL), 10);
+    check("level 11", readRegister(m, LISA_CALL_VERSION_LEVEL), 11);
     check("not offered without a buffer", readRegister(m, LISA_CALL_COLOUR), 0);
     check("the call not taken without one", setPair(m, LISA_COLOUR_PAIR(LISA_COLOUR_RED, LISA_COLOUR_WHITE)), 0);
     check("a buffer too small: refused", lisaSetColour(m, buffer, LISA_COLOUR_BYTES - 1), 0);
@@ -474,6 +482,72 @@ int main(void)
         idle(m, 3 * FRAME);
     }
 
+    /* 16 December 2026: the owner, "Moving a window caused this ... Left rem[n]ants behind". A window whose
+     * top rows are white in its colour (the Clock's face), dragged with the button held: what it leaves goes
+     * black and white once the move is over, the white rows too, which the window underneath does not change */
+    {
+        static uint8_t saved[48][10];
+        uint32_t seed = 777;
+
+        bits = screenBits(m);
+        check("cream: a pair", setWide(m, LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_YELLOW)), 1);
+        for (int y = 120; y < 168; y++) {
+            memset(bits + y * 90 + 50, 0xff, 10);       /* black first, so that its white is drawn in the pair */
+        }
+        idle(m, FRAME);
+        for (int y = 120; y < 168; y++) {
+            for (int i = 50; i < 60; i++) {
+                seed = seed * 1103515245u + 12345u;
+                bits[y * 90 + i] = y < 132 ? 0x00 : (uint8_t)(seed >> 16);
+                saved[y - 120][i - 50] = bits[y * 90 + i];
+            }
+        }
+        check("plain again", setWide(m, LISA_COLOUR_PLAIN), 1);
+        check("its white rows in the pair", pairAt(m, 410, 125), LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_YELLOW));
+        m->cops.mouse_down = 1;
+        idle(m, FRAME);
+        m->cops.mouse_down = 0;
+        for (int y = 120; y < 168; y++) {           /* moved 40 right and 20 down; white where it was */
+            memset(bits + y * 90 + 50, 0, 10);
+        }
+        for (int y = 140; y < 188; y++) {
+            memcpy(bits + y * 90 + 55, saved[y - 140], 10);
+        }
+        idle(m, 3 * FRAME);
+        check("moved: its white rows in the pair", pairAt(m, 450, 145), LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_YELLOW));
+        idle(m, 40 * FRAME);
+        check("the move over: where it was, plain", notPair(m, 400, 120, 40, 20, LISA_COLOUR_PLAIN), 0);
+        check("its white top rows there too", notPair(m, 440, 120, 40, 12, LISA_COLOUR_PLAIN), 0);
+        check("still in its pair where it went", notPair(m, 440, 140, 80, 48, LISA_COLOUR_WIDE(LISA_COLOUR_BLACK, LISA_COLOUR_YELLOW)), 0);
+        for (int y = 140; y < 188; y++) {
+            memset(bits + y * 90 + 55, 0, 10);
+        }
+        idle(m, 3 * FRAME);
+    }
+
+    /* 16 December 2026, level 11: the owner asked, of the Aurora68 tool, for "the ability to disable colour also".
+     * Switched off, the plane goes and every line is drawn again; the colour calls are still taken, and change
+     * nothing; switched on again, the next pair starts the plane. */
+    check("level 11: colour on", readRegister(m, LISA_CALL_COLOUR_ON), 1);
+    check("the plane in use", pairAt(m, 0, 0) != -1, 1);
+    count = lisaColourRow(m, 0);
+    check("switched off", setOn(m, 0), 1);
+    check("reads 2 when off", readRegister(m, LISA_CALL_COLOUR_ON), 2);
+    check("off: no plane", pairAt(m, 0, 0), -1);
+    check("off: every line drawn again", lisaColourRow(m, 0) != count, 1);
+    check("off: still offered to programs", readRegister(m, LISA_CALL_COLOUR), 1);
+    check("off: a pair still taken", setWide(m, LISA_COLOUR_WIDE(9, 1)), 1);
+    check("off: the pointer hidden, taken", setHidden(m, 1), 1);
+    idle(m, 3 * LISA_CPU_HZ / 60);
+    check("off: and no plane after them", pairAt(m, 0, 0), -1);
+    check("only 0 or 1", setOn(m, 2), 0);
+    check("switched on", setOn(m, 1), 1);
+    check("reads 1 again", readRegister(m, LISA_CALL_COLOUR_ON), 1);
+    check("on: no plane until a pair", pairAt(m, 0, 0), -1);
+    check("on: a pair taken", setWide(m, LISA_COLOUR_WIDE(9, 1)), 1);
+    check("on: the plane again", pairAt(m, 0, 0) != -1, 1);
+    check("on: the default pair", setWide(m, LISA_COLOUR_PLAIN), 1);
+
     /* a reset: black and white until a program sets a pair */
     count = lisaColourRow(m, 0);
     lisaReset(m);
@@ -482,6 +556,12 @@ int main(void)
     check("still offered", m->colour_offered, 1);
     check("colour 200 set back", rgbOf(m, LISA_COLOUR_WIDE(200, 8), 1), 0xff00cc);
     check("colour 8 set back", rgbOf(m, LISA_COLOUR_WIDE(200, 8), 0), 0xff6403);
+
+    /* level 11: switched off, it stays off through a reset (the owner's choice); no code runs after a reset
+     * here, so the switch is set as the call would set it */
+    m->colour_off = 1;
+    lisaReset(m);
+    check("still off after it", m->colour_off, 1);
 
     check("withdrawn", lisaSetColour(m, 0, 0), 1);
     check("not offered", m->colour_offered, 0);

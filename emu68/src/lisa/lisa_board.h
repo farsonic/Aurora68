@@ -123,6 +123,7 @@ struct LisaMachine {
     uint16_t host_card;             /* LISA_CARD_* */
     uint32_t card_handle;           /* the handle LOAD gave for the card's program, or 0 */
     uint32_t card_block;            /* the exchange block's address while the card runs, or 0 */
+    uint32_t card_seen_ms;          /* a program's card: when the program last called it (LISA_CARD_LEASE_MS) */
     uint32_t (*net_state)(struct LisaMachine *m, uint8_t *hwaddr);                      /* LISACARD_H_* */
     uint32_t (*net_recv)(struct LisaMachine *m, uint8_t *frame, uint32_t max);          /* a frame's length, or 0 */
     int (*net_send)(struct LisaMachine *m, const uint8_t *frame, uint32_t len);         /* 1 taken */
@@ -166,6 +167,7 @@ struct LisaMachine {
     uint64_t colour_until;
     uint32_t colour_calls;
     uint8_t colour_hidden;      /* level 10: the program has hidden the pointer (LISA_CALL_COLOUR_HIDDEN) */
+    uint8_t colour_off;         /* level 11: colour switched off (LISA_CALL_COLOUR_ON) */
     /* 15 December 2026, later: colours that black-and-white drawing covered or moved (lisa_board.c, colourKeep
      * and colourFollow). kept: the pair a pixel had; kept_on: 1 bit a pixel, kept holds one; kept_bits: the
      * pixel's bit then; moved: 1 bit a pixel, given its pair in this scan by colourFollow; src: 1 bit a pixel,
@@ -191,6 +193,18 @@ struct LisaMachine {
     uint32_t colour_follows;    /* how many times a picture was followed (moved, or put back where it was) */
     int colour_move_dx, colour_move_dy;     /* the last move followed, and when */
     uint64_t colour_move_at;
+    /* 16 December 2026 (lisa_board.c, colourFind): coloured, the tiles (y / 8 * tiles across + x / 8) in which
+     * an 8 by 8 block starting there can hold a pair other than the default, coloured_n of them, listed at most
+     * once a scan (coloured_scan); scans counts the scans; finds, the searches made in this scan, at most
+     * COLOUR_ANCHORS (a tile's search costs a look at every place where there is colour). button: the mouse
+     * button at the last scan, and when it last changed */
+    uint16_t *colour_coloured;
+    uint32_t colour_coloured_n;
+    uint32_t colour_scans;
+    uint32_t colour_finds;
+    uint32_t colour_coloured_scan;
+    uint8_t colour_button;
+    uint64_t colour_button_at;
 };
 
 /* 14 December 2026: the information call. The owner had the Lisa starting on a Pi 3 and asked for a Lisa
@@ -240,7 +254,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 10u
+#define LISA_CALL_LEVEL 11u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -288,6 +302,13 @@ struct LisaMachine {
 #define LISA_FRAME_CLAIM 4
 #define LISA_FRAME_RELEASE 5
 #define LISA_FRAME_LEASE_MS 10000u
+/* 16 December 2026: the owner's Network window answered "another tool has the network" to a telnet, a moment
+ * after a ping had worked, with no other tool using the network. A card a program loaded itself (LISA_LTCP_TAKEN,
+ * LISA_FRAME_TAKEN) was held until that program let it go, or until a reset: a program that ended without letting
+ * go kept every LisaTCP program off the network. A program's card now lapses as a claim on the frames does: after
+ * LISA_CARD_LEASE_MS without a call from it, the next LisaTCP exchange or frame call frees it (the Pi's log says so)
+ * and goes on. A tool that uses the card calls it many times a second. */
+#define LISA_CARD_LEASE_MS 10000u
 #define LISA_FRAME_NONE (-1)        /* the host has no network for frames */
 #define LISA_FRAME_BAD (-2)         /* the buffer is not in RAM, a length is wrong, or no such operation */
 #define LISA_FRAME_TAKEN (-3)       /* a card has the network */
@@ -356,6 +377,14 @@ struct LisaMachine {
  * time is over); D1.W 0 ends it sooner. D0 comes back 1 when taken, 0 when not (no plane, or the default pair set).
  * Read, the register is 1 when the plane is offered. The Tetris preview's flaw (docs/28-lisa.md, section 60) has
  * the same cause; a program that hides the pointer around its colour can use this too. */
+/* 16 December 2026, level 11: colour switched off. The owner asked, of the Aurora68 tool, for "the ability to
+ * disable colour also". LISA_CALL_COLOUR_ON reads 0 when there is no plane, 1 when there is one, 2 when it has been
+ * switched off. Written with D1.W 0, the plane is put away and the whole screen is black and white again; with 1,
+ * programs may use it again (what they draw from then on is in colour; what is on the screen stays as it is until
+ * they draw it again). D0 comes back 1 when taken, 0 when not. While it is off, the colour calls (LISA_CALL_COLOUR,
+ * COLOURS, COLOUR_HIDDEN) still come back 1, so that a program carries on as before, in black and white, and the
+ * other registers read as before: a program cannot tell, and needs nothing new. The switch outlasts a reset of the
+ * Lisa (the owner's choice, not the program's), but not a restart of the Pi; lisa.colour=off is for that. */
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
 #define LISA_CARD_PROGRAM 1         /* host_card: the host has the card's program */
@@ -395,6 +424,7 @@ enum {
     LISA_CALL_COLOURS = 26,         /* level 9: 256 if offered; written (D1 a wide pair), 1 taken */
     LISA_CALL_PALETTE = 27,         /* level 9: written (D1 colour << 24 | $RRGGBB), 1 taken */
     LISA_CALL_COLOUR_HIDDEN = 28,   /* level 10: 1 if offered; written (D1 1: the pointer is hidden), 1 taken */
+    LISA_CALL_COLOUR_ON = 29,       /* level 11: 0 no plane, 1 on, 2 switched off; written (D1 1 or 0), 1 taken */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
@@ -491,7 +521,7 @@ int lisaScreenTall(const struct LisaMachine *m);
 #define LISA_COLOUR_PIXELS (LISA_DESKTOP_MAX_BYTES * 8u)
 #define LISA_COLOUR_TILES (LISA_DESKTOP_MAX_BYTES / 8u + 256u)
 #define LISA_COLOUR_BYTES (LISA_COLOUR_PIXELS * 6u + LISA_DESKTOP_MAX_BYTES * 8u + LISA_COLOUR_ROWS * 4u \
-                           + LISA_COLOUR_TILES * 3u)
+                           + LISA_COLOUR_TILES * 5u)
 int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes);
 const uint16_t *lisaColourPlane(const struct LisaMachine *m, int width, int height);
 uint32_t lisaColourRow(const struct LisaMachine *m, unsigned row);

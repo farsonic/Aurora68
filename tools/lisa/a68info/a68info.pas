@@ -52,6 +52,12 @@
 { is shown, this one's, and the tool says no more than it is told. Process numbers are given out in    }
 { order from 0, so the programs are found by asking about each number in turn. docs/28-lisa.md,        }
 { section 46.                                                                                          }
+{                                                                                                      }
+{ 16 December 2026: the owner asked for "the ability to disable colour also". When the machine offers  }
+{ it (A68Call level 11, register 29) a Colour menu has In Colour and Black and White, ticked as the    }
+{ machine says, and the key C goes from one to the other. Black and white is the Lisa's own picture:   }
+{ the machine keeps no colours and refuses programs that ask for one, so they draw as on any Lisa.     }
+{ docs/28-lisa.md, section 67.                                                                         }
 
 PROGRAM A68Info;
 
@@ -80,6 +86,7 @@ CONST
   ramId     = 3;
   diskId    = 4;
   viewId    = 5;
+  colourId  = 6;
 
   { A68Call's registers (lisa_board.h) }
   regLevel  = 0;
@@ -95,6 +102,7 @@ CONST
   regPuts   = 13;
   regRamSp  = 20;
   regDiskSp = 21;
+  regColOn  = 29;         { level 11: 0 no colour, 1 in colour, 2 black and white; written 1 or 0 }
   regName   = 32;
   regVers   = 64;
 
@@ -147,6 +155,9 @@ VAR
   diskOk    : BOOLEAN;
   diskErr   : INTEGER;
   looks     : INTEGER;        { counts the window's refreshes: the programs and the disk are asked every third }
+  colourMenu: MenuInfo;
+  colourHas : BOOLEAN;        { the machine can switch colour on and off }
+  colourNow : INTEGER;        { as the menu ticks it: 1 in colour, 2 black and white, 0 not yet }
 
 FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
 FUNCTION A68There: INTEGER; EXTERNAL;
@@ -969,6 +980,35 @@ BEGIN
     END;
 END;
 
+{ ---------------- colour ---------------- }
+
+{ the menu's tick, as the machine says it is }
+PROCEDURE TickColour;
+VAR now: INTEGER;
+BEGIN
+  IF colourHas THEN
+    BEGIN
+      now := Reg (regColOn);
+      IF now <> colourNow THEN
+        BEGIN
+          CheckItem (colourMenu, 1, now = 1);
+          CheckItem (colourMenu, 2, now = 2);
+          colourNow := now;
+        END;
+    END;
+END;
+
+{ 1 in colour, 0 black and white }
+PROCEDURE SetColour (on: INTEGER);
+VAR old: INTEGER;
+BEGIN
+  IF colourHas THEN
+    BEGIN
+      old := A68Call (regColOn - 32767 - 1, on);
+      TickColour;
+    END;
+END;
+
 { ---------------- the menus ---------------- }
 
 {$R-}   { the text's length byte is read as its character 0 }
@@ -1064,6 +1104,13 @@ BEGIN
   PutBytes (diskMenu, '8 times as fast', TRUE);
   PutBytes (diskMenu, 'No waiting for the drive', TRUE);
   EndMenu (diskMenu);
+  IF colourHas THEN
+    BEGIN
+      StartMenu (colourMenu, colourId, 'Colour');
+      PutKeyed (colourMenu, 'In Colour', 'C');
+      PutKeyed (colourMenu, 'Black and White', 'B');
+      EndMenu (colourMenu);
+    END;
 END;
 
 PROCEDURE ShowMenus;
@@ -1078,6 +1125,11 @@ BEGIN
     BEGIN
       InsertMenu (ramMenu, 0);
       InsertMenu (diskMenu, 0);
+    END;
+  IF colourHas THEN
+    BEGIN
+      InsertMenu (colourMenu, 0);
+      TickColour;
     END;
   DrawMenuBar;
   SetPort (myWindow);
@@ -1126,7 +1178,8 @@ BEGIN
     END
   ELSE IF menu = ramId THEN SetPace (2, item)
   ELSE IF menu = diskId THEN SetPace (3, item)
-  ELSE IF menu = viewId THEN SetPage (item);
+  ELSE IF menu = viewId THEN SetPage (item)
+  ELSE IF menu = colourId THEN SetColour (2 - item);
   HiliteMenu (0);
 END;
 
@@ -1154,10 +1207,16 @@ BEGIN
 END;
 
 { 1 2 4 8 F: the processor; M and D: the memory's and the ProFile's next choice; O: all three as an }
-{ original Lisa; A: all three the fastest; L and S: the page with this Lisa, the page with the speeds }
+{ original Lisa; A: all three the fastest; L and S: the page with this Lisa, the page with the speeds; }
+{ C: colour on or off }
 PROCEDURE DoKey (c: CHAR);
 BEGIN
-  IF (c = 'l') OR (c = 'L') THEN SetPage (1)
+  IF ((c = 'c') OR (c = 'C')) AND colourHas THEN
+    BEGIN
+      TickColour;
+      IF colourNow = 1 THEN SetColour (0) ELSE SetColour (1);
+    END
+  ELSE IF (c = 'l') OR (c = 'L') THEN SetPage (1)
   ELSE IF (c = 's') OR (c = 'S') THEN SetPage (2)
   ELSE IF c = '1' THEN SetPace (1, 1)
   ELSE IF c = '2' THEN SetPace (1, 2)
@@ -1291,6 +1350,10 @@ BEGIN
   there := A68There = 1;
   IF NOT there THEN rowsOn := 0
   ELSE IF Reg (regLevel) >= 4 THEN rowsOn := nRows ELSE rowsOn := 1;
+  colourHas := FALSE;
+  IF there THEN
+    IF Reg (regLevel) >= 11 THEN colourHas := Reg (regColOn) <> 0;
+  colourNow := 0;
   presetNm[1] := 'An original Lisa';
   presetNm[2] := 'Fastest';
   boxesAt := valueAt;
