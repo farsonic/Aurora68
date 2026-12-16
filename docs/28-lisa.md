@@ -5594,3 +5594,13 @@ What was added to `tools/lisa/a68term/a68term.pas`:
 Checked here by `pascheck.py` and Riptide's `names8.py`, not compiled (no Lisa units in this container) and not
 seen on a screen. Still not there: the PC's characters 1 to 31 (arrows, card suits), blinking, a scroll-back,
 and file transfers (ZMODEM, the BBS's way of sending files).
+
+## 79. A PC's screen is black, 16 December 2026
+
+The owner's photograph of the same BBS with section 78 in: the banner drawn in its blocks and shades, "It's a bit
+better". What was still wrong was the ground: the text the BBS sends with no colour of its own (after `ESC [ 0 m`)
+was black on white inside the BBS's black boxes, because the Terminal kept its own black on white for a cell with
+no colour. A PC's ANSI screen is light grey on black until told otherwise, and a BBS's screens are drawn for
+that. So from the far end's first `ESC [` sequence in a session (`bbsDark`) the whole window is painted black and
+a cell with no colour is drawn light grey on black; when the session ends the window is drawn black on white
+again. Checked by `pascheck.py` and `names8.py` only.

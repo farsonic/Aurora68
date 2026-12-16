@@ -74,6 +74,10 @@
 { reverse index and next line (ESC D, M, E), a full reset (ESC c), the device attributes asked (ESC [ c) }
 { and xterm's colours given as red, green and blue (38;2 and 48;2, the nearest of the 256). Telnet's    }
 { binary option (RFC 856) is taken both ways, so a BBS's eight-bit characters come through as sent.    }
+{ The owner's next photograph showed the banner drawn and the text the BBS gave no colour of its own   }
+{ black on white inside its black boxes. A PC's ANSI screen is light grey on black until told          }
+{ otherwise, and BBSes draw for that: from the far end's first ESC [ sequence (bbsDark) the whole      }
+{ window is black and a cell with no colour light grey on it, until the session ends.                  }
 
 PROGRAM A68Term;
 
@@ -147,6 +151,7 @@ VAR
   shade     : ARRAY [1..3] OF Pattern;    { code page 437's light, medium and dark shades }
   boxTab    : STRING[160];  { 179 to 218: four digits each, the arms up, down, left, right: 0, 1 or 2 lines }
   pcTab     : STRING[80];   { 128 to 175 and 224 to 255 as plain characters }
+  bbsDark   : BOOLEAN;    { a session has sent ANSI: no colour is light grey on black, as on a PC }
   glyOn     : BOOLEAN;    { the glyph being drawn is in colour: glyFg and glyBg }
   glyFg     : INTEGER;
   glyBg     : INTEGER;
@@ -499,6 +504,12 @@ BEGIN
   IF inCol THEN SetPair (1, 0);
 END;
 
+{ a cell's colour as drawn: with bbsDark, none is the PC's (light grey on black) }
+FUNCTION Shown (v, none: INTEGER): INTEGER;
+BEGIN
+  IF bbsDark AND (v = 0) THEN Shown := none ELSE Shown := v;
+END;
+
 {$R-}
 PROCEDURE DrawRow (row: INTEGER);
 VAR s: LineStr;
@@ -508,13 +519,21 @@ VAR s: LineStr;
 BEGIN
   at := Place (row, 0);
   n := nCols;
-  WHILE (n > 0) AND (scr[at + n - 1] = ' ') AND (ORD (cellBg[at + n - 1]) = 0) DO n := n - 1;
-  some := FALSE;
+  IF NOT bbsDark THEN
+    WHILE (n > 0) AND (scr[at + n - 1] = ' ') AND (ORD (cellBg[at + n - 1]) = 0) DO n := n - 1;
+  some := bbsDark;
   IF colOK THEN
     FOR i := 0 TO n - 1 DO
       IF (ORD (cellFg[at + i]) <> 0) OR (ORD (cellBg[at + i]) <> 0) THEN some := TRUE;
   SetRect (r, 0, topEdge + row * lineHigh, winWide, topEdge + (row + 1) * lineHigh);
-  IF some OR rowCol[row] THEN
+  IF bbsDark THEN
+    BEGIN
+      { the whole row black first, as the PC's screen }
+      SetPair (PlaneOf (8, TRUE), PlaneOf (1, FALSE));
+      PaintRect (r);
+      SetPair (PlaneOf (8, TRUE), PlaneOf (1, FALSE));
+    END
+  ELSE IF some OR rowCol[row] THEN
     BEGIN
       { black on white again under the whole row first, painted and then erased }
       SetPair (1, 0);
@@ -522,12 +541,18 @@ BEGIN
       SetPair (1, 0);
     END;
   EraseRect (r);
+  IF bbsDark THEN SetPair (1, 0);
   rowCol[row] := some;
   i := 0;
   WHILE i < n DO
     BEGIN
       f := ORD (cellFg[at + i]);
       b := ORD (cellBg[at + i]);
+      IF bbsDark THEN
+        BEGIN
+          IF f = 0 THEN f := 8;
+          IF b = 0 THEN b := 1;
+        END;
       IF ORD (scr[at + i]) >= 128 THEN
         BEGIN
           TmCell (ORD (scr[at + i]), i, row, f, b, some AND ((f <> 0) OR (b <> 0)));
@@ -536,7 +561,8 @@ BEGIN
       ELSE
         BEGIN
           j := i + 1;
-          WHILE (j < n) AND (ORD (cellFg[at + j]) = f) AND (ORD (cellBg[at + j]) = b) AND (ORD (scr[at + j]) < 128) DO
+          WHILE (j < n) AND (Shown (ORD (cellFg[at + j]), 8) = f) AND (Shown (ORD (cellBg[at + j]), 1) = b)
+                AND (ORD (scr[at + j]) < 128) DO
             j := j + 1;
           FOR k := i TO j - 1 DO s[k - i + 1] := scr[at + k];
           s[0] := CHR (j - i);
@@ -598,7 +624,20 @@ BEGIN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
+      IF bbsDark THEN
+        BEGIN
+          SetPair (PlaneOf (8, TRUE), PlaneOf (1, FALSE));
+          PaintRect (myWindow^.portRect);
+          SetPair (PlaneOf (8, TRUE), PlaneOf (1, FALSE));
+        END
+      ELSE IF colOK THEN
+        BEGIN
+          SetPair (1, 0);
+          PaintRect (myWindow^.portRect);
+          SetPair (1, 0);
+        END;
       EraseRect (myWindow^.portRect);
+      IF bbsDark THEN SetPair (1, 0);
       FOR i := 0 TO lastRow DO dirty[i] := TRUE;
       Repaint;
     END;
@@ -996,6 +1035,11 @@ BEGIN
   NetClose (err, telSock, FALSE);
   telSock := 0;
   AnsiReset;
+  IF bbsDark THEN
+    BEGIN
+      bbsDark := FALSE;
+      DrawAll;
+    END;
   IF why <> '' THEN Say (why);
   Prompt;
 END;
@@ -1214,6 +1258,11 @@ END;
 PROCEDURE AnsiCsi (c: CHAR);
 VAR a, i: INTEGER;
 BEGIN
+  IF colOK AND NOT bbsDark THEN
+    BEGIN
+      bbsDark := TRUE;
+      DrawAll;
+    END;
   a := escArg[0];
   IF a < 1 THEN a := 1;
   IF escPriv THEN                                         { ESC [ ? ...: the cursor shown or not; nothing here }
@@ -2029,6 +2078,7 @@ BEGIN
   { the colour plane, for a BBS's colours (above) }
   colOK := FALSE;
   colWide := FALSE;
+  bbsDark := FALSE;
   IF there THEN
     IF A68Call (regLevel, 0) >= 8 THEN
       BEGIN
