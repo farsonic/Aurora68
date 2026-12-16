@@ -15,12 +15,20 @@
 # where it should be. The pages are for the eye: colours, attributes, code page 437, lines and blocks, editing,
 # scrolling regions, tab stops, the alternate screen, UTF-8, scroll-back and the keys sent.
 #
+# Later the same day, after "Start zmodem": pages D and U send files to the Terminal and take one from it by
+# ZMODEM, written here from Chuck Forsberg's description of the protocol (1988); lrzsz (GPL) was only run beside
+# it, as a separate program, never copied. D sends two files in one batch, the first with 16-bit checks and the
+# second with 32-bit ones and one piece spoiled on purpose, and checks that the Terminal asked for that piece
+# again; U waits for the Terminal's Transfer, Send a Lisa File and checks what comes. --selftest runs both
+# against the Terminal's own code, with a stand-in for the Lisa's files (FakeDisk).
+#
 # Python's standard library only. Run it on any machine the Lisa can reach, then on the Lisa's Terminal:
 # telnet NAME 2323 (or the port given). --selftest runs a session against a scripted client here.
 #
 #   python3 -I bbstest.py [--port 2323] [--bind 0.0.0.0] [--selftest]
 
 import argparse
+import binascii
 import re
 import select
 import socket
@@ -28,6 +36,7 @@ import socketserver
 import sys
 import threading
 import time
+import zlib
 
 IAC, DONT, DO, WONT, WILL, SB, SE = 255, 254, 253, 252, 251, 250, 240
 BINARY, ECHO, SGA, TTYPE, NAWS = 0, 1, 3, 24, 31
@@ -421,10 +430,350 @@ def page_keys(s):
     s.send(CSI + '?1l')
 
 
+# ---------------- ZMODEM, for pages D and U ----------------
+
+ZPAD, ZDLE, ZBIN, ZHEX, ZBIN32 = 0x2A, 0x18, 0x41, 0x42, 0x43
+ZRQINIT, ZRINIT, ZSINIT, ZACK, ZFILE, ZSKIP, ZNAK, ZABORT, ZFIN, ZRPOS, ZDATA, ZEOF = range(12)
+ZCRCE, ZCRCG, ZCRCQ, ZCRCW = 0x68, 0x69, 0x6A, 0x6B
+CANFDX, CANOVIO, CANFC32 = 1, 2, 0x20
+ZESCAPED = {0x18, 0x10, 0x11, 0x13, 0x90, 0x91, 0x93, 0x0D, 0x8D}
+NAMES = ['ZRQINIT', 'ZRINIT', 'ZSINIT', 'ZACK', 'ZFILE', 'ZSKIP', 'ZNAK', 'ZABORT', 'ZFIN', 'ZRPOS', 'ZDATA', 'ZEOF',
+         'ZFERR', 'ZCRC', 'ZCHALLENGE', 'ZCOMPL', 'ZCAN', 'ZFREECNT', 'ZCOMMAND', 'ZSTDERR']
+
+
+class ZTimeout(Exception):
+    pass
+
+
+class ZBad(Exception):
+    pass
+
+
+def zfile_bytes(n, seed):
+    """a file's contents for page D: every byte value, the ones ZMODEM escapes among them, in an order of its own"""
+    out = bytearray()
+    x = seed
+    for _ in range(n):
+        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+        out.append((x >> 16) & 255)
+    return bytes(out)
+
+
+def zle(v):
+    return bytes([v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255])
+
+
+def zesc(data):
+    out = bytearray()
+    for b in data:
+        if b in ZESCAPED:
+            out += bytes([ZDLE, b ^ 0x40])
+        else:
+            out.append(b)
+    return bytes(out)
+
+
+def zhex(t, p=bytes(4)):
+    """a hex header: * * ZDLE B, the type, the four bytes and the 16-bit check in lower-case hex, CR LF"""
+    h = bytes([t]) + p
+    c = binascii.crc_hqx(h, 0)
+    return b'**' + bytes([ZDLE, ZHEX]) + (h + bytes([c >> 8, c & 255])).hex().encode() + b'\r\x8a' + \
+        (b'' if t in (ZACK, ZFIN) else b'\x11')
+
+
+def zbin(t, p, use32):
+    h = bytes([t]) + p
+    if use32:
+        return b'*' + bytes([ZDLE, ZBIN32]) + zesc(h + zle(zlib.crc32(h)))
+    c = binascii.crc_hqx(h, 0)
+    return b'*' + bytes([ZDLE, ZBIN]) + zesc(h + bytes([c >> 8, c & 255]))
+
+
+def zsub(data, end, use32, spoil=False):
+    """a data subpacket: the bytes, ZDLE and the frame's end, the check over both; spoil: one byte changed after
+    the check was worked out, as a noisy line would"""
+    if use32:
+        chk = zle(zlib.crc32(data + bytes([end])))
+    else:
+        c = binascii.crc_hqx(data + bytes([end]), 0)
+        chk = bytes([c >> 8, c & 255])
+    if spoil and data:
+        data = bytes([data[0] ^ 0x01]) + data[1:]
+    return zesc(data) + bytes([ZDLE, end]) + zesc(chk) + (b'\x11' if end == ZCRCW else b'')
+
+
+class ZLink:
+    """ZMODEM's frames from the bytes the Terminal sends (telnet's commands already taken out by Session)"""
+
+    def __init__(self, s):
+        self.s = s
+
+    def byte(self, wait):
+        if not self.s.data:
+            self.s.wait_for(lambda: len(self.s.data) > 0, wait)
+        if not self.s.data:
+            raise ZTimeout()
+        b = self.s.data[0]
+        del self.s.data[:1]
+        return b
+
+    def zbyte(self, wait):
+        """a byte with ZDLE's escape undone, XON and XOFF passed over; 256 + the end of a frame"""
+        while True:
+            b = self.byte(wait)
+            if b in (0x11, 0x13, 0x91, 0x93):
+                continue
+            if b != ZDLE:
+                return b
+            c = self.byte(wait)
+            if c in (ZCRCE, ZCRCG, ZCRCQ, ZCRCW):
+                return 256 + c
+            if c == 0x6C:
+                return 0x7F
+            if c == 0x6D:
+                return 0xFF
+            if c & 0x60 == 0x40:
+                return c ^ 0x40
+            raise ZBad('ZDLE then %02X' % c)
+
+    def header(self, wait):
+        """the next header: its type, four bytes and whether its checks are 32 bits"""
+        while True:
+            if self.byte(wait) != ZPAD:
+                continue
+            b = self.byte(wait)
+            while b == ZPAD:
+                b = self.byte(wait)
+            if b != ZDLE:
+                continue
+            kind = self.byte(wait)
+            if kind == ZHEX:
+                digits = bytes(self.byte(wait) for _ in range(14))
+                try:
+                    h = bytes.fromhex(digits.decode('latin-1'))
+                except ValueError:
+                    continue
+                if binascii.crc_hqx(h, 0) != 0:
+                    continue
+                for _ in range(2):              # its CR and LF, before a data subpacket that may follow (ZSINIT)
+                    self.s.wait_for(lambda: len(self.s.data) > 0, 1.0)
+                    if self.s.data and self.s.data[0] in (0x0D, 0x8D, 0x0A, 0x8A):
+                        del self.s.data[:1]
+                return h[0], h[1:5], False
+            if kind in (ZBIN, ZBIN32):
+                n = 9 if kind == ZBIN32 else 7
+                h = bytes(self.zbyte(wait) & 255 for _ in range(n))
+                if kind == ZBIN32 and zle(zlib.crc32(h[:5])) != h[5:]:
+                    continue
+                if kind == ZBIN and binascii.crc_hqx(h, 0) != 0:
+                    continue
+                return h[0], h[1:5], kind == ZBIN32
+
+    def sub(self, use32, wait):
+        """a data subpacket: its bytes, the frame's end, and whether the check was right"""
+        data = bytearray()
+        while True:
+            b = self.zbyte(wait)
+            if b >= 256:
+                break
+            data.append(b)
+        end = b - 256
+        chk = bytes(self.zbyte(wait) & 255 for _ in range(4 if use32 else 2))
+        if use32:
+            ok = zle(zlib.crc32(bytes(data) + bytes([end]))) == chk
+        else:
+            ok = binascii.crc_hqx(bytes(data) + bytes([end]) + chk, 0) == 0
+        return bytes(data), end, ok
+
+
+def zpos(p):
+    return p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24
+
+
+def zm_send(s, files, spoil_at=-1, piece=1024):
+    """sends files [(name, bytes, use32)] in one batch; spoil_at: one piece of the batch spoiled on purpose. What
+    happened, as a dict: files sent, positions asked for again, and an error if it stopped"""
+    z = ZLink(s)
+    told = {'sent': 0, 'asked_again': [], 'error': None}
+    s.send(b'rz\r' + zhex(ZRQINIT))
+    try:
+        for tries in range(6):
+            try:
+                t, p, _ = z.header(10)
+            except ZTimeout:
+                s.send(zhex(ZRQINIT))
+                continue
+            if t == ZRINIT:
+                break
+        else:
+            raise ZTimeout()
+        can32 = bool(p[3] & CANFC32)
+        pieces = 0
+        for name, data, want32 in files:
+            use32 = want32 and can32
+            said = '%d %o 100644 0 %d %d' % (len(data), int(time.time()), len(files), len(data))
+            info = name.encode('latin-1') + b'\0' + said.encode() + b'\0'
+            s.send(zbin(ZFILE, bytes(4), use32) + zsub(info, ZCRCW, use32))
+            t, p, _ = z.header(20)
+            while t == ZRINIT:
+                s.send(zbin(ZFILE, bytes(4), use32) + zsub(info, ZCRCW, use32))
+                t, p, _ = z.header(20)
+            if t == ZSKIP:
+                continue
+            if t != ZRPOS:
+                raise ZBad('%s after ZFILE' % NAMES[t] if t < len(NAMES) else t)
+            pos = zpos(p)
+            while True:
+                s.send(zbin(ZDATA, zle(pos), use32))
+                again = None
+                while pos < len(data) and again is None:
+                    n = min(piece, len(data) - pos)
+                    end = ZCRCE if pos + n >= len(data) else ZCRCG
+                    s.send(zsub(data[pos:pos + n], end, use32, spoil=pieces == spoil_at))
+                    pieces += 1
+                    pos += n
+                    while s.pump(0):
+                        pass
+                    if ZPAD in s.data:
+                        t, p, _ = z.header(5)
+                        if t == ZRPOS:
+                            again = zpos(p)
+                if again is None:
+                    s.send(zbin(ZEOF, zle(len(data)), use32))
+                    t, p, _ = z.header(20)
+                    if t == ZRINIT:
+                        break
+                    if t != ZRPOS:
+                        raise ZBad('%s after ZEOF' % (NAMES[t] if t < len(NAMES) else t))
+                    again = zpos(p)
+                told['asked_again'].append(again)
+                pos = again
+            told['sent'] += 1
+        s.send(zhex(ZFIN))
+        t, p, _ = z.header(10)
+        if t == ZFIN:
+            s.send(b'OO')
+    except (ZTimeout, ZBad) as e:
+        told['error'] = str(e) or 'the Terminal stopped answering'
+        s.send(bytes([0x18] * 8 + [8] * 8))         # ZMODEM's cancel: CAN eight times, then backspaces
+    return told
+
+
+def zm_recv(s, wait=120):
+    """takes one batch from the Terminal: [(name, bytes)], and an error if it stopped"""
+    z = ZLink(s)
+    got, error = [], None
+    flags = bytes([0, 0, 0, CANFDX | CANOVIO | CANFC32])
+    s.send(zhex(ZRINIT, flags))
+    end = time.time() + wait
+    name, data, size = None, bytearray(), 0
+    try:
+        while True:
+            try:
+                t, p, use32 = z.header(10)
+            except ZTimeout:
+                if time.time() > end:
+                    raise
+                s.send(zhex(ZRINIT, flags))
+                continue
+            if t == ZRQINIT:
+                s.send(zhex(ZRINIT, flags))
+            elif t == ZSINIT:
+                _, _, ok = z.sub(use32, 10)         # the sender's escape wishes and attention string: noted only
+                s.send(zhex(ZACK if ok else ZNAK, zle(1)))
+            elif t == ZFILE:
+                info, _, ok = z.sub(use32, 10)
+                if not ok:
+                    s.send(zhex(ZNAK))
+                    continue
+                parts = info.split(b'\0')
+                name = parts[0].decode('latin-1')
+                size = int((parts[1].split() or [b'0'])[0]) if len(parts) > 1 else 0
+                data = bytearray()
+                s.send(zhex(ZRPOS, zle(0)))
+            elif t == ZDATA:
+                if zpos(p) != len(data):
+                    s.send(zhex(ZRPOS, zle(len(data))))
+                    continue
+                while True:
+                    piece, fend, ok = z.sub(use32, 10)
+                    if not ok:
+                        s.send(zhex(ZRPOS, zle(len(data))))
+                        break
+                    data += piece
+                    if fend in (ZCRCW, ZCRCQ):
+                        s.send(zhex(ZACK, zle(len(data))))
+                    if fend in (ZCRCE, ZCRCW):
+                        break
+            elif t == ZEOF:
+                if zpos(p) == len(data) and name is not None:
+                    got.append((name, bytes(data), size))
+                    name = None
+                    s.send(zhex(ZRINIT, flags))
+            elif t == ZFIN:
+                s.send(zhex(ZFIN))
+                try:
+                    z.byte(2)
+                    z.byte(2)
+                except ZTimeout:
+                    pass
+                break
+    except (ZTimeout, ZBad) as e:
+        error = str(e) or 'nothing came for %d seconds' % wait
+    return got, error
+
+
+ZFILES = [('bbstest-16.bin', zfile_bytes(20000, 1), False), ('bbstest-32.bin', zfile_bytes(45000, 2), True)]
+
+
+def zm_quiet(s):
+    """after a transfer: what the Terminal still sent (a header's CR and LF, a late repeat) is not a key"""
+    while s.pump(0.5):
+        pass
+    s.data.clear()
+
+
+def page_download(s):
+    s.send(ESC + 'c' + sgr(1) + 'ZMODEM: two files from the BBS' + sgr(0) + '\r\n\r\n'
+           '%s (%d bytes, 16-bit checks) and %s (%d bytes, 32-bit checks, one piece spoiled on purpose).\r\n'
+           'With Transfer, Receive Automatically checked the Terminal takes them by itself.\r\n\r\n'
+           % (ZFILES[0][0], len(ZFILES[0][1]), ZFILES[1][0], len(ZFILES[1][1])))
+    time.sleep(0.5)
+    told = zm_send(s, ZFILES, spoil_at=30)
+    zm_quiet(s)
+    s.check('ZMODEM: both files sent', told['sent'] == 2 and told['error'] is None,
+            told['error'] or '%d sent' % told['sent'])
+    s.check('ZMODEM: the spoiled piece asked for again', len(told['asked_again']) >= 1,
+            ' '.join(str(x) for x in told['asked_again']))
+    s.send(CSI + '2J' + CSI + 'H' + 'ZMODEM, two files from the BBS: ' +
+           ('sent' if told['error'] is None else 'stopped: ' + told['error']) + '.\r\n')
+    for name, data, _ in ZFILES:
+        s.send('  %s  %d bytes, CRC-32 %08X\r\n' % (name, len(data), zlib.crc32(data)))
+    s.send('The spoiled piece was asked for again at %s.\r\n' % (', '.join(str(x) for x in told['asked_again'])
+                                                                 or 'no place: it was not'))
+
+
+def page_upload(s):
+    s.send(ESC + 'c' + sgr(1) + 'ZMODEM: a file to the BBS' + sgr(0) + '\r\n\r\n'
+           'Choose Transfer, Send a Lisa File and name a file. The BBS waits two minutes.\r\n\r\n')
+    got, error = zm_recv(s)
+    s.uploads = got
+    zm_quiet(s)
+    ok = error is None and len(got) >= 1 and all(len(d) == n for _, d, n in got)
+    s.check('ZMODEM: a file received, its size as said', ok,
+            error or ' '.join('%s:%d' % (n, len(d)) for n, d, _ in got))
+    s.send(CSI + '2J' + CSI + 'H' + 'ZMODEM, a file to the BBS: ' + ('received' if error is None else error) + '.\r\n')
+    for name, data, size in got:
+        same = [n for n, d, _ in ZFILES if d == data]
+        s.send('  %s  %d bytes (said %d), CRC-32 %08X%s\r\n' % (name, len(data), size, zlib.crc32(data),
+                                                                 ', the same as ' + same[0] if same else ''))
+
+
 PAGES = [('1', 'Colours and attributes', page_colours), ('2', 'Code page 437, every character', page_cp437),
          ('3', 'Code page 437 below 32', page_lows), ('4', 'Lines and blocks', page_lines),
          ('5', 'Editing', page_edit), ('6', 'A scrolling region', page_region), ('7', 'The alternate screen', page_alt),
          ('8', 'UTF-8', page_utf8), ('9', 'Scroll-back: 60 lines', page_scroll), ('K', 'The keys sent', page_keys),
+         ('D', 'ZMODEM: two files from the BBS', page_download), ('U', 'ZMODEM: a file to the BBS', page_upload),
          ('C', 'The checks again', None)]
 
 
@@ -486,20 +835,72 @@ class Server(socketserver.ThreadingTCPServer):
 
 # ---------------- the Terminal itself, for --selftest ----------------
 
+class FakeDisk:
+    """Lisa OS's file calls for the Terminal's ZMODEM (LOOKUP, MAKE_FILE, OPEN, READ_DATA, WRITE_DATA,
+    CLOSE_OBJECT, KILL_OBJECT), with files kept here by path; and the clock (NetMillis)"""
+
+    class Info:
+        def __init__(self, size):
+            self.size = size
+
+    def __init__(self):
+        self.files, self.refs, self.next = {}, {}, 3
+
+    def install(self, fakes):
+        def lookup(err, path, info):
+            if str(path) in self.files:
+                return {0: 0, 2: FakeDisk.Info(len(self.files[str(path)]))}
+            return {0: 894}
+
+        def make_file(err, path, label):
+            if str(path) in self.files:
+                return {0: 890}
+            self.files[str(path)] = bytearray()
+            return {0: 0}
+
+        def open_object(err, path, ref, mode):
+            if str(path) not in self.files:
+                return {0: 894}
+            self.next += 1
+            self.refs[self.next] = str(path)
+            return {0: 0, 2: self.next}
+
+        def write_data(err, ref, addr, count, done, mode, offset):
+            f = self.files[self.refs[ref]]
+            data = addr.read(count)
+            if len(f) < offset:
+                f.extend(bytes(offset - len(f)))
+            f[offset:offset + count] = data
+            return {0: 0, 4: count}
+
+        def read_data(err, ref, addr, count, got, mode, offset):
+            f = self.files[self.refs[ref]]
+            data = bytes(f[offset:offset + count])
+            addr.write(data)
+            return {0: 0 if len(data) == count else 848, 4: len(data)}
+
+        fakes.update(lookup=lookup, make_file=make_file, open=open_object, write_data=write_data,
+                     read_data=read_data, close_object=lambda err, ref: (self.refs.pop(ref, None), {0: 0})[1],
+                     kill_object=lambda err, path: (self.files.pop(str(path), None), {0: 0})[1],
+                     netmillis=lambda: int(time.monotonic() * 1000) & 0x3FFFFFFF)
+
+
 def term_client(port, steps, seen):
     """Aurora68 Terminal's own Pascal (termmodel.py translates a68term.pas) as the far end of a session: what the
     BBS sends goes through TelByte, the answers go back, Repaint draws (into nothing) as NetTurn does. steps:
     (text to wait for on the screen, bytes to type, name); seen[name] is the model when the text appeared"""
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from termmodel import TermModel, Blob, G
+    from termmodel import TermModel, Blob, G, FAKES
     here = os.path.dirname(os.path.abspath(__file__))
+    disk = FakeDisk()
+    disk.install(FAKES)
     m = TermModel(os.path.join(here, 'a68term.pas'))
+    m.disk = disk
     m.set('myWindow', Blob())            # Repaint and DrawRow run, the drawing calls doing nothing
     m.set('colOK', True)
     m.set('colWide', True)
     c = socket.create_connection(('127.0.0.1', port))
-    c.settimeout(0.3)
     since = time.time()
     k = 0
     while k < len(steps):
@@ -507,6 +908,7 @@ def term_client(port, steps, seen):
             print('selftest: waited a minute for %r; the screen:' % steps[k][0], file=sys.stderr)
             print('\n'.join(m.text()), file=sys.stderr)
             break
+        c.settimeout(0.02 if G.zmode != 0 else 0.3)
         try:
             got = c.recv(65536)
             if not got:
@@ -518,6 +920,12 @@ def term_client(port, steps, seen):
                 m.call('Repaint')
         except socket.timeout:
             pass
+        m.call('ZTick')                  # as NetTurn does: a transfer's waits, and the pieces sent
+        for _ in range(4):
+            m.call('ZPump')
+        if G.txlen:
+            c.sendall(bytes(ord(G.txbuf[i]) for i in range(G.txlen)))
+            G.txlen = 0
         want, keys, name = steps[k]
         screen = '\n'.join(m.text())
         if want in screen:
@@ -526,6 +934,9 @@ def term_client(port, steps, seen):
                               m.get('bkCount'), m.get('altOn'), m.get('curKeys')]
             if callable(keys):
                 keys(m)
+                if G.txlen:
+                    c.sendall(bytes(ord(G.txbuf[i]) for i in range(G.txlen)))
+                    G.txlen = 0
             elif keys:
                 time.sleep(0.2)
                 c.sendall(keys)
@@ -607,6 +1018,18 @@ def selftest():
         m.call('BkMove', 12)
         m.call('BkMove', -12)
 
+    upload = zfile_bytes(30000, 3)
+
+    def send_file(m):
+        from termmodel import PStr, G
+        # first a name the Lisa has not got: the error must stay while the BBS offers again (a run of the
+        # compiled Terminal, 16 December 2026, showed the offer's line instead)
+        m.call('ZSendGo', PStr('no-such-file'))
+        m.feed(zhex(ZRINIT, bytes([0, 0, 0, CANFDX | CANOVIO | CANFC32])))
+        seen['missing'] = str(G.sttext)
+        m.disk.files['-paraport-upload.bin'] = bytearray(upload)
+        m.call('ZSendGo', PStr('-paraport-upload.bin'))
+
     steps = [('A key for the menu.', b'x', 'results'),
              ('Choose:', b'5', None), (bar, b'x', 'edit'),
              ('Choose:', b'1', None), (bar, b'x', 'colours'),
@@ -620,6 +1043,8 @@ def selftest():
              ('Choose:', b'9', None), (bar, look_back, 'scroll'), (bar, b'x', None),
              ('Choose:', b'K', None), ('Q (capital) leaves', b'K', None), ('cursor keys mode on', b'Q', 'keys'),
              (bar, b'x', None),
+             ('Choose:', b'D', None), (bar, b'x', 'download'),
+             ('Choose:', b'U', None), ('Send a Lisa File and name', send_file, None), (bar, b'x', 'upload'),
              ('Choose:', b'Q', None), ('Goodbye', None, None)]
     seen = {}
     try:
@@ -680,6 +1105,18 @@ def selftest():
         want('scroll-back holds 40 lines', seen['scroll'][2] == 40)
     if 'keys' in seen:
         want('ESC [ ? 1 h turns the cursor keys mode on', seen['keys'][4])
+    if 'download' in seen:
+        kept = [bytes(v) for v in m.disk.files.values()]
+        for name, data, _ in ZFILES:
+            want('ZMODEM: %s on the Lisa, whole' % name, data in kept)
+        want('ZMODEM: the screen says the transfer ended', 'sent.' in seen['download'][0][0])
+    if 'missing' in seen:
+        want('ZMODEM: a Lisa file not found stays said', seen['missing'].startswith('Lisa OS error ') and
+             seen['missing'].endswith(' opening no-such-file.'))
+    if 'upload' in seen:
+        ups = getattr(s, 'uploads', [])
+        want('ZMODEM: the Lisa file at the BBS, whole, as upload.bin',
+             len(ups) == 1 and ups[0][0] == 'upload.bin' and ups[0][1] == upload)
     direct_checks(want)
     print('selftest:', 'ok' if not bad else 'FAILED (%d)' % len(bad))
     return 0 if not bad else 1

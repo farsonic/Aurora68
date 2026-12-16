@@ -193,7 +193,7 @@ toolkey() {             # the tool's word: a checksum of all it is made from
           files="$files $n68/*.c $n68/*.h $n68/*.ld $n68/*.py $t/lisaarm.py" ;;
     esac
     # shellcheck disable=SC2086 # $files holds paths without spaces
-    { cat $files "$w"/boot/* "$w/OBJECT/PSYSCALL.OBJ"
+    { cat $files "$w"/boot/* "$w/OBJECT/PSYSCALL.OBJ" 2> /dev/null     # (a folder such as __pycache__ is passed over)
       (cd "$lpcc" && find . -name '*.py' | LC_ALL=C sort | xargs cat); } | cksum | awk '{print $1}'
 }
 objof() {
@@ -269,7 +269,8 @@ for tool in $stale; do
     info)  source_file "$t/a68info/a68info.pas" INFO; compile INFO; link a68info.obj INFO CALL ;;
     clock) source_file "$t/a68clock/a68clock.pas" CLOK; compile CLOK; link a68clock.obj CLOK CALL LTCP LTCA ;;
     net)   source_file "$t/a68net/a68net.pas" NET; compile NET; link a68net.obj NET CALL LTCP LTCA ;;
-    term)  source_file "$t/a68term/a68term.pas" TERM; compile TERM; link a68term.obj TERM CALL LTCP LTCA ;;
+    term)  source_file "$t/a68term/zcrc.asm" ZCRC; source_file "$t/a68term/a68term.pas" TERM
+           assemble ZCRC; compile TERM; link a68term.obj TERM CALL ZCRC LTCP LTCA ;;
     share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     esac

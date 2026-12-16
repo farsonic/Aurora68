@@ -5803,3 +5803,78 @@ note); each time the Lisa was switched off, and on again at the end. Nothing was
 already there. Not checked: the kernel itself, which could not be built here (there is no AArch64 GCC in this
 container; clang, checking the syntax only, found nothing new in `psmac_lisa.c` beside the four complaints about
 GCC's own forms in Emu68's headers that the file had before), and the Pi.
+
+Later the same day the owner asked "previously you were providing the kernel8.img builds for me?!? What has
+changed": the session had moved to a container without the AArch64 compiler. Ubuntu's own cross-compiler
+packages (GCC 13.3, as `CLAUDE.md` asks) were fetched and unpacked beside the work, without installing them, and
+`kernel8.img` was built from this section's commit with warnings as errors and sent to the owner. It was not
+started here (there is no QEMU in this container either).
+
+## 83. ZMODEM in the Terminal, 16 December 2026
+
+The owner, after section 80's BBS: "Start zmodem". ZMODEM is how files move to and from a BBS or a Unix host
+(`sz` and `rz`). It was written in `tools/lisa/a68term/a68term.pas` from Chuck Forsberg's description of the
+protocol (1988); lrzsz, which is GPL, was only run beside it as the far end, never read for code.
+
+**What it does.**
+- Receiving starts by itself when the far end offers a file (ZRQINIT, `* * ZDLE B 0 0`, seen in the text it
+  sends) and Transfer, Receive Automatically is checked, as it is at start; otherwise the status line says a file
+  is offered and Transfer, Receive a File takes it. Any number of files come in one batch, each written as its
+  pieces arrive, in the Terminal's working directory (seen by the Workshop, not as documents on the desktop).
+- A received file's name is the far end's, made one for Lisa OS: what follows the last `/`, `\` or `:`, with a
+  `-` (Lisa OS's separator in a path) and the controls made `_`, at most 32 characters. A name already on the
+  Lisa gets `.1` to `.9`; with all those taken the file is skipped. No file of the Lisa's is replaced, and
+  nothing a far end sends is run (ZCOMMAND is not answered).
+- Transfer, Send a Lisa File asks on the status line "Send which Lisa file?"; Return sends it, under the part of
+  its name after the last `-`. It goes in pieces of 256 bytes, with the 32-bit check when the far end can take
+  it; ZRPOS from the far end (a piece it did not get whole) starts again from where it says.
+- Transfer, Stop the Transfer (or Apple-period) cancels with eight CANs; a file half received is removed.
+- The status line under the screen shows the file, how much has come and the result.
+- The two checks, CRC-16 (CCITT) and CRC-32, are in 68000 assembly, `tools/lisa/a68term/zcrc.asm`: Lisa Pascal has
+  no exclusive or. Every escape the description asks for is made (ZDLE, DLE, XON and XOFF with and without the
+  top bit), and CR too, so that telnet's rules for a CR never meet a file's bytes; 255, telnet's IAC, is sent
+  twice. When the far end asks for every control escaped (ESCCTL in its ZRINIT), they are.
+
+**Room.** ZMODEM made the code a third segment, TmZm, as section 81 had made TmTwo (lpcc: `''` 25,622 bytes,
+TmTwo 13,336, TmZm 9,566; each must stay under 32,768). The globals, with LisaTCP's, came to 31,600 of 32,768.
+To make that room the first version had taken the Terminal's heap (where the menus' texts and the window's
+regions live, `heapSize`) from 2,000 words to 1,000. The compiled Terminal then did not open in lisarun: Lisa OS
+said "The Lisa is having technical difficulties starting the Aurora68 Terminal tool. The tool appears to be
+damaged." That is the alert a tool's last wishes ask for when it ends before it has said it started, and the
+heap was why: with a 1440x720 desktop the window manager's regions did not fit in 2,000 bytes. The heap is 1,500
+words now (3,000 bytes, which opened), paid for with a smaller send buffer (`txMax` 1,200 to 640 bytes) and
+smaller pieces sent (`zPiece` 512 to 256; one escaped piece, its end and check and a ZEOF, `zRoom`, 580 bytes,
+must fit in what is left of the buffer).
+
+**The status line.** In the first lisarun of an upload nothing was sent after a name was typed, and the status
+line still read "The far end waits for a file". The name typed was `bbstest-16.bin`; the file received from the
+BBS a moment before was on the Lisa as `bbstest_16.bin` (the `-` made `_`, above), so it was not found. The
+error had been said, then overwritten at once by the BBS repeating its ZRINIT, which the Terminal announces. An
+error now stays until the next Transfer action, and its text is shorter ("Lisa OS error 972 opening
+bbstest-16.bin."), so that a name of 60 characters still fits the status line's 100.
+
+**The test BBS.** `bbstest.py` has two more pages, written from the same description: D sends two files in one
+batch (20,000 bytes with the 16-bit check, 45,000 with the 32-bit one) and spoils one piece on purpose, wanting it
+asked for again; U waits two minutes for a file and checks its size against what ZFILE said. The selftest runs
+both against `termmodel.py`'s translation of the Pascal (with a stand-in for Lisa OS's files), sends a Lisa file
+that is not there first, and wants the error still on the status line after the BBS has offered again.
+
+**Checked.**
+- `bbstest.py --selftest`: ok; the BBS's 39 checks with none failed; both files on the Lisa whole, the spoiled
+  piece asked for again (at 10,240), the upload whole at the BBS, the error kept.
+- The Terminal (through `termmodel.py`) against lrzsz 0.12.20: `sz` sending 5,000, 30,000 and 200,000 bytes,
+  with telnet's binary mode and without, with `-e` (every control escaped), `-o` (the 16-bit check) and both;
+  `rz` taking 50,000 and 120,000 bytes, and with `--errors 6000` and `--errors 3000` (lrzsz spoiling what it
+  receives). Every file the same at the other end.
+- The BBS against lrzsz: `rz` takes page D's two files the same; `sz` (plain, `-8`, `-e`, `-e -8`) sends 70,000
+  bytes to page U the same.
+- The Terminal compiled with lpcc (50,688 bytes) in lisarun with 128 MB and the 1440x720 desktop, on the network
+  of section 33 (`lisanet.py` with DHCP), against the BBS on the host: the opening checks passed; page D's two
+  files received (the status line: "2 files received, the last bbstest_32.bin, 44 KB."), the spoiled piece asked
+  for again; on page U, Send a Lisa File with `bbstest-16.bin` gave "Lisa OS error 972 opening bbstest-16.bin."
+  and kept it while the BBS offered again; then `bbstest_16.bin` reached the BBS, 20,000 bytes as said. The Lisa
+  was then turned off with its power button and stopped cleanly.
+
+**Not done.** The far end's hex headers appear as text on the screen while it waits (as in other terminals);
+YMODEM and XMODEM; resuming a file half received (ZCRECOV); sending more than one Lisa file at a time; choosing the
+file from a list. Not tried on the Pi.
