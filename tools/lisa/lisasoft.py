@@ -54,6 +54,9 @@
 #                                        (a folder of ours, emptied first); the rest are named as they are
 #   lisasoft.py script PROFILE FILE [MORE]   the script that copies FILE's contents to the ProFile, to
 #                                        standard output; lisa-software.sh gives the names in it their meaning
+#   lisasoft.py batch PROFILE FILE MORE|- [FILE MORE|-]...   one script for all the disks given, one after the
+#                                        other in one start of the Lisa; the names in it end _1, _2... by the
+#                                        disk (16 December 2026)
 #   lisasoft.py try PROFILE FILE         the script that opens, on the ProFile, the tool copied from FILE
 #   lisasoft.py opened DESKTOP SCREEN    what that script's last screen shows, by the desktop's picture:
 #                                        opened, refused or down
@@ -339,6 +342,35 @@ def places(disk):
 
 
 def script(profile, path, more):
+    return START + steps(profile, path, more, '') + STOP
+
+
+def batch(profile, pairs):
+    """one start of the Lisa for several disks (16 December 2026): each disk's steps as script() has them, one
+    after the other, with its own names: ${DISK_1}, ${MORE_1}, ${KEPT_1}, ${OUT_1} and so on"""
+    out = list(START)
+    for n, (path, more) in enumerate(pairs, 1):
+        out += steps(profile, path, more, '_%d' % n)
+    return out + STOP
+
+
+# the desktop up, before the first disk; the Lisa switched off after the last
+START = [
+    'busy 300',
+    'until 0 0 720 14 ${DESKTOP} 600',
+    'idle 3 120',
+    'quiet 5 300',
+]
+STOP = [
+    'power',
+    'off 300',
+    'end',
+]
+
+
+def steps(profile, path, more, tag):
+    """what is done for one disk: in, its window opened, each of its icons duplicated and carried to the
+    ProFile's, out again"""
     hard_disk = hard_disk_icon(Disk(profile))[1]
     disk = Disk(path)
     tool = disk.program()
@@ -367,14 +399,10 @@ def script(profile, path, more):
             raise ValueError('its window is too small for the duplicates of more than one of its icons')
     out = [
         '# written by tools/lisa/lisasoft.py for one disk: %d things from its window to the ProFile' % len(items),
-        'busy 300',
-        'until 0 0 720 14 ${DESKTOP} 600',
-        'idle 3 120',
-        'quiet 5 300',
         'move 8 356',
         'still 2 60',
         'mark',
-        'insert ${DISK} save ${KEPT}',
+        'insert ${DISK%s} save ${KEPT%s}' % (tag, tag),
         'wait 3',
         'quiet 5 200',
         'still 2 60',
@@ -387,7 +415,7 @@ def script(profile, path, more):
     for e, x, y in items:
         second = (e.number, e.name) in going_on
         if second:
-            out.append('next ${MORE}')
+            out.append('next ${MORE%s}' % tag)
         out += [
             # the pointer by the corner, so that it is where the script believes; then the window's title bar:
             # after a folder has gone to the ProFile the window is no longer the active one, and a press in
@@ -418,7 +446,7 @@ def script(profile, path, more):
     out += [
         'next',
         'still 2 60',
-        'shot ${OUT}/copied.pbm',
+        'shot ${OUT%s}/copied.pbm' % tag,
         'home',
         'click %d %d' % title,          # the disk's window the active one again, for the menu to mean it
         'wait 1',
@@ -426,9 +454,6 @@ def script(profile, path, more):
         'ejected 120',
         'wait 3',
         'quiet 4 120',
-        'power',
-        'off 300',
-        'end',
     ]
     return out
 
@@ -526,6 +551,10 @@ def main(argv):
         if len(argv) in (4, 5) and argv[1] == 'script':
             print('\n'.join(script(argv[2], argv[3], argv[4] if len(argv) == 5 else None)))
             return 0
+        if len(argv) >= 5 and len(argv) % 2 == 1 and argv[1] == 'batch':
+            pairs = [(argv[i], None if argv[i + 1] == '-' else argv[i + 1]) for i in range(3, len(argv), 2)]
+            print('\n'.join(batch(argv[2], pairs)))
+            return 0
         if len(argv) == 4 and argv[1] == 'has' and argv[3].isdigit():
             return 0 if has(argv[2], int(argv[3])) else 1
         if len(argv) == 4 and argv[1] == 'try':
@@ -544,7 +573,8 @@ def main(argv):
     except (OSError, ValueError, IndexError, struct.error, lisadesk.DeskError) as error:
         print('lisasoft: %s' % error, file=sys.stderr)
         return 1
-    sys.stderr.write('usage: lisasoft.py look FILE... | gather FOLDER STAGE | script PROFILE FILE [MORE] | try PROFILE FILE |'
+    sys.stderr.write('usage: lisasoft.py look FILE... | gather FOLDER STAGE | script PROFILE FILE [MORE] |'
+                     ' batch PROFILE FILE MORE|- [FILE MORE|-...] | try PROFILE FILE |'
                      ' opened DESKTOP SCREEN | has PROFILE NUMBER | tied FILE NUMBER | free PROFILE\n')
     return 2
 

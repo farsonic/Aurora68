@@ -5509,3 +5509,26 @@ makes the tool, puts it on the finished disk and runs the two starts that check 
 
 Not timed on the owner's Mac yet. The first build after this one still makes everything once, since the notes are
 new.
+
+## 75. The applications copied in one start of the Lisa, 16 December 2026
+
+While the build of section 74 copied the applications (step 7, `tools/lisa/lisa-software.sh`), the owner asked:
+"does it need to do a run for each one?" It did two for each: a start of the Office System that copied the disk,
+and a second, from a copy of that ProFile, that opened the copy from the ProFile's window, so that a tool the
+Office System copies and will not open (one tied to another Lisa) or that brings the Lisa down is left out
+without harming the others. Ten disks were twenty starts. Nothing in the Lisa needs that: a person would put the
+disks in one after another, and lisarun's scripts already insert and eject disks.
+
+Now the disks no Lisa has copied from are copied in one start: `lisasoft.py batch` writes the steps of each disk
+(those `script` wrote for it alone, its names ending `_1`, `_2` and so on) between one wait for the desktop and one
+switching off; `lisasoft.py script` writes the same commands as before. Each copy is then opened from its own copy
+of that ProFile, several Lisas at once (`LISA_JOBS`, by default the machine's cores up to four). A copy that does
+not open is left out and the rest are copied again in one more start without it. Whatever this cannot settle goes
+to the old run for each disk: a start that stops, a tool missing afterwards, a disk another Lisa has copied from;
+`--one-by-one` takes that way for all of them. Ten disks become two starts and ten openings, run four at a time.
+
+Tried with stand-ins for lisarun and the disks (all copied; one refused, the rest copied again; the start stopping;
+one disk not taken; `--one-by-one`): each ended with the ProFile and `software.txt` the run for each disk gives.
+Not tried yet with the Office System itself: whether a second disk is taken as well after the first has been
+ejected in the same start is what the owner's next build will show. Changing these scripts makes step 7 run again
+once.

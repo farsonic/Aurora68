@@ -17,7 +17,7 @@
 # knows the ten by name.
 #
 #   tools/lisa/lisa-software.sh --roms DIR --profile FILE --pm FILE --desktop FILE --software DIR --out DIR
-#                               [--cpu 68020|68030] [--ram N] [--years stand-in] [--speed N]
+#                               [--cpu 68020|68030] [--ram N] [--years stand-in] [--speed N] [--one-by-one]
 #   tools/lisa/lisa-software.sh --list DIR [--stage DIR]
 #
 # --profile and --pm are the Office System's ProFile and its parameter memory (the one-command build's
@@ -55,10 +55,18 @@
 # the ProFile's window (lisasoft.py says how); the copy is kept only if the tool is on the ProFile after the
 # first and was not seen to fail in the second: a tool the Office System will not open, or one that brings
 # the Lisa down, is LEFT OUT like a disk that could not be copied.
+#
+# 16 December 2026: the owner, watching a build copy ten disks: "does it need to do a run for each one?" It
+# did not. The disks no Lisa has copied from yet now all go in one start of the Lisa, one after the other as a
+# person would put them in, and the copies are then opened each from a copy of that ProFile, several Lisas at
+# once (LISA_JOBS of them, the Mac's cores up to four by default). A copy that does not open is left out, and
+# the others are copied again in one more start without it. What that cannot settle (the start stopped, a tool
+# not there afterwards, a disk another Lisa has copied from) goes on to the run for each disk as before;
+# --one-by-one takes that way for every disk.
 # Nothing of Apple's or anyone else's is in this repository, and nothing made here may be passed on.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list= stage=
+roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list= stage= onebyone=
 while [ $# -gt 0 ]; do
     case "$1" in
     --list) list=$2; shift 2 ;;
@@ -70,6 +78,7 @@ while [ $# -gt 0 ]; do
     --software) software=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
+    --one-by-one) onebyone=1; shift ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
@@ -144,7 +153,7 @@ out=$(cd "$out" && pwd)
 case "$out" in
 *" "*) echo "lisa-software: --out $out has a space in its path, which the scripts cannot take" >&2; exit 2 ;;
 esac
-for f in software-profile.dc42 software-pm.bin software.txt plan.txt; do
+for f in software-profile.dc42 software-pm.bin software.txt plan.txt batch.txt again.txt there.txt done.txt; do
     rm -f "$out/$f"
 done
 look "$software" "$out/in" > "$out/plan.txt"
@@ -168,6 +177,156 @@ learn() {
         esac
     fi
 }
+
+# ---- all the fresh disks in one start of the Lisa (16 December 2026; the backstory at the top)
+: > "$out/done.txt"
+copyall() {     # copyall LIST: one start copying LIST's disks onto a copy of work.dc42, left in $out/batch
+    list=$1 dir=$out/batch
+    mkdir -p "$dir"
+    for f in try.dc42 try-pm.bin install.lsc run.log last.pbm; do
+        rm -f "${dir:?}/$f"
+    done
+    cp "$out/work.dc42" "$dir/try.dc42"
+    cp "$out/work-pm.bin" "$dir/try-pm.bin"
+    set --
+    while IFS="$tab" read -r i number name disk more tie; do
+        mkdir -p "$out/t$number"
+        rm -f "${out:?}/t$number/copied.pbm"
+        export "DISK_$i=$disk" "KEPT_$i=$out/disks/$(basename "$disk")" "OUT_$i=$out/t$number"
+        [ "$more" = - ] || export "MORE_$i=$more"
+        set -- "$@" "$disk" "$more"
+    done < "$list"
+    $py "$t/lisasoft.py" batch "$dir/try.dc42" "$@" > "$dir/install.lsc" 2> "$dir/run.log" || return 1
+    # shellcheck disable=SC2086 # $runopts holds options
+    OUT="$dir" DESKTOP="$out/installed-desktop.pbm" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" --prom "$prom" \
+        --profile "$dir/try.dc42" --pm "$dir/try-pm.bin" --date now --speed "$speed" $runopts \
+        --script "$dir/install.lsc" --screen "$dir/last.pbm" > "$dir/run.log" 2>&1
+}
+openone() {     # openone NUMBER DISK: the copy opened from a copy of $out/batch's ProFile; the verdict to a file
+    odir=$out/t$1
+    for f in verdict opened.pbm open-last.pbm; do
+        rm -f "${odir:?}/$f"
+    done
+    cp "$out/batch/try.dc42" "$odir/open.dc42"
+    cp "$out/batch/try-pm.bin" "$odir/open-pm.bin"
+    verdict=unchecked
+    # shellcheck disable=SC2086 # $runopts holds options
+    if $py "$t/lisasoft.py" try "$odir/open.dc42" "$2" > "$odir/open.lsc" 2> "$odir/open.log" &&
+        OUT="$odir" DESKTOP="$out/installed-desktop.pbm" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" \
+            --prom "$prom" --profile "$odir/open.dc42" --pm "$odir/open-pm.bin" --date now --speed "$speed" \
+            $runopts --script "$odir/open.lsc" --screen "$odir/open-last.pbm" > "$odir/open.log" 2>&1; then
+        verdict=$($py "$t/lisasoft.py" opened "$out/installed-desktop.pbm" "$odir/opened.pbm") || verdict=unchecked
+    fi
+    rm -f "${odir:?}/open.dc42" "${odir:?}/open-pm.bin"
+    echo "$verdict" > "$odir/verdict"
+}
+batchwhy() {
+    why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$out/batch/run.log" | tail -1 | sed 's/^lisa[a-z]*: //')
+    echo "${why:-no reason found}"
+}
+n=0
+if [ -z "$onebyone" ]; then
+    free=$($py "$t/lisasoft.py" free "$out/work.dc42")
+    used=0
+    : > "$out/batch.txt"
+    while IFS="$tab" read -r kind a b c d e tie; do
+        [ "$kind" = tool ] || continue
+        number=$a pages=$b name=$c disk=$d more=$e
+        case "$tie" in -|0|"") ;; *) continue ;; esac
+        ! cut -f 2 "$out/batch.txt" | grep -qx "$number" || continue
+        ! $py "$t/lisasoft.py" has "$out/work.dc42" "$number" || continue
+        [ $((used + pages + 300)) -le "$free" ] || continue
+        # shellcheck disable=SC2046 # the second disk's name, or nothing
+        $py "$t/lisasoft.py" script "$out/work.dc42" "$disk" $([ "$more" = - ] || echo "$more") > /dev/null 2>&1 ||
+            continue
+        used=$((used + pages)) n=$((n + 1))
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$number" "$name" "$disk" "$more" "$tie" >> "$out/batch.txt"
+    done < "$out/plan.txt"
+fi
+if [ "$n" -ge 2 ]; then
+    echo "lisa-software: $n applications in one start of the Lisa: $(cut -f 3 "$out/batch.txt" | tr '\n' ',' |
+        sed 's/,$//; s/,/, /g')"
+    if copyall "$out/batch.txt"; then
+        jobs=${LISA_JOBS:-$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo 1)}
+        case "$jobs" in ""|*[!0-9]*|0) jobs=1 ;; esac
+        [ -n "${LISA_JOBS:-}" ] || [ "$jobs" -le 4 ] || jobs=4
+        : > "$out/there.txt"
+        while IFS="$tab" read -r i number name disk more tie; do
+            if $py "$t/lisasoft.py" has "$out/batch/try.dc42" "$number"; then
+                printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$i" "$number" "$name" "$disk" "$more" "$tie" >> "$out/there.txt"
+            else
+                echo "lisa-software: $name was not on the ProFile after that start: it is tried on its own below"
+            fi
+        done < "$out/batch.txt"
+        echo "lisa-software: each copy opened from the ProFile's window, $jobs at a time"
+        k=0
+        while IFS="$tab" read -r i number name disk more tie; do
+            openone "$number" "$disk" < /dev/null &
+            k=$((k + 1))
+            if [ "$k" -ge "$jobs" ]; then
+                wait
+                k=0
+            fi
+        done < "$out/there.txt"
+        wait
+        # a copy that did not open is left out, and the rest copied once more without it
+        : > "$out/again.txt"
+        m=0
+        while IFS="$tab" read -r i number name disk more tie; do
+            verdict=$(cat "$out/t$number/verdict" 2> /dev/null || echo unchecked)
+            if [ "$verdict" = refused ] || [ "$verdict" = down ]; then
+                if [ "$verdict" = refused ]; then
+                    why="the Office System copied it and then would not open it"
+                else
+                    why="it was copied, and opening it brought the Lisa down"
+                fi
+                echo "lisa-software: $name IS LEFT OUT: $why (the screen: $out/t$number/opened.pbm). The rest goes on."
+                printf 'left\t%s\t%s\n' "$(basename "$disk")" "$name: $why" >> "$out/software.txt"
+                echo "$number" >> "$out/done.txt"
+                left=$((left + 1))
+            else
+                m=$((m + 1))
+                printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$m" "$number" "$name" "$disk" "$more" "$tie" >> "$out/again.txt"
+            fi
+        done < "$out/there.txt"
+        good=1
+        if [ "$m" -gt 0 ] && [ "$m" != "$(wc -l < "$out/there.txt" | tr -d ' ')" ]; then
+            echo "lisa-software: the $m others copied again in one start, without what was left out"
+            if copyall "$out/again.txt"; then
+                while IFS="$tab" read -r i number name disk more tie; do
+                    $py "$t/lisasoft.py" has "$out/batch/try.dc42" "$number" || good=0
+                done < "$out/again.txt"
+            else
+                good=0
+            fi
+            [ "$good" = 1 ] ||
+                echo "lisa-software: that start did not copy them all ($(batchwhy)): each is tried on its own below"
+        fi
+        if [ "$good" = 1 ] && [ "$m" -gt 0 ]; then
+            mv "$out/batch/try.dc42" "$out/work.dc42"
+            mv "$out/batch/try-pm.bin" "$out/work-pm.bin"
+            while IFS="$tab" read -r i number name disk more tie; do
+                verdict=$(cat "$out/t$number/verdict" 2> /dev/null || echo unchecked)
+                if [ "$verdict" = opened ]; then
+                    echo "lisa-software: $name, from $(basename "$disk"): copied, and it opens"
+                    printf 'copied\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+                else
+                    why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$out/t$number/open.log" 2> /dev/null |
+                        tail -1 | sed 's/^lisa[a-z]*: //')
+                    echo "lisa-software: $name is copied, but whether it opens could not be tried (${why:-no reason found})"
+                    printf 'copied\t%s\t%s\t%s\n' "$number" "$name" "not tried: ${why:-no reason found}" \
+                        >> "$out/software.txt"
+                fi
+                echo "$number" >> "$out/done.txt"
+                copied=$((copied + 1))
+                learn
+            done < "$out/again.txt"
+        fi
+    else
+        echo "lisa-software: the start for all of them stopped ($(batchwhy)): each is copied on its own instead"
+    fi
+fi
+
 while IFS="$tab" read -r kind a b c d e tie; do
     if [ "$kind" = aside ]; then      # one of a collection's many disks that are no application's to copy
         printf 'aside\t%s\t%s\n' "$(basename "$b")" "$a" >> "$out/software.txt"
@@ -180,6 +339,9 @@ while IFS="$tab" read -r kind a b c d e tie; do
         continue
     fi
     number=$a pages=$b name=$c disk=$d more=$e
+    if grep -qx "$number" "$out/done.txt"; then
+        continue        # done in the one start above, copied or left out
+    fi
     if $py "$t/lisasoft.py" has "$out/work.dc42" "$number"; then
         echo "lisa-software: $name is on the ProFile already"
         printf 'there\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
