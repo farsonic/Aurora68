@@ -9072,3 +9072,35 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      git:b0f32d2).* The tour in colour at 480 x 320: identical pictures on both processors in all seven views, 68k
      102-790 ms, ARM 14-186 ms. Not tested: thousands or millions (CopyBits maps the 64 colours exactly there, where
      at 256 it takes the nearest of the System's palette), the SE board's two screens, a real Pi.
+
+195. **A real Mercury 030 against the Mercury setting (16 December 2026).** A builder on the project's Discord
+   compared a real card with `mac.accel=mercury` in Speedometer's System Comparison window, and the owner passed the
+   photo on to keep for comparisons. In the builder's words: "'Unknown' is a real Macintosh Plus with a TS Mercury 030,
+   a 32-bit Fast RAM module and a 68882 FPU installed. 'This Machine' is Aurora68 on the Pi (Zero 2 W) in Mercury
+   mode. The Pi's CPU score is what we'd expect from a Mercury without the Fast RAM module. On the real Plus, the Disk
+   score comes from a BlueSCSI."
+   - **The scores** (read from the photo; only the five summary tests were run):
+
+     | Test | Real Plus + Mercury 030, Fast RAM, 68882, BlueSCSI | Aurora68, Pi Zero 2 W, Mercury |
+     |---|---|---|
+     | CPU | 4.12 | 3.55 |
+     | Graf | 3.06 | 5.39 |
+     | Disk | 1.76 | 6.80 |
+     | Math | 17.05 | 8.21 |
+     | New PR | 3.18 | 4.76 |
+
+     The Aurora68 Accelerator panel in the same photo: Total Systems Mercury 030, clock 16 MHz, calibration 100%,
+     "asked: 1.98 MIPS, now: 1.67 MIPS, waiting: 87%", FPU 68882.
+   - **What it says.** CPU: the model (item 187) puts the Mercury on the Mac's own RAM, which is the card without
+     its Fast RAM module, and the builder finds 3.55 is what that card scores; the real card with the module did 16%
+     better. A Fast RAM option for the 16 MHz cards would cost their memory as a card's own 32-bit RAM (the `mem`
+     column) instead of the Mac's. Graf and Disk: Aurora68 is faster than the real machine, 1.8 and 3.9 times. The
+     disk was the card image at the Pi's speed (no period drive chosen on the panel's Disk page), against a
+     BlueSCSI on the Plus's SCSI. For graphics, the screen costs no more than any other memory (item 187), where on
+     the Plus each screen write is a 68000-speed cycle. Math: Aurora68 is about half the real card. The 68882's costs
+     follow Motorola's tables (FADD 50 clocks, FMUL 70, FDIV 100), so either the real card's coprocessor ran on a
+     faster clock of its own or the costs are too high for what Speedometer's Math test does. Not yet looked into.
+   - **To do with it:** set the Mercury's Fast RAM as a choice and look at the 68882's costs against this Math
+     score; try the Graf score with screen writes costed at the Mac's bus speed; compare Disk with the panel's
+     period drive chosen. The other benchmarks of the window (KWhet, Dhry, the FPU and colour tests) were not run;
+     a run of all of them on both machines would give the next comparison.
