@@ -5604,3 +5604,98 @@ no colour. A PC's ANSI screen is light grey on black until told otherwise, and a
 that. So from the far end's first `ESC [` sequence in a session (`bbsDark`) the whole window is painted black and
 a cell with no colour is drawn light grey on black; when the session ends the window is drawn black on white
 again. Checked by `pascheck.py` and `names8.py` only.
+
+## 80. The rest of a terminal, from libvterm and st, and a BBS to test it against, 16 December 2026
+
+The owner asked whether an open source client had the ANSI codes to be duplicated from ("Is there an open source
+client (iterm?) that the ANSI codings ex can be duplicated from?"), and to the offer of libvterm and st answered
+"Yea port it all", then, while it was being done, "If it helps set up a BBS locally to test against and ensure we
+have full protocol coverage". iTerm2 and SyncTERM are GPL and were only read. libvterm (Copyright (c) 2008 Paul
+Evans, MIT) and st (suckless.org, MIT/X Consortium, (c) 2014-2022 Hiltjo Posthuma and others) were read for what a
+terminal does with each sequence, and that behaviour was written again in Lisa Pascal in `a68term.pas`; no source
+was copied.
+
+What the Terminal does now, beyond sections 78 and 79:
+
+- **The parser.** Strings (`ESC ]` OSC, `ESC P` DCS, `ESC X`, `ESC ^`, `ESC _`) are passed over to their BEL or
+  `ESC \`; a private mark (`?`, `>`) and an intermediate byte are kept apart, so `ESC [ ? 25 l` and `ESC [ 2 SP q`
+  no longer look alike; a control met inside a sequence is obeyed as ECMA-48 has it; CAN and SUB end a sequence.
+- **Modes** (`ESC [ h` and `l`): insert (4), new line (20), and with `?` the cursor keys (1: the arrows send
+  `ESC O A`), origin (6), wrap (7), the cursor shown (25), the alternate screen (47, 1047, 1049) and the cursor
+  kept (1048). The alternate screen is cleared on the way in and out: the screen under it is not kept, because
+  another 7.5 KB would not fit among the globals (Lisa Pascal's globals are reached from A5 with 16-bit offsets),
+  so after a full-screen program such as `less` the window is empty rather than as it was.
+- **Tab stops** set, cleared and moved to (`ESC H`, `ESC [ g`, `ESC [ I`, `ESC [ Z`); the last character repeated
+  (`ESC [ b`); the VT100's alignment test (`ESC # 8`); G1's characters by SO and SI (`ESC ) 0`).
+- **Answers:** the terminal well (`ESC [ 5 n`), the cursor's place counted from the region in origin mode
+  (`6 n`), device attributes as a VT100 with attributes (`ESC [ ? 1 ; 2 c`), the second device attributes
+  (`ESC [ > c`), the text area's size (`ESC [ 18 t`). `ESC 7` and `ESC 8` keep the colours, the attributes and the
+  characters with the place; `ESC [ s` and `u` keep the place only, as ANSI.SYS did.
+- **Attributes:** underline, blink, concealed, struck through and dim (SGR 2, 4, 5, 8, 9 and their 2x) are kept in
+  each cell (`cellAt`, 1.9 KB) and drawn: a line under or through the text, nothing for concealed text, a darker
+  colour for dim. On a Lisa without the colour plane reverse is now shown, the cells inverted. Blinking text blinks,
+  half a second shown and half hidden (`BlinkNow`, from the network's turn of the main loop, redrawing only the rows
+  that have any), unless **Blink Means Bright (iCE)** is chosen in the new Screen menu: many BBS drawings use blink
+  to reach the eight bright grounds, as the PC's iCE colours mode did.
+- **Code page 437 below 32** is drawn: the two faces, the four suits, the bullet and circle, the triangles, the
+  arrows, the bar, the right angle and the house (127) (`TmLow`); the double exclamation mark, pilcrow and section
+  sign become `!`, `P` and `S`. The controls a PC obeys (BEL, BS, HT, LF, VT, FF, CR, SO, SI, CAN, SUB, ESC) are
+  obeyed.
+- **UTF-8** (Screen, UTF-8 Characters), for Unix hosts: Latin-1 as plain letters, the box drawing and block
+  characters (U+2500 to U+259F) as code page 437's drawn ones (heavy, rounded and dashed lines as the nearest;
+  `utfBox`, made from the Unicode names and checked against them), quotes, dashes, arrows, suits and signs as the
+  nearest, marks that combine and zero widths left out, and a wide character (Chinese, Japanese, Korean, emoji)
+  as two question marks, so the columns after it stay where the host expects them.
+- **Scroll-back:** the last 40 lines to leave the screen's top (not lines deleted, not the alternate screen) are
+  kept, 9.6 KB without their attributes. Apple and the up or down arrow, or Screen's Look Back, Look Forward and
+  Show the Latest, look at them twelve lines at a time; output that arrives meanwhile does not move the view; any
+  key typed brings the screen back first.
+- **Keys:** Backspace Sends DEL (Screen menu) for hosts that want DEL; in telnet's binary mode Return sends CR
+  alone, as SyncTERM does, CR LF otherwise.
+
+The globals come to about 25 KB with all this, under the 32 KB they may take.
+
+**The test BBS** (`tools/lisa/a68term/bbstest.py`, Python's standard library only). A real BBS shows what that BBS
+sends; this one sends every sequence on purpose. Run on any machine the Lisa can reach,
+
+```bash
+python3 -I tools/lisa/a68term/bbstest.py --port 2323
+```
+
+and on the Lisa's Terminal type `telnet` with that machine's name and 2323. When a session starts it checks, by
+machine, what the Terminal owes the far end: every telnet option answered (TTYPE, NAWS, ECHO, SGA, BINARY both
+ways, and an unknown option refused both ways), the size 80 by 24, the type ANSI, and twenty-six answers to
+`ESC [ 6 n` and its relations, each taken after a sequence that leaves the cursor at a known place: the corner
+from `ESC [ 255 ; 255 H`, origin mode, the tab stops (every eight, set, cleared, forward and back, after `ESC c`),
+wrap on and off, the repeat, `ESC 7` and `8`, `ESC [ s` and `u`, OSC, DCS, APC, PM and SOS strings passed over,
+CAN, a control inside a sequence, private marks and intermediates, insert mode, the line drawing set and the
+alternate screen. The results are shown on the Lisa and printed where the BBS runs. Then a menu of pages for the
+eye: the colours and attributes, every character of code page 437, those below 32, lines and blocks (frames that
+must close), editing (each line says what it must read), a scrolling region between two fixed lines, the
+alternate screen, UTF-8, sixty lines for the scroll-back, and the keys (each key's bytes, with the cursor keys mode
+turned on and off).
+
+**The Terminal run on the host** (`tools/lisa/a68term/termmodel.py`). No Pascal compiler for the Lisa is here, so
+`termmodel.py` translates `a68term.pas` itself into Python: the subset the program is written in, arrays checked
+against their bounds as `{$R+}` checks them (and not under `{$R-}`), AND and OR with both sides worked out as Lisa
+Pascal does, DIV and MOD truncating; the Lisa's units (QuickDraw, the window manager, LisaTCP) and the four routines
+with VAR parameters do nothing. `bbstest.py --selftest` then runs a whole session of the BBS against the Terminal's
+own code, drawing included (into nothing, but every `DrawRow`, `TmCell`, `TmLow` and `TmMarks` runs with its
+indexes checked), and reads the screen it leaves:
+that the session reached its end and all thirty-six machine checks passed against the Terminal's own answers; the
+editing page reads as each of its lines says it must (insert and delete of characters and lines, ECH, EL 0 and 1,
+the repeat, wrap off, `ESC 7` and `8` with the pen); the frames close with single and double corners, the VT100 set
+and G1 by SO draw lines and SI ends them; UTF-8 becomes code page 437, Latin-1 plain letters, a wide character two
+cells, combining marks nothing and a sequence cut short one `?`; the alternate screen comes and goes; forty lines
+are kept for looking back. Then, without the BBS, the settings and the keys: blink as a bright ground under iCE and
+as a blink without it (the row hidden and shown by `BlinkNow`), Backspace as DEL, the cursor keys as `ESC O A` in
+their mode, Return as CR alone in binary and CR LF otherwise, reverse inverted when there is no colour plane,
+looking back twelve lines and staying there while output arrives, and `ESC [ 3 J` forgetting the lines kept. On 16
+December 2026 it printed `selftest: ok`: 36 checks of the BBS and 34 of the screen and the settings, none failed.
+
+What that does and does not show. The Pascal passes `pascheck.py` and `names8.py` and runs, translated, with its
+array bounds checked; it has not been compiled by lpcc or the Workshop yet, and nothing of it has been seen on a
+Lisa, so the drawing of the new glyphs (the faces, suits, arrows, the house) and the underline and strike lines are
+checked only for their indexes, not by eye. Left out on purpose: the screen under the alternate screen is not kept
+(it would take 7.5 KB of globals more; programs that use it redraw on the way back), the scroll-back keeps
+characters and colours but not attributes, and file transfers (ZMODEM) are still to come.

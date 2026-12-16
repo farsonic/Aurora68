@@ -78,6 +78,32 @@
 { black on white inside its black boxes. A PC's ANSI screen is light grey on black until told          }
 { otherwise, and BBSes draw for that: from the far end's first ESC [ sequence (bbsDark) the whole      }
 { window is black and a cell with no colour light grey on it, until the session ends.                  }
+{                                                                                                      }
+{ 16 December 2026, the night. The owner asked whether an open source client had ANSI's codes to be    }
+{ duplicated from, then "Yea port it all". iTerm2 and SyncTERM are GPL and were only read; what is     }
+{ ported here is the behaviour of libvterm (Copyright (c) 2008 Paul Evans, MIT licence) and st         }
+{ (suckless.org, MIT/X Consortium licence, (c) 2014-2022 Hiltjo Posthuma and others), written again in }
+{ Lisa Pascal. The parser now passes over strings (ESC ] OSC, ESC P DCS, ESC X, ESC ^, ESC _) to their }
+{ BEL or ESC \, tells a private mark (? >) from an intermediate, obeys controls met inside a sequence  }
+{ and ends one at CAN or SUB. Modes (ESC [ h and l): insert (4), new line (20), the cursor keys (?1:   }
+{ the arrows send ESC O), origin (?6), wrap (?7), the cursor shown (?25) and the alternate screen      }
+{ (?47, ?1047, ?1049), which is cleared on the way in and out: the screen under it is not kept, there  }
+{ is no room among the globals for another 7.5 KB. Tab stops set, cleared and moved to (ESC H, ESC [   }
+{ g, I, Z); the last character repeated (ESC [ b); ESC # 8. Reports: the terminal well (5 n), the      }
+{ second device attributes (> c), the window's size (18 t); ESC 7 and 8 keep the colours, attributes   }
+{ and characters too. SGR's underline, blink, concealed, struck through and dim; reverse is the cells  }
+{ inverted on a Lisa without the colour plane. Blinking text blinks, half a second shown and half      }
+{ hidden, unless the Screen menu's Blink Means Bright (iCE) is chosen: many BBS drawings use blink for }
+{ the sixteen grounds. Code page 437's characters below 32 are drawn (the faces, the suits, the        }
+{ triangles, the arrows, the house). The Screen menu's UTF-8 Characters reads the far end's bytes as   }
+{ UTF-8: Latin-1 as plain letters, lines and blocks as code page 437's, wide characters as two         }
+{ question marks. The last 40 lines to leave the top are kept (9.6 KB, without their attributes):      }
+{ Apple and the up or down arrow, or the Screen menu, look back, and a key typed brings the screen     }
+{ back. Backspace Sends DEL is in the Screen menu; in telnet's binary mode Return sends CR alone.      }
+{                                                                                                      }
+{ Tested on the host only: bbstest.py beside this file is a telnet BBS that sends every sequence above }
+{ and checks the answers, and termmodel.py translates this program into Python so that bbstest.py      }
+{ --selftest runs a whole session against this very code (docs/28-lisa.md section 80).                 }
 
 PROGRAM A68Term;
 
@@ -120,6 +146,16 @@ CONST
   kcRight   = 35;
   kcUp      = 39;
   kcDown    = 43;
+  scrId     = 3;          { the Screen menu }
+  bkLines   = 40;         { the lines kept above the screen, to be looked back at }
+  bkBytes   = 3200;       { bkLines times nCols }
+  blinkMs   = 500;        { blinking text: shown, then hidden, half a second each }
+  atUnder   = 1;          { a cell's attributes (cellAt): underlined, blinking, concealed, struck through }
+  atBlink   = 2;
+  atHide    = 4;
+  atStrike  = 8;
+  atDim     = 16;         { in ansiAtt only: the pen's colour made darker }
+  atRev     = 32;         { reverse, on a Lisa without the colour plane: the cells inverted }
 
 TYPE
   LineStr  = STRING[100];
@@ -133,6 +169,7 @@ VAR
   { each cell's colours: 0 none, 1 to 16 ANSI's colours 0 to 15, 17 to 255 xterm's (ANSI, above) }
   cellFg    : PACKED ARRAY [0..scrBytes] OF CHAR;
   cellBg    : PACKED ARRAY [0..scrBytes] OF CHAR;
+  cellAt    : PACKED ARRAY [0..scrBytes] OF CHAR;    { the cell's attributes, at... added }
   rowCol    : ARRAY [0..lastRow] OF BOOLEAN;    { the row was last drawn with colours }
   colOK     : BOOLEAN;    { the colour plane is offered }
   colWide   : BOOLEAN;    { with 256 colours }
@@ -144,7 +181,8 @@ VAR
   penBg     : INTEGER;
   escArg    : ARRAY [0..7] OF INTEGER;
   escN      : INTEGER;    { the arguments so far, less one }
-  escPriv   : BOOLEAN;    { ESC [ ? ... (and > = <, and intermediates): not obeyed }
+  escMark   : INTEGER;    { ESC [ and a private mark: ? > = or <, or 0 }
+  escMid    : INTEGER;    { an intermediate byte, 32 to 47, or 0 }
   scrTop    : INTEGER;    { the scrolling region, rows scrTop to scrBot (ESC [ r) }
   scrBot    : INTEGER;
   decGfx    : BOOLEAN;    { ESC ( 0: the VT100's line drawing characters in place of ` to ~ }
@@ -155,6 +193,42 @@ VAR
   glyOn     : BOOLEAN;    { the glyph being drawn is in colour: glyFg and glyBg }
   glyFg     : INTEGER;
   glyBg     : INTEGER;
+  ansiAtt   : INTEGER;    { underline, blink, concealed, struck through, dim as the far end set them }
+  penAt     : INTEGER;    { the attributes the next character is given }
+  lastCh    : INTEGER;    { the last character put, for ESC [ b }
+  g1Gfx     : BOOLEAN;    { ESC ) 0: G1 is the line drawing set }
+  shiftOut  : BOOLEAN;    { SO: G1 in use until SI }
+  insMode   : BOOLEAN;    { ESC [ 4 h: characters inserted }
+  newLnMode : BOOLEAN;    { ESC [ 20 h: a line feed returns too, and Return sends CR LF }
+  curKeys   : BOOLEAN;    { ESC [ ? 1 h: the arrows send ESC O }
+  orgMode   : BOOLEAN;    { ESC [ ? 6 h: rows counted from the scrolling region's top }
+  autoWrap  : BOOLEAN;    { ESC [ ? 7 h: a full line goes on on the next }
+  curShow   : BOOLEAN;    { ESC [ ? 25 h: the cursor shown }
+  altOn     : BOOLEAN;    { ESC [ ? 1049 h: the alternate screen, cleared, the other not kept }
+  tabStop   : PACKED ARRAY [0..79] OF BOOLEAN;
+  saveFg    : INTEGER;    { ESC 7: the colours, attributes and characters with the cursor's place }
+  saveBg    : INTEGER;
+  saveAtt   : INTEGER;
+  saveBold  : BOOLEAN;
+  saveRev   : BOOLEAN;
+  saveGfx   : BOOLEAN;
+  rowBlink  : PACKED ARRAY [0..lastRow] OF BOOLEAN;  { the row, as last drawn, has blinking cells }
+  blinkOff  : BOOLEAN;    { the blink's hidden half }
+  blinkNext : LONGINT;    { the machine's milliseconds at which it turns }
+  iceCol    : BOOLEAN;    { the Screen menu: blinking makes the ground bright instead (iCE colours) }
+  utfOn     : BOOLEAN;    { the Screen menu: the far end's bytes are UTF-8, not code page 437 }
+  utfNeed   : INTEGER;    { the bytes still to come of a UTF-8 character }
+  utfVal    : LONGINT;
+  utfBox    : STRING[160];  { U+2500 to U+259F as code page 437 (UtfChar) }
+  latTab    : STRING[96];   { U+00A0 to U+00FF as plain characters }
+  bsDel     : BOOLEAN;    { the Screen menu: Backspace sends DEL }
+  telBin    : BOOLEAN;    { telnet's binary option is on from this end: Return is CR alone }
+  bkText    : PACKED ARRAY [0..bkBytes] OF CHAR;    { the lines kept above the screen, a ring }
+  bkFg      : PACKED ARRAY [0..bkBytes] OF CHAR;
+  bkBg      : PACKED ARRAY [0..bkBytes] OF CHAR;
+  bkHead    : INTEGER;    { the ring's place for the next line }
+  bkCount   : INTEGER;    { the lines kept }
+  bkView    : INTEGER;    { the lines looked back; 0: the screen as it is }
   saveRow   : INTEGER;
   saveCol   : INTEGER;
   sbOpt     : INTEGER;    { a telnet subnegotiation: its option, its first byte, the bytes so far }
@@ -170,6 +244,7 @@ VAR
   started   : BOOLEAN;
   fileMenu  : MenuInfo;
   netMenu   : MenuInfo;
+  scrMenu   : MenuInfo;
   menuUsed  : INTEGER;
   there     : BOOLEAN;    { Aurora68's Lisa: A68Call may be made (a68call.asm, A68There) }
   netUp     : BOOLEAN;    { NetStart has made this program LisaTCP's client }
@@ -235,6 +310,7 @@ BEGIN
       scr[at + i] := ' ';
       cellFg[at + i] := CHR (0);
       cellBg[at + i] := CHR (0);
+      cellAt[at + i] := CHR (0);
     END;
   dirty[row] := TRUE;
   anyDirty := TRUE;
@@ -260,15 +336,36 @@ BEGIN
       scr[a + i] := scr[b + i];
       cellFg[a + i] := cellFg[b + i];
       cellBg[a + i] := cellBg[b + i];
+      cellAt[a + i] := cellAt[b + i];
     END;
   dirty[dst] := TRUE;
   anyDirty := TRUE;
 END;
 
-{ rows top to bot moved up one, bot emptied; the whole screen by turning the ring (topRow) }
-PROCEDURE TmUp (top, bot: INTEGER);
+{ the screen's first row kept above it, the oldest line kept forgotten; while lines are looked back at
+  (bkView), the view stays where it is }
+PROCEDURE BkKeep;
+VAR i, a, b: INTEGER;
+BEGIN
+  a := bkHead * nCols;
+  b := Place (0, 0);
+  FOR i := 0 TO nCols - 1 DO
+    BEGIN
+      bkText[a + i] := scr[b + i];
+      bkFg[a + i] := cellFg[b + i];
+      bkBg[a + i] := cellBg[b + i];
+    END;
+  bkHead := (bkHead + 1) MOD bkLines;
+  IF bkCount < bkLines THEN bkCount := bkCount + 1;
+  IF (bkView > 0) AND (bkView < bkCount) THEN bkView := bkView + 1;
+END;
+
+{ rows top to bot moved up one, bot emptied; the whole screen by turning the ring (topRow). With keep (a
+  scroll, not a line deleted) a line leaving the screen's top is kept (BkKeep), but not on the alternate screen }
+PROCEDURE TmUp (top, bot: INTEGER; keep: BOOLEAN);
 VAR i: INTEGER;
 BEGIN
+  IF keep AND (top = 0) AND NOT altOn THEN BkKeep;
   IF (top = 0) AND (bot = lastRow) THEN
     BEGIN
       { the first row becomes the last, emptied: every row has moved }
@@ -293,41 +390,121 @@ END;
 
 PROCEDURE NewLine;
 BEGIN
-  IF curRow = scrBot THEN TmUp (scrTop, scrBot)
+  IF curRow = scrBot THEN TmUp (scrTop, scrBot, TRUE)
   ELSE IF curRow < lastRow THEN curRow := curRow + 1;
 END;
 
+{ cells c0 to c1 of a row emptied, in the pen's ground as ANSI erases }
+PROCEDURE AnsiWipe (row, c0, c1: INTEGER);
+VAR i, at: INTEGER;
+BEGIN
+  at := Place (row, 0);
+  FOR i := c0 TO c1 DO
+    BEGIN
+      scr[at + i] := ' ';
+      cellFg[at + i] := CHR (penFg);
+      cellBg[at + i] := CHR (penBg);
+      cellAt[at + i] := CHR (0);
+    END;
+  dirty[row] := TRUE;
+  anyDirty := TRUE;
+END;
+
+{ characters inserted (k above 0) or deleted (k below 0) at the cursor, the rest of the line moved }
+PROCEDURE TmChars (k: INTEGER);
+VAR i, at, c0: INTEGER;
+BEGIN
+  c0 := curCol;
+  IF (c0 < nCols) AND (k <> 0) THEN
+    BEGIN
+      at := Place (curRow, 0);
+      IF k > 0 THEN
+        BEGIN
+          IF k > nCols - c0 THEN k := nCols - c0;
+          FOR i := nCols - 1 DOWNTO c0 + k DO
+            BEGIN
+              scr[at + i] := scr[at + i - k];
+              cellFg[at + i] := cellFg[at + i - k];
+              cellBg[at + i] := cellBg[at + i - k];
+              cellAt[at + i] := cellAt[at + i - k];
+            END;
+          AnsiWipe (curRow, c0, c0 + k - 1);
+        END
+      ELSE
+        BEGIN
+          k := -k;
+          IF k > nCols - c0 THEN k := nCols - c0;
+          FOR i := c0 TO nCols - 1 - k DO
+            BEGIN
+              scr[at + i] := scr[at + i + k];
+              cellFg[at + i] := cellFg[at + i + k];
+              cellBg[at + i] := cellBg[at + i + k];
+              cellAt[at + i] := cellAt[at + i + k];
+            END;
+          AnsiWipe (curRow, nCols - k, nCols - 1);
+        END;
+    END;
+END;
+
+{ a character's code put at the cursor in the pen's colours and attributes: a printable one, or one that is
+  drawn (TmCell). A full line goes on on the next (autoWrap), or its last cell is written again; with
+  insMode the rest of the line moves right }
+PROCEDURE TmPut (n: INTEGER);
+VAR at: INTEGER;
+BEGIN
+  dirty[curRow] := TRUE;
+  IF curCol >= nCols THEN
+    IF autoWrap THEN
+      BEGIN
+        curCol := 0;
+        NewLine;
+      END
+    ELSE curCol := nCols - 1;
+  IF insMode THEN TmChars (1);
+  at := Place (curRow, curCol);
+  scr[at] := CHR (n);
+  cellFg[at] := CHR (penFg);
+  cellBg[at] := CHR (penBg);
+  cellAt[at] := CHR (penAt);
+  lastCh := n;
+  curCol := curCol + 1;
+  dirty[curRow] := TRUE;
+  anyDirty := TRUE;
+END;
+
+{ return, line feed (and VT; with newLnMode a return too), backspace, the tab stops, form feed (clear), SO
+  and SI (G1's characters and G0's); printable characters put; the rest dropped }
 PROCEDURE TermOut (c: CHAR);
-VAR n: INTEGER;
+VAR n, i: INTEGER;
 BEGIN
   n := ORD (c);
   dirty[curRow] := TRUE;        { the cursor leaves it }
   anyDirty := TRUE;
   IF n = 13 THEN curCol := 0
-  ELSE IF n = 10 THEN NewLine
+  ELSE IF (n = 10) OR (n = 11) THEN
+    BEGIN
+      IF newLnMode THEN curCol := 0;
+      NewLine;
+    END
   ELSE IF n = 8 THEN
     BEGIN
+      IF curCol > nCols - 1 THEN curCol := nCols - 1;
       IF curCol > 0 THEN curCol := curCol - 1;
     END
   ELSE IF n = 12 THEN ClearScr
   ELSE IF n = 9 THEN
     BEGIN
-      curCol := (curCol DIV 8 + 1) * 8;
-      IF curCol > nCols - 1 THEN curCol := nCols - 1;
-    END
-  ELSE IF ((n >= 32) AND (n <= 126)) OR (n >= 128) THEN
-    BEGIN
-      IF curCol >= nCols THEN
+      IF curCol < nCols - 1 THEN
         BEGIN
-          curCol := 0;
-          NewLine;
-        END;
-      n := Place (curRow, curCol);
-      scr[n] := c;
-      cellFg[n] := CHR (penFg);
-      cellBg[n] := CHR (penBg);
-      curCol := curCol + 1;
-    END;
+          i := curCol + 1;
+          WHILE (i < nCols - 1) AND NOT tabStop[i] DO i := i + 1;
+          curCol := i;
+        END
+      ELSE curCol := nCols - 1;
+    END
+  ELSE IF n = 14 THEN shiftOut := TRUE
+  ELSE IF n = 15 THEN shiftOut := FALSE
+  ELSE IF ((n >= 32) AND (n <= 126)) OR (n >= 128) THEN TmPut (n);
   dirty[curRow] := TRUE;
 END;
 
@@ -459,6 +636,136 @@ BEGIN
       END;
 END;
 
+{ a line in the glyph's colour }
+PROCEDURE GlyLine (xa, ya, xb, yb: INTEGER);
+BEGIN
+  GlyPen;
+  MoveTo (xa, ya);
+  LineTo (xb, yb);
+END;
+
+{ code page 437's characters below 32, and 127, as small drawings in the cell x0, y0 to x1, y1: the faces,
+  the suits, the bullet and the circle, the triangles, the arrows, the bar, the right angle, the house }
+PROCEDURE TmLow (code, x0, y0, x1, y1: INTEGER);
+VAR o: Rect;
+    mx, my, hw, hh, d, k: INTEGER;
+BEGIN
+  mx := (x0 + x1) DIV 2;
+  my := (y0 + y1) DIV 2;
+  hw := (x1 - x0) DIV 2 - 1;          { half the width, less a margin }
+  IF hw < 1 THEN hw := 1;
+  hh := (y1 - y0) DIV 2 - 1;          { half the height, less a margin }
+  IF hh < 2 THEN hh := 2;
+  IF (code = 1) OR (code = 2) THEN
+    BEGIN
+      SetRect (o, x0, my - hw - 1, x1, my + hw + 1);
+      GlyPen;
+      IF code = 1 THEN FrameOval (o) ELSE PaintOval (o);
+    END
+  ELSE IF (code = 7) OR (code = 9) THEN
+    BEGIN
+      SetRect (o, mx - 2, my - 2, mx + 2, my + 2);
+      GlyPen;
+      IF code = 7 THEN PaintOval (o) ELSE FrameOval (o);
+    END
+  ELSE IF (code = 3) OR (code = 4) THEN
+    BEGIN                             { the heart and the diamond: the lower half, a point down }
+      FOR d := 0 TO hw DO GlyLine (mx - hw + d, my + d, mx + hw - d, my + d);
+      IF code = 4 THEN
+        BEGIN
+          FOR d := 1 TO hw DO GlyLine (mx - hw + d, my - d, mx + hw - d, my - d);
+        END
+      ELSE
+        BEGIN                         { the heart's two lobes }
+          GlyLine (mx - hw, my - 1, mx + hw, my - 1);
+          GlyLine (mx - hw + 1, my - 2, mx - 1, my - 2);
+          GlyLine (mx + 1, my - 2, mx + hw - 1, my - 2);
+        END;
+    END
+  ELSE IF code = 5 THEN
+    BEGIN                             { the club: three leaves and a stem }
+      GlyLine (mx - 1, my - hw - 1, mx + 1, my - hw - 1);
+      GlyLine (mx - 1, my - hw, mx + 1, my - hw);
+      GlyLine (mx - hw, my - 1, mx + hw, my - 1);
+      GlyLine (mx - hw, my, mx + hw, my);
+      GlyLine (mx, my, mx, my + hh);
+      GlyLine (mx - 1, my + hh, mx + 1, my + hh);
+    END
+  ELSE IF code = 6 THEN
+    BEGIN                             { the spade: a point up and a stem }
+      FOR d := 0 TO hw DO GlyLine (mx - d, my - hw + d, mx + d, my - hw + d);
+      GlyLine (mx - hw, my + 1, mx + hw, my + 1);
+      GlyLine (mx, my + 1, mx, my + hh);
+      GlyLine (mx - 1, my + hh, mx + 1, my + hh);
+    END
+  ELSE IF (code = 16) OR (code = 17) THEN
+    BEGIN                             { the triangles pointing right and left }
+      FOR d := -hh TO hh DO
+        BEGIN
+          k := ((x1 - x0 - 2) * (hh - ABS (d))) DIV hh;
+          IF code = 16 THEN GlyLine (x0 + 1, my + d, x0 + 1 + k, my + d)
+          ELSE GlyLine (x1 - 2 - k, my + d, x1 - 2, my + d);
+        END;
+    END
+  ELSE IF (code = 30) OR (code = 31) THEN
+    BEGIN                             { the triangles pointing up and down }
+      FOR d := 0 TO hw + hw DO
+        BEGIN
+          k := d DIV 2;
+          IF code = 30 THEN GlyLine (mx - k, my - hw + d, mx + k, my - hw + d)
+          ELSE GlyLine (mx - k, my + hw - d, mx + k, my + hw - d);
+        END;
+    END
+  ELSE IF (code = 18) OR (code = 23) OR (code = 24) OR (code = 25) THEN
+    BEGIN                             { the arrows up, down and both, and both on a line }
+      GlyLine (mx, y0 + 1, mx, y1 - 2);
+      IF code <> 25 THEN
+        BEGIN
+          GlyLine (mx - 2, y0 + 3, mx, y0 + 1);
+          GlyLine (mx + 2, y0 + 3, mx, y0 + 1);
+        END;
+      IF code <> 24 THEN
+        BEGIN
+          GlyLine (mx - 2, y1 - 4, mx, y1 - 2);
+          GlyLine (mx + 2, y1 - 4, mx, y1 - 2);
+        END;
+      IF code = 23 THEN GlyLine (mx - 2, y1 - 1, mx + 2, y1 - 1);
+    END
+  ELSE IF (code = 26) OR (code = 27) OR (code = 29) THEN
+    BEGIN                             { the arrows right, left and both }
+      GlyLine (x0, my, x1 - 1, my);
+      IF code <> 27 THEN
+        BEGIN
+          GlyLine (x1 - 3, my - 2, x1 - 1, my);
+          GlyLine (x1 - 3, my + 2, x1 - 1, my);
+        END;
+      IF code <> 26 THEN
+        BEGIN
+          GlyLine (x0 + 2, my - 2, x0, my);
+          GlyLine (x0 + 2, my + 2, x0, my);
+        END;
+    END
+  ELSE IF code = 22 THEN
+    BEGIN                             { the thick bar }
+      SetRect (o, x0, my + 1, x1, my + hh DIV 2 + 2);
+      GlyPen;
+      PaintRect (o);
+    END
+  ELSE IF code = 28 THEN
+    BEGIN                             { the right angle }
+      GlyLine (x0 + 1, my - 1, x0 + 1, y1 - 2);
+      GlyLine (x0 + 1, y1 - 2, x1 - 1, y1 - 2);
+    END
+  ELSE IF code = 127 THEN
+    BEGIN                             { the house }
+      GlyLine (x0, my, mx, y0 + 2);
+      GlyLine (mx, y0 + 2, x1 - 1, my);
+      GlyLine (x0, my, x0, y1 - 2);
+      GlyLine (x1 - 1, my, x1 - 1, y1 - 2);
+      GlyLine (x0, y1 - 2, x1 - 1, y1 - 2);
+    END;
+END;
+
 { a cell holding one of code page 437's drawn characters (PcChar): blocks, shades, lines; inCol: in the
   cell's colours, its ground first as DrawRow does it }
 PROCEDURE TmCell (code, col, row, f, b: INTEGER; inCol: BOOLEAN);
@@ -500,7 +807,8 @@ BEGIN
       GlyArm (mx, my, mx, y1 - 1, ORD (boxTab[k + 2]) - 48);
       GlyArm (mx, my, x0, my, ORD (boxTab[k + 3]) - 48);
       GlyArm (mx, my, x1 - 1, my, ORD (boxTab[k + 4]) - 48);
-    END;
+    END
+  ELSE IF (code < 32) OR (code = 127) THEN TmLow (code, x0, y0, x1, y1);
   IF inCol THEN SetPair (1, 0);
 END;
 
@@ -510,21 +818,89 @@ BEGIN
   IF bbsDark AND (v = 0) THEN Shown := none ELSE Shown := v;
 END;
 
+{ a cell's characters not drawn: concealed, or blinking in the blink's hidden half }
+FUNCTION Hidden (a: INTEGER): BOOLEAN;
+BEGIN
+  Hidden := ODD (a DIV atHide) OR (blinkOff AND ODD (a DIV atBlink));
+END;
+
+{ cells c0 to c1 - 1 of a row underlined, struck through, or (without the colour plane) inverted, as their
+  attributes a say; in their colours f and b when inCol }
+PROCEDURE TmMarks (c0, c1, row, f, b, a: INTEGER; inCol: BOOLEAN);
+VAR x0, x1, y, y0: INTEGER;
+    r: Rect;
+BEGIN
+  x0 := leftEdge + c0 * cellWide;
+  x1 := leftEdge + c1 * cellWide - 1;
+  y0 := topEdge + row * lineHigh;
+  glyOn := inCol;
+  glyFg := PlaneOf (f, TRUE);
+  glyBg := PlaneOf (b, FALSE);
+  IF NOT Hidden (a) THEN
+    BEGIN
+      IF ODD (a DIV atUnder) THEN
+        BEGIN
+          y := y0 + lineBase + 1;
+          IF y > y0 + lineHigh - 1 THEN y := y0 + lineHigh - 1;
+          GlyLine (x0, y, x1, y);
+        END;
+      IF ODD (a DIV atStrike) THEN
+        BEGIN
+          y := y0 + lineBase - lineBase DIV 3;
+          GlyLine (x0, y, x1, y);
+        END;
+    END;
+  IF ODD (a DIV atRev) THEN
+    BEGIN
+      SetRect (r, x0, y0, x1 + 1, y0 + lineHigh);
+      InvertRect (r);
+    END;
+  IF inCol THEN SetPair (1, 0);
+END;
+
 {$R-}
+{ a row of the window: the screen's row, or while lines kept above it are looked at (bkView) one of those }
 PROCEDURE DrawRow (row: INTEGER);
 VAR s: LineStr;
-    i, j, k, n, at, f, b: INTEGER;
+    lt, lf, lb, la: PACKED ARRAY [0..79] OF CHAR;
+    i, j, k, n, at, f, b, a, code: INTEGER;
     r, c: Rect;
-    some: BOOLEAN;
+    some, inCol, blinks: BOOLEAN;
 BEGIN
-  at := Place (row, 0);
+  IF row < bkView THEN
+    BEGIN
+      at := ((bkHead - bkView + row + bkLines) MOD bkLines) * nCols;
+      FOR i := 0 TO nCols - 1 DO
+        BEGIN
+          lt[i] := bkText[at + i];
+          lf[i] := bkFg[at + i];
+          lb[i] := bkBg[at + i];
+          la[i] := CHR (0);
+        END;
+    END
+  ELSE
+    BEGIN
+      at := Place (row - bkView, 0);
+      FOR i := 0 TO nCols - 1 DO
+        BEGIN
+          lt[i] := scr[at + i];
+          lf[i] := cellFg[at + i];
+          lb[i] := cellBg[at + i];
+          la[i] := cellAt[at + i];
+        END;
+    END;
   n := nCols;
   IF NOT bbsDark THEN
-    WHILE (n > 0) AND (scr[at + n - 1] = ' ') AND (ORD (cellBg[at + n - 1]) = 0) DO n := n - 1;
+    WHILE (n > 0) AND (lt[n - 1] = ' ') AND (ORD (lb[n - 1]) = 0) AND (ORD (la[n - 1]) = 0) DO n := n - 1;
   some := bbsDark;
-  IF colOK THEN
-    FOR i := 0 TO n - 1 DO
-      IF (ORD (cellFg[at + i]) <> 0) OR (ORD (cellBg[at + i]) <> 0) THEN some := TRUE;
+  blinks := FALSE;
+  FOR i := 0 TO n - 1 DO
+    BEGIN
+      IF colOK THEN
+        IF (ORD (lf[i]) <> 0) OR (ORD (lb[i]) <> 0) THEN some := TRUE;
+      IF ODD (ORD (la[i]) DIV atBlink) THEN blinks := TRUE;
+    END;
+  rowBlink[row] := blinks;
   SetRect (r, 0, topEdge + row * lineHigh, winWide, topEdge + (row + 1) * lineHigh);
   IF bbsDark THEN
     BEGIN
@@ -546,27 +922,31 @@ BEGIN
   i := 0;
   WHILE i < n DO
     BEGIN
-      f := ORD (cellFg[at + i]);
-      b := ORD (cellBg[at + i]);
+      f := ORD (lf[i]);
+      b := ORD (lb[i]);
+      a := ORD (la[i]);
       IF bbsDark THEN
         BEGIN
           IF f = 0 THEN f := 8;
           IF b = 0 THEN b := 1;
         END;
-      IF ORD (scr[at + i]) >= 128 THEN
+      inCol := some AND ((f <> 0) OR (b <> 0));
+      code := ORD (lt[i]);
+      j := i + 1;
+      IF (code >= 127) OR (code < 32) THEN
         BEGIN
-          TmCell (ORD (scr[at + i]), i, row, f, b, some AND ((f <> 0) OR (b <> 0)));
-          j := i + 1;
+          IF Hidden (a) THEN code := 32;
+          TmCell (code, i, row, f, b, inCol);
         END
       ELSE
         BEGIN
-          j := i + 1;
-          WHILE (j < n) AND (Shown (ORD (cellFg[at + j]), 8) = f) AND (Shown (ORD (cellBg[at + j]), 1) = b)
-                AND (ORD (scr[at + j]) < 128) DO
+          WHILE (j < n) AND (Shown (ORD (lf[j]), 8) = f) AND (Shown (ORD (lb[j]), 1) = b) AND (ORD (la[j]) = a)
+                AND (ORD (lt[j]) >= 32) AND (ORD (lt[j]) < 127) DO
             j := j + 1;
-          FOR k := i TO j - 1 DO s[k - i + 1] := scr[at + k];
+          FOR k := i TO j - 1 DO
+            IF Hidden (a) THEN s[k - i + 1] := ' ' ELSE s[k - i + 1] := lt[k];
           s[0] := CHR (j - i);
-          IF some AND ((f <> 0) OR (b <> 0)) THEN
+          IF inCol THEN
             BEGIN
               SetRect (c, leftEdge + i * cellWide, topEdge + row * lineHigh,
                        leftEdge + j * cellWide, topEdge + (row + 1) * lineHigh);
@@ -584,27 +964,31 @@ BEGIN
               DrawString (s);
             END;
         END;
+      IF a <> 0 THEN TmMarks (i, j, row, f, b, a, inCol);
       i := j;
     END;
   dirty[row] := FALSE;
 END;
 {$R+}
 
-{ the rows that changed, and the cursor }
+{ the rows that changed, and the cursor; while lines kept above the screen are looked at, every row }
 PROCEDURE Repaint;
 VAR i, col: INTEGER;
     r: Rect;
+    all: BOOLEAN;
 BEGIN
   IF myWindow <> NIL THEN
     BEGIN
       SetPort (myWindow);
       ClipRect (myWindow^.portRect);
       TextFont (p15Tile);
+      all := bkView > 0;
       FOR i := 0 TO lastRow DO
-        IF dirty[i] THEN
+        IF all OR dirty[i] THEN
           BEGIN
             DrawRow (i);
-            IF i = curRow THEN
+            dirty[i] := FALSE;
+            IF (i = curRow) AND curShow AND NOT all THEN
               BEGIN
                 col := curCol;
                 IF col > nCols - 1 THEN col := nCols - 1;
@@ -639,6 +1023,22 @@ BEGIN
       EraseRect (myWindow^.portRect);
       IF bbsDark THEN SetPair (1, 0);
       FOR i := 0 TO lastRow DO dirty[i] := TRUE;
+      Repaint;
+    END;
+END;
+
+{ the lines kept above the screen looked at, k further back (or forward, k below 0); 0 is the screen }
+PROCEDURE BkMove (k: INTEGER);
+VAR i: INTEGER;
+BEGIN
+  k := bkView + k;
+  IF k > bkCount THEN k := bkCount;
+  IF k < 0 THEN k := 0;
+  IF k <> bkView THEN
+    BEGIN
+      bkView := k;
+      FOR i := 0 TO lastRow DO dirty[i] := TRUE;
+      anyDirty := TRUE;
       Repaint;
     END;
 END;
@@ -1070,6 +1470,7 @@ BEGIN
       IF (opt = 0) OR (opt = 3) OR (opt = 24) OR (opt = 31) THEN TelPut (251) ELSE TelPut (252);
       { binary, no go-aheads, the terminal's type and size }
       TelPut (opt);
+      IF opt = 0 THEN telBin := TRUE;
       IF opt = 31 THEN
         BEGIN                                             { 80 by 24 }
           TelPut (255); TelPut (250); TelPut (31);
@@ -1077,23 +1478,39 @@ BEGIN
           TelPut (255); TelPut (240);
         END;
     END
-  ELSE IF (cmd = 252) AND (opt = 1) THEN telEcho := FALSE;   { WONT echo }
+  ELSE IF (cmd = 252) AND (opt = 1) THEN telEcho := FALSE    { WONT echo }
+  ELSE IF (cmd = 254) AND (opt = 0) THEN telBin := FALSE;    { DONT binary }
 END;
 
 { ---- ANSI's escape sequences (above) ---- }
 
-{ the next characters' colours, from what the far end set: with none set, black on white as the program's
-  own text; with any, a BBS's defaults for the rest (light grey on black), bold bright, reverse swapped }
+
+{ the next characters' colours and attributes, from what the far end set: with none set, black on white as
+  the program's own text; with any, a BBS's defaults for the rest (light grey on black), bold bright, dim
+  darker, reverse swapped; with iCE colours (the Screen menu) blinking makes the ground bright instead }
 PROCEDURE AnsiPen;
 VAR f, b: INTEGER;
+    ice, dim: BOOLEAN;
 BEGIN
   f := ansiFg;
   b := ansiBg;
-  IF (f <> 0) OR (b <> 0) OR ansiBold OR ansiRev THEN
+  ice := iceCol AND ODD (ansiAtt DIV atBlink);
+  dim := ODD (ansiAtt DIV atDim);
+  penAt := ansiAtt;
+  IF dim THEN penAt := penAt - atDim;
+  IF ice THEN penAt := penAt - atBlink;
+  IF ansiRev AND NOT colOK THEN penAt := penAt + atRev;
+  IF (f <> 0) OR (b <> 0) OR ansiBold OR ansiRev OR ice OR dim THEN
     BEGIN
       IF f = 0 THEN f := 8;
       IF b = 0 THEN b := 1;
-      IF ansiBold AND (f >= 1) AND (f <= 8) THEN f := f + 8;
+      IF ansiBold AND (f >= 1) AND (f <= 8) THEN f := f + 8
+      ELSE IF dim THEN
+        BEGIN
+          IF (f >= 10) AND (f <= 16) THEN f := f - 8
+          ELSE IF f = 8 THEN f := 9;
+        END;
+      IF ice AND (b >= 1) AND (b <= 8) THEN b := b + 8;
       IF ansiRev THEN
         BEGIN
           penFg := b;
@@ -1112,33 +1529,38 @@ BEGIN
     END;
 END;
 
+{ an attribute (at...) of ansiAtt set or cleared }
+PROCEDURE AttSet (bit: INTEGER; on: BOOLEAN);
+BEGIN
+  IF ODD (ansiAtt DIV bit) <> on THEN
+    IF on THEN ansiAtt := ansiAtt + bit ELSE ansiAtt := ansiAtt - bit;
+END;
+
+{ everything as at the start of a session, but the screen (ESC c clears that too) }
 PROCEDURE AnsiReset;
+VAR i: INTEGER;
 BEGIN
   ansiFg := 0;
   ansiBg := 0;
   ansiBold := FALSE;
   ansiRev := FALSE;
+  ansiAtt := 0;
   escState := 0;
   scrTop := 0;
   scrBot := lastRow;
   decGfx := FALSE;
+  g1Gfx := FALSE;
+  shiftOut := FALSE;
+  insMode := FALSE;
+  newLnMode := FALSE;
+  curKeys := FALSE;
+  orgMode := FALSE;
+  autoWrap := TRUE;
+  curShow := TRUE;
+  altOn := FALSE;
+  utfNeed := 0;
+  FOR i := 0 TO nCols - 1 DO tabStop[i] := (i > 0) AND (i MOD 8 = 0);
   AnsiPen;
-END;
-
-
-{ cells c0 to c1 of a row emptied, in the pen's ground as ANSI erases }
-PROCEDURE AnsiWipe (row, c0, c1: INTEGER);
-VAR i, at: INTEGER;
-BEGIN
-  at := Place (row, 0);
-  FOR i := c0 TO c1 DO
-    BEGIN
-      scr[at + i] := ' ';
-      cellFg[at + i] := CHR (penFg);
-      cellBg[at + i] := CHR (penBg);
-    END;
-  dirty[row] := TRUE;
-  anyDirty := TRUE;
 END;
 
 { the cursor to row, col, kept on the screen }
@@ -1155,36 +1577,100 @@ BEGIN
   anyDirty := TRUE;
 END;
 
-{ characters inserted (k above 0) or deleted (k below 0) at the cursor, the rest of the line moved }
-PROCEDURE TmChars (k: INTEGER);
-VAR i, at, c0: INTEGER;
+{ the cursor placed: with orgMode the rows are counted from the scrolling region's top and kept inside it }
+PROCEDURE AnsiTo (row, col: INTEGER);
 BEGIN
-  c0 := curCol;
-  IF (c0 < nCols) AND (k <> 0) THEN
+  IF orgMode THEN
     BEGIN
-      at := Place (curRow, 0);
-      IF k > 0 THEN
+      row := row + scrTop;
+      IF row > scrBot THEN row := scrBot;
+      IF row < scrTop THEN row := scrTop;
+    END;
+  AnsiGo (row, col);
+END;
+
+{ ESC 7 and ESC 8: the cursor's place kept with the colours, the attributes and the characters }
+PROCEDURE SaveCur;
+BEGIN
+  saveRow := curRow;
+  saveCol := curCol;
+  saveFg := ansiFg;
+  saveBg := ansiBg;
+  saveAtt := ansiAtt;
+  saveBold := ansiBold;
+  saveRev := ansiRev;
+  saveGfx := decGfx;
+END;
+
+PROCEDURE RestCur;
+BEGIN
+  ansiFg := saveFg;
+  ansiBg := saveBg;
+  ansiAtt := saveAtt;
+  ansiBold := saveBold;
+  ansiRev := saveRev;
+  decGfx := saveGfx;
+  AnsiPen;
+  AnsiGo (saveRow, saveCol);
+END;
+
+{ a number to the far end, in decimal }
+PROCEDURE TelNum (n: INTEGER);
+BEGIN
+  IF n >= 100 THEN TelPut (48 + n DIV 100);
+  IF n >= 10 THEN TelPut (48 + (n DIV 10) MOD 10);
+  TelPut (48 + n MOD 10);
+END;
+
+PROCEDURE TelSay (s: LineStr);
+VAR i: INTEGER;
+BEGIN
+  FOR i := 1 TO LENGTH (s) DO TelPut (ORD (s[i]));
+END;
+
+{ ESC [ h and l, set and reset: insert (4) and new line (20); with ? the DEC modes: the cursor keys (1),
+  origin (6), wrap (7), the cursor shown (25), the alternate screen (47, 1047, 1049 with the cursor kept),
+  the cursor kept (1048) }
+PROCEDURE AnsiMode (on: BOOLEAN);
+VAR k, a, i: INTEGER;
+BEGIN
+  FOR k := 0 TO escN DO
+    BEGIN
+      a := escArg[k];
+      IF escMark = 0 THEN
         BEGIN
-          IF k > nCols - c0 THEN k := nCols - c0;
-          FOR i := nCols - 1 DOWNTO c0 + k DO
-            BEGIN
-              scr[at + i] := scr[at + i - k];
-              cellFg[at + i] := cellFg[at + i - k];
-              cellBg[at + i] := cellBg[at + i - k];
-            END;
-          AnsiWipe (curRow, c0, c0 + k - 1);
+          IF a = 4 THEN insMode := on
+          ELSE IF a = 20 THEN newLnMode := on;
         END
-      ELSE
+      ELSE IF escMark = 63 THEN
         BEGIN
-          k := -k;
-          IF k > nCols - c0 THEN k := nCols - c0;
-          FOR i := c0 TO nCols - 1 - k DO
+          IF a = 1 THEN curKeys := on
+          ELSE IF a = 6 THEN
             BEGIN
-              scr[at + i] := scr[at + i + k];
-              cellFg[at + i] := cellFg[at + i + k];
-              cellBg[at + i] := cellBg[at + i + k];
+              orgMode := on;
+              AnsiTo (0, 0);
+            END
+          ELSE IF a = 7 THEN autoWrap := on
+          ELSE IF a = 25 THEN
+            BEGIN
+              curShow := on;
+              dirty[curRow] := TRUE;
+              anyDirty := TRUE;
+            END
+          ELSE IF (a = 47) OR (a = 1047) OR (a = 1049) THEN
+            BEGIN
+              IF (a = 1049) AND on AND NOT altOn THEN SaveCur;
+              IF on <> altOn THEN
+                BEGIN
+                  FOR i := 0 TO lastRow DO WipeRow (i);
+                  altOn := on;
+                  IF (a = 1049) AND NOT on THEN RestCur;
+                END;
+            END
+          ELSE IF a = 1048 THEN
+            BEGIN
+              IF on THEN SaveCur ELSE RestCur;
             END;
-          AnsiWipe (curRow, nCols - k, nCols - 1);
         END;
     END;
 END;
@@ -1198,7 +1684,8 @@ BEGIN
   ELSE CubeStep := (v - 35) DIV 40;
 END;
 
-{ the arguments of SGR, Select Graphic Rendition: 0 all off, 1 bold, 7 reverse, 30 to 37 and 40 to 47 the
+{ the arguments of SGR, Select Graphic Rendition: 0 all off, 1 bold, 2 dim, 4 underline, 5 blink, 7 reverse,
+  8 concealed, 9 struck through (and 2x off), 30 to 37 and 40 to 47 the
   eight colours, 90 to 97 and 100 to 107 the bright ones, 38;5;N and 48;5;N one of xterm's 256 }
 PROCEDURE AnsiSgr;
 VAR k, a, v: INTEGER;
@@ -1213,9 +1700,23 @@ BEGIN
           ansiBg := 0;
           ansiBold := FALSE;
           ansiRev := FALSE;
+          ansiAtt := 0;
         END
       ELSE IF a = 1 THEN ansiBold := TRUE
-      ELSE IF a = 22 THEN ansiBold := FALSE
+      ELSE IF a = 2 THEN AttSet (atDim, TRUE)
+      ELSE IF a = 22 THEN
+        BEGIN
+          ansiBold := FALSE;
+          AttSet (atDim, FALSE);
+        END
+      ELSE IF (a = 4) OR (a = 21) THEN AttSet (atUnder, TRUE)
+      ELSE IF a = 24 THEN AttSet (atUnder, FALSE)
+      ELSE IF (a = 5) OR (a = 6) THEN AttSet (atBlink, TRUE)
+      ELSE IF a = 25 THEN AttSet (atBlink, FALSE)
+      ELSE IF a = 8 THEN AttSet (atHide, TRUE)
+      ELSE IF a = 28 THEN AttSet (atHide, FALSE)
+      ELSE IF a = 9 THEN AttSet (atStrike, TRUE)
+      ELSE IF a = 29 THEN AttSet (atStrike, FALSE)
       ELSE IF a = 7 THEN ansiRev := TRUE
       ELSE IF a = 27 THEN ansiRev := FALSE
       ELSE IF (a >= 30) AND (a <= 37) THEN ansiFg := a - 29
@@ -1254,9 +1755,9 @@ BEGIN
   AnsiPen;
 END;
 
-{ ESC [ arguments and the final byte c }
+{ ESC [, a private mark (escMark), arguments (escArg), intermediates (escMid) and the final byte c }
 PROCEDURE AnsiCsi (c: CHAR);
-VAR a, i: INTEGER;
+VAR a, i, j, k: INTEGER;
 BEGIN
   IF colOK AND NOT bbsDark THEN
     BEGIN
@@ -1265,15 +1766,44 @@ BEGIN
     END;
   a := escArg[0];
   IF a < 1 THEN a := 1;
-  IF escPriv THEN                                         { ESC [ ? ...: the cursor shown or not; nothing here }
+  k := curCol;
+  IF k > nCols - 1 THEN k := nCols - 1;                   { a full line's column }
+  IF escMid <> 0 THEN
+    BEGIN                                                 { ESC [ ! p the soft reset; the others not obeyed }
+      IF (escMid = 33) AND (c = 'p') THEN AnsiReset;
+    END
+  ELSE IF escMark = 62 THEN
+    BEGIN                                                 { ESC [ > c: the second device attributes }
+      IF c = 'c' THEN
+        BEGIN
+          TelPut (27);
+          TelSay ('[>0;95;0c');
+        END;
+    END
+  ELSE IF escMark = 63 THEN
+    BEGIN
+      IF c = 'h' THEN AnsiMode (TRUE)
+      ELSE IF c = 'l' THEN AnsiMode (FALSE);
+    END
+  ELSE IF escMark <> 0 THEN                               { = and <: not obeyed }
   ELSE IF c = 'm' THEN AnsiSgr
-  ELSE IF (c = 'H') OR (c = 'f') THEN AnsiGo (escArg[0] - 1, escArg[1] - 1)
-  ELSE IF c = 'A' THEN AnsiGo (curRow - a, curCol)
-  ELSE IF c = 'B' THEN AnsiGo (curRow + a, curCol)
-  ELSE IF c = 'C' THEN AnsiGo (curRow, curCol + a)
-  ELSE IF c = 'D' THEN AnsiGo (curRow, curCol - a)
-  ELSE IF c = 'G' THEN AnsiGo (curRow, a - 1)
-  ELSE IF c = 'd' THEN AnsiGo (a - 1, curCol)
+  ELSE IF (c = 'H') OR (c = 'f') THEN AnsiTo (escArg[0] - 1, escArg[1] - 1)
+  ELSE IF c = 'A' THEN
+    BEGIN                                                 { up, not past the region's top from inside it }
+      i := curRow - a;
+      IF (curRow >= scrTop) AND (i < scrTop) THEN i := scrTop;
+      AnsiGo (i, k);
+    END
+  ELSE IF (c = 'B') OR (c = 'e') THEN
+    BEGIN
+      i := curRow + a;
+      IF (curRow <= scrBot) AND (i > scrBot) THEN i := scrBot;
+      AnsiGo (i, k);
+    END
+  ELSE IF (c = 'C') OR (c = 'a') THEN AnsiGo (curRow, k + a)
+  ELSE IF c = 'D' THEN AnsiGo (curRow, k - a)
+  ELSE IF (c = 'G') OR (c = '`') THEN AnsiGo (curRow, a - 1)
+  ELSE IF c = 'd' THEN AnsiTo (a - 1, k)
   ELSE IF c = 'J' THEN
     BEGIN
       IF escArg[0] = 2 THEN
@@ -1284,7 +1814,12 @@ BEGIN
       ELSE IF escArg[0] = 1 THEN
         BEGIN
           FOR i := 0 TO curRow - 1 DO AnsiWipe (i, 0, nCols - 1);
-          IF curCol < nCols THEN AnsiWipe (curRow, 0, curCol);
+          AnsiWipe (curRow, 0, k);
+        END
+      ELSE IF escArg[0] = 3 THEN
+        BEGIN                                             { the lines kept above the screen forgotten }
+          bkCount := 0;
+          BkMove (-bkView);
         END
       ELSE
         BEGIN
@@ -1295,14 +1830,11 @@ BEGIN
   ELSE IF c = 'K' THEN
     BEGIN
       IF escArg[0] = 2 THEN AnsiWipe (curRow, 0, nCols - 1)
-      ELSE IF escArg[0] = 1 THEN
-        BEGIN
-          IF curCol < nCols THEN AnsiWipe (curRow, 0, curCol) ELSE AnsiWipe (curRow, 0, nCols - 1);
-        END
+      ELSE IF escArg[0] = 1 THEN AnsiWipe (curRow, 0, k)
       ELSE IF curCol < nCols THEN AnsiWipe (curRow, curCol, nCols - 1);
     END
   ELSE IF c = 's' THEN
-    BEGIN
+    BEGIN                                                 { the place only, as ANSI.SYS kept it }
       saveRow := curRow;
       saveCol := curCol;
     END
@@ -1320,13 +1852,46 @@ BEGIN
           AnsiWipe (curRow, curCol, i);
         END;
     END
+  ELSE IF c = 'I' THEN
+    BEGIN                                                 { on a tab stop, a times }
+      FOR i := 1 TO a DO TermOut (CHR (9));
+    END
+  ELSE IF c = 'Z' THEN
+    BEGIN                                                 { back a tab stop, a times }
+      i := k;
+      FOR j := 1 TO a DO
+        IF i > 0 THEN
+          BEGIN
+            i := i - 1;
+            WHILE (i > 0) AND NOT tabStop[i] DO i := i - 1;
+          END;
+      AnsiGo (curRow, i);
+    END
+  ELSE IF c = 'g' THEN
+    BEGIN                                                 { tab stops cleared: here (0) or all (3) }
+      IF escArg[0] = 3 THEN
+        BEGIN
+          FOR i := 0 TO nCols - 1 DO tabStop[i] := FALSE;
+        END
+      ELSE IF escArg[0] = 0 THEN tabStop[k] := FALSE;
+    END
+  ELSE IF c = 'h' THEN AnsiMode (TRUE)
+  ELSE IF c = 'l' THEN AnsiMode (FALSE)
+  ELSE IF c = 'b' THEN
+    BEGIN                                                 { the last character again, a times }
+      IF lastCh > 0 THEN
+        BEGIN
+          IF a > nCols * nRows THEN a := nCols * nRows;
+          FOR i := 1 TO a DO TmPut (lastCh);
+        END;
+    END
   ELSE IF (c = 'L') OR (c = 'M') THEN
     BEGIN                                                 { lines inserted or deleted, inside the region }
       IF (curRow >= scrTop) AND (curRow <= scrBot) THEN
         BEGIN
           IF a > scrBot - curRow + 1 THEN a := scrBot - curRow + 1;
           FOR i := 1 TO a DO
-            IF c = 'L' THEN TmDown (curRow, scrBot) ELSE TmUp (curRow, scrBot);
+            IF c = 'L' THEN TmDown (curRow, scrBot) ELSE TmUp (curRow, scrBot, FALSE);
           curCol := 0;
         END;
     END
@@ -1334,7 +1899,7 @@ BEGIN
     BEGIN                                                 { the region scrolled }
       IF a > nRows THEN a := nRows;
       FOR i := 1 TO a DO
-        IF c = 'S' THEN TmUp (scrTop, scrBot) ELSE TmDown (scrTop, scrBot);
+        IF c = 'S' THEN TmUp (scrTop, scrBot, TRUE) ELSE TmDown (scrTop, scrBot);
     END
   ELSE IF c = 'r' THEN
     BEGIN                                                 { the scrolling region; the cursor home }
@@ -1347,25 +1912,46 @@ BEGIN
           scrTop := a - 1;
           scrBot := i - 1;
         END;
-      AnsiGo (0, 0);
+      AnsiTo (0, 0);
     END
   ELSE IF c = 'c' THEN
-    BEGIN                                                 { what this terminal is: a VT100's answer }
-      TelPut (27); TelPut (91); TelPut (63); TelPut (49); TelPut (59); TelPut (48); TelPut (99);
+    BEGIN                                                 { what this terminal is: a VT100 with attributes }
+      IF escArg[0] = 0 THEN
+        BEGIN
+          TelPut (27);
+          TelSay ('[?1;2c');
+        END;
     END
-  ELSE IF (c = 'n') AND (escArg[0] = 6) THEN
-    BEGIN                                                 { where the cursor is: ESC [ row ; col R }
-      TelPut (27);
-      TelPut (91);
-      a := curRow + 1;
-      IF a >= 10 THEN TelPut (48 + a DIV 10);
-      TelPut (48 + a MOD 10);
-      TelPut (59);
-      a := curCol + 1;
-      IF a > nCols THEN a := nCols;
-      IF a >= 10 THEN TelPut (48 + a DIV 10);
-      TelPut (48 + a MOD 10);
-      TelPut (82);
+  ELSE IF c = 'n' THEN
+    BEGIN
+      IF escArg[0] = 5 THEN
+        BEGIN                                             { the terminal is well }
+          TelPut (27);
+          TelSay ('[0n');
+        END
+      ELSE IF escArg[0] = 6 THEN
+        BEGIN                                             { where the cursor is: ESC [ row ; col R }
+          i := curRow;
+          IF orgMode THEN i := i - scrTop;
+          TelPut (27);
+          TelPut (91);
+          TelNum (i + 1);
+          TelPut (59);
+          TelNum (k + 1);
+          TelPut (82);
+        END;
+    END
+  ELSE IF c = 't' THEN
+    BEGIN                                                 { 18: the text's size, ESC [ 8 ; rows ; cols t }
+      IF escArg[0] = 18 THEN
+        BEGIN
+          TelPut (27);
+          TelSay ('[8;');
+          TelNum (nRows);
+          TelPut (59);
+          TelNum (nCols);
+          TelPut (116);
+        END;
     END;
 END;
 
@@ -1393,64 +1979,258 @@ BEGIN
   END;
 END;
 
-{ a byte for the screen: ESC [ sequences obeyed (AnsiCsi), ESC and one more byte left out }
+{ code page 437's characters below 32 that are shown, not obeyed: kept to be drawn (TmLow), or as a plain
+  character where a drawing would not be read: 19 the double exclamation mark, 20 the pilcrow, 21 the section }
+FUNCTION LowChar (n: INTEGER): INTEGER;
+BEGIN
+  IF n = 19 THEN LowChar := 33
+  ELSE IF n = 20 THEN LowChar := 80
+  ELSE IF n = 21 THEN LowChar := 83
+  ELSE LowChar := n;
+END;
+
+{ a character of UTF-8 as a cell's code: plain, code page 437's (utfBox: 40 to 87 are 176 to 223, X 254,
+  ! the slash), one of those below 32 that are drawn; -1 nothing (controls, marks that combine, zero widths),
+  -2 a wide one, shown as two question marks }
+FUNCTION UtfChar (u: LONGINT): INTEGER;
+VAR k, t: INTEGER;
+BEGIN
+  k := 63;
+  IF u < 32 THEN k := -1
+  ELSE IF u < 127 THEN k := u
+  ELSE IF u < 160 THEN k := -1
+  ELSE IF u < 256 THEN
+    BEGIN
+      t := u - 159;
+      k := ORD (latTab[t]);
+    END
+  ELSE IF (u >= 9472) AND (u <= 9631) THEN
+    BEGIN
+      t := u - 9471;
+      t := ORD (utfBox[t]);
+      IF (t >= 40) AND (t <= 87) THEN k := t + 136
+      ELSE IF t = 88 THEN k := 254
+      ELSE IF t = 33 THEN k := 47
+      ELSE k := t;
+    END
+  ELSE IF (u = 8216) OR (u = 8217) OR (u = 8218) OR (u = 8242) THEN k := 39
+  ELSE IF ((u >= 8220) AND (u <= 8223)) OR (u = 8243) THEN k := 34
+  ELSE IF (u >= 8208) AND (u <= 8213) THEN k := 45
+  ELSE IF (u = 8226) OR (u = 9679) THEN k := 7
+  ELSE IF u = 8230 THEN k := 46
+  ELSE IF u = 8252 THEN k := 33
+  ELSE IF u = 8592 THEN k := 27
+  ELSE IF u = 8593 THEN k := 24
+  ELSE IF u = 8594 THEN k := 26
+  ELSE IF u = 8595 THEN k := 25
+  ELSE IF u = 8596 THEN k := 29
+  ELSE IF u = 8597 THEN k := 18
+  ELSE IF u = 8616 THEN k := 23
+  ELSE IF u = 8735 THEN k := 28
+  ELSE IF u = 8962 THEN k := 127
+  ELSE IF (u = 9632) OR (u = 9642) THEN k := 254
+  ELSE IF u = 9644 THEN k := 22
+  ELSE IF (u = 9650) OR (u = 9652) THEN k := 30
+  ELSE IF (u = 9654) OR (u = 9656) OR (u = 9658) THEN k := 16
+  ELSE IF (u = 9660) OR (u = 9662) THEN k := 31
+  ELSE IF (u = 9664) OR (u = 9666) OR (u = 9668) THEN k := 17
+  ELSE IF (u = 9675) OR (u = 9711) THEN k := 9
+  ELSE IF u = 9786 THEN k := 1
+  ELSE IF u = 9787 THEN k := 2
+  ELSE IF u = 9829 THEN k := 3
+  ELSE IF u = 9830 THEN k := 4
+  ELSE IF u = 9827 THEN k := 5
+  ELSE IF u = 9824 THEN k := 6
+  ELSE IF u = 8804 THEN k := 60
+  ELSE IF u = 8805 THEN k := 62
+  ELSE IF u = 8776 THEN k := 126
+  ELSE IF u = 8801 THEN k := 61
+  ELSE IF u = 8734 THEN k := 56
+  ELSE IF u = 8730 THEN k := 118
+  ELSE IF u = 8729 THEN k := 46
+  ELSE IF u = 8364 THEN k := 69
+  ELSE IF u = 8482 THEN k := 84
+  ELSE IF (u = 10003) OR (u = 10004) THEN k := 118
+  ELSE IF (u = 10007) OR (u = 10008) THEN k := 120
+  ELSE IF ((u >= 768) AND (u <= 879)) OR ((u >= 8203) AND (u <= 8205)) OR (u = 65279)
+          OR ((u >= 65024) AND (u <= 65039)) THEN k := -1
+  ELSE IF ((u >= 4352) AND (u <= 4447)) OR ((u >= 11904) AND (u <= 42191)) OR ((u >= 44032) AND (u <= 55203))
+          OR ((u >= 63744) AND (u <= 64255)) OR ((u >= 65040) AND (u <= 65049))
+          OR ((u >= 65072) AND (u <= 65135)) OR ((u >= 65280) AND (u <= 65376))
+          OR ((u >= 65504) AND (u <= 65510)) OR ((u >= 127744) AND (u <= 129791))
+          OR ((u >= 131072) AND (u <= 262141)) THEN k := -2;
+  UtfChar := k;
+END;
+
+{ a byte of UTF-8: the first of two, three or four, or one of those that follow }
+PROCEDURE UtfByte (n: INTEGER);
+VAR k: INTEGER;
+BEGIN
+  IF n < 192 THEN
+    BEGIN
+      IF utfNeed > 0 THEN
+        BEGIN
+          utfVal := utfVal * 64 + (n - 128);
+          utfNeed := utfNeed - 1;
+          IF utfNeed = 0 THEN
+            BEGIN
+              k := UtfChar (utfVal);
+              IF k = -2 THEN
+                BEGIN
+                  TmPut (63);
+                  TmPut (63);
+                END
+              ELSE IF k >= 0 THEN TmPut (k);
+            END;
+        END
+      ELSE TmPut (63);                                    { one that follows, alone }
+    END
+  ELSE IF n < 224 THEN
+    BEGIN
+      utfVal := n - 192;
+      utfNeed := 1;
+    END
+  ELSE IF n < 240 THEN
+    BEGIN
+      utfVal := n - 224;
+      utfNeed := 2;
+    END
+  ELSE IF n < 248 THEN
+    BEGIN
+      utfVal := n - 240;
+      utfNeed := 3;
+    END
+  ELSE TmPut (63);
+END;
+
+{ ESC, an intermediate (escMid) and the final byte n: ESC ( and ESC ) choose G0's and G1's characters, ASCII
+  or the VT100's line drawing (0); ESC # 8 fills the screen with E, the VT100's test of its alignment }
+PROCEDURE EscSet (n: INTEGER);
+VAR i, k, at: INTEGER;
+BEGIN
+  IF escMid = 40 THEN decGfx := n = 48
+  ELSE IF escMid = 41 THEN g1Gfx := n = 48
+  ELSE IF (escMid = 35) AND (n = 56) THEN
+    BEGIN
+      FOR i := 0 TO lastRow DO
+        BEGIN
+          at := Place (i, 0);
+          FOR k := 0 TO nCols - 1 DO
+            BEGIN
+              scr[at + k] := 'E';
+              cellFg[at + k] := CHR (0);
+              cellBg[at + k] := CHR (0);
+              cellAt[at + k] := CHR (0);
+            END;
+          dirty[i] := TRUE;
+        END;
+      scrTop := 0;
+      scrBot := lastRow;
+      AnsiGo (0, 0);
+    END;
+END;
+
+{ a byte outside escape sequences: code page 437 (or UTF-8), the VT100's line drawing in place of ` to ~,
+  code page 437's characters below 32 drawn, the controls obeyed (TermOut) }
+PROCEDURE TelPlain (n: INTEGER);
+VAR gfx: BOOLEAN;
+BEGIN
+  IF (utfNeed > 0) AND ((n < 128) OR (n >= 192)) THEN
+    BEGIN                                                 { a UTF-8 character cut short }
+      utfNeed := 0;
+      TmPut (63);
+    END;
+  IF shiftOut THEN gfx := g1Gfx ELSE gfx := decGfx;
+  IF n = 27 THEN escState := 1
+  ELSE IF utfOn AND (n >= 128) THEN UtfByte (n)
+  ELSE IF n >= 128 THEN TmPut (PcChar (n))
+  ELSE IF gfx AND (n >= 96) AND (n <= 126) THEN TmPut (DecChar (n))
+  ELSE IF (n >= 32) AND (n <= 126) THEN TmPut (n)
+  ELSE IF n = 127 THEN
+    BEGIN
+      IF NOT utfOn THEN TmPut (127);                      { the house, as a PC shows it }
+    END
+  ELSE IF (NOT utfOn) AND (((n >= 1) AND (n <= 6)) OR ((n >= 16) AND (n <= 23)) OR (n = 25) OR (n >= 28)) THEN
+    TmPut (LowChar (n))
+  ELSE TermOut (CHR (n));
+END;
+
+{ a byte for the screen: escape sequences obeyed (AnsiCsi, EscSet), strings (ESC ] OSC, ESC P DCS, ESC X,
+  ESC ^ and ESC _) passed over to their BEL or ESC \, a control inside a sequence obeyed as ECMA-48 has it,
+  CAN and SUB ending one }
 PROCEDURE TelShow (n: INTEGER);
 BEGIN
-  IF escState = 0 THEN
-    BEGIN
-      IF n = 27 THEN escState := 1
-      ELSE IF n >= 128 THEN TermOut (CHR (PcChar (n)))
-      ELSE IF decGfx AND (n >= 96) AND (n <= 126) THEN TermOut (CHR (DecChar (n)))
-      ELSE TermOut (CHR (n));
+  IF escState = 0 THEN TelPlain (n)
+  ELSE IF escState = 5 THEN
+    BEGIN                                                 { inside a string }
+      IF n = 27 THEN escState := 6
+      ELSE IF (n = 7) OR (n = 24) OR (n = 26) THEN escState := 0;
     END
+  ELSE IF escState = 6 THEN
+    BEGIN                                                 { a string's ESC: with \ its end, else a sequence }
+      IF n = 92 THEN escState := 0
+      ELSE
+        BEGIN
+          escState := 1;
+          TelShow (n);
+        END;
+    END
+  ELSE IF (n = 24) OR (n = 26) THEN escState := 0
+  ELSE IF n = 27 THEN escState := 1
+  ELSE IF n < 32 THEN TermOut (CHR (n))
   ELSE IF escState = 1 THEN
     BEGIN
+      escState := 0;
       IF n = 91 THEN
         BEGIN
           escState := 2;
           escN := 0;
           escArg[0] := 0;
           escArg[1] := 0;
-          escPriv := FALSE;
+          escMark := 0;
+          escMid := 0;
         END
-      ELSE
-        BEGIN
-          escState := 0;
-          IF n = 55 THEN                                  { ESC 7 and ESC 8: the cursor's place kept }
-            BEGIN
-              saveRow := curRow;
-              saveCol := curCol;
-            END
-          ELSE IF n = 56 THEN AnsiGo (saveRow, saveCol)
-          ELSE IF n = 40 THEN escState := 3               { ESC ( and a set: G0's characters }
-          ELSE IF n = 41 THEN escState := 4               { ESC ) and a set: G1's, not used }
-          ELSE IF (n = 68) OR (n = 69) THEN
-            BEGIN                                         { ESC D index, ESC E next line }
-              dirty[curRow] := TRUE;
-              IF n = 69 THEN curCol := 0;
-              NewLine;
-              dirty[curRow] := TRUE;
-              anyDirty := TRUE;
-            END
-          ELSE IF n = 77 THEN
-            BEGIN                                         { ESC M reverse index }
-              dirty[curRow] := TRUE;
-              IF curRow = scrTop THEN TmDown (scrTop, scrBot)
-              ELSE IF curRow > 0 THEN curRow := curRow - 1;
-              dirty[curRow] := TRUE;
-              anyDirty := TRUE;
-            END
-          ELSE IF n = 99 THEN
-            BEGIN                                         { ESC c: everything as at the start }
-              AnsiReset;
-              ClearScr;
-            END;
+      ELSE IF (n = 93) OR (n = 80) OR (n = 88) OR (n = 94) OR (n = 95) THEN escState := 5
+      ELSE IF n <= 47 THEN
+        BEGIN                                             { ESC ( ) # and the others with an intermediate }
+          escState := 4;
+          escMid := n;
+        END
+      ELSE IF n = 55 THEN SaveCur
+      ELSE IF n = 56 THEN RestCur
+      ELSE IF (n = 68) OR (n = 69) THEN
+        BEGIN                                             { ESC D index, ESC E next line }
+          dirty[curRow] := TRUE;
+          IF n = 69 THEN curCol := 0;
+          NewLine;
+          dirty[curRow] := TRUE;
+          anyDirty := TRUE;
+        END
+      ELSE IF n = 72 THEN
+        BEGIN                                             { ESC H: a tab stop here }
+          IF curCol < nCols THEN tabStop[curCol] := TRUE;
+        END
+      ELSE IF n = 77 THEN
+        BEGIN                                             { ESC M reverse index }
+          dirty[curRow] := TRUE;
+          IF curRow = scrTop THEN TmDown (scrTop, scrBot)
+          ELSE IF curRow > 0 THEN curRow := curRow - 1;
+          dirty[curRow] := TRUE;
+          anyDirty := TRUE;
+        END
+      ELSE IF n = 99 THEN
+        BEGIN                                             { ESC c: everything as at the start }
+          AnsiReset;
+          ClearScr;
         END;
     END
-  ELSE IF escState >= 3 THEN
+  ELSE IF escState = 4 THEN
     BEGIN
-      IF escState = 3 THEN decGfx := n = 48;
-      escState := 0;
+      IF n >= 48 THEN
+        BEGIN
+          escState := 0;
+          EscSet (n);
+        END;
     END
   ELSE IF (n >= 48) AND (n <= 57) THEN
     BEGIN
@@ -1465,14 +2245,13 @@ BEGIN
           IF escN < 7 THEN escArg[escN + 1] := 0;
         END;
     END
-  ELSE IF ((n >= 60) AND (n <= 63)) OR ((n >= 32) AND (n <= 47)) THEN escPriv := TRUE
-  ELSE IF (n >= 64) AND (n <= 126) THEN
+  ELSE IF (n >= 60) AND (n <= 63) THEN escMark := n
+  ELSE IF n <= 47 THEN escMid := n
+  ELSE IF n <= 126 THEN
     BEGIN
       escState := 0;
       AnsiCsi (CHR (n));
-    END
-  ELSE IF n = 24 THEN escState := 0                       { CAN }
-  ELSE IF n = 27 THEN escState := 1;
+    END;
 END;
 
 { a subnegotiation ended: the far end asked the terminal's type (TTYPE SEND): ANSI }
@@ -1556,6 +2335,7 @@ BEGIN
       s := CONCAT (s, '...');
       Say (s);
       telEcho := FALSE;
+      telBin := FALSE;
       iacState := 0;
       AnsiReset;
       txLen := 0;
@@ -1676,6 +2456,26 @@ BEGIN
 END;
 
 { what the window does while nothing else happens }
+{ blinking text: every half second its cells hidden or shown again, on the rows that have any }
+PROCEDURE BlinkNow;
+VAR i: INTEGER;
+    t: LONGINT;
+BEGIN
+  t := Millis;
+  IF blinkNext - t > blinkMs THEN blinkNext := t;          { the clock went back }
+  IF t >= blinkNext THEN
+    BEGIN
+      blinkNext := t + blinkMs;
+      blinkOff := NOT blinkOff;
+      FOR i := 0 TO lastRow DO
+        IF rowBlink[i] THEN
+          BEGIN
+            dirty[i] := TRUE;
+            anyDirty := TRUE;
+          END;
+    END;
+END;
+
 PROCEDURE NetTurn;
 VAR err: INTEGER;
     changed: BOOLEAN;
@@ -1685,6 +2485,7 @@ BEGIN
   ELSE IF mode = mdPing THEN PingNow
   ELSE IF (mode = mdConn) OR (mode = mdTel) THEN TelNow;
   breakNow := FALSE;
+  BlinkNow;
   IF anyDirty THEN Repaint;
 END;
 
@@ -1740,6 +2541,14 @@ BEGIN
   CalcMenuSize (menu);
 END;
 
+{ the Screen menu's choices, checked or not }
+PROCEDURE ScrChecks;
+BEGIN
+  CheckItem (scrMenu, 5, iceCol);
+  CheckItem (scrMenu, 6, utfOn);
+  CheckItem (scrMenu, 7, bsDel);
+END;
+
 PROCEDURE BuildMenus;
 BEGIN
   { File/Print as Apple's own desk tools have it: everything aside, this window aside (NameAside adds its
@@ -1757,12 +2566,25 @@ BEGIN
   PutBytes (netMenu, 'Clear the Window', TRUE);
   PutBytes (netMenu, 'Start the Network Again', TRUE);
   EndMenu (netMenu);
+  { looking back (also Apple and the up and down arrows) and the choices a BBS or a Unix host may want }
+  StartMenu (scrMenu, scrId, 'Screen');
+  PutBytes (scrMenu, 'Look Back', TRUE);
+  PutBytes (scrMenu, 'Look Forward', TRUE);
+  PutBytes (scrMenu, 'Show the Latest', TRUE);
+  PutBytes (scrMenu, '-', TRUE);
+  PutBytes (scrMenu, 'Blink Means Bright (iCE)', TRUE);
+  PutBytes (scrMenu, 'UTF-8 Characters', TRUE);
+  PutBytes (scrMenu, 'Backspace Sends DEL', TRUE);
+  EndMenu (scrMenu);
+  DisableItem (scrMenu, 4);
+  ScrChecks;
 END;
 
 PROCEDURE ShowMenus;
 BEGIN
   InsertMenu (fileMenu, 0);
   InsertMenu (netMenu, 0);
+  InsertMenu (scrMenu, 0);
   DrawMenuBar;
   SetPort (myWindow);
   ClipRect (myWindow^.portRect);
@@ -1820,6 +2642,28 @@ BEGIN
            Say ('Starting the network...');
            StartSoon (FALSE);
          END;
+      OTHERWISE
+        ;
+    END
+  ELSE IF menu = scrId THEN
+    BEGIN
+      CASE item OF
+        1: BkMove (nRows DIV 2);
+        2: BkMove (-(nRows DIV 2));
+        3: BkMove (-bkView);
+        5: BEGIN
+             iceCol := NOT iceCol;
+             AnsiPen;
+           END;
+        6: BEGIN
+             utfOn := NOT utfOn;
+             utfNeed := 0;
+           END;
+        7: bsDel := NOT bsDel;
+        OTHERWISE
+          ;
+      END;
+      ScrChecks;
     END;
   HiliteMenu (0);
 END;
@@ -1865,13 +2709,13 @@ BEGIN
 END;
 
 { an arrow key (keyCap, above): on the command line up and down go through the commands kept; in a telnet
-  session the four go to the far end as a VT100's (ESC [ A to D) }
+  session the four go to the far end as a VT100's (ESC [ A to D, or ESC O A to D) }
 PROCEDURE DoArrow (k: INTEGER);
 BEGIN
   IF mode = mdTel THEN
     BEGIN
       TelPut (27);
-      TelPut (91);
+      IF curKeys THEN TelPut (79) ELSE TelPut (91);       { ESC O with the cursor keys mode (ESC [ ? 1 h) }
       IF k = kcUp THEN TelPut (65)
       ELSE IF k = kcDown THEN TelPut (66)
       ELSE IF k = kcRight THEN TelPut (67)
@@ -1909,12 +2753,17 @@ BEGIN
       ELSE IF n = 13 THEN
         BEGIN
           TelPut (13);
-          TelPut (10);
+          IF newLnMode OR NOT telBin THEN TelPut (10);    { telnet's CR LF; binary: CR alone }
           IF NOT telEcho THEN
             BEGIN
               TermOut (CHR (13));
               TermOut (CHR (10));
             END;
+        END
+      ELSE IF n = 8 THEN
+        BEGIN
+          IF bsDel THEN TelPut (127) ELSE TelPut (8);
+          IF NOT telEcho THEN TermOut (c);
         END
       ELSE IF n < 128 THEN
         BEGIN
@@ -1990,7 +2839,7 @@ BEGIN
 END;
 
 PROCEDURE DoEvent;
-VAR menu, item: INTEGER;
+VAR menu, item, k: INTEGER;
 BEGIN
   CASE theEvent.what OF
     buttonDown:
@@ -2004,13 +2853,26 @@ BEGIN
         BEGIN
           { Apple-period is the Terminal menu's Stop the Command; the other Apple keys are the far end's
             control characters in a telnet session and go to DoKey }
+          { Apple and the up and down arrows look back at the lines kept above the screen; any other key
+            brings the screen back first }
           menu := 0;
-          IF theEvent.appleKey THEN MenuKey (theEvent.ascii, menu, item);
-          IF menu <> 0 THEN DoMenu (menu, item)
-          ELSE IF (NOT theEvent.appleKey) AND ((ORD (theEvent.keyCap) = kcUp) OR (ORD (theEvent.keyCap) = kcDown)
-                  OR (ORD (theEvent.keyCap) = kcLeft) OR (ORD (theEvent.keyCap) = kcRight)) THEN
-            DoArrow (ORD (theEvent.keyCap))
-          ELSE DoKey (theEvent.ascii, theEvent.appleKey);
+          k := ORD (theEvent.keyCap);
+          IF theEvent.appleKey AND ((k = kcUp) OR (k = kcDown)) THEN
+            BEGIN
+              IF k = kcUp THEN BkMove (nRows DIV 2) ELSE BkMove (-(nRows DIV 2));
+            END
+          ELSE
+            BEGIN
+              IF theEvent.appleKey THEN MenuKey (theEvent.ascii, menu, item);
+              IF menu <> 0 THEN DoMenu (menu, item)
+              ELSE
+                BEGIN
+                  IF bkView > 0 THEN BkMove (-bkView);
+                  IF (NOT theEvent.appleKey) AND ((k = kcUp) OR (k = kcDown) OR (k = kcLeft) OR (k = kcRight)) THEN
+                    DoArrow (k)
+                  ELSE DoKey (theEvent.ascii, theEvent.appleKey);
+                END;
+            END;
         END;
     filerEvent:
       DoFiler;
@@ -2079,19 +2941,44 @@ BEGIN
   colOK := FALSE;
   colWide := FALSE;
   bbsDark := FALSE;
+  iceCol := FALSE;
+  utfOn := FALSE;
+  bsDel := FALSE;
+  telBin := FALSE;
+  blinkOff := FALSE;
+  blinkNext := 0;
+  bkHead := 0;
+  bkCount := 0;
+  bkView := 0;
+  lastCh := 0;
+  saveFg := 0;
+  saveBg := 0;
+  saveAtt := 0;
+  saveBold := FALSE;
+  saveRev := FALSE;
+  saveGfx := FALSE;
   IF there THEN
     IF A68Call (regLevel, 0) >= 8 THEN
       BEGIN
         colOK := A68Call (regColour, 0) = 1;
         colWide := colOK AND (A68Call (regLevel, 0) >= 9);
       END;
-  FOR err := 0 TO lastRow DO rowCol[err] := FALSE;
+  FOR err := 0 TO lastRow DO
+    BEGIN
+      rowCol[err] := FALSE;
+      rowBlink[err] := FALSE;
+    END;
   { code page 437: 179 to 218, the arms of each line character (up, down, left, right); 128 to 175 and 224
     to 255 as plain characters }
   boxTab := CONCAT ('1100111011202210021001202220220002202020201010200110100110110111110100111111',
                     '1102', '2201200202022022022222020022222210222011012202112001100201020201221111221010',
                     '0101');
   pcTab := CONCAT ('CueaaaaceeeiiiAAEaAooouuyOUcLYPfaiounNao?--??!<>', 'aBGpSsutFOOd8oen=+><||/~o..vn2# ');
+  { UTF-8: U+2500 to U+259F as code page 437 (UtfChar), U+00A0 to U+00FF as plain characters }
+  utfBox := CONCAT ('<<++<<++<<++RRRR77778888QQQQ;;;;;;;;,,,,,,,,::::::::99999999================EE22',
+                    'E2MNA0/3LK@654>?D-.1IJCGHBPOFR7Q8!xx<+<+<+<+<+<+WTTTTTSSSSSUUU||V()*W|TTWS)SSW)S');
+  latTab := CONCAT (' !cLoY|S"ca<--R-o+23`uP.,1o>424?AAAAAAACEEEEIIII',
+                    'DNOOOOOxOUUUUYPsaaaaaaaceeeeiiiidnooooo/ouuuuypy');
   FOR err := 0 TO 7 DO
     IF ODD (err) THEN
       BEGIN
