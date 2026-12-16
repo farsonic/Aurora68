@@ -32,7 +32,7 @@
 # tool's icon in its colours where the colour plane is offered (tools/lisa/edits/colour-icons.edits). With the
 # cross compiler it is built from source by default, on this computer, in place of Apple's (--filer).
 #
-#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--compiler lpcc|workshop] [--lpcc DIR] [--filer colour|apple] [--check] [--fresh]
+#   tools/lisa/build-lisa-os.sh --home DIR | --roms DIR --src DIR --workshop DIR --office DIR --out DIR [--software DIR|off] [--cpu 68020|68030] [--ram N] [--years stand-in|YYYY] [--osversion A.B.C] [--disk 10|15|16..127] [--bigdisk] [--desktop WxH[,tall]] [--tool off|LIST] [--names off] [--switches source] [--edits RULES]... [--speed N] [--fetch LIST] [--native-net FILE|off] [--no-open-check] [--compiler lpcc|workshop] [--lpcc DIR] [--filer colour|apple] [--check] [--fresh]
 #
 #   --roms DIR      the Lisa's ROMs, files with their part numbers in their names: 341-0175 and 341-0176 (the
 #                   boot ROM), 341-0290 (the floppy controller's) and 342-0172 (the floppy state machine's PROM)
@@ -50,6 +50,9 @@
 #                   Office System refuses is named and left out. Without the option, or with a folder that
 #                   holds no such disk, the step is skipped and the build is as it was; off leaves it out
 #                   whatever is there
+#   --no-open-check the applications are copied and not then opened once each to see that they open: one start
+#                   of the Lisa for the step instead of one and an opening for each (16 December 2026, the
+#                   owner's choice); a copy that does not open is then found only on the Lisa itself
 #   --cpu           a kernel for the 68020 or the 68030 only (the default runs on the 68000)
 #   --ram           a kernel for the emulated machine with N MB, 3 to 128, and for that machine only (the default
 #                   is the Lisa's 2 MB; no Lisa had more, and the hardware for it is Aurora68's own). From 16 MB
@@ -150,7 +153,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -181,6 +184,7 @@ while [ $# -gt 0 ]; do
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
     --native-net) nativenet=$2; shift 2 ;;
+    --no-open-check) noopen=1; shift ;;
     --compiler) compiler=$2; shift 2 ;;
     --lpcc) lpccdir=$2; shift 2 ;;
     --filer) filer=$2; shift 2 ;;
@@ -798,7 +802,7 @@ if [ -n "$softplan" ]; then
         ${filerobj:+"$out/filer/made.txt"} ${a68first:+"$out/a68first/list.txt"} 2> /dev/null |
         cksum | awk '{print $1}')
     # shellcheck disable=SC2046 # the disks' names have no spaces (lisa-software.sh copies those that do)
-    line="software $cpu $ram $years $owntool $made $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
+    line="software $cpu $ram $years $owntool $made${noopen:+ no-open-check} $(stamp "$t/lisa-software.sh" "$t/lisasoft.py" "$t/lisadesk.py" \
         "$t/lisafs.py" "$t/lisascript.c" $(echo "$softplan" | cut -f 5,6 | tr '\t' '\n' | grep -v '^-$'))"
     if done_already software "$line" && [ -f "$out/software/software-profile.dc42" ] &&
             [ -f "$out/software/software-pm.bin" ] && [ -f "$out/software/software.txt" ]; then
@@ -813,7 +817,8 @@ if [ -n "$softplan" ]; then
         # shellcheck disable=SC2086 # $softcpu holds option pairs
         sh "$top/tools/lisa/lisa-software.sh" --roms "$roms" --profile "$out/lisa-profile.dc42" \
             --pm "$out/lisa-pm.bin" --desktop "$out/office/installed-desktop.pbm" --software "$software" \
-            --out "$out/software" --years "$years" $softcpu ${speed:+--speed "$speed"}
+            --out "$out/software" --years "$years" $softcpu ${speed:+--speed "$speed"} \
+            ${noopen:+--no-open-check}
         echo "$line" > "$out/software/made.txt"
     fi
     cp "$out/software/software-profile.dc42" "$out/lisa-profile.dc42"

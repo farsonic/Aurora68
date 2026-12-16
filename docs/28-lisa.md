@@ -5553,3 +5553,16 @@ Tried with stand-ins for `lisaput.py` and `lisadesk.py`: the first copy is kept 
 made again when an icon goes, and the end replaces every program, icon and zones file. The next build makes the
 applications' step once more, since its note now names the list of tools. Nothing needs to be removed from the
 output folder by hand: step 6 starts the disk afresh.
+
+## 77. Copying without opening, or not at all, 16 December 2026
+
+Asked whether the applications could be copied without starting a Lisa, the answer was no for Apple's seven:
+their protection is written by the Office System as it copies (section 51's tie to the Lisa's number), and
+writing it ourselves would be working around it, which this project does not do; the desktop's list of more than
+one page is the Office System's to write as well. The owner then chose an option that leaves out the openings
+of section 75: `--no-open-check` (build-lisa-os.sh and lisa-software.sh) copies the applications in one start
+and opens none, `software.txt` saying "not tried: --no-open-check" for each, and a copy that does not open is
+found on the Lisa itself. "how about an option to not copy the applocations also": that was already there,
+`--software off`, which leaves the step out whatever is in the folder. Either option makes the system library
+of `--desktop` once for the disk it gives, since the library's step is kept with what the disk was.
+Tried with the stand-ins of section 75 (one start and no openings; the run for each disk with no openings).

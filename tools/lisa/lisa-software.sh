@@ -17,7 +17,7 @@
 # knows the ten by name.
 #
 #   tools/lisa/lisa-software.sh --roms DIR --profile FILE --pm FILE --desktop FILE --software DIR --out DIR
-#                               [--cpu 68020|68030] [--ram N] [--years stand-in] [--speed N] [--one-by-one]
+#                               [--cpu 68020|68030] [--ram N] [--years stand-in] [--speed N] [--one-by-one] [--no-open-check]
 #   tools/lisa/lisa-software.sh --list DIR [--stage DIR]
 #
 # --profile and --pm are the Office System's ProFile and its parameter memory (the one-command build's
@@ -62,11 +62,12 @@
 # once (LISA_JOBS of them, the Mac's cores up to four by default). A copy that does not open is left out, and
 # the others are copied again in one more start without it. What that cannot settle (the start stopped, a tool
 # not there afterwards, a disk another Lisa has copied from) goes on to the run for each disk as before;
-# --one-by-one takes that way for every disk.
+# --one-by-one takes that way for every disk. --no-open-check (the owner's choice the same day) copies without
+# opening: one start for all, and a copy that does not open is found on the Lisa itself.
 # Nothing of Apple's or anyone else's is in this repository, and nothing made here may be passed on.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list= stage= onebyone=
+roms= profile= pm= desktop= software= out= speed=16 cpu=68000 ram=2 years=real list= stage= onebyone= noopen=
 while [ $# -gt 0 ]; do
     case "$1" in
     --list) list=$2; shift 2 ;;
@@ -79,6 +80,7 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --speed) speed=$2; shift 2 ;;
     --one-by-one) onebyone=1; shift ;;
+    --no-open-check) noopen=1; shift ;;
     --cpu) cpu=$2; shift 2 ;;
     --ram) ram=$2; shift 2 ;;
     --years) years=$2; shift 2 ;;
@@ -258,17 +260,23 @@ if [ "$n" -ge 2 ]; then
                 echo "lisa-software: $name was not on the ProFile after that start: it is tried on its own below"
             fi
         done < "$out/batch.txt"
-        echo "lisa-software: each copy opened from the ProFile's window, $jobs at a time"
-        k=0
-        while IFS="$tab" read -r i number name disk more tie; do
-            openone "$number" "$disk" < /dev/null &
-            k=$((k + 1))
-            if [ "$k" -ge "$jobs" ]; then
-                wait
-                k=0
-            fi
-        done < "$out/there.txt"
-        wait
+        if [ -z "$noopen" ]; then
+            echo "lisa-software: each copy opened from the ProFile's window, $jobs at a time"
+            k=0
+            while IFS="$tab" read -r i number name disk more tie; do
+                openone "$number" "$disk" < /dev/null &
+                k=$((k + 1))
+                if [ "$k" -ge "$jobs" ]; then
+                    wait
+                    k=0
+                fi
+            done < "$out/there.txt"
+            wait
+        else
+            while IFS="$tab" read -r i number name disk more tie; do
+                echo skipped > "$out/t$number/verdict"
+            done < "$out/there.txt"
+        fi
         # a copy that did not open is left out, and the rest copied once more without it
         : > "$out/again.txt"
         m=0
@@ -310,6 +318,10 @@ if [ "$n" -ge 2 ]; then
                 if [ "$verdict" = opened ]; then
                     echo "lisa-software: $name, from $(basename "$disk"): copied, and it opens"
                     printf 'copied\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+                elif [ "$verdict" = skipped ]; then
+                    echo "lisa-software: $name, from $(basename "$disk"): copied (not opened: --no-open-check)"
+                    printf 'copied\t%s\t%s\t%s\n' "$number" "$name" "not tried: --no-open-check" \
+                        >> "$out/software.txt"
                 else
                     why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$out/t$number/open.log" 2> /dev/null |
                         tail -1 | sed 's/^lisa[a-z]*: //')
@@ -404,8 +416,9 @@ while IFS="$tab" read -r kind a b c d e tie; do
         cp "$dir/try.dc42" "$dir/open.dc42"
         cp "$dir/try-pm.bin" "$dir/open-pm.bin"
         verdict=unchecked
+        [ -z "$noopen" ] || verdict=skipped
         # shellcheck disable=SC2086 # $runopts holds options
-        if $py "$t/lisasoft.py" try "$dir/open.dc42" "$disk" > "$dir/open.lsc" 2> "$dir/open.log" &&
+        if [ -z "$noopen" ] && $py "$t/lisasoft.py" try "$dir/open.dc42" "$disk" > "$dir/open.lsc" 2> "$dir/open.log" &&
             OUT="$dir" DESKTOP="$out/installed-desktop.pbm" "$lisarun" --hi "$hi" --lo "$lo" --io "$io" \
                 --prom "$prom" --profile "$dir/open.dc42" --pm "$dir/open-pm.bin" --date now --speed "$speed" \
                 $runopts --script "$dir/open.lsc" --screen "$dir/open-last.pbm" > "$dir/open.log" 2>&1; then
@@ -434,6 +447,8 @@ while IFS="$tab" read -r kind a b c d e tie; do
         mv "$dir/try-pm.bin" "$out/work-pm.bin"
         if [ "$verdict" = opened ]; then
             printf 'copied\t%s\t%s\n' "$number" "$name" >> "$out/software.txt"
+        elif [ "$verdict" = skipped ]; then
+            printf 'copied\t%s\t%s\t%s\n' "$number" "$name" "not tried: --no-open-check" >> "$out/software.txt"
         else
             why=$(grep -e '^lisarun: script' -e '^lisasoft:' "$dir/open.log" | tail -1 | sed 's/^lisa[a-z]*: //')
             echo "lisa-software: $name is copied, but whether it opens could not be tried (${why:-no reason found})"
