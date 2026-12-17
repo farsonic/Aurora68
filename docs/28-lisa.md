@@ -6045,3 +6045,67 @@ LisaGraph Examples folder's Getting Started torn off and opened:
 
 **For the Pi.** The disk must be built again, with LisaGraph's disk in the software folder; the kernel does not
 change. Not yet tried on the Pi.
+
+## 87. LisaDraw in colour, 17 December 2026
+
+With LisaGraph done, the owner was asked: "LisaDraw is the next candidate: it keeps colours but sets black for the
+screen. Shall I patch it the same way?" The answer: "Yes". The LisaDraw disk of 1984 came from the same collection
+as LisaGraph's, into the build's software folder.
+
+**Unchanged.** LisaDraw (APPS/APLD) keeps two colours for every object, a line colour (also a text's colour) and a
+fill colour, chosen from eight in its Color menu ("Background Color", "Line/Pattern Color", then white, black,
+yellow, green, red, magenta, blue, cyan). They are for the printer: when it prints, the routine that sets the pen
+for an object sets them as the ink and the back colour, so the fill's pattern prints in the line colour on the fill
+colour. On the screen it sets black on white. With "Show Background Colors" it shows each fill colour as a grey
+pattern of the colour's initial in place of the fill pattern; with "Show Fill Patterns" (the default) it shows no
+colour at all. Unlike LisaGraph's bars, nothing of LisaDraw came out in colour on Aurora68 before the patch.
+
+**The patch** (`colour-draw`, rules `tools/lisa/edits/colour-draw.edits`, docs/30-lisa-patches.md section 9.11)
+draws on the screen what the printer drew. ShowObj, the routine that draws an object for good, decides once for
+each object, with the tests of LisaGraph's patch (Aurora68, the colour plane offered and on, and LisaGraf seen to
+leave a colour's bits clear), and never while the Clipboard's picture is made or a page printed. Then the pen
+routine sets the object's two colours as it does for the printer, and the fill is the object's own pattern in both
+of the Color menu's modes. The outlines that follow the mouse while a shape is drawn or moved are drawn in XOR by
+another routine and stay black. Three things had to be added to that:
+- Ovals, rounded rectangles and arcs are drawn by LisaGraf's DrawArc, to which the plane gives an arc's colour only
+  at the pixels the arc changes (section 86's pie slices). They are now filled twice on a colour screen, first with
+  the pattern turned over: in the second fill every pixel changes. (LisaGraph's slices are filled solid first; the
+  turned pattern also changes a pixel that was black before.)
+- The first test moved a striped shape across the drawing and let go. The shape was right except where the pointer
+  stood when the mouse was let go: there the colour screen showed the pointer's outline, in black and white, while
+  the Lisa's own bits were right. It was the plane's rule for a moving mouse (section 60): a change the size of the
+  pointer, made within a tenth of a second of the mouse moving, keeps the colours it had. An object that is not
+  black on white is now drawn as Tetris draws its cells (section 62): the pointer hidden, register 28 written once
+  the object's colours are set, the pointer shown again after. The ghost is gone.
+- A text object's fill is drawn by the text unit, which chooses between the pattern and the initial in the same way;
+  it takes the object's own pattern too.
+The bits on the screen are those Apple's LisaDraw shows with "Show Fill Patterns", in either mode. On a real Lisa,
+on an emulator without the plane, with colour off or with Apple's library, LisaDraw draws exactly as before.
+
+**Building LisaDraw.** It is nineteen units of its own and one assembly file (APLD/68K), linked with the Workshop's
+libraries alone, so `tools/lisa/lisa-draw.sh` is shorter than `lisa-graph.sh`: SYSCALL and PSYSCALL of the OS for
+their interfaces, the nineteen units in the order of the release's own build file (APLD/EXEC), and the link in the
+order of its link list. Built without the rules it is the program on the LisaDraw disk byte for byte, all sixteen
+segments, with no merges and no ordering modules: the release's link map and the cross compiler's agree as they
+are. The whole build takes about seven seconds. The changes make the blank segment 38 bytes longer (the two calls)
+and Core 588 bytes longer; Core is 25,718 bytes, under the 32,767 a segment may have.
+
+**Checked** in `lisarun` (1920x720, 128 MB, the library and the Desktop Manager built from source), with the
+disk the one-command build made (the new step "building LisaDraw from source, in colour" put ours there as
+`{T4}obj`) and the LisaDraw Examples folder's Getting Started torn off and opened:
+- The example as it was: black and white, as before (none of its objects has a colour).
+- A rectangle given a green fill: solid green, its frame black. An oval drawn and given cyan: solid cyan.
+- A rounded rectangle with a striped fill, yellow fill colour and red line colour: red stripes on yellow. An arc with
+  a dotted fill, magenta and blue: blue dots on magenta, its edge blue. A text typed and given red: red.
+- The same with "Show Background Colors": the same colours. The black-and-white screen (`shot`) in every case:
+  Apple's patterns, as Apple's LisaDraw shows them with "Show Fill Patterns".
+- The document closed with the Lisa's power and opened again: the colours as they were. The arc's line colour
+  changed to green: green dots and a green edge, nothing of the blue left. The striped shape dragged across the
+  drawing: drawn in its new place with no colours left behind, and (after the second change above) none missing
+  under the pointer.
+- The example's two boxes, Eastern and Western, and its title took no colour: they are locked, and Apple's LisaDraw
+  (put back on the same disk) leaves them as they were too.
+- Not tried: colour switched off while LisaDraw runs, a Lisa without the plane, printing, and the Clipboard.
+
+**For the Pi.** The disk must be built again, with LisaDraw's disk in the software folder; the kernel does not
+change. Not yet tried on the Pi.

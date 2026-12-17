@@ -924,6 +924,31 @@ if [ -n "$desktop" ]; then
         rm -f "$out/lisa-profile.step1.dc42"
     fi
     rm -f "$out/t2.obj"
+    # ---- and LisaDraw in colour (17 December 2026, docs/28-lisa.md section 87): the same for LisaDraw ({T4}obj, a
+    #      segment named Reshape in it), with tools/lisa/edits/colour-draw.edits
+    if [ "$filer" = colour ] && [ "$compiler" = lpcc ] && [ -f "$top_src/APPS/APLD/APLD-DRW.TEXT.unix.txt" ] &&
+            $py "$t/lisafs.py" "$out/lisa-profile.dc42" get '{T4}obj' "$out/t4.obj" > /dev/null 2>&1 &&
+            grep -a -q Reshape "$out/t4.obj"; then
+        line="draw $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(cksum < "$out/t4.obj" | awk '{print $1}') $(stamp \
+            "$t/lisa-draw.sh" "$t/lisadraw/a68ld.text" "$t"/edits/colour-draw.edits "$t/lisasrc.py" "$t/lisaedit.py" \
+            "$t/lisahost.py" "$t/lisaobj.py" "$t/lisafs.py" "$top_src"/APPS/APLD/*)"
+        if done_already draw "$line" && [ -f "$out/draw/lisadraw.obj" ]; then
+            echo "build-lisa-os: for --desktop: LisaDraw in colour is already in $out/draw"
+        else
+            echo "build-lisa-os: for --desktop: building LisaDraw from source, in colour"
+            mkdir -p "$out/draw"
+            rm -f "$out/draw/made.txt" "$out/draw/lisadraw.obj"
+            kept sh "$t/lisa-draw.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" --office "$out/lisa-profile.dc42" \
+                --out "$out/draw" > "$out/draw/build.txt" 2>&1
+            passed "building LisaDraw (its log: $out/draw/build.txt)"
+            echo "$line" > "$out/draw/made.txt"
+        fi
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" \
+            --replace "{T4}obj=$out/draw/lisadraw.obj" >> "$out/put.log"
+        rm -f "$out/lisa-profile.step1.dc42"
+    fi
+    rm -f "$out/t4.obj"
 fi
 
 # ---- Aurora68's tools as they were made now, in place of those step 6 put on (16 December 2026): a change to a

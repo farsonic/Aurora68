@@ -69,6 +69,7 @@ python3 tools/lisa/lisapatch.py list
 | `colour-lib` | 5 | LisaGraf tells the colour plane what it draws, and draws a coloured ink as black where the plane is offered |
 | `shut-down` | 4 | Shut down Lisa in the Desktop Manager's Housekeeping menu: the Lisa puts everything away and turns off, as with its power switch |
 | `colour-graph` | 4 | LisaGraph fills its bars, areas and pie slices in their colours on the screen, as it did on paper, where the colour plane is offered |
+| `colour-draw` | 12 | LisaDraw shows its shapes, lines and text in the colours its Color menu gives them, as it did on paper, where the colour plane is offered |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
@@ -91,6 +92,10 @@ Housekeeping menu item that does what the power switch does (docs/28-lisa.md, se
 under `APPS/APBG`. Where Aurora68 offers the colour plane and LisaGraf leaves a colour's bits
 clear (`colour-lib`), the screen gets the back colour LisaGraph gave only the printer, so a
 bar is filled in its colour; elsewhere nothing changes (docs/28-lisa.md, section 86).
+`colour-draw` (17 December 2026) does the same for LisaDraw (`tools/lisa/lisa-draw.sh`, with
+`tools/lisa/lisadraw/a68ld.text`); its scripts are for files under `APPS/APLD`. Where the
+colour plane is offered, an object is drawn in its line and fill colours as LisaDraw drew it
+only for the printer; elsewhere nothing changes (docs/28-lisa.md, section 87).
 `colour-icons` (later that day) is for the Desktop Manager too: an icon whose font carries
 colour layers (`tools/lisa/lisaicon.py`) is drawn again, layer by layer, in each layer's
 colour, through Aurora68's information call (register 26 for the colour, register 28 to

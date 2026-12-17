@@ -67,6 +67,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `desktop-filer` | APDM/GLOBALS, DESK2: the same program | 4 | nothing | fit (section 9.8) |
 | `shut-down` | APDM/DESK, DESK2: the same program | 4 | nothing | fit (section 9.9) |
 | `colour-graph` | APBG/TTL, BG1: LisaGraph, an application | 4 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.10) |
+| `colour-draw` | APLD/HDR, DRW, TXT: LisaDraw, an application | 12 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.11) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -77,7 +78,7 @@ Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
 which needs it; `desktop`, `desktop-lib`, `filer`, `desktop-filer` and `shut-down` with `--desktop` (and
 `filer` and `shut-down` with `--filer colour`); `colour-graph` with `--desktop` and the cross compiler, when
-LisaGraph is among the applications copied onto the disk.
+LisaGraph is among the applications copied onto the disk, and `colour-draw` the same way for LisaDraw.
 
 ## 3. The small ones
 
@@ -719,6 +720,38 @@ Apple's library, LisaGraph does exactly what it did. It is built by `tools/lisa/
 ten of LisaCalc's units for the interfaces of LCORBGLIB (the copy the Office System installs has none) and links them
 as that library; built without the patch, LisaGraph is Apple's, byte for byte. `build-lisa-os.sh` puts it in place of
 Apple's (`{T2}obj`) with `--desktop` and the cross compiler, when LisaGraph is on the disk.
+
+### 9.11 LisaDraw in colour (`colour-draw`), 17 December 2026
+
+Asked "LisaDraw is the next candidate: it keeps colours but sets black for the screen. Shall I patch it the same
+way?", the owner said "Yes". LisaDraw keeps a line colour and a fill colour for every object (its Color menu). When it
+prints, `SetPenToObj` sets them as the ink and the back colour, so a fill pattern prints in the line colour on the fill
+colour; on the screen it sets black and white, and shows a fill colour, when asked to, as a grey pattern of the
+colour's initial. Twelve changes to `APLD/HDR`, `APLD/DRW` and `APLD/TXT`, by the unchanged files' line numbers:
+
+- `APLD/HDR`, after line 654, among the program's variables: `A68LdOn`, set while `ShowObj` draws an object in the
+  printer's colours (DRW and TXT read it).
+- `APLD/DRW`, after line 99: `A68LdLib`, the result of the library test, made once.
+- after line 624 and before line 627, in `FillObj`: an oval, a rounded rectangle or an arc is filled first with its
+  pattern turned over, so that every pixel of it changes in the fill that follows (the colour plane gives an arc's
+  colour only to the pixels it changes).
+- before line 746, above `ShowObj`: `A68LdTint`, the same tests as LisaGraph's (Aurora68's probe, register 26 reads
+  256, register 30 reads 1, and a bitmap of 16 by 2 pixels erased in red keeps its bits clear), and `A68LdHid`, which
+  writes register 28, as the Desktop Manager's colour icons do (docs/28-lisa.md, section 62). The two calls are a
+  small assembly file of ours, `tools/lisa/lisadraw/a68ld.text`.
+- after line 749, before lines 758 and 760, after lines 766 and 792, in `ShowObj`: never while the Clipboard's
+  picture is made or a page printed; the object's own fill pattern in place of the colour's initial; for an object
+  that is not black on white, the pointer hidden while it is drawn and the plane told so, then shown again.
+- line 1148, in `SetPenToObj`: the printer's colours for the printer, as before, and for the screen while `ShowObj`
+  allows.
+- `APLD/TXT`, after line 989: a text object's fill is its own pattern, as on paper.
+
+The outlines that follow the mouse (`DrwObj`, in XOR) stay black. The screen's bits are those of Apple's LisaDraw
+with "Show Fill Patterns"; on a real Lisa, without the plane, with colour off or with Apple's library, LisaDraw does
+exactly what it did. It is built by `tools/lisa/lisa-draw.sh` (nineteen units and Apple's assembly file, linked with
+the Workshop's libraries); built without the patch, LisaDraw is Apple's, byte for byte, all sixteen segments.
+`build-lisa-os.sh` puts it in place of Apple's (`{T4}obj`) with `--desktop` and the cross compiler, when LisaDraw is
+on the disk.
 
 ## 10. The Pascal compiler
 
