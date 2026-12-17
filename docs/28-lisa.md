@@ -6190,3 +6190,69 @@ started and LisaCalc Paper was torn off and opened:
 **For the Pi.** The disk must be built again, with LisaCalc's disk in the software folder (the library is changed
 for every build with `--desktop` and the cross compiler, LisaCalc or not); the kernel does not change. Not yet tried
 on the Pi.
+
+## 89. LisaList and LisaWrite in colour, 17 December 2026
+
+Asked whether LisaList should be next, the owner said: "Yes and Lisa write". The LisaList disk and the two LisaWrite
+disks of 1984 came from the same collection as the others, each into the build's software folder.
+
+**LisaList needs nothing of its own.** Its table is SYS2LIB's table editor, the one LisaCalc's cells are drawn by, so
+the red of section 88 is already there. One thing was found in trying it: the example's money column (Getting Started,
+"Sales Last Qtr") has the format `$999,999`, and LisaList refuses a minus sign in it ("Sign not allowed. Format is:
+$999,999"). With the column's format changed to `-$999,999` (List, What Order & Format?), "-500" and "-1234" are
+shown as "-$ 500" and "-$ 1,234" in red, the other amounts black. A list's user who wants red must give the column a
+format that allows a sign.
+
+**LisaWrite cannot be built from the release.** Its spelling checker's unit uses three units whose sources are not
+in the release (only two of the checker's files are), so it does not compile, and a program calls between its
+segments through a jump table fixed at its link: a segment cannot be rebuilt alone. What LisaWrite has of colour is
+pictures: a LisaDraw drawing pasted into it keeps its colours as picture comments 108 and 109 (a long colour each, for
+the ink and the paper), which LisaDraw writes only when it makes the Clipboard's picture. LisaWrite honours them with
+a comment routine of its own, which it installs only while printing; on the screen LisaGraf's `StdComment` gets them,
+and Apple's ignores every comment. So the colour went into the library, beside the rest of `colour-lib`:
+`LIBQD/PICTURES`, before line 35, at the start of `StdComment`. While a picture is played back (not recorded), a
+comment 108 or 109 of four bytes with its data sets the port's ink or paper to the colour, if the port draws on the
+screen, Aurora68 answers the probe and the colour plane is offered (register 26 reads 256) and on (register 30 reads
+1). DrawPicture keeps the port as it found it and starts with black on white, so the colours last only while the
+picture is drawn. Every program that draws a picture with these comments gets them; on a real Lisa, without the
+plane, with colour off or with Apple's library, the comments are ignored as before. Printing is untouched.
+
+**A whole oval in colour.** Shown in LisaWrite, the yellow oval of a pasted drawing was yellow only where its pattern
+had black bits: the board gives an arc's pair only to the pixels the drawing changes (section 69), and a fill over
+white paper leaves the white pixels as they were. LisaGraph's pie (section 86) and LisaDraw (section 87) had each
+worked round this in their own code by drawing a shape twice; LisaWrite cannot be changed. The board and the library
+now do it for everyone:
+- `colourDrawBegin` (`lisa_board.c`) answers 2 instead of 1 for an arc drawn with a pattern in a copy mode (mode 8,
+  `patCopy`) when the colour matters: the pair given is not black on white, or some pixel under the clip on the screen
+  has a pair that is not (`colourAnyPair`), which the plain fill would leave behind.
+- The library's DrawArc hook, answered 2, draws the shape once with the pattern turned over (the mode with bit 2 set,
+  `notPatCopy`), writes register 30 with phase 3 ("again": the board takes a new picture of the pixels under the
+  shape), and draws it as asked. Every pixel of the shape changes between the two pictures and takes the pair. A
+  board that answers only 1 (any before this) gets one drawing, as before; XOR modes and plain black on white are drawn
+  once.
+- `tools/lisa/drawtest.c` checks it (134 checks): plain over plain is 1, a pair over yellow is 2 and phase 3 colours
+  every pixel of a diamond-shaped stand-in for the arc and none around it, phase 3 with nothing begun is refused, a
+  plain pair over a red window is 2, XOR is 1.
+
+**Copying the software.** The build at first copied neither program (the one-start copier of section 75):
+- LisaList's disk and LisaWrite's first disk open their window by themselves when inserted (their saved desktop
+  records the window open); the copier's double-click then closed it. `lisasoft.py` reads the disk's saved desktop
+  and does not double-click such a disk.
+- LisaWrite's window was too small to hold the copies of its icons beside them. The copier now makes such a window
+  larger, by its size box, enough for the copies, as long as the window stays on the screen and leaves the ProFile's
+  icon uncovered (a first try covered it).
+With both, a build copies the five programs in one start (9 minutes, LisaWrite's dictionary from its second disk).
+
+**Checked** in `lisarun` (1920x720, 128 MB, the one-command build):
+- LisaList: the example's money column as above, red where below zero.
+- LisaWrite: in LisaDraw a yellow oval with a red frame, a cyan rectangle and a magenta rounded rectangle, Select All,
+  Copy; LisaWrite Paper torn off and opened, Paste: the three shapes in their colours. Counted in the oval's box: 10,996
+  yellow pixels, 402 red (the frame), the rest white outside the oval and the frame's black corners. The
+  black-and-white screen is Apple's drawing in both.
+- LisaGraph's example as a pie: every slice whole in its colour, its patterns right on the black-and-white screen.
+- `drawtest` 134 checks, `colourtest` 253, `desktest` 113, all passed; `lisapatch.py check --src`: 21 patches, 68
+  scripts.
+- Not tried: colour switched off, a Lisa without the plane, printing, a LisaWrite document saved and opened again.
+
+**For the Pi.** The kernel changes (the board's answer 2 and phase 3), and the disk must be built again with
+LisaList's disk and both LisaWrite disks in the software folder. Not yet tried on the Pi.

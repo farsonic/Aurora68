@@ -28,7 +28,8 @@ So each rule file is now also kept as ed scripts, in `tools/lisa/patches/NAME/`,
 file it changes, with a list (`FILES`) giving for each the release's file, its line count and its SHA-256.
 There are 37 scripts in ten patches (48 in thirteen since `bigdisk`, `desktop` and `desktop-lib`, and 51 in
 fifteen since `filer` and `desktop-filer` of 15 December, and 59 in seventeen on 16 December, the last
-one `desktop-lib`'s `HWINTL`). `tools/lisa/patches/README.md` says how to apply them by hand and with
+one `desktop-lib`'s `HWINTL`, and 68 in twenty-one on 17 December, the last `colour-lib`'s `PICTURES`).
+`tools/lisa/patches/README.md` says how to apply them by hand and with
 `tools/lisa/lisapatch.py`, which also merges several patches that touch one file (each script counts lines
 in the unchanged file, so two cannot simply be run one after the other) and makes an ordinary `diff -u`
 from the owner's own copy of the release, for the owner's own use.

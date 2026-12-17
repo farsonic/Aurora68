@@ -66,7 +66,7 @@ python3 tools/lisa/lisapatch.py list
 | `filer` | 1 | The Office System's Desktop Manager: what it needs to be compiled on the Workshop |
 | `desktop-filer` | 4 | The Desktop Manager takes the screen's size from LisaGraf: windows and icons go anywhere on a larger screen |
 | `colour-icons` | 4 | The Desktop Manager draws a tool's icon in its colours where the colour plane is offered |
-| `colour-lib` | 5 | LisaGraf tells the colour plane what it draws, and draws a coloured ink as black where the plane is offered |
+| `colour-lib` | 6 | LisaGraf tells the colour plane what it draws, and draws a coloured ink as black where the plane is offered; a picture's colour comments are shown on the screen |
 | `shut-down` | 4 | Shut down Lisa in the Desktop Manager's Housekeeping menu: the Lisa puts everything away and turns off, as with its power switch |
 | `colour-graph` | 4 | LisaGraph fills its bars, areas and pie slices in their colours on the screen, as it did on paper, where the colour plane is offered |
 | `colour-draw` | 12 | LisaDraw shows its shapes, lines and text in the colours its Color menu gives them, as it did on paper, where the colour plane is offered |
@@ -114,6 +114,10 @@ DrawLine tell the board before and after they draw (register 30), and ColorMap l
 mode as it is while the plane is offered (docs/28-lisa.md, section 69). Its scripts are for
 files under `LIBS/LIBQD`, beside `desktop-lib`'s. On a machine that does not answer the
 probe, a real Lisa among them, the routines run as Apple's.
+On 17 December 2026 it gained a script for `LIBS/LIBQD/PICTURES`: `StdComment` sets the port's
+ink or paper from a picture's comments 108 and 109 on the screen, so LisaDraw's drawings pasted
+into LisaWrite keep their colours; and DrawArc draws a shape twice, its pattern turned over the
+first time, when the board answers 2 (docs/28-lisa.md, section 89).
 
 ## Applying them
 
