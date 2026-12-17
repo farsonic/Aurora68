@@ -949,6 +949,36 @@ if [ -n "$desktop" ]; then
         rm -f "$out/lisa-profile.step1.dc42"
     fi
     rm -f "$out/t4.obj"
+    # ---- and the table editor in colour (17 December 2026, docs/28-lisa.md section 88): negative numbers in red in
+    #      LisaCalc (and in LisaGraph's and LisaList's tables): SYS2LIB built from source with
+    #      tools/lisa/edits/colour-calc.edits, put on the disk with its directory changed to match
+    if [ "$filer" = colour ] && [ "$compiler" = lpcc ] &&
+            [ -f "$top_src/LISA_OS/LIBS/LIBTE/LIBTE-SHOCELL.TEXT.unix.txt" ] &&
+            $py "$t/lisafs.py" "$out/lisa-profile.dc42" get SYS2LIB.OBJ "$out/sys2lib.now" > /dev/null 2>&1 &&
+            $py "$t/lisafs.py" "$out/lisa-profile.dc42" get INTRINSIC.LIB "$out/intrinsic.now" > /dev/null 2>&1; then
+        line="calc $lpccrev $(cksum < "$out/libs/made.txt" | awk '{print $1}') $(cksum < "$out/sys2lib.now" | awk '{print $1}') $(cksum \
+            < "$out/intrinsic.now" | awk '{print $1}') $(stamp "$t/lisa-sys2lib.sh" "$t/lisacalc/a68te.text" \
+            "$t"/edits/colour-calc.edits "$t/lisalib.py" "$t/lisasrc.py" "$t/lisaedit.py" "$t/lisahost.py" "$t/lisaobj.py" \
+            "$t/lisafs.py" "$top_src"/LISA_OS/LIBS/LIBTE/* "$top_src"/LISA_OS/LIBS/LIBDB/*)"
+        if done_already calc "$line" && [ -f "$out/calc/sys2lib.obj" ] && [ -f "$out/calc/intrinsic.lib" ]; then
+            echo "build-lisa-os: for --desktop: the table editor in colour is already in $out/calc"
+        else
+            echo "build-lisa-os: for --desktop: building the second system library (the table editor) from source, in colour"
+            mkdir -p "$out/calc"
+            rm -f "$out/calc/made.txt" "$out/calc/sys2lib.obj" "$out/calc/intrinsic.lib"
+            kept sh "$t/lisa-sys2lib.sh" --lpcc "$lpcc" --libs "$out/libs" --src "$top_src" \
+                --office "$out/lisa-profile.dc42" --out "$out/calc" > "$out/calc/build.txt" 2>&1
+            passed "building SYS2LIB (its log: $out/calc/build.txt)"
+            grep -e '^lisa-sys2lib: plain: [0-9]' -e '^lisalib: .*colour build' "$out/calc/build.txt" |
+                sed -e 's/^lisa-sys2lib: plain: /  without the rules, /' -e 's/^lisalib: /  /' || true
+            echo "$line" > "$out/calc/made.txt"
+        fi
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" \
+            --replace "SYS2LIB.OBJ=$out/calc/sys2lib.obj" "INTRINSIC.LIB=$out/calc/intrinsic.lib" >> "$out/put.log"
+        rm -f "$out/lisa-profile.step1.dc42"
+    fi
+    rm -f "$out/sys2lib.now" "$out/intrinsic.now"
 fi
 
 # ---- Aurora68's tools as they were made now, in place of those step 6 put on (16 December 2026): a change to a

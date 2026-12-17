@@ -6109,3 +6109,84 @@ disk the one-command build made (the new step "building LisaDraw from source, in
 
 **For the Pi.** The disk must be built again, with LisaDraw's disk in the software folder; the kernel does not
 change. Not yet tried on the Pi.
+
+## 88. LisaCalc in colour, 17 December 2026
+
+After LisaDraw the owner said: "LisaCalc next". The LisaCalc disk of 1984 came from the same collection as the
+other two, into the build's software folder.
+
+**Where LisaCalc draws.** LisaCalc (APPS/APLC) names no colour anywhere, and it does not draw its cells. The table
+editor in the second system library, SYS2LIB, does, for LisaCalc and for LisaGraph's and LisaList's tables: its
+routine `shoCell` erases a cell, asks the program for the cell's text (LisaCalc's matrix manager), and hands the
+text to the field editor of SYS1LIB to draw. What a cell holds (a number, text, a formula) is the program's; the
+table editor sees only the text shown. So the colour went into SYS2LIB, and it is the one a spreadsheet's user
+knows: **a number below zero in red.**
+
+**The patch** (`colour-calc`, rules `tools/lisa/edits/colour-calc.edits`, docs/30-lisa-patches.md section 9.12) is
+four changes to `LIBTE/SHOCELL`. Before the field is drawn, its text is looked at: a negative number is text that
+holds a digit, nothing but digits and the characters a number is shown with (space, `$ % , . + - ( ) E e`), and a
+minus sign or an opening bracket before its first digit. Such a cell is drawn in red if the port is the screen's,
+Aurora68 answers the probe, and the colour plane is offered (register 26 reads 256) and on (register 30 reads 1),
+with the pointer hidden and register 28 written, as LisaDraw's objects are (section 87); then the ink is black again
+and the pointer shown. Everything else, and everything on a real Lisa, on an emulator without the plane, with
+colour off or with Apple's library, is drawn as before; printing is untouched. The two calls are a small
+assembly file, `tools/lisa/lisacalc/a68te.text`, linked into the same segment.
+
+**Building SYS2LIB.** Like SYS1LIB (section 38), the release has lost the exec files that built it, and keeps the
+link map of Apple's build ("Linkmaps and Misc. 3.0", 16 objects in order, and in which of the library's eight
+segments each routine went) and the exec file that assembled its three assembly files (BUILD/MAKE/ASYS2LIB).
+`tools/lisa/lisalib.py` now takes `--library sys2lib` and reads those, as it reads SYS1LIB's three files. Three
+things were new:
+- The units test compile-time variables that SYS1LIB's units set in their interfaces (`fSymOK`, in UnitStd). The
+  Workshop's compiler takes them from the intrinsic library; the cross compiler took them only from a unit's own
+  object, and stopped ("Undefined compile-time variable"). The plan now compiles the 24 units of SYS1LIB these use
+  first, for their interfaces only (they are not linked).
+- LIBTE/LCUT ends with a line holding only the byte $FF, after its last `end.`. The Workshop's compiler stops reading
+  at `end.`; the cross compiler read on and stopped at the byte. That line is left out for SYS2LIB (not in general:
+  a rule of the Desktop Manager's patch is placed by such a line).
+- The release keeps no map of the sources' segment names to the library's (for SYS1LIB the installer's link file
+  had one). It is worked out: each module of the 16 objects is looked up in Apple's link map, and a segment name
+  goes where its modules went. The twelve names agree without exception: TEopen2 to TEcold, TEscrol to TESCROLL,
+  TEwork2 to TEwork1, the rest to themselves.
+The 40 units and 3 assembly files compile in about six seconds and link as an intrinsic library with the cross
+linker (`-i`, the Office System's INTRINSIC.LIB for the unit and segment numbers). Built without the patch, six of
+the eight segments are, byte for byte, the code of SYS2LIB on the Office System's disks; TEcold (32 bytes, a check
+in the routine that writes a table to the Clipboard) and openclos (four bytes, and a routine's debugging name)
+differ: the disks' library was built from slightly later source than the release's. TEwork1, where `shoCell` is, is
+the same.
+
+**Putting it on the disk.** Two properties of an intrinsic library decided how:
+- Programs reach its routines through a jump vector at the start of each segment, one entry for each routine, in
+  the order of the routines' names, and they were linked against those places. The two calls are named from Z
+  (`ZA68TeTh`, `ZA68TeCa`), so their entries come after TEwork1's last (VISRGOFV); the build checks that the 90
+  entries before them are those of the plain build, in order.
+- The segments call each other's routines at their addresses, not through the vector: the patch makes TEwork1 342
+  bytes longer, and the calls into it from TEcold and TESCROLL change with it. A first try that took TEwork1 alone
+  from the build would have left Apple's TEcold and TESCROLL calling the old places.
+So `tools/lisa/lisa-sys2lib.sh` builds the library twice, without and with the patch (fifteen seconds), and
+`lisalib.py relink` makes the disk's library from the disk's own: TEwork1 and TESCROLL from the build with the patch
+(both are Apple's byte for byte without it), Apple's TEcold with its 23 calls into TEwork1 moved to the new places
+(accepted only because the same move turns our plain TEcold into our patched TEcold exactly, and moves 23 calls in
+both), and the other five segments Apple's. Then the library directory, INTRINSIC.LIB, which tells the loader where
+each segment lies in its file and how long it is, is changed as the Workshop's IUManager changes it
+(`lisalib.py iuinstall`): IUManager's run in section 38 changed only those fields, and the host-side step gives,
+from the same two inputs, IUManager's directory for SYS1LIB byte for byte. `build-lisa-os.sh` puts both files on
+the disk with `--desktop`, the cross compiler and the colour Desktop Manager (the new step "building the second
+system library (the table editor) from source, in colour").
+
+**Checked** in `lisarun` (1920x720, 128 MB, both libraries and the Desktop Manager built from source), with the disk
+the one-command build made (8 minutes 30, LisaCalc, LisaDraw and LisaGraph copied in one start). The Office System
+started and LisaCalc Paper was torn off and opened:
+- Typed in column A and B: 100, -42, -7.25, 3.5, -0.5, .001: the negative ones red, the others black. Text
+  ("Net-loss", and "=A2*2" and "+A1*-1", which LisaCalc took as text) black. "(5)" typed as text is red too: the
+  table editor cannot tell a number shown in brackets from text that looks like one.
+- Formulas typed in the formula line: D1 = A2*2 showed -84 in red, D2 = A1+A2+A3 showed 50.75 in black. Then A2
+  changed to 42 and A1 to -100: A2 and D1 (now 84) black with nothing of the red left, A1 and D2 (-65.25) red.
+- The selected cell is inverted as before (white on black). The black-and-white screen (`shot`) in every case is the
+  Lisa's own, as Apple's library draws it.
+- Not tried: colour switched off while LisaCalc runs, a Lisa without the plane, printing, LisaGraph's and LisaList's
+  tables, scrolling a sheet with red cells.
+
+**For the Pi.** The disk must be built again, with LisaCalc's disk in the software folder (the library is changed
+for every build with `--desktop` and the cross compiler, LisaCalc or not); the kernel does not change. Not yet tried
+on the Pi.

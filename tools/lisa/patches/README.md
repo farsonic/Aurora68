@@ -70,6 +70,7 @@ python3 tools/lisa/lisapatch.py list
 | `shut-down` | 4 | Shut down Lisa in the Desktop Manager's Housekeeping menu: the Lisa puts everything away and turns off, as with its power switch |
 | `colour-graph` | 4 | LisaGraph fills its bars, areas and pie slices in their colours on the screen, as it did on paper, where the colour plane is offered |
 | `colour-draw` | 12 | LisaDraw shows its shapes, lines and text in the colours its Color menu gives them, as it did on paper, where the colour plane is offered |
+| `colour-calc` | 4 | the table editor in SYS2LIB shows a negative number in red in LisaCalc's (and LisaGraph's and LisaList's) tables, where the colour plane is offered |
 
 `release`, `years` (or `years-from`), `osversion`, `bigdisk` and the three Clock patches
 change only software and ask nothing of the machine. (`bigdisk` changes the ProFile
@@ -96,6 +97,11 @@ bar is filled in its colour; elsewhere nothing changes (docs/28-lisa.md, section
 `tools/lisa/lisadraw/a68ld.text`); its scripts are for files under `APPS/APLD`. Where the
 colour plane is offered, an object is drawn in its line and fill colours as LisaDraw drew it
 only for the printer; elsewhere nothing changes (docs/28-lisa.md, section 87).
+`colour-calc` (17 December 2026) is for the second system library, SYS2LIB, built by
+`tools/lisa/lisa-sys2lib.sh` (with `tools/lisa/lisacalc/a68te.text`); its script is for
+`LISA_OS/LIBS/LIBTE/LIBTE-SHOCELL.TEXT`, the routine of the table editor that draws a cell. Where
+the colour plane is offered, a cell whose text is a negative number is drawn in red; elsewhere
+nothing changes (docs/28-lisa.md, section 88).
 `colour-icons` (later that day) is for the Desktop Manager too: an icon whose font carries
 colour layers (`tools/lisa/lisaicon.py`) is drawn again, layer by layer, in each layer's
 colour, through Aurora68's information call (register 26 for the colour, register 28 to

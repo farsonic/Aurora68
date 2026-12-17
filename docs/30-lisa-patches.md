@@ -68,6 +68,7 @@ one-command build was run from its first step with the scripts doing the changin
 | `shut-down` | APDM/DESK, DESK2: the same program | 4 | nothing | fit (section 9.9) |
 | `colour-graph` | APBG/TTL, BG1: LisaGraph, an application | 4 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.10) |
 | `colour-draw` | APLD/HDR, DRW, TXT: LisaDraw, an application | 12 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.11) |
+| `colour-calc` | LIBTE/SHOCELL: the second system library (SYS2LIB), not the kernel | 4 | nothing; colour only where Aurora68 offers it | fit: it does nothing there (section 9.12) |
 
 "Fit" means that the patch changes software only and asks nothing of the hardware that a Lisa 2/5 does
 not have. It does not mean tried: nothing in this project has run on a real Lisa (section 7).
@@ -78,7 +79,8 @@ Clock; `osversion` with `--osversion`; `cpu020` with `--cpu 68020` or `68030`; `
 `15` and `mem128` with `--ram 16` to `128`; `bigdisk` with `--bigdisk`, or with `--disk 16` to `127`,
 which needs it; `desktop`, `desktop-lib`, `filer`, `desktop-filer` and `shut-down` with `--desktop` (and
 `filer` and `shut-down` with `--filer colour`); `colour-graph` with `--desktop` and the cross compiler, when
-LisaGraph is among the applications copied onto the disk, and `colour-draw` the same way for LisaDraw.
+LisaGraph is among the applications copied onto the disk, and `colour-draw` the same way for LisaDraw;
+`colour-calc` with `--desktop` and the cross compiler, with `--filer colour` (the default).
 
 ## 3. The small ones
 
@@ -752,6 +754,45 @@ exactly what it did. It is built by `tools/lisa/lisa-draw.sh` (nineteen units an
 the Workshop's libraries); built without the patch, LisaDraw is Apple's, byte for byte, all sixteen segments.
 `build-lisa-os.sh` puts it in place of Apple's (`{T4}obj`) with `--desktop` and the cross compiler, when LisaDraw is
 on the disk.
+
+### 9.12 Negative numbers in red (`colour-calc`), 17 December 2026
+
+After LisaGraph and LisaDraw the owner said "LisaCalc next". LisaCalc has no colours of its own (nothing in
+APPS/APLC names one), and it does not draw its cells: the table editor in the second system library, SYS2LIB, does,
+for LisaCalc and for LisaGraph's and LisaList's tables. Its routine `shoCell` erases a cell, asks the program for
+the cell's text, and hands the text to the field editor. The colour chosen is the one a spreadsheet's user knows: a
+number below zero in red. Four changes to `LIBTE/SHOCELL` (an include file of `LIBTE/TM`), by the unchanged file's
+line numbers:
+
+- before line 5, above `shoCell`: the two calls, `ZA68TeTh` (Aurora68's probe) and `ZA68TeCa` (the information
+  call), a small assembly file of ours, `tools/lisa/lisacalc/a68te.text`, linked into the same segment.
+- before line 89, in `shoAsFld` (the part of `shoCell` that draws through the field editor): its own variables.
+- before line 122: the cell's text is a negative number when it holds a digit, only digits and the characters a
+  number is shown with (space, `$ % , . + - ( ) E e`), and a minus sign or an opening bracket before its first digit.
+  Such a cell is drawn in red if the port is the screen's, Aurora68 answers the probe, register 26 reads 256 and
+  register 30 reads 1: the pointer is hidden, the ink set to red, and register 28 written (docs/28-lisa.md, section
+  62).
+- after line 125, after the field is drawn: the ink black again and the pointer shown.
+
+Everything else, and everything on a real Lisa, on an emulator without the plane, with colour off or with Apple's
+library, is drawn exactly as before. Printing is untouched (the port is not the screen's).
+
+The library is an intrinsic library, which shapes how it is put on a disk. Programs reach its routines through a
+jump vector at the start of each segment, one entry for each routine, in the order of the routines' names: the two
+calls are named from Z so that their entries come after TEwork1's last (VISRGOFV), and every entry the disk's
+programs were linked against keeps its place (the build checks it). The segments also call each other's routines at
+their addresses, so making TEwork1 longer changes the calls into it from TEcold and TESCROLL. And the release's
+source of SYS2LIB is a little older than the library on the Office System's disks: built without the patch, six of
+the eight segments are Apple's byte for byte, including TEwork1, where `shoCell` is, but TEcold and openclos differ
+by a few instructions (in TEcold a check in the routine that writes a table to the Clipboard). So
+`tools/lisa/lisa-sys2lib.sh` builds the library twice, without and with the patch, and `tools/lisa/lisalib.py
+relink` makes the disk's library with only what the patch changes: TEwork1 and TESCROLL from the build with the
+patch (both are Apple's without it), Apple's TEcold with its 23 calls into TEwork1 moved (accepted only because the
+same move turns the plain build's TEcold into the patched build's exactly), and the other five segments Apple's.
+The library directory, INTRINSIC.LIB, which tells the loader where each segment is in its file, is changed the way
+the Workshop's IUManager changes it (`lisalib.py iuinstall`; for SYS1LIB it gives, byte for byte, the directory
+IUManager wrote). `build-lisa-os.sh` puts both files on the disk with `--desktop`, the cross compiler and the colour
+Desktop Manager.
 
 ## 10. The Pascal compiler
 
