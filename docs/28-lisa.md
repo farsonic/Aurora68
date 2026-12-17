@@ -6256,3 +6256,36 @@ With both, a build copies the five programs in one start (9 minutes, LisaWrite's
 
 **For the Pi.** The kernel changes (the board's answer 2 and phase 3), and the disk must be built again with
 LisaList's disk and both LisaWrite disks in the software folder. Not yet tried on the Pi.
+
+## 90. The applications with colour off and on a Lisa without Aurora68, 17 December 2026
+
+The owner: "Check apps behave with colour off and work on a standard black and white Lisa". Every colour change of
+sections 69 and 86 to 89 asks first: the probe (a Lisa without Aurora68 does not answer it), then whether the plane is
+offered (register 26 reads 256) and, before it draws anything in colour, whether it is on (register 30, which reads 1
+only while the plane is offered and not switched off). Three states were tried against the colour one:
+- **switched off**, as the Aurora68 tool switches it: the probe answers, the plane is offered, register 30 reads 0;
+- **no plane**, as the Pi's `lisa.colour=off`: the probe answers, register 26 reads 0;
+- **no Aurora68**, a Lisa as Apple made it (`lisarun --stock`: no probe, no information call, a 68000 with 2 MB and
+  the 720 by 364 screen), with a disk built for one.
+
+`lisarun --colour on|off|none` (new) starts the Lisa with the plane on, switched off, or not offered.
+
+**Colour off and no plane.** The disk of section 89 (128 MB, 1920 by 720) with the same four scripts in each state:
+LisaGraph's example made a pie; LisaCalc's cells 100, -42, -7.25, 3.5 and two formulas; a yellow oval with a red
+frame, a cyan rectangle and a magenta rounded rectangle in LisaDraw, copied and pasted into LisaWrite Paper;
+LisaList's example with its money column formatted to take a sign. In both states not one pixel of the five screens
+had a colour (against 123 to 74,241 with colour on), and the black-and-white screens were the same, pixel for pixel,
+as with colour on and as each other: the colour is only ever in the plane, and the Lisa's own screen is Apple's
+drawing in every state. The one difference, 19 pixels in LisaWrite, was its blinking caret. Each run had the same
+count of bus errors (the Lisa's memory probes) as its colour run.
+
+**A Lisa without Aurora68.** `build-lisa-os.sh --disk 10 --desktop 1920x720,tall` and no `--ram` builds for a 68000
+with 2 MB, a 10 MB ProFile, and still with every colour patch (they are taken with `--desktop` and the cross
+compiler): 9 minutes 18, the five applications copied and opened in one start. In `lisarun --stock` the Office System
+started, the tools' icons plain black and white, and the four scripts ran as on the larger machine: the pie in its
+patterns, LisaCalc's -42 and -84 black, LisaDraw's three shapes, the same three pasted into LisaWrite, LisaList's "-$
+500" and "-$ 1,234" black. No colour, no error, and the same bus-error counts.
+
+**Not tried:** colour switched off and on again while an application is open (the plane is then cleared and what is
+drawn from then on is in colour, lisa_board.h level 11; the script has no way to write the register), printing, and
+a real Lisa: what a real one adds to `--stock` is its own timing and its own ProFile.
