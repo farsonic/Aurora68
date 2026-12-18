@@ -9104,3 +9104,46 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      score; try the Graf score with screen writes costed at the Mac's bus speed; compare Disk with the panel's
      period drive chosen. The other benchmarks of the window (KWhet, Dhry, the FPU and colour tests) were not run;
      a run of all of them on both machines would give the next comparison.
+196. **An SE owner's report on 0.23: the startup screen, AppleShare copies, the reset button (18 December 2026).**
+   The owner passed on a report from an SE owner whose SE has a 1024x768 LCD on the Pi's HDMI as its only screen. In
+   their words: "Do you have a parameter to set the pi screen as main when the pi is not running standalone. It will
+   be cool to have the welcome and message and see inits when launched." "AppleTalk / AppleShare is working but...
+   Files transfert are always failing after a few seconds when at full emulation speed. I tried with native SE speed
+   emulation. By doing so, transfer stay for a few more seconds, then failed." "Reset button do not seems to do
+   anything." Read in the code; nothing could be run (no ROM and no MAME testbed where it was looked at).
+   - **The reset button** did nothing, as reported. Item 190's handling of a reset from outside takes the ROM
+     overlay off again and stops there: "the Mac carries on with stale peripheral state, where a real SE would
+     restart". The board's hook (`psmac_board_se.c`, `se_overlay_off_gpio`) now also sends the 68k to the ROM's
+     reset entry, as the remote control's restart does (`INTF.RESET`, `ExecutionLoop.c`); the ROM's own RESET then
+     rebuilds the VIA and SCC. The log says `[PSMAC:SE] the reset button: the Mac restarts`. The Plus boards share
+     the hook and restart too. Only the transport's latch sees the press (sampled during bus cycles, which are
+     frequent), and the button's line reaching the Pi on an SE was never checked: if the log shows no `reset from
+     outside` line after a press, it does not (in a Setup and Recovery start a press restarts the Pi, which shows
+     the line arrives). docs/22's "the kernel restarts the Mac as it does today when the SE is reset under it" is
+     now true.
+   - **AppleShare copies.** Two suspects in the network driver, `mac/enet.s`:
+     - *Fixed:* the VBL task's receive (`rx_vbl`, the safety net that takes frames 4 to 60 times a second) could be
+       interrupted by the slot interrupt half-way. The slot handler found `G_INRX` set, returned without clearing
+       the board's flag, and answered "ours" when the other unit had nothing waiting; the line stayed up and level 2
+       came straight back, over and over, until the kernel's safety net cleared the flag 500 ms later (the stop of
+       item 120, "Worth watching for on the SE"). The kernel raises the flag for every frame sent as well as
+       received, so a copy hits that window often. `rx_vbl` now runs `rx_body` with level 2 masked; `rx_body` puts
+       the flag back itself when frames remain. Every declaration ROM carries the driver and was rebuilt (8 bytes
+       longer); rebuilt without the change, each was byte for byte the committed one.
+     - *Not changed:* EWrite answers `excessCollsns` at once when the 12 transmit slots are full, where a real
+       driver would wait. A WiFi stall fills them sooner from a faster 68k, which fits the report's speed
+       dependence. The board has no clock for a bounded wait that does not depend on the 68k's speed; the next step
+       is the log of a failed copy. On the WiFi path received frames are also dropped when the 16 slots are full
+       (`alice_net.c`, the wired port holds them), with every multicast taken once any is registered.
+     - Asked of the SE owner: LocalTalk or EtherTalk (Lagoon's connection file), cable or WiFi, the server, copying
+       to it or from it, the error, and the kernel log of a failed copy (`slot-9 interrupt not serviced`, `[ETH]`,
+       `[WIFI]`, `all 16 slots full`). LocalTalk on the SE's own SCC has never been tried.
+   - **The startup screen.** Nothing changed yet. The SE's screen is video sResource $84 of the slot-9 card and HDMI
+     the card in slot $A; the ROM opens the first video sResource in slot order as the startup screen unless
+     parameter RAM names one (extended bytes $80-$81, $00 $80 by default: none). The kernel never writes those
+     bytes, and they last across power-offs (the SE's clock chip or `pram.bin`), so after Monitors moves the menu
+     bar the next start might already come up on HDMI; not tried. `mac.hdmi=mirror` shows the happy Mac, Welcome and
+     the INIT icons on HDMI now, as the SE's 512x342 picture. Two ways to do it properly: show the Mac $0A $80 in
+     $80-$81 (an option, as the startup disk's view is shown, with Screen Setup's 'scrn' following it), or an HDMI-only
+     SE where the one-screen card is served at the HDMI size and the SE's copy stops. Asked of the SE owner: whether
+     the happy Mac stayed on the SE's screen after a restart with the menu bar moved.

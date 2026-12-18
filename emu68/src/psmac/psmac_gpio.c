@@ -419,9 +419,10 @@ static inline void scc_done(uint32_t address)
     __asm__ volatile("isb; mrs %0, CNTVCT_EL0" : "=r"(scc_last));
 }
 /* A /BERR the card reported (only a cycle that was slow can have one: the SE's gate array waits about 250 ms), and
-   a reset of the board that was not the kernel's (the programmer's switch tapped, shorter than the 100 ms that
-   restarts the Pi, psmac_recovery.c): the board's ROM overlay is back and the board layer's hook takes it off again
-   before the next cycle reaches RAM at 0 (psmac_board_se.c, se_overlay_off) */
+   a reset of the board that was not the kernel's (the programmer's reset button; in a Setup and Recovery start a
+   press of 100 ms restarts the Pi instead, psmac_recovery.c): the board's ROM overlay is back and the board layer's
+   hook takes it off again before the next cycle reaches RAM at 0, and restarts the Mac (psmac_board_se.c,
+   se_overlay_off_gpio; docs/08 item 196) */
 static void (*after_ext_reset)(void);
 void psmac_gpio_on_ext_reset(void (*fn)(void)) { after_ext_reset = fn; }
 uint32_t psmac_gpio_berrs(void) { return berrs; }

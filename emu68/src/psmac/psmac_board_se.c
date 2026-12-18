@@ -2712,10 +2712,17 @@ static void se_overlay_off_gpio(void)
     extern void psmac_gpio_write(uint32_t address, int size, uint32_t data);
     if (!psmac_board_plus) {
         (void)psmac_gpio_read(0x400000u, 2);
-        return;
+    } else {
+        psmac_gpio_write(SE_VIA + 15 * 0x200, 1, 0x48);
+        psmac_gpio_write(SE_VIA + 3 * 0x200, 1, 0x58);
     }
-    psmac_gpio_write(SE_VIA + 15 * 0x200, 1, 0x48);
-    psmac_gpio_write(SE_VIA + 3 * 0x200, 1, 0x58);
+    /* 18 December 2026: and the Mac restarts, as a real one does when its reset button is pressed: the 68k goes to the
+       ROM's reset entry (ExecutionLoop.c, as the remote control's restart), and the ROM's own RESET then rebuilds the
+       VIA and SCC the board's reset cleared (docs/08 item 196) */
+    if (__m68k_state) {
+        kprintf("[PSMAC:SE] the reset button: the Mac restarts\n");
+        __atomic_store_n(&__m68k_state->INTF.RESET, 1, __ATOMIC_RELEASE);
+    }
 }
 /* Which internal floppy connector has the drive (docs/08 item 154). The SE has two internal floppy connectors, and
    port A bit 4 (vDriveSel) chooses between them while the IWM enables the internal drive (ENABLE1); the IIci ROM

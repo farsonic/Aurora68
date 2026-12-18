@@ -745,7 +745,15 @@ rx_vbl:
 	beq.s	1f
 	move.w	#15,%d0
 1:	move.w	%d0,G_VBL+10(%a3)	| rearm
+	| The slot interrupt held off while rx_body runs here (18 December 2026, docs/08 item 196). A slot
+	| interrupt inside it found G_INRX set, left the board's flag up and answered "ours", so the
+	| line stayed up and level 2 came straight back, over and over, until the kernel's safety net
+	| cleared the flag 500 ms later (item 120's stop; an SE user's AppleShare copies failed after a
+	| few seconds). rx_body puts the flag back itself when frames remain, so nothing is missed.
+	move.w	%sr,-(%sp)
+	ori.w	#0x0200,%sr		| mask level 2 (the VBL runs at 1)
 	bsr	rx_body
+	move.w	(%sp)+,%sr
 	movem.l	(%sp)+,%d0-%d7/%a0-%a6
 	rts
 | rx_body: A3 = globals; trashes everything (callers save). Clears the board's irq flag first so
