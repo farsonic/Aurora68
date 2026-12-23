@@ -45,3 +45,12 @@ da3793e7499a51c56ebda7b9bc3d8f55882d6795f5df96cee925f5b3adcb2e01  Phone Dialer f
 # disk is an Office System 3 application disk like the others: put it in the software folder (or a "software"
 # line for it in the owner's list) and lisa-software.sh copies it on. The sum is the one its SHA256SUMS.txt gives.
 b5fa55cf4d7647c82a705cd17f8401215c04c2a26dec8995958e8c9ef7cab698  Lisa TattleTale 2.0.1 (Office System 3 application disk, tool 419328)
+# The six application disks the colour versions were tested with (docs/28 sections 85 to 90), 23 December 2026:
+# the owner asked for the build to fetch the applications as it fetches the system disks. Each is one disk of
+# 419,284 bytes from its own zip; a "software" line for each in the owner's list fetches it.
+d025305803003445f69b0becd255f61b6af4ec04cc884f2c0833c569f8b50c80  LisaCalc (Office System 3 application disk)
+487ee2ba3a0b98d0997e0ea67f058d507e0fbabe16b513b1e858411a542f4a76  LisaDraw (Office System 3 application disk)
+681cb1eefa5c101c9dba62fe4665a963997460f643b44489d10f608f85e7e556  LisaGraph (Office System 3 application disk)
+a533b3bff8b00c3e18abe3d4a88eaf5d0947e558e190a3b37fc3146dc0aae7cb  LisaList (Office System 3 application disk)
+a1350744c69130540a950b9dfc615575119beaff2ca3d96f1970f1c824e667a2  LisaWrite disk 1 of 2 (Office System 3 application disk)
+4c62ed3659cb235ca89c920106026bd4ee46e8ba1d1536aafcf1629ae90d0201  LisaWrite disk 2 of 2 (Office System 3 application disk)
