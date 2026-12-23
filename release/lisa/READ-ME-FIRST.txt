@@ -101,12 +101,11 @@ Linux computer:
   --office    a folder with the five disks of the Lisa Office System 3.0
 
 Or give one folder for everything: --home DIR uses DIR/roms, DIR/src, DIR/workshop, DIR/office,
-DIR/software and DIR/out and makes them. If you keep a list of where your copies can be fetched
-from (a text file, one line each of: roms, src, workshop, office or software, then an https
-address), give it with --fetch LIST or
-put it in that folder as sources.txt: whatever is missing is fetched from it, zips are unpacked,
-and each file is compared with the sums of the files the build was tested with. The list is yours;
-none comes with Aurora68.
+DIR/software and DIR/out and makes them, and fetches whatever is missing from the Internet
+Archive's copies named in tools/lisa/lisa-sources.txt (about 15 MB): zips are unpacked, and each
+file is compared with the sums of the files the build was tested with. A list of your own (a text
+file, one line each of: roms, src, workshop, office or software, then an https address) goes in
+that folder as sources.txt or with --fetch LIST, and --fetch off fetches nothing.
 
 Applications. The build can put the Office System's applications on the disk: LisaWrite, LisaCalc,
 LisaDraw, LisaGraph, LisaList, LisaProject and LisaTerminal, and any other application for Office

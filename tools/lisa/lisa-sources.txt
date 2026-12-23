@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# tools/lisa/lisa-sources.txt - where build-lisa-os.sh fetches the Lisa's ROMs, Apple's Lisa OS source release,
+# Lisa Workshop 3.0, the Lisa Office System 3.0 and six applications from, when --home's folder has no
+# sources.txt of its own. Lines are KIND ADDRESS (tools/lisa/lisafetch.py); each fetched file is compared with
+# lisa-known.sha256, the sums of the files the build was tested with.
+#
+# 23 December 2026. Until today the list was the owner's own, kept beside their Lisa files, and this repository
+# held no address of any of it (docs/31). The owner, on a fresh Linux workstation where the build found nothing:
+# "I don't think apple cares, provided the script is downloading from elsewhere and we aren't storing it". So
+# the addresses are here; the files are not, and the build only fetches them into the owner's own folders.
+# The addresses are the Internet Archive's, as the owner gave them on 14 and 16 December 2026.
+#
+# The Lisa OS source: Apple's licence for it (read it at the Computer History Museum) lets you read and build
+# it for yourself, not pass it on. The same goes for what the build makes from it and from Apple's disks.
+
+roms      https://archive.org/download/apple-lisa-software/Lisa%20Software/firmware/341-0175-H.BIN
+roms      https://archive.org/download/apple-lisa-software/Lisa%20Software/firmware/341-0176-H.BIN
+roms      https://archive.org/download/apple-lisa-software/Lisa%20Software/firmware/341-0290-B.BIN
+roms      https://archive.org/download/apple-lisa-software/Lisa%20Software/firmware/342-0172A_IO_28L22_U48.BIN
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%201%20of%209%29.zip
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%202%20of%209%29.zip
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%203%20of%209%29.zip
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%204%20of%209%29.zip
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%205%20of%209%29.zip
+workshop  https://archive.org/download/apple-lisa_202111/Lisa%20WorkShop%20%281984%29%28Apple%29%28Disk%206%20of%209%29.zip
+office    https://archive.org/download/lisa-office-system-3.0/Lisa%20Office%20System%20%281984%29%28Apple%29%28Disk%201%20of%205%29.image
+office    https://archive.org/download/lisa-office-system-3.0/Lisa%20Office%20System%20%281984%29%28Apple%29%28Disk%202%20of%205%29.image
+office    https://archive.org/download/lisa-office-system-3.0/Lisa%20Office%20System%20%281984%29%28Apple%29%28Disk%203%20of%205%29.image
+office    https://archive.org/download/lisa-office-system-3.0/Lisa%20Office%20System%20%281984%29%28Apple%29%28Disk%204%20of%205%29.image
+office    https://archive.org/download/lisa-office-system-3.0/Lisa%20Office%20System%20%281984%29%28Apple%29%28Disk%205%20of%205%29.image
+src       https://archive.org/download/lisa-source/lisa-source.zip
+
+# The applications: the six disks the colour versions were tested with (docs/28 sections 85 to 90)
+software  https://archive.org/download/apple-lisa_202111/LisaCalc%20%281984%29%28Apple%29.zip
+software  https://archive.org/download/apple-lisa_202111/LisaDraw%20%281984%29%28Apple%29.zip
+software  https://archive.org/download/apple-lisa_202111/LisaGraph%20%281984%29%28Apple%29.zip
+software  https://archive.org/download/apple-lisa_202111/LisaList%20%281984%29%28Apple%29.zip
+software  https://archive.org/download/apple-lisa_202111/LisaWrite%20%281984%29%28Apple%29%28Disk%201%20of%202%29.zip
+software  https://archive.org/download/apple-lisa_202111/LisaWrite%20%281984%29%28Apple%29%28Disk%202%20of%202%29.zip

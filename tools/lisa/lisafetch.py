@@ -9,9 +9,11 @@ the disk into a fifth.
 
 Backstory (14 December 2026). The owner ran the build's check on a Mac with four empty folders and asked that
 the tool fetch what is missing. What is missing is Apple's: the Lisa's ROMs, the Lisa OS source release, the
-Lisa Workshop and the Lisa Office System. None of it may be in this repository, and neither are addresses of
-copies of it: the list of addresses is a file of the owner's, kept beside the owner's Lisa files, and this
-program only reads it. What the repository does hold is lisa-known.sha256, the SHA-256 sums of the files
+Lisa Workshop and the Lisa Office System. None of it may be in this repository. The list of addresses was a
+file of the owner's, kept beside the owner's Lisa files; since 23 December 2026 the repository has one too,
+lisa-sources.txt (the owner: "I don't think apple cares, provided the script is downloading from elsewhere and
+we aren't storing it"), and a sources.txt in --home's folder still comes first. This program only reads
+the list. What the repository also holds is lisa-known.sha256, the SHA-256 sums of the files
 the build was tested with, so that a fetched file can be told from a damaged or a different one.
 
 The list is text, one line for each file to fetch:

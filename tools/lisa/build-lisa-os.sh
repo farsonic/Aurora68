@@ -102,17 +102,19 @@
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
-#                   DIR/sources.txt, if there is one, as --fetch's list, and DIR/LisaTCP.n68 as --native-net's
+#                   DIR/sources.txt, if there is one, as --fetch's list (else tools/lisa/lisa-sources.txt, the
+#                   repository's own list, from 23 December 2026), and DIR/LisaTCP.n68 as --native-net's
 #   --native-net    Riptide built for the Lisa's own 68000 (Riptide's make -f Makefile.lisa native),
 #                   put on the finished disk as LisaTCP.n68: the network for LisaTCP's programs where the Pi
 #                   offers no network card's exchange, or on a Lisa with no Pi at all (15 December 2026,
 #                   docs/28-lisa.md, section 54). It is Riptide's, built by the owner; nothing of it is in
 #                   this repository. off leaves it out
-#   --fetch LIST    fetch what the check finds missing before anything else, from the addresses in the owner's
-#                   own list (lisafetch.py says how the list is written), into the four folders above, and
-#                   unpack the zips among them; a folder that is not there is made. The list's software
-#                   lines are fetched into --software's folder, when there is one. No address is in this
-#                   repository
+#   --fetch LIST    fetch what the check finds missing before anything else, from the addresses in a list
+#                   (lisafetch.py says how the list is written), into the four folders above, and unpack the
+#                   zips among them; a folder that is not there is made. The list's software lines are fetched
+#                   into --software's folder, when there is one. tools/lisa/lisa-sources.txt is the
+#                   repository's list (addresses only: the files are fetched, never kept here); with --home it
+#                   is the default. off fetches nothing
 #   --vsrom FILE    the owner's Lisa's own video state ROM (a dump of the chip on its CPU board, 256 bytes),
 #                   which holds that Lisa's serial number: every run of the build is then that Lisa, and what
 #                   Apple's Office System ties to a serial number (the applications it copies) is tied to the
@@ -213,6 +215,10 @@ if [ -n "$home" ]; then
     if [ -z "$fetch" ] && [ -f "$home/sources.txt" ]; then
         fetch=$home/sources.txt
     fi
+    # 23 December 2026: a fresh workstation's --home has no list of its own; the repository's is the default
+    if [ -z "$fetch" ] && [ -f "$top/tools/lisa/lisa-sources.txt" ]; then
+        fetch=$top/tools/lisa/lisa-sources.txt
+    fi
 fi
 if [ -z "$roms" ] || [ -z "$src" ] || [ -z "$workshop" ] || [ -z "$office" ] || [ -z "$out" ]; then
     usage
@@ -220,6 +226,7 @@ fi
 
 # ---- --fetch: the check is run once by itself to learn which of the four kinds are missing, and those are
 # fetched from the owner's list (14 December 2026: the owner's first run on a Mac began with four empty folders)
+[ "$fetch" != off ] || fetch=
 if [ -n "$fetch" ]; then
     if [ ! -f "$fetch" ]; then
         echo "build-lisa-os: --fetch $fetch is not there (a text file of lines: KIND ADDRESS; see tools/lisa/lisafetch.py)" >&2
@@ -441,7 +448,7 @@ else
 fi
 if [ "$missing" != 0 ]; then
     echo "build-lisa-os: nothing was run. What each thing is: docs/29-lisa-source.md, section 3." >&2
-    [ -n "$fetch" ] || echo "build-lisa-os: with --fetch LIST (or a sources.txt in --home's folder) the missing files are fetched from the addresses in your list." >&2
+    [ -n "$fetch" ] || echo "build-lisa-os: with --home (or --fetch tools/lisa/lisa-sources.txt) the missing files are fetched from the repository's list of addresses." >&2
     exit 2
 fi
 echo "build-lisa-os: the compiler, Python, the four ROMs, the source, Workshop disks 1 to 6 and Office System disks 1 to 5 are all there"

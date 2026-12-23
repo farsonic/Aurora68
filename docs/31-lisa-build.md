@@ -8,8 +8,9 @@ not as a recipe. This is the recipe, start to finish, for someone with the sourc
 ours. `tools/lisa/mkcard.sh` was written the same day so that the SD card's folder could be made from the
 tree instead of coming from a zip of ours.
 
-Nothing of Apple's is in this repository, and no address to fetch any of it from. You bring the Lisa's ROMs,
-Apple's source release and the disks. What the build makes from them is for your own use: the source
+Nothing of Apple's is in this repository. Since 23 December 2026 it does hold a list of where those files can
+be fetched from (`tools/lisa/lisa-sources.txt`, the Internet Archive's copies), and the build fetches what is
+missing into your own folders; or you bring the Lisa's ROMs, Apple's source release and the disks yourself. What the build makes from them is for your own use: the source
 release's licence lets you build it, not pass it on, and the same goes for disks made from Apple's.
 
 ## 1. What you need
@@ -126,11 +127,13 @@ Everything Aurora68 adds to Lisa OS (real years, more memory, big ProFiles, the 
 tools/lisa/build-lisa-os.sh --home ~/lisa --check
 ```
 
-That makes `~/lisa/roms`, `src`, `workshop`, `office`, `software` and `out`, runs nothing, and lists what is
-missing. Put your files in those folders (any names: disks are known by their volume names, ROMs by their
-part numbers) and run the check again until it passes. If you keep a list of where your copies can be
-fetched from, put it in `~/lisa/sources.txt` (`tools/lisa/lisafetch.py` describes the format) and the
-build fetches what is missing and compares each file with the checksums of the files it was tested with.
+That makes `~/lisa/roms`, `src`, `workshop`, `office`, `software` and `out`, fetches what is missing from
+`tools/lisa/lisa-sources.txt` (the ROMs, the source release, the Workshop and Office System disks, and
+LisaWrite, LisaCalc, LisaDraw, LisaGraph and LisaList; about 15 MB, curl needed), compares each file with
+the checksums of the files the build was tested with, and runs nothing else. A list of your own in
+`~/lisa/sources.txt` is used in its place (`tools/lisa/lisafetch.py` describes the format), and
+`--fetch off` fetches nothing: then put your files in those folders yourself (any names: disks are known by
+their volume names, ROMs by their part numbers) and run the check again until it passes.
 
 Then build. The configuration of the picture in `docs/img/lisa-pi3-desktop.png`:
 
