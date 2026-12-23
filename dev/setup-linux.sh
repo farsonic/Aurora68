@@ -3,7 +3,9 @@
 #
 # setup-linux.sh - the build environment of the Aurora68 workspace (Aurora68, Riptide, Lagoon,
 # Quill/Octavo) on Ubuntu 24.04: in the container (dev/Dockerfile runs this), in a VM, or on a
-# plain Ubuntu machine.
+# plain Ubuntu machine. On a system without apt (Bluefin and the other Fedora Atomic desktops,
+# Fedora, Arch...) it makes an Ubuntu 24.04 distrobox named aurora68 (AURORA68_BOX names another)
+# and installs into that; run it without sudo there, then build inside: distrobox enter aurora68.
 #
 # usage: dev/setup-linux.sh [options]          (as root, or with sudo available)
 #   (no options)        the base: every package the builds and the QEMU testbed need, and the
@@ -23,6 +25,7 @@
 set -euo pipefail
 
 CHECK=0 SERVERS=0 MAMEDEPS=0 MAMEDIR= AMIGA= CLAUDE=0
+ARGS=("$@")                  # for a run inside the distrobox, below
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--check) CHECK=1 ;;
@@ -31,11 +34,47 @@ while [ $# -gt 0 ]; do
 	--mame) MAMEDEPS=1; MAMEDIR=${2:?--mame needs the Aurora68 checkout}; shift ;;
 	--amiga) AMIGA=/opt/amiga; case "${2:-}" in /*) AMIGA=$2; shift ;; esac ;;
 	--claude) CLAUDE=1 ;;
-	-h|--help) sed -n '4,22p' "$0"; exit 0 ;;
+	-h|--help) sed -n '4,25p' "$0"; exit 0 ;;
 	*) echo "setup-linux.sh: unknown option $1 (--help)" >&2; exit 2 ;;
 	esac
 	shift
 done
+
+# ---- a system without apt: the same Ubuntu in a distrobox -----------------------------------
+# 23 December 2026, the owner on Bluefin: "sudo dev/setup-linux.sh ... dpkg: command not found". Bluefin
+# keeps its own system read-only and puts a project's tools in containers (its developer guide: distrobox
+# for the terminal, devcontainers for an editor). The kernel wants Ubuntu 24.04's GCC 13 cross compiler
+# with its AArch64 headers in any case (CLAUDE.md, "Toolchains"), which Fedora does not package, so the box
+# is Ubuntu 24.04 and this script runs again inside it, where apt is. The home folder is the box's too:
+# the clone and ~/lisa are the same files inside and out.
+if ! command -v dpkg > /dev/null 2>&1; then
+	BOX=${AURORA68_BOX:-aurora68}
+	if [ "$(id -u)" -eq 0 ]; then
+		echo "setup-linux.sh: no apt here, so the tools go into an Ubuntu distrobox, which is made as your own" >&2
+		echo "user: run it again without sudo (dev/setup-linux.sh)" >&2
+		exit 2
+	fi
+	if ! command -v distrobox > /dev/null 2>&1; then
+		echo "setup-linux.sh: no apt and no distrobox here. Bluefin has distrobox; elsewhere install it (or" >&2
+		echo "podman with toolbox) and run this again, or build in the container of dev/Dockerfile (dev/README.md)" >&2
+		exit 2
+	fi
+	if distrobox list --no-color 2> /dev/null | awk -F'|' 'NR > 1 { gsub(/ /, "", $2); print $2 }' | grep -qx "$BOX"; then
+		echo "== the distrobox $BOX is there"
+	elif [ $CHECK = 1 ]; then
+		echo "no apt here; the distrobox $BOX is not made yet (dev/setup-linux.sh without --check makes it)"
+		exit 0
+	else
+		echo "== making the distrobox $BOX (Ubuntu 24.04)"
+		distrobox create --yes --name "$BOX" --image docker.io/library/ubuntu:24.04
+	fi
+	self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+	echo "== running this script inside $BOX (its first start takes a minute or two)"
+	distrobox enter "$BOX" -- sudo bash "$self" ${ARGS[@]+"${ARGS[@]}"}
+	echo
+	echo "Build inside the box: distrobox enter $BOX, then cd to the clone and run the build commands as on Ubuntu."
+	exit 0
+fi
 
 SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
 ARCH=$(dpkg --print-architecture)

@@ -87,6 +87,13 @@ on the solo board). Do **not** run the amd64 image under Rosetta or QEMU user em
 Silicon for the testbed: QEMU's own code generator inside an emulated x86 process is several
 times slower. Give the container four cores at least; one QEMU at a time.
 
+## On Bluefin, or any Linux without apt
+
+`dev/setup-linux.sh`, run as yourself (not with sudo), makes an Ubuntu 24.04 distrobox named `aurora68`
+and installs everything into it, since there is no apt to install with on the host (23 December 2026).
+Then work inside it with `distrobox enter aurora68`: the home folder is shared, so the clones are the same
+files inside and out. docs/31-lisa-build.md, section 3, has the Lisa's build in it.
+
 ## Optional parts
 
 - `--extras "--servers"`: Samba, for Lagoon's SMB integration tests (they skip without it).

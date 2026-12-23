@@ -21,9 +21,12 @@ its card reader).
 **For building:**
 
 - the kernel: a Linux computer. Ubuntu 24.04 is what it is built on; `dev/setup-linux.sh` installs
-  everything (a cross compiler for 64-bit ARM, CMake, the device-tree compiler and a header Emu68 needs);
-- Lisa OS: Linux or macOS with a C compiler, Python 3.6 or later, and curl if the build is to fetch your
-  files. A GCC for 64-bit ARM (`gcc-aarch64-linux-gnu` on Debian or Ubuntu, `brew install aarch64-elf-gcc`
+  everything (a cross compiler for 64-bit ARM, CMake, the device-tree compiler and a header Emu68 needs).
+  On a Linux without apt (Bluefin and the other Fedora Atomic desktops, Fedora, Arch) the same script makes
+  an Ubuntu 24.04 distrobox and installs into that (section 3);
+- Lisa OS: Linux or macOS with a C compiler, Python 3.10 or later (the Lisa Pascal cross compiler, the
+  default since 16 December 2026; 3.6 with `--compiler workshop`), git to fetch that compiler, and curl if
+  the build is to fetch your files. A GCC for 64-bit ARM (`gcc-aarch64-linux-gnu` on Debian or Ubuntu, `brew install aarch64-elf-gcc`
   on a Mac) is optional: only the Mandelbrot tool's ARM half wants it;
 - about 100 MB of disk for a Lisa OS build, more for big ProFiles (five times the ProFile's size).
 
@@ -48,11 +51,32 @@ The kernel needs the three submodules under `emu68/external`; in a clone made wi
 
 ## 3. The kernel
 
-On Linux, in the clone:
+On Debian or Ubuntu, in the clone:
 
 ```bash
 sudo dev/setup-linux.sh
 ```
+
+**On Bluefin** (23 December 2026, the owner's "instructions need to also include Bluefin linux"). Bluefin
+keeps its own system read-only, so apt and dnf are not there to install into; its developer guide puts a
+project's tools in a container instead, distrobox for the terminal. Run the script as yourself, without
+sudo:
+
+```bash
+dev/setup-linux.sh
+```
+
+It makes an Ubuntu 24.04 distrobox named `aurora68` (once; `AURORA68_BOX` names another), installs the
+same packages inside it, and says so. Everything from here on, the kernel and Lisa OS alike, is run inside
+the box, where your home folder, the clone and `~/lisa` are the same files as outside:
+
+```bash
+distrobox enter aurora68
+```
+
+The box is Ubuntu because the kernel wants Ubuntu 24.04's GCC 13 for 64-bit ARM with its headers, which
+Fedora does not package (a kernel built with a newer GCC failed on real hardware). Copy the results to the
+card from Bluefin itself. Any other Linux without apt but with distrobox works the same way.
 
 ```bash
 cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE=emu68/toolchains/aarch64-linux-gnu-13.cmake -DTARGET=raspi64 -DVARIANT=psmac -DCMAKE_BUILD_TYPE=Release
