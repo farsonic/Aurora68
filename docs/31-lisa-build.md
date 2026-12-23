@@ -151,8 +151,8 @@ What happens, in order, all on the computer and with no Lisa needed:
 3. **The Office System** is installed from your five disks onto a new ProFile of the size asked for, and the
    new kernel and drivers replace Apple's on it.
 4. **The Clock** is built from source (for the real years), then **Aurora68's tools** (the Aurora68 tool,
-   Mandelbrot, Aurora68 Clock, Aurora68 Network, Aurora68 Terminal, Lagoon, Aurora68 Colour), in Lisa
-   Pascal on the same Workshop.
+   Mandelbrot, Aurora68 Clock, Aurora68 Network, Aurora68 Terminal, Lagoon, Aurora68 Colour, Christmas
+   Tree), in Lisa Pascal on the same Workshop.
 5. **The applications** in `software` are copied onto the new ProFile by the Office System itself, as their
    owner would have done, and each is opened once. Apple's copy protection is left as it is.
 6. **With `--desktop`:** the first system library (QuickDraw, windows, menus) and the Desktop Manager are

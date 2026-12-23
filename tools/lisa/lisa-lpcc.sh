@@ -18,9 +18,11 @@
 #   --libs DIR --psyscall FILE   (15 December 2026, when the whole build moved to the cross compiler) the same
 #                  libraries from the folder tools/lisa/lisahost.py boot made of the owner's Workshop disks, and the
 #                  interface lisa-osbuild.sh --lpcc left (psyscall.obj), in place of --build
-#   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj, and lpcc/ with
+#   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj,
+#                  a68tree.obj, and lpcc/ with
 #                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
-#   the tools      all seven when none is named (term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
+#   the tools      all eight when none is named (tree, Christmas Tree, tools/lisa/a68tree, from 23 December 2026;
+#                  term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
 #                  colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
 #                  2026). The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled with the AArch64 cross
 #                  compiler lisa-a68tools.sh finds (ARMCC and ARMLD as there); without one it is built without
@@ -45,7 +47,7 @@ while [ $# -gt 0 ]; do
     --libs) libs=$2; shift 2 ;;
     --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|mand|clock|net|term|share|colour) tools="$tools $1"; shift ;;
+    info|mand|clock|net|term|share|colour|tree) tools="$tools $1"; shift ;;
     *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
@@ -54,7 +56,7 @@ if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [
     sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info mand clock net term share colour"
+[ -n "$tools" ] || tools="info mand clock net term share colour tree"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -273,6 +275,7 @@ for tool in $stale; do
            assemble ZCRC; compile TERM; link a68term.obj TERM CALL ZCRC LTCP LTCA ;;
     share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
+    tree)  source_file "$t/a68tree/a68tree.pas" TREE; compile TREE; link a68tree.obj TREE CALL ;;
     esac
 done
 # each tool's icon beside its object (15 December 2026), and its line in tools.txt: the tool's number and its name
@@ -287,6 +290,7 @@ for tool in $tools; do
     term) n=a68term number=74 name='Aurora68 Terminal' ;;
     share) n=a68share number=72 name='Lagoon' ;;
     colour) n=a68color number=73 name='Aurora68 Colours' ;;
+    tree) n=a68tree number=75 name='Christmas Tree' ;;
     *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"

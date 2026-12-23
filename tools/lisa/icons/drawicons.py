@@ -168,10 +168,33 @@ def terminal():
     return im
 
 
+def tree():
+    """23 December 2026, Christmas Tree: three tiers of green, a yellow star, baubles, a brown trunk and a present"""
+    im, d = canvas()
+    for top, bot, w0, w1 in ((4, 13, 1, 8), (9, 19, 4, 12), (15, 26, 6, 16)):
+        for y in range(top, bot + 1):
+            w = w0 + (w1 - w0) * (y - top) // (bot - top)
+            d.line([24 - w, y, 24 + w, y], fill=GREEN)
+        d.line([24 - w1, bot, 24 + w1, bot], fill=BLACK)
+    d.rectangle([22, 27, 26, 30], fill=BROWN)
+    d.line([24, 0, 24, 5], fill=YELLOW)                 # the star
+    d.line([21, 2, 27, 2], fill=YELLOW)
+    d.line([22, 1, 26, 3], fill=YELLOW)
+    d.line([22, 3, 26, 1], fill=YELLOW)
+    for x, y, ink in ((21, 11, RED), (27, 9, BLUE), (19, 17, YELLOW), (28, 16, RED), (24, 14, MAGENTA),
+                      (15, 24, BLUE), (22, 22, RED), (31, 23, YELLOW), (26, 25, CYAN)):
+        d.rectangle([x, y, x + 1, y + 1], fill=ink)
+    d.rectangle([33, 25, 41, 30], fill=RED, outline=BLACK)   # a present
+    d.line([37, 25, 37, 30], fill=YELLOW)
+    d.line([34, 27, 40, 27], fill=YELLOW)
+    d.line([0, 31, 47, 31], fill=BLACK)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
          ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
-         ('a68term', 74, 'Aurora68 Terminal', terminal))
+         ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))

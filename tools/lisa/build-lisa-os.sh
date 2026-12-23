@@ -97,8 +97,9 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the network's settings
 #                   and state, docs/28-lisa.md), Aurora68 Terminal (telnet, ping and lookup; 16 December
 #                   2026) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net, term, share and colour builds those (colour: Aurora68
-#                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026)
+#                   A list of info, mand, clock, net, term, share, colour and tree builds those (colour: Aurora68
+#                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026; tree: Christmas
+#                   Tree, all 256 colours and its lights by the palette, from 23 December 2026)
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -295,11 +296,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,term,share,colour ;;
+on) owntool=info,mand,clock,net,term,share,colour,tree ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|term|share|colour) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share and colour" ;; esac
+        case "$word" in info|mand|clock|net|term|share|colour|tree) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour and tree" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -692,7 +693,7 @@ a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t"/icons/* \
-        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -704,7 +705,7 @@ if [ "$owntool" != off ]; then
         if [ "$compiler" = lpcc ]; then
             # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
             wanted=
-            for tool in info mand clock net term share colour; do
+            for tool in info mand clock net term share colour tree; do
                 case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
             done
             # shellcheck disable=SC2086 # $wanted holds the tools' words

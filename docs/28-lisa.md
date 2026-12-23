@@ -6289,3 +6289,49 @@ patterns, LisaCalc's -42 and -84 black, LisaDraw's three shapes, the same three 
 **Not tried:** colour switched off and on again while an application is open (the plane is then cleared and what is
 drawn from then on is in colour, lisa_board.h level 11; the script has no way to write the register), printing, and
 a real Lisa: what a real one adds to `--stock` is its own timing and its own ProFile.
+
+## 91. Christmas Tree, 23 December 2026
+The owner: "create a new Lisa app that uses as many colours as we can support (256?) to display a Christmas tree
+with animation, lights etc.". 256 is what the plane has (level 9 of the information call: 0 to 15 named, 16 to 231
+a cube of six levels each of red, green and blue, 232 to 255 greys), and the new tool, tool 75 "Christmas Tree"
+(`tools/lisa/a68tree/a68tree.pas`, the Lisa name A68/TREE.TEXT, `--tool ...,tree`, on by default), uses all of
+them: a night sky in eleven bands from navy to lilac, a moon, forty stars, a tree of four tiers in eight greens lit
+from the moon's side with a shadow under each tier, gold tinsel, twenty baubles, a trunk, four presents with their
+ribbons and bows, two snow drifts, a greeting, and under it a ribbon of all 256 colours, two pixels each.
+
+**The animation is the palette's.** The lights (fourteen colours), the star (one) and the sky's stars (three
+groups) are drawn once, in eighteen colours borrowed from the greys, 232 to 249; 250 to 255 stay free for the
+Colours tool's Six Stripes. About eight times a second the tool writes new values to those eighteen
+(LISA_CALL_PALETTE through A68Long) and draws nothing: the lights chase round a rainbow of thirty steps, with three in
+every nineteen dimmed in turn, the star brightens and fades, and the sky's stars twinkle in three groups. The
+greeting's letters are drawn in the lights' colours, so they change with them. The greys are given back as a reset
+leaves them whenever the window is closed or set aside, when it is put away, and when the program ends. The snow is
+drawn: forty flakes of two pixels, each painted back in its band of sky and drawn again lower down every frame, only
+where nothing else is (not over the tree, the moon, a star, the presents or the drifts), with the pointer hidden
+while it is over the picture. Tree menu: Draw in Colour (K), Draw Again (D), Twinkle (T), Snow (S).
+
+Without the plane (a real Lisa, `lisa.colour=off`, colour switched off in the Aurora68 tool, or Draw in Colour
+unchecked) the same picture is drawn in black, white and LisaGraf's greys: the tree in grey with black edges, the
+moon light grey, the presents framed with black ribbons, and the lights black, inverted in two groups by turns.
+
+**Building it.** Two things the cross compiler refused on the first try: a procedure named `Frame`, which one of
+Apple's units already declares (it became `StepAnim`), and the tiers' width as one expression, which ran the code
+generator out of registers ("Error 2001" in `HalfW`; split into three statements). Then 13,824 bytes of code and
+7,526 bytes of globals. The icon is a tree of three greens with a yellow star, baubles and a present
+(`icons/a68tree.txt`, from `drawicons.py`).
+
+**Tried in `lisarun`** on the disk of section 89 (128 MB, 1920 by 720), rebuilt with the tree in 10 minutes 41:
+the icon in colour on the desktop, the window opening with every part of the picture as drawn above, and between two
+pictures about a second apart 2,318 pixels changed (lights and letters). The first version had a line under the
+ribbon counting the colours on show ("256 of the 256"), and the owner, seeing it: "remove the message at the bottom
+around number of colours being used"; it went, and the window now ends under the ribbon. With `--colour none` the
+black-and-white picture, not one pixel in colour, and the lights blinking (192 pixels between two pictures).
+
+**On a Lisa without Aurora68** (`lisarun --stock`, the 2 MB disk of section 90 rebuilt with the tree, 10 MB, 1920 by
+720 asked for and the stock 720 by 364 screen): the icon in black and white, the window open, the same picture as
+with `--colour none`, and the same count of bus errors as without the tree. At first the lights changed only once in
+about four seconds: without the probe the tool reads Lisa OS's clock (`Get_Time`), which in `lisarun --stock` moved
+in whole seconds, so a frame came once a second and the blink, every fourth frame, every four. The blink now follows
+the clock instead, each half second (once a second where the clock is that coarse), and pictures taken 1, 3 and 8
+seconds after opening each differ from the one before by 192 or 384 pixels. Not tried: a real Lisa, whose clock may be
+finer.

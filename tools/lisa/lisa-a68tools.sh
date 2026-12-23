@@ -20,6 +20,8 @@
 #                           shares and folders in a window, files copied to and from the Lisa (tools/lisa/a68share)
 #   colour  Aurora68 Colours  LisaGraf's eight colours shown through Aurora68's colour plane (tools/lisa/a68color;
 #                           docs/28-lisa.md, section 58; 15 December 2026); black and white on any other Lisa
+#   tree    Christmas Tree  a tree with its lights twinkling and snow falling, in all 256 colours of the plane, the
+#                           lights by the palette (tools/lisa/a68tree; 23 December 2026); black and white elsewhere
 #
 # Backstory (14 December 2026): the owner, with the Office System starting on a Pi 3 from the ProFile the
 # one-command build makes, asked for a Lisa application showing the CPU and the memory and setting the CPU's
@@ -31,7 +33,7 @@
 # it would any program written on a Lisa.
 #
 #   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
-#                               [--tools info,mand,clock,net,term,share,colour] [--cpu 68020|68030] [--ram N] [--speed N]
+#                               [--tools info,mand,clock,net,term,share,colour,tree] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
 # the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
@@ -117,7 +119,7 @@ if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$
     echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
     exit 2
 fi
-want_info= want_mand= want_clock= want_net= want_term= want_share= want_colour=
+want_info= want_mand= want_clock= want_net= want_term= want_share= want_colour= want_tree=
 for word in $(echo "$tools" | tr ',' ' '); do
     case "$word" in
     info) want_info=1 ;;
@@ -127,10 +129,11 @@ for word in $(echo "$tools" | tr ',' ' '); do
     term) want_term=1 ;;
     share) want_share=1 ;;
     colour) want_colour=1 ;;
-    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, term, share and colour" >&2; exit 2 ;;
+    tree) want_tree=1 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, term, share, colour and tree" >&2; exit 2 ;;
     esac
 done
-if [ -z "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour" ]; then
+if [ -z "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree" ]; then
     echo "lisa-a68tools: --tools names no tool" >&2
     exit 2
 fi
@@ -171,7 +174,7 @@ sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"
-for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68term.obj a68share.obj a68color.obj tools.txt list.txt; do
+for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68term.obj a68share.obj a68color.obj a68tree.obj tools.txt list.txt; do
     rm -f "$out/$f"
 done
 
@@ -295,7 +298,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour" ]; then
+if [ -n "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -349,6 +352,11 @@ if [ -n "$want_colour" ]; then
     compile COLR
     link COLR CALL
 fi
+if [ -n "$want_tree" ]; then
+    source_file "$t/a68tree/a68tree.pas" TREE
+    compile TREE
+    link TREE CALL
+fi
 {
     echo "log Quit, Yes, Power_off"
     echo "type Q"
@@ -400,6 +408,7 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
 [ -z "$want_term" ] || fetch TERM a68term.obj 74 'Aurora68 Terminal'
 [ -z "$want_share" ] || fetch SHAR a68share.obj 72 'Lagoon'
 [ -z "$want_colour" ] || fetch COLR a68color.obj 73 'Aurora68 Colours'
+[ -z "$want_tree" ] || fetch TREE a68tree.obj 75 'Christmas Tree'
 rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
 
 # 4. onto a copy of an Office System ProFile: each program under its tool's number, and the desktop's entry
