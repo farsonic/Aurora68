@@ -79,14 +79,17 @@ Fedora does not package (a kernel built with a newer GCC failed on real hardware
 card from Bluefin itself. Any other Linux without apt but with distrobox works the same way.
 
 ```bash
-cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE=emu68/toolchains/aarch64-linux-gnu-13.cmake -DTARGET=raspi64 -DVARIANT=psmac -DCMAKE_BUILD_TYPE=Release
+cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE="$PWD/emu68/toolchains/aarch64-linux-gnu-13.cmake" -DTARGET=raspi64 -DVARIANT=psmac -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```bash
 cmake --build psmac-build -j4
 ```
 
-The result is `psmac-build/Emu68.img.gz`. One kernel serves the Macintosh and the Lisa; `mac.cpu=lisa` in
+The toolchain file is named by its full path (`$PWD`): CMake 3.28 looks for a relative one in the build
+folder and then in `emu68`, finds neither, and stops with "Could not find toolchain file" and, after it,
+"CMAKE_MAKE_PROGRAM is not set" (the owner's first build on Bluefin, 23 December 2026; this guide had the
+relative path until then). The result is `psmac-build/Emu68.img.gz`. One kernel serves the Macintosh and the Lisa; `mac.cpu=lisa` in
 `cmdline.txt` picks the Lisa. It reports the commit it was built from (`git:` and seven hex digits), which
 the Aurora68 tool on the Lisa shows; run the `cmake -S` line again after a pull so that it is the new one.
 

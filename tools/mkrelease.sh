@@ -17,7 +17,7 @@ rm -f "$OUT.zip"; mkdir -p "$OUT/Mac" "$OUT/LICENSES"
 grep -q "^#define RELEASE \"$V\"" mac/installer/installer.c || { echo "mac/installer/installer.c: RELEASE is not \"$V\""; exit 1; }
 
 echo "== kernel"
-[ -d psmac-build ] || cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE=emu68/toolchains/aarch64-linux-gnu-13.cmake \
+[ -d psmac-build ] || cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE="$PWD/emu68/toolchains/aarch64-linux-gnu-13.cmake" \
       -DTARGET=raspi64 -DVARIANT=psmac -DCMAKE_BUILD_TYPE=Release > /dev/null
 cmake --build psmac-build -j4 > /dev/null
 gunzip -kf psmac-build/Emu68.img.gz

@@ -6,7 +6,7 @@ Fork: `emu68/` (branch `psmac`, MPL-2.0), build dir `psmac-build/`, image `psmac
 hardware, the cpio container from `tools/mkcontainer.py` with the ROM, declaration ROM and
 firmware, docs/07). Build:
 ```
-cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE=emu68/toolchains/aarch64-linux-gnu-13.cmake \
+cmake -S emu68 -B psmac-build -DCMAKE_TOOLCHAIN_FILE="$PWD/emu68/toolchains/aarch64-linux-gnu-13.cmake" \
       -DTARGET=raspi64 -DVARIANT=psmac -DCMAKE_BUILD_TYPE=Release
 cmake --build psmac-build -j3 && gunzip -kf psmac-build/Emu68.img.gz
 ```
