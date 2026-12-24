@@ -6469,9 +6469,11 @@ Dragging LisaDig itself moves it (the diskette is left empty), dropping it on th
 is open does nothing, and dropping it on another icon sends it back. One fault was found there: the game measured
 its font in the desktop's port when it started, and after the Office System's Wait box that port held another
 font, so every line was half as far apart again and the panel's top line was cut off. The font is now measured in
-LisaDig's own window when it is given to the game. (The other tools measure theirs in the desktop's port at the
-start too, except the Terminal, the Network tool and Lagoon, which set their font first; none of them has been seen
-to go wrong, and they are not changed yet.) A picture taken with lisarun's `still` after a question had started
+LisaDig's own window when it is given to the game, as every other tool of ours already did: each has a Measure
+that sets the port to its own window (the Terminal, the Network tool and Lagoon also choose their font there) and
+is called when the window is handed over; LisaDig alone measured at its start. (Said otherwise here at first, from
+a search that found the calls without reading the procedures around them; read through on 24 December 2026 at
+the owner's "Yes" to giving the others the same fix, none needed it.) A picture taken with lisarun's `still` after a question had started
 seemed to show the time up at once: `still` waits for the screen to stop changing, which the time bar does only
 when the time is up.
 
