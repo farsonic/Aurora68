@@ -46,3 +46,7 @@ more, so aliases are for other names, abbreviations and spellings, not for typin
 - Prompts are LisaDig's own (no other game's prompts) and timeless: nothing that changes from year to year,
   nothing about living people's private lives, nothing offensive; with a clear yes or no test of validity
   ("Name a country in Africa"), not an opinion ("Name a great film"). No two prompts alike, across all files.
+- A kind with an end to it: not one whose right answers run to thousands that no list holds ("a word beginning
+  with tele-", "a city or town in France", "a bank"), where a player naming a real one is told it is not known
+  (24 December 2026, when such questions were cut to fit the diskette, docs/28-lisa.md section 92.1). And one
+  question to a subject: not knots in one file and knots, bends and hitches in another.

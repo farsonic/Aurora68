@@ -6428,3 +6428,53 @@ LisaDig. One fault found there: the day was counted from 2000 and a year before 
 clock keeps years 1981 to 1995, so every year would have played the same digs. Days are now counted from 1 January
 1901, in the game and in `mkdig.py day` alike. Not tried: a real Lisa, a diskette with LisaDig on it, the Workshop's
 build of it (`lisa-a68tools.sh --tools dig`).
+
+### 92.1 The diskette, 24 December 2026
+The owner: "Work on a full disk image and provide the image to me", after "ok, lets design this to max out a
+floppy". Ten more files of questions were written, one a subject (Apple and classic computing, places, history,
+science, wildlife, the arts, sport and games, words, transport and other things, food and home), fifty-two
+questions each, every one told the prompts already in the game. Checked together, the files had three prompts the
+same and about twenty-five subjects asked twice in other words (the London Underground in two files, knots in three,
+hats, shoes and fabrics in two...); one of each was kept. One of the writers found a fault in `mkdig.py check`:
+its notes on answers one letter apart were never printed (`if warn:` on an empty list); they are now, and over the
+first 203 questions they are pairs such as Iceland and Ireland, which the game takes apart (an exact match first,
+a slip forgiven only when one answer alone is that close).
+
+The diskette. A blank one has to be initialised by Lisa OS itself (section 56.3), and the Office System refused a
+bare 400 KB image as damaged: with no room for the twelve-byte tags it cannot be initialised. An empty DiskCopy
+4.2 image with its tags' room was taken (`lisarun --stock --drive-400k`, Initialize, then the power switch). Such a
+diskette is free in three runs of pages, 63, 186 and 501, with the catalog between them, and `lisaput.py` wrote a
+file only into one run, so the questions could have had no more than 501 pages. Lisa OS itself writes a file in
+several runs (on the disks it wrote, its catalog is in three and some of the Workshop's text files in two: the
+hint page's small map holds the number of pages, 9, the number of runs, and each run's first page and length), and
+`lisaput.py` now does the same when no run is long enough: the longest runs first, each page's tag linking the
+pages before and after it across the runs. The Office System copied such a file to the ProFile whole (359,755
+bytes in three runs), and LisaDig read it.
+
+What fits: the diskette has 750 free pages; the program takes 38, its icon 5 and the questions' hint page 1, so
+706 pages, 361,472 bytes, are the questions' room (`mkdig.py`'s estimate now uses that figure; it said 340 KB
+before). The 693 questions left after the repeats came to 386,360 bytes. The cut was of questions whose right
+answers have no end, which the bank can only list in part, so that a player naming a real one is told "Not one
+we know": words ending in -ism, -graph, -gram, -phone and -osis, words beginning anti-, auto-, tele-, micro-,
+poly- and hydro-, compound words beginning Sun, Water and Fire, jobs ending in -er; a city or town in thirteen
+countries and in California, and places beginning New or San or ending -burg; websites, dams, banks, railway, oil,
+hotel, shipping and supermarket companies and TV channels; and twelve of the eighteen questions on the words of
+one sport (chess, cricket, baseball, tennis, football and poker stay). 640 questions are left, 49,807 answers,
+in 34 categories: 361,101 bytes, one page free.
+
+Tried on a stock Lisa in lisarun (2 MB, no Aurora68), the way an owner would: the diskette put in and opened, its
+window made smaller, LisaDig selected, Duplicate, the blinking copy dragged into an empty part of the ProFile's
+window ("The Lisa is placing a duplicate of "LisaDig" in "Disk""), LisaDig opened there, two questions answered.
+Dragging LisaDig itself moves it (the diskette is left empty), dropping it on the ProFile's icon while its window
+is open does nothing, and dropping it on another icon sends it back. One fault was found there: the game measured
+its font in the desktop's port when it started, and after the Office System's Wait box that port held another
+font, so every line was half as far apart again and the panel's top line was cut off. The font is now measured in
+LisaDig's own window when it is given to the game. (The other tools measure theirs in the desktop's port at the
+start too, except the Terminal, the Network tool and Lagoon, which set their font first; none of them has been seen
+to go wrong, and they are not changed yet.) A picture taken with lisarun's `still` after a question had started
+seemed to show the time up at once: `still` waits for the screen to stop changing, which the time bar does only
+when the time is up.
+
+The diskette is not in this repository: the program is linked with the Workshop's libraries (as the SLIP floppy,
+section 56.3); it went to the owner with a READ-ME. Not tried: a real Lisa, a real 400 KB drive, the Workshop's
+build of the game.

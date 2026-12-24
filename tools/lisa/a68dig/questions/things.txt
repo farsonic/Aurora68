@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Transport, engineering, money and other things
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Transport
+Q Name a part of an aeroplane
+1 Wing; Tail; Engine; Cockpit; Fuselage; Propeller; Landing gear / Undercarriage; Window; Seat
+2 Black box / Flight recorder
+3 Aileron; Rudder; Elevator; Flap / Flaps; Tailplane / Horizontal stabiliser / Horizontal stabilizer; Tail fin / Fin / Vertical stabiliser / Vertical stabilizer; Nose cone / Nose; Cabin; Galley; Control column / Joystick / Yoke / Control stick; Wheel; Jet engine; Cargo hold / Hold; Overhead locker / Overhead bin; Seat belt; Emergency exit; Slats; Spoiler; Winglet; Throttle; Instrument panel; Altimeter; Radar; Fuel tank; Door; Toilet / Lavatory
+4 Pitot tube; Trim tab; Nacelle; Pylon; Strut; Spar; Stringer; Bulkhead; Empennage; Cowling; Canopy; Radome; Bomb bay; Air brake / Speed brake; Thrust reverser; Nose wheel; Ejection seat; Artificial horizon / Attitude indicator; Auxiliary power unit / APU; Rudder pedals; Escape slide / Evacuation slide; Transponder; Airspeed indicator; Tray table; Oxygen mask
+5 Leading edge; Trailing edge; Fairing; Longeron; Vortex generator; Flaperon; Elevon; Ruddervator; Static port; Wing root; Wingtip; Krueger flap; Fowler flap; Wheel well / Gear bay; Ram air turbine; Firewall; Dorsal fin; Ventral fin
+6 Stall strip
+Q Name a city whose metro or underground railway opened before 2000
+1 London; Paris; New York; Moscow; Tokyo; Berlin; Madrid; Hong Kong
+2 Glasgow
+3 Barcelona; Rome; Milan; Vienna; Prague; Budapest; Stockholm; Oslo; Helsinki; Amsterdam; Rotterdam; Brussels; Munich; Hamburg; Lisbon; Athens; Seoul; Beijing; Shanghai; Singapore; Mexico City; Sao Paulo; Buenos Aires; Chicago; Boston; Washington; San Francisco; Montreal; Toronto; Cairo; Osaka; Kolkata / Calcutta; St Petersburg / Leningrad; Kyiv / Kiev; Istanbul; Santiago; Philadelphia; Atlanta; Los Angeles; Lyon; Marseille; Lille; Newcastle
+4 Kharkiv / Kharkov; Minsk; Tbilisi; Baku; Tashkent; Bucharest; Sofia; Warsaw; Nuremberg; Frankfurt; Pyongyang; Busan / Pusan; Taipei; Kuala Lumpur; Manila; Caracas; Medellin; Rio de Janeiro; Recife; Toulouse; Genoa; Naples; Valencia; Bilbao; Monterrey; Guadalajara; Vancouver; Baltimore; Miami; Cleveland; Ankara; Guangzhou; Tianjin; Nagoya; Sapporo; Yokohama; Kobe; Kyoto; Fukuoka
+5 Yerevan; Nizhny Novgorod; Novosibirsk; Samara; Yekaterinburg; Dnipro / Dnipropetrovsk; Sendai; Lausanne
+6 Haifa
+Q Name a road or railway tunnel that opened before 2000
+1 Channel Tunnel / Chunnel / Eurotunnel; Mont Blanc Tunnel; Holland Tunnel; Lincoln Tunnel; Blackwall Tunnel; Seikan Tunnel; Gotthard Rail Tunnel / Gotthard Tunnel / St Gotthard Tunnel
+3 Gotthard Road Tunnel; Simplon Tunnel; Lotschberg Tunnel; Frejus Tunnel / Mont Cenis Tunnel; Severn Tunnel; Queensway Tunnel / Mersey Tunnel; Kingsway Tunnel; Rotherhithe Tunnel; Thames Tunnel; Dartford Tunnel; Tyne Tunnel; Clyde Tunnel; Box Tunnel; Brooklyn-Battery Tunnel / Hugh L. Carey Tunnel; Queens-Midtown Tunnel; Sydney Harbour Tunnel; Arlberg Tunnel; Ted Williams Tunnel; Eisenhower Tunnel; Detroit-Windsor Tunnel; Chesapeake Bay Bridge-Tunnel; Hampton Roads Bridge-Tunnel; Kanmon Tunnel; Cross-Harbour Tunnel
+4 Woodhead Tunnel; Standedge Tunnel; Totley Tunnel; Kilsby Tunnel; Callahan Tunnel; Sumner Tunnel; Moffat Tunnel; Cascade Tunnel; Hoosac Tunnel; Baltimore Harbor Tunnel; Fort McHenry Tunnel; Tauern Tunnel; Karawanks Tunnel; Gran Sasso Tunnel; Great Apennine Tunnel; Elbe Tunnel / St Pauli Elbe Tunnel; Maas Tunnel; IJ Tunnel; Coen Tunnel; Kennedy Tunnel; Conwy Tunnel; Medway Tunnel; Limehouse Link; Mount Royal Tunnel; Lion Rock Tunnel
+5 Vereina Tunnel; Furka Base Tunnel; Albula Tunnel; Hauenstein Tunnel; Shimizu Tunnel; Daishimizu Tunnel; Rokko Tunnel; Connaught Tunnel; Allegheny Mountain Tunnel
+6 Crypta Neapolitana; Big Bend Tunnel
+Q Name a Roman road
+1 Appian Way / Via Appia; Watling Street; Fosse Way; Ermine Street
+3 Via Flaminia; Via Aurelia; Via Aemilia; Via Egnatia; Via Salaria; Via Cassia; Via Latina; Dere Street; Stane Street; Akeman Street; Via Augusta; Via Domitia; Via Ostiensis
+4 Via Postumia; Via Popilia; Via Valeria; Via Tiburtina; Via Praenestina; Via Nomentana; Via Claudia Augusta; Via Julia Augusta; Via Traiana / Via Appia Traiana; Via Portuensis; Stanegate; Via Militaris; Peddars Way; Icknield Street / Ryknild Street; Via Agrippa; Via Belgica; Via Annia; Via Labicana; Via Ardeatina; Via Clodia; Via Amerina
+5 Via Severiana; Via Herculia; Via Domitiana; Via Sebaste; Via Nova Traiana; Sarn Helen; Maiden Way; Ackling Dyke; Pye Road; Portway; Stone Street
+Q Name a machine or vehicle used on building sites or for earthmoving
+1 Bulldozer; Crane; Excavator / Digger; Dump truck / Dumper truck / Tipper truck; Cement mixer / Concrete mixer; Forklift / Forklift truck; Road roller / Steamroller; Backhoe loader / Backhoe / JCB
+3 Tower crane; Mobile crane; Crawler crane; Grader / Motor grader; Scraper; Wheel loader / Front loader / Loader; Skid steer / Skid steer loader / Bobcat; Pile driver / Piling rig; Jackhammer / Pneumatic drill / Road drill; Cherry picker / Boom lift; Scissor lift; Telehandler; Trencher; Plate compactor / Compactor; Asphalt paver / Paver; Concrete pump; Dragline / Dragline excavator; Wrecking ball; Mini digger / Mini excavator; Tunnel boring machine / TBM; Drilling rig; Hoist
+4 Steam shovel; Power shovel; Bucket-wheel excavator; Cold planer / Road planer; Hydraulic breaker; Sheepsfoot roller; Articulated hauler / Articulated dump truck; Haul truck; Water bowser / Water truck; Gantry crane; Derrick; Luffing crane; Floating crane; Lorry-mounted crane / Hiab
+5 Slipform paver; Long-reach excavator; Suction excavator; Compact track loader; Material hoist; Crawler drill; Sheet pile driver
+Q Name a rocket that reached space before 2020
+1 Saturn V; V-2 / V2; Space Shuttle; Falcon 9; Soyuz; Ariane / Ariane 1 / Ariane 4 / Ariane 5; Titan / Titan II / Titan IV
+3 Atlas / Atlas V; Delta / Delta II / Delta IV; Redstone; Saturn IB / Saturn 1B; Saturn I / Saturn 1; Proton; Energia; Vostok; Long March / Chang Zheng; Falcon Heavy; Falcon 1; Pegasus; Minotaur; Electron; Vega; Black Arrow; Europa; Diamant; Zenit; Juno I; Jupiter-C; Vanguard; Scout; Thor; R-7 / Semyorka; Molniya; Antares; Angara; New Shepard
+4 Kosmos / Cosmos; Tsyklon / Cyclone; Rokot; Dnepr; Strela; Shtil; PSLV; GSLV; SLV / SLV-3; ASLV; H-II / H-IIA / H-IIB; Mu / M-V; Lambda; Epsilon; Taurus; Athena; Black Knight; Skylark; Aerobee; Shavit; Safir; Unha
+5 Bumper; Naro-1; Kuaizhou
+C Military
+Q Name a model or class of military tank
+1 Sherman / M4 Sherman; Tiger / Tiger I; Panther; T-34; Challenger; Abrams / M1 Abrams; Leopard; Churchill
+3 Mark I; Centurion; Chieftain; Matilda; Cromwell; Crusader; Valentine; Stuart / M3 Stuart; Lee / Grant / M3 Lee; Pershing / M26 Pershing; Patton / M48 Patton / M60 Patton; King Tiger / Tiger II / Konigstiger; Panzer IV; Panzer III; Renault FT; Whippet; KV-1; IS-2; T-55; T-54; T-62; T-72; T-80; T-90; Merkava; Leclerc; Maus; Comet; Sherman Firefly / Firefly
+4 Chaffee / M24 Chaffee; Sheridan / M551 Sheridan; Scorpion; Walker Bulldog / M41; Strv 103 / S-tank; AMX-13; AMX-30; Ariete; Type 99; Arjun; K1; K2 Black Panther; PT-76; BT-7; T-26; Char B1; Panzer I; Panzer II; Panzer 38(t); Mark V; A7V; KV-2; IS-3; T-64; T-14 Armata / Armata; Conqueror; Covenanter; Black Prince; Tetrarch; Type 10; Type 59
+5 SOMUA S35; Hotchkiss H35; Saint-Chamond; Schneider CA1; Vickers Medium; Olifant; T-28; T-35; T-10; Al-Khalid; Ram; Sentinel; Chi-Ha / Type 97 Chi-Ha; Ha-Go / Type 95 Ha-Go; Chonma-ho; Zulfiqar
+6 Little Willie
+Q Name a level of military unit or formation, in any army, navy or air force
+1 Army; Platoon; Company; Battalion; Regiment; Brigade; Division; Squad; Fleet
+3 Section; Corps; Army group; Troop; Squadron; Battery; Fireteam; Legion; Cohort; Century; Flotilla; Task force; Wing; Flight; Group; Detachment; Patrol; Battle group
+4 Field army; Front; Maniple; Contubernium; Task group; Brigade combat team; Regimental combat team; Command; Air force; Tercio; Phalanx
+5 Banner; Tumen; Minghan; Jaghun; Arban; Lochos
+Q Name a medal or decoration for military bravery or service
+1 Victoria Cross / VC; Medal of Honor; Purple Heart; Iron Cross; George Cross; Bronze Star; Silver Star
+3 Military Cross; Distinguished Service Order / DSO; Distinguished Flying Cross / DFC; Navy Cross; Distinguished Service Cross; Air Force Cross; Croix de Guerre; Legion of Honour / Legion d'honneur; Knight's Cross; Pour le Merite / Blue Max; Hero of the Soviet Union; Order of Lenin; Order of the Red Star; Military Medal; Distinguished Conduct Medal; George Medal; Legion of Merit; Air Medal; Distinguished Service Medal; Burma Star; Africa Star; Param Vir Chakra; Order of Victory
+4 Conspicuous Gallantry Medal; Conspicuous Gallantry Cross; Atlantic Star; Pacific Star; Italy Star; Defence Medal; Order of Glory; Medaille militaire; Virtuti Militari; Military William Order; Order of Suvorov; Order of Kutuzov; Order of Nakhimov; Order of the Patriotic War; Order of Alexander Nevsky; Order of the Red Banner; Soldier's Medal; Order of the Golden Kite; Order of Liberation; Maha Vir Chakra; Vir Chakra; Ashoka Chakra; Nishan-e-Haider; Order of the Bath; Order of St George; Distinguished Flying Medal; Good Conduct Medal; Army Commendation Medal; Navy and Marine Corps Medal; Airman's Medal; Prisoner of War Medal; Coast Guard Medal
+5 Waterloo Medal; Crimea Medal; 1914 Star / Mons Star; British War Medal; Victory Medal; Order of Maria Theresa; Wound Badge; France and Germany Star
+Q Name the code name of a military operation of the Second World War
+1 Overlord; Barbarossa; Market Garden; Torch; Dynamo; Sea Lion / Sealion / Seelowe
+2 Mincemeat
+3 Husky; Neptune; Dragoon / Anvil; Avalanche; Shingle; Bagration; Uranus; Citadel / Zitadelle; Typhoon / Taifun; Compass; Crusader; Battleaxe; Lightfoot; Supercharge; Chastise; Jubilee; Fortitude; Bodyguard; Cobra; Goodwood; Varsity; Plunder; Veritable; Watchtower; Iceberg; Downfall; Weserubung; Case Yellow / Fall Gelb; Case White / Fall Weiss; Case Blue / Fall Blau; Mercury / Merkur; Pedestal; Anthropoid; Gomorrah; Chariot; Frankton; Gunnerside; Valkyrie / Walkure; Watch on the Rhine / Wacht am Rhein; Pied Piper
+4 Ten-Go; Bodenplatte; Epsom; Totalize; Grenade; Tidal Wave; Pointblank; Cartwheel; Forager; Detachment; Galvanic; Olympic; Coronet; Catapult; Judgement; Rheinubung / Rhine Exercise; Cerberus; Biting; Source; Tungsten; Freshman; Longcloth; Thursday; Jaywick; Claymore; Ironclad; Infatuate; Spring Awakening / Fruhlingserwachen; Achse; Greif; Nordwind; Marita; Little Saturn; Mars; Kutuzov; Case Red / Fall Rot; Steinbock; Thunderclap; Millennium; Charnwood; Tractable; Baytown; Diadem; Lumberjack; Aerial; Cycle
+5 Postmaster; Archery; Halberd; Harpoon; Vigorous; Agreement; Colossus; Deadstick; Tonga; Manna; Chowhound; Vengeance; Dracula; Capital; Starvation; Hailstone; Flintlock; Stalemate; Matterhorn; Meetinghouse; Ha-Go; U-Go; Konrad; Margarethe; Eiche; Jericho; Carthage; Slapstick; Brevity
+Q Name a named military regiment, corps, squadron or special force
+1 SAS / Special Air Service; Navy SEALs / SEALs; Green Berets / US Army Special Forces; French Foreign Legion / Foreign Legion; Gurkhas / Brigade of Gurkhas; Royal Marines; US Marine Corps / Marines / USMC
+2 Praetorian Guard
+3 Delta Force; Army Rangers / Rangers; SBS / Special Boat Service; Parachute Regiment / Paras / Red Devils; Coldstream Guards; Grenadier Guards; Scots Guards; Irish Guards; Welsh Guards; Black Watch; Household Cavalry; Life Guards; Blues and Royals; Royal Engineers; Royal Scots; Desert Rats / 7th Armoured Division; Chindits; Dambusters / 617 Squadron; 101st Airborne / Screaming Eagles; 82nd Airborne; Big Red One / 1st Infantry Division; Buffalo Soldiers; Rough Riders; Tuskegee Airmen; Flying Tigers; Easy Company / Band of Brothers; Spetsnaz; Afrika Korps; Janissaries; Immortals; Swiss Guard; Red Arrows; ANZAC / Australian and New Zealand Army Corps; Light Brigade; Imperial Guard
+4 Long Range Desert Group / LRDG; GSG 9; Sayeret Matkal; Condor Legion; Varangian Guard; Sacred Band of Thebes; Bersaglieri; Alpini; Chasseurs Alpins; Zouaves; Lafayette Escadrille; Royal Welch Fusiliers; Royal Green Jackets; Royal Irish Regiment; Argylls / Argyll and Sutherland Highlanders; Gordon Highlanders; Seaforth Highlanders; Cameron Highlanders; Scots Greys / Royal Scots Greys; Green Howards; Royal Horse Artillery; Royal Flying Corps; Royal Corps of Signals; Royal Army Medical Corps; Rifles; King's Royal Hussars; 1st Cavalry Division; 10th Mountain Division; Merrill's Marauders; Doolittle Raiders; Old Guard; Republican Guard; Australian Light Horse / Light Horse
+5 Night Witches; Harlem Hellfighters; Black Sheep Squadron; Lost Battalion; Imperial Camel Corps; King's African Rifles; Streltsy; Honourable Artillery Company; King's Troop
+Q Name an economist who died before 2000
+1 Adam Smith; John Maynard Keynes / Keynes; Karl Marx / Marx; David Ricardo / Ricardo; Thomas Malthus / Malthus
+3 John Stuart Mill; Friedrich Hayek / Hayek; Joseph Schumpeter / Schumpeter; Alfred Marshall; Leon Walras / Walras; Vilfredo Pareto / Pareto; William Stanley Jevons / Jevons; Carl Menger; Ludwig von Mises; Thorstein Veblen / Veblen; Irving Fisher; Jean-Baptiste Say; Francois Quesnay / Quesnay; Henry George; Arthur Pigou / Pigou
+4 Turgot; Frederic Bastiat / Bastiat; Knut Wicksell; Eugen von Bohm-Bawerk / Bohm-Bawerk; Antoine Augustin Cournot / Cournot; Johann Heinrich von Thunen; Michal Kalecki; Piero Sraffa; Joan Robinson; John Hicks; Simon Kuznets; Wassily Leontief; Jan Tinbergen; Ragnar Frisch; Gunnar Myrdal; Leonid Kantorovich; George Stigler; Arthur Lewis / W. Arthur Lewis; James Meade; Richard Stone; Nicholas Kaldor; Roy Harrod; Frank Knight; Hyman Minsky; Bertil Ohlin; Tjalling Koopmans; Friedrich List; Lionel Robbins; E. F. Schumacher / Schumacher; Walter Bagehot; Nikolai Kondratiev; Oskar Morgenstern; Francis Ysidro Edgeworth / Edgeworth; John Bates Clark; Frank Ramsey; Abba Lerner
+5 Trygve Haavelmo; William Vickrey; Mancur Olson; Jacob Viner; Nassau Senior; William Petty; Richard Cantillon; Thomas Mun; Kenneth Boulding; Wesley Clair Mitchell; Eli Heckscher; Gustav von Schmoller; Werner Sombart; Ernst Engel; Clement Juglar; Ralph Hawtrey; Dennis Robertson; Harry Johnson; Thomas Tooke; Henry Thornton
+Q Name a kind of tax or duty
+1 Income tax; VAT / Value added tax; Sales tax; Poll tax / Head tax / Community charge; Inheritance tax; Council tax; Stamp duty; Capital gains tax; Corporation tax
+3 Excise duty / Excise; Customs duty; Tariff; Tithe; Window tax; Land tax; Property tax; Wealth tax; Road tax / Vehicle excise duty; Fuel duty; Gift tax; Payroll tax; National Insurance; GST / Goods and services tax; Carbon tax; Estate tax / Estate duty / Death duty / Death duties; Hearth tax; Ship money; Danegeld; Rates / Business rates; Sin tax; Sugar tax; Windfall tax; Luxury tax; Purchase tax; Alcohol duty; Tobacco duty; Air passenger duty; Tourist tax / Hotel tax
+4 Tobin tax; Scutage; Tallage; Gabelle / Salt tax; Jizya; Zakat; Flat tax; Hut tax; Withholding tax; Excess profits tax; Capital transfer tax; Land value tax; Turnover tax; Dividend tax; Digital services tax; Hat tax; Brick tax
+5 Corvee; Octroi; Taille; Wallpaper tax
+6 Beard tax; Tonnage and poundage; Kharaj
+Q Name a country that used the euro as its currency before 2020
+1 Germany; France; Italy; Spain; Ireland; Netherlands / Holland; Belgium; Austria; Portugal; Greece
+3 Finland; Luxembourg; Slovenia; Slovakia; Malta; Cyprus; Estonia; Latvia; Lithuania; Monaco
+4 Andorra; San Marino; Vatican City / Vatican / Holy See; Montenegro
+Q Name a slang or informal word for money
+1 Dough; Bread; Buck / Bucks; Quid; Dosh; Moolah / Moola; Loot; Grand
+2 Spondulicks / Spondulix / Spondoolies
+3 Wonga; Readies; Lolly; Brass; Greenback / Greenbacks; Smackers / Smackeroos; Clams; Simoleons; Bones; Dinero; Lucre / Filthy lucre; Wad; Bankroll; Fiver; Tenner; Monkey; Pony; Score; Ton; Bob; Tanner; Benjamins / Benjamin; C-note; G; Cheddar; Coin; Folding money / Folding; Shekels
+4 Mazuma; Sawbuck; Fin; Lettuce; Cabbage; Scratch; Gelt; Wedge; Large; Rack; Stacks; Nicker; Paper
+5 Pelf; Rhino; Tin; Ackers; Bunce; Bullseye; Long green; Wampum; Bands; Oof
+6 Ayrton / Ayrton Senna; Lady Godiva
+C Engineering
+Q Name a simple machine or mechanical part for transmitting force or motion
+1 Lever; Pulley; Gear / Cog; Wheel and axle; Spring; Piston; Screw; Inclined plane / Ramp
+3 Wedge; Cam; Crank; Crankshaft; Camshaft; Ratchet; Flywheel; Governor / Centrifugal governor; Escapement; Pendulum; Ball bearing / Bearing; Universal joint / Cardan joint / Hooke's joint; Differential; Clutch; Rack and pinion; Worm gear / Worm drive; Bevel gear; Sprocket; Chain drive; Belt drive / Drive belt; Linkage; Pawl; Block and tackle; Winch; Windlass; Capstan; Gearbox / Transmission; Driveshaft / Propeller shaft; Axle; Connecting rod / Conrod; Jack / Screw jack; Archimedes screw; Shock absorber / Damper; Water wheel; Hydraulic press
+4 Geneva drive / Geneva mechanism; Planetary gear / Epicyclic gear; Spur gear; Helical gear; Lead screw; Ball screw; Torsion bar; Leaf spring; Coil spring; Freewheel / Overrunning clutch; Rocker arm; Tappet; Eccentric; Cam follower; Fluid coupling; Torque converter; CV joint / Constant-velocity joint; Turnbuckle; Treadwheel; Toggle joint; Bell crank
+5 Scotch yoke; Swashplate; Sun and planet gear; Harmonic drive / Strain wave gear; Watt's linkage / Parallel motion; Ratchet and pawl
+6 Peaucellier linkage
+Q Name a building material
+1 Brick; Concrete; Wood / Timber; Stone; Glass; Steel; Cement
+3 Marble; Granite; Sandstone; Limestone; Slate; Thatch / Straw; Adobe / Mud brick; Cob; Plaster; Plasterboard / Drywall / Gypsum board; Mortar; Breeze block / Cinder block; Reinforced concrete; Plywood; Chipboard / Particle board; MDF; Oriented strand board / OSB; Tile / Tiles; Terracotta; Bamboo; Cast iron; Wrought iron; Aluminium / Aluminum; Copper; Lead; Zinc; Asphalt / Tarmac; Bitumen; Asbestos; Stucco; Render; Lime; Gypsum; Wattle and daub; Rammed earth; Flint; Fibreglass / Fiberglass; PVC / uPVC; Roofing felt / Felt; Shingles; Clapboard / Weatherboard; Rebar; Mud; Clay; Gravel; Sand; Corrugated iron
+4 Hardboard; Mineral wool / Rock wool; Polycarbonate; Sod / Turf; Ice; Straw bale; Glulam; Cross-laminated timber / CLT; Aerated concrete / Aircrete; Basalt; Travertine; Tuff; Terrazzo; Cork; Linoleum; Aggregate; Hardcore; Titanium; Hempcrete; Precast concrete
+5 Pozzolana / Roman concrete
+6 Coade stone
+C Engineering
+Q Name a skilled trade or craft occupation
+1 Carpenter; Plumber; Electrician; Bricklayer; Blacksmith; Mechanic; Painter and decorator / Decorator; Baker; Butcher; Tailor; Welder
+2 Cooper
+3 Thatcher; Stonemason / Mason; Joiner; Glazier; Plasterer; Roofer; Tiler; Fitter; Turner; Machinist; Toolmaker; Locksmith; Saddler; Cobbler / Shoemaker; Weaver; Potter; Glassblower; Silversmith; Goldsmith; Jeweller / Jeweler; Watchmaker; Clockmaker; Bookbinder; Printer; Upholsterer; Cabinetmaker; Chandler; Tanner; Farrier; Shipwright; Boatbuilder; Sailmaker; Rope maker / Roper; Basket maker / Basket weaver; Milliner; Dressmaker / Seamstress; Brewer; Scaffolder; Steeplejack; Gunsmith; Wheelwright; Chimney sweep; Boilermaker; Engraver
+4 Armourer / Armorer; Fletcher; Bowyer; Cutler; Tinsmith / Whitesmith; Tinker; Coppersmith; Signwriter; Typesetter / Compositor; Hatter; Glover; Gilder; Lacemaker; Lapidary; Luthier; Pipefitter; Gas fitter; Millwright; Pattern maker; Coachbuilder; Harness maker; Slater; Dry stone waller / Waller; Wood carver / Carver; French polisher; Panel beater; Dyer; Spinner; Knitter; Stained glass maker; Sheet metal worker
+5 Wainwright; Cartwright; Paviour / Pavior; Hedge layer / Hedger; Currier; Fuller; Chair maker
+6 Cordwainer; Bodger
+C Modern World
+Q Name a restaurant or fast-food chain founded before 1990
+1 McDonald's; Burger King; KFC / Kentucky Fried Chicken; Pizza Hut; Subway; Wendy's; Taco Bell; Domino's / Domino's Pizza; Starbucks; Dunkin' Donuts / Dunkin
+2 Wimpy
+3 Arby's; Dairy Queen; Hardee's; Carl's Jr.; Jack in the Box; Sonic / Sonic Drive-In; White Castle; In-N-Out Burger / In-N-Out; Popeyes; Church's Chicken / Church's; Chick-fil-A; Long John Silver's; Little Caesars; Papa John's; Chuck E. Cheese; Denny's; IHOP / International House of Pancakes; Waffle House; Five Guys; Little Chef; Harvester; Pret A Manger / Pret; Nando's; Greggs; Tim Hortons; A&W; Baskin-Robbins; Krispy Kreme; Jollibee; Hungry Jack's; PizzaExpress / Pizza Express; Big Boy / Bob's Big Boy; TGI Fridays / TGI Friday's; Hooters; Applebee's; Olive Garden; Red Lobster; Outback Steakhouse; Cracker Barrel; Hard Rock Cafe; Costa Coffee / Costa; Benihana; Panda Express; Beefeater
+4 Quiznos; Red Rooster; Mos Burger; Yoshinoya; Howard Johnson's; Friendly's; Bojangles; Whataburger; Culver's; Del Taco; El Pollo Loco; Burger Chef; Krystal; Checkers; Rally's; Boston Market / Boston Chicken; Sbarro; Cinnabon; Auntie Anne's; Steak 'n Shake; Shakey's Pizza / Shakey's; Round Table Pizza; Pizza Inn; Wienerschnitzel; Nathan's Famous / Nathan's; Ruby Tuesday; Chili's; Red Robin; Bob Evans; Shoney's; Perkins; Golden Corral; Sizzler; Ponderosa; Spud-U-Like; Harry Ramsden's; Cafe Rouge
+5 Berni Inn; Happy Eater
+6 Lyons Corner House / Lyons tea shops
+Q Name an intergovernmental organisation (one that countries set up together)
+1 United Nations / UN; NATO; European Union / EU; WHO / World Health Organization; Commonwealth / Commonwealth of Nations; OPEC; IMF / International Monetary Fund; World Bank; Interpol
+2 League of Nations
+3 UNESCO; WTO / World Trade Organization; Warsaw Pact; ASEAN; African Union; Arab League; OAS / Organization of American States; OECD; Council of Europe; ILO / International Labour Organization; FAO / Food and Agriculture Organization; IAEA / International Atomic Energy Agency; ICAO; IMO / International Maritime Organization; ITU / International Telecommunication Union; Universal Postal Union / UPU; WMO / World Meteorological Organization; WIPO / World Intellectual Property Organization; CERN; European Space Agency / ESA; EFTA / European Free Trade Association; Mercosur; SEATO; CENTO; Comecon; European Economic Community / EEC / Common Market; OSCE; International Criminal Court / ICC
+4 Benelux; Gulf Cooperation Council / GCC; SAARC; ECOWAS; SADC; CARICOM; CIS / Commonwealth of Independent States; SCO / Shanghai Cooperation Organisation; OIC / Organisation of Islamic Cooperation; International Energy Agency / IEA; OPCW; African Development Bank; IDB / Inter-American Development Bank; IWC / International Whaling Commission; Eurocontrol; Western European Union; ECSC / European Coal and Steel Community; Euratom; Andean Community; Organization of African Unity / OAU
+5 Permanent Court of Arbitration
+6 Latin Monetary Union
+C Military
+Q Name an intelligence agency or secret police force, past or present
+1 CIA; MI5; MI6 / SIS / Secret Intelligence Service; KGB; Mossad; FBI; NSA; GCHQ; Gestapo; Stasi
+3 GRU; Shin Bet / Shabak; BND; DGSE; ASIO; ASIS; CSIS; RAW / Research and Analysis Wing; ISI / Inter-Services Intelligence; SVR; FSB; SAVAK; Securitate; Okhrana; Cheka; NKVD; OGPU; SMERSH; OSS / Office of Strategic Services; SOE / Special Operations Executive; Abwehr; SD / Sicherheitsdienst; Deuxieme Bureau; DIA / Defense Intelligence Agency; NRO; Aman; MSS / Ministry of State Security; Kempeitai; Special Branch; Room 40; GC&CS / Government Code and Cypher School
+4 StB; AVH / AVO; Sigurimi; DINA; MOIS / VEVAK; KCIA; DST; DGSI; Tokko / Special Higher Police; Third Section; PIDE; OVRA; MI9; Black Chamber; UB
+6 Cabinet Noir
+Q Name a fortified line, border wall or defensive wall, by its name
+1 Great Wall of China / Great Wall; Hadrian's Wall; Berlin Wall; Maginot Line; Siegfried Line / Westwall
+2 Antonine Wall
+3 Atlantic Wall; Offa's Dyke; Mannerheim Line; Gustav Line; Gothic Line; Hindenburg Line; Bar Lev Line; Metaxas Line; Stalin Line; Molotov Line; Hitler Line; Morice Line; Danevirke; Theodosian Walls / Walls of Constantinople; Long Walls; Limes / Limes Germanicus; Servian Wall; Aurelian Walls; Lines of Torres Vedras / Torres Vedras; Walls of Jericho; Kremlin Wall; Walls of Dubrovnik; York city walls; Chester city walls; Mareth Line
+4 Great Wall of Gorgan / Gorgan Wall; Wat's Dyke; Devil's Dyke; Wansdyke; Trajan's Wall; Bernhardt Line / Reinhard Line; Alpine Wall / Vallo Alpino; Ostwall / Panther-Wotan Line; Pomeranian Wall; Gazala Line; McNamara Line; Walls of Avila; Walls of Lugo
+5 Salpa Line; Arpad Line; Rupnik Line; Caesar Line
+C Customs
+Q Name a code, cipher or method of encryption
+1 Morse code / Morse; Enigma; Caesar cipher / Caesar shift; ROT13; Pigpen cipher / Freemason's cipher
+3 Vigenere cipher / Vigenere; Playfair cipher / Playfair; Atbash; Rail fence cipher; One-time pad; Vernam cipher; Lorenz cipher / Tunny; Purple; JN-25; DES / Data Encryption Standard; AES / Advanced Encryption Standard / Rijndael; RSA; Bacon's cipher / Baconian cipher; Book cipher; Polybius square; Scytale; Substitution cipher; Transposition cipher; Navajo code; Triple DES / 3DES; Diffie-Hellman; PGP / Pretty Good Privacy
+4 Alberti cipher / Alberti disk; Hill cipher; ADFGVX cipher / ADFGVX; Jefferson disk / Wheel cipher; Blowfish; Twofish; IDEA; RC4; ElGamal; Elliptic curve cryptography / ECC; Typex; SIGABA; M-209; Affine cipher; Autokey cipher; Running key cipher; Four-square cipher; Bifid cipher; Q code; Tap code; Baudot code; Serpent; Skipjack
+5 Fialka; Two-square cipher; Trifid cipher; Nihilist cipher; Straddling checkerboard; VIC cipher; Solitaire cipher / Pontifex; Camellia; ChaCha20; Salsa20; Lucifer; Ten-code / Ten-codes
+6 Great Cipher; Chaocipher
+C Work
+Q Name an item of office stationery or equipment (not a pen or pencil)
+1 Stapler; Paper clip; Hole punch; Sticky tape / Sellotape / Scotch tape; Scissors; Post-it note / Sticky note; Envelope; Printer; Photocopier / Copier; Calculator; Ruler
+2 Rolodex
+3 Staple remover; Bulldog clip; Drawing pin / Thumbtack; Rubber band / Elastic band; Tape dispenser; Ring binder; Lever arch file; Folder / File folder; Filing cabinet; In-tray; Paper guillotine / Guillotine / Paper trimmer; Laminator; Shredder / Paper shredder; Fax machine / Fax; Typewriter; Franking machine; Letter opener / Paper knife; Paperweight; Glue stick; Correction fluid / Tipp-Ex / Liquid Paper / Wite-Out; Blu-Tack; Notepad / Writing pad; Index card; Desk lamp; Ink pad / Stamp pad; Rubber stamp; Date stamp; Dictaphone; Office chair / Swivel chair; Whiteboard; Flip chart; Noticeboard / Corkboard / Bulletin board; Pencil sharpener; Eraser / Rubber; Clipboard; Hanging file; Label maker; Scanner; Diary; Address book; Desk tidy / Pen pot
+4 Ledger; Spike / Spindle; Adding machine; Pigeonholes; Treasury tag; Split pin / Paper fastener / Brass fastener; Carbon paper; Personal organiser / Filofax; Blotter / Blotting paper; Box file; Bookends; Magazine file; Telephone; Postage stamp; Comb binder / Binding machine; Letter scale / Postal scale; Telex
+5 Envelope moistener; Hole reinforcements; Mimeograph / Duplicator
+6 Spirit duplicator / Ditto machine / Banda; Pneumatic tube
+C Modern World
+Q Name a named mountain pass
+1 Khyber Pass / Khyber; Brenner Pass / Brenner; St Gotthard Pass / St Gotthard / Gotthard Pass / Gotthard; Simplon Pass / Simplon; Great St Bernard Pass / Great St Bernard; Thermopylae
+3 Little St Bernard Pass; Stelvio Pass / Stelvio; Mont Cenis Pass / Mont Cenis; Furka Pass / Furka; Grimsel Pass / Grimsel; Susten Pass; Splugen Pass; Julier Pass; Bernina Pass; Maloja Pass; Arlberg Pass / Arlberg; Col du Tourmalet / Tourmalet; Col du Galibier / Galibier; Col d'Izoard / Izoard; Roncesvalles / Roncevaux Pass; Hardknott Pass / Hardknott; Wrynose Pass; Kirkstone Pass; Honister Pass; Bealach na Ba; Snake Pass; Khardung La; Nathu La; Zoji La / Zojila; Rohtang Pass; Karakoram Pass; Khunjerab Pass; Bolan Pass; Shipka Pass; Cumberland Gap; Donner Pass; South Pass; Kicking Horse Pass; Chilkoot Pass; Salang Pass; Semmering Pass / Semmering; San Bernardino Pass
+4 Albula Pass; Fluela Pass; Timmelsjoch; Col de la Bonette / Bonette; Somport; Torugart Pass; Raton Pass; Cajon Pass; Tioga Pass; Independence Pass; Loveland Pass; Rogers Pass; Yellowhead Pass; Crowsnest Pass; White Pass; Uspallata Pass; Montgenevre Pass / Col de Montgenevre; Lukmanier Pass; Oberalp Pass; Klausen Pass; Nufenen Pass; Col de la Croix de Fer; Col du Telegraphe; Col d'Aubisque / Aubisque; Gavia Pass; Mortirolo Pass; Pordoi Pass; Sella Pass; Gardena Pass; Falzarego Pass; Giau Pass; Loibl Pass; Jvari Pass / Cross Pass; Tizi n'Tichka; Mitla Pass; Sela Pass; Thorong La; Nangpa La; Khojak Pass; Lowari Pass; Babusar Pass; Pass of Killiecrankie / Killiecrankie; Sani Pass; Hai Van Pass; Llanberis Pass
+5 Jelep La; Baralacha La; Tanglang La; Chang La; Shandur Pass; Wakhjir Pass; Irkeshtam Pass; Pass of Brander; Sty Head Pass; Horseshoe Pass; Cairn o' Mount; Lecht

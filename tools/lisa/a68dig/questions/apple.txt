@@ -1,0 +1,334 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Apple and classic computing
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Apple History
+Q Name a code name Apple used for a product or project before 2010
+1 Copland; Rhapsody; Cheetah; Puma; Jaguar; Panther; Tiger; Leopard; Snow Leopard; Purple / Project Purple
+2 Macintosh; Marklar
+3 Lisa; Pink; Blue; Gershwin; Star Trek; Kodiak; Yellow Box; Blue Box; Gossamer; Wallstreet; Lombard; Pismo; Sawtooth; Yosemite; Sara; Spartacus; iTV; WildCard
+4 Kanga; Yikes; Quicksilver; Mr. T; Aladdin; Milwaukee; Stealth; Green Jade; Spock; Elsie; XO; Slice; Cortland; Piltdown Man / PDM; Cold Fusion; Carl Sagan / BHA; Harmony; Tempo; Allegro; Sonata; Capone; Big Bang
+5 Esprit; Veronica; BOB W / Best of Both Worlds; Tsunami; Cyclone; Tempest
+
+Q Name a Mac program from before 2000 made by someone other than Apple (not a game)
+1 Microsoft Word / Word; Microsoft Excel / Excel; Photoshop / Adobe Photoshop; PageMaker / Aldus PageMaker; QuarkXPress / Quark; Netscape Navigator / Netscape / Netscape Communicator; Illustrator / Adobe Illustrator; PowerPoint / Microsoft PowerPoint
+2 StuffIt / StuffIt Expander
+3 FreeHand / Aldus FreeHand; Director / Macromedia Director / MacroMind Director; Eudora; Internet Explorer; Fetch; BBEdit; CodeWarrior; THINK C / Lightspeed C; Norton Utilities; After Dark; Disinfectant; SuperPaint; WriteNow; Nisus Writer; WordPerfect; Mathematica; Kid Pix; Microsoft Works; Microsoft Office; Premiere / Adobe Premiere; After Effects; Acrobat / Adobe Acrobat; Dreamweaver; Painter / Fractal Design Painter; Quicken; Pro Tools; Cubase; Finale; Canvas; Lotus 1-2-3; Virtual PC; SoftWindows; Timbuktu; Retrospect; Adobe Type Manager / ATM
+4 FullWrite; MORE; ThinkTank; 4th Dimension / 4D; Double Helix / Helix; Panorama; Omnis; MacDraft; MiniCAD; PixelPaint; Ready Set Go; Wingz; Multiplan; Persuasion / Aldus Persuasion; Suitcase; Fontographer; QuicKeys; RAM Doubler; DiskDoubler; Conflict Catcher; Speed Doubler; Kai's Power Tools; Bryce; Infini-D; Ray Dream Designer; Strata StudioPro; Compact Pro; ZTerm; MicroPhone; Red Ryder; NCSA Mosaic / Mosaic; NCSA Telnet; Anarchie; NewsWatcher; iCab; GraphicConverter; SuperCard; Authorware; Now Up-to-Date; Default Folder; Kaleidoscope; DiskWarrior; MacInTax
+5 Sound Designer; SoundEdit; Deck; Performer / Digital Performer; Vision / Studio Vision; Encore; Inspiration; MacLink Plus; DOS Mounter; Virex; SAM / Symantec AntiVirus for Macintosh; MacTools; Super Boomerang; DiskTop; Pyro; Talking Moose; SoundMaster; PopChar; Frontier / UserLand Frontier; Prograph; Swivel 3D; Transmit; Audion; SoundJam
+6 VideoWorks
+
+Q Name a program for the Apple II, not a game and not made by Apple
+1 VisiCalc; The Print Shop / Print Shop; Bank Street Writer; Multiplan; Terrapin Logo
+3 Locksmith; Magic Window; Screenwriter / Screenwriter II; PFS:File / PFS File; PFS:Write / PFS Write; Copy II Plus; Merlin; Dazzle Draw; Fantavision; GEOS; The Newsroom / Newsroom; Publish It!; Typing Tutor; Music Construction Set; HyperStudio; Print Shop Companion; Deluxe Paint II; Beagle BASIC; Diversi-DOS
+4 PFS:Graph / PFS Graph; PFS:Report / PFS Report; Dollars and Sense; Home Accountant; GPLE / Global Program Line Editor; ProntoDOS; DOS Boss; TimeOut / UltraMacros; Kyan Pascal; ORCA / ORCA-M; Aztec C; VisiFile; VisiPlot; VisiDex; VisiSchedule; Magic Calc; Letter Perfect; EasyWriter; DB Master; Graphics Magician / The Graphics Magician; Micro Illustrator; Instant Music; Paintworks; Music Studio; ProTERM; ASCII Express; Springboard Publisher; Certificate Maker; Krell Logo
+5 Gutenberg; Sensible Speller; Data Factory; Fontrix; Sideways; S-C Macro Assembler; TASC; Nibbles Away; Essential Data Duplicator / EDD; Bag of Tricks; Jane
+6 LISA / LISA assembler
+
+Q Name a port, connector, slot or expansion bus found on a Macintosh before 2010
+1 USB; FireWire / FireWire 800 / IEEE 1394; Ethernet; SCSI; Headphone jack / Headphone port
+2 ADB / Apple Desktop Bus
+3 NuBus; PCI; AGP; PCI Express / PCIe; Serial port / Serial; Modem port; Printer port; PDS / Processor Direct Slot; PC Card / PCMCIA; DVI; VGA; Mini-VGA; Mini-DVI; Mini DisplayPort; ADC / Apple Display Connector; S-Video; Microphone jack / Mic in; SIMM slot / SIMM; DIMM slot / DIMM; SO-DIMM; Optical audio / TOSLINK / SPDIF; ExpressCard; MagSafe; SD card slot; Kensington slot / Security slot
+4 Floppy port / External floppy port / DB-19; Comm Slot; LC PDS; Cache slot; AirPort card slot / AirPort slot; IDE / ATA; SATA / Serial ATA; HDI-30; AAUI; GeoPort; Line in; Line out; Composite video; DB-15 / Apple video connector; Infrared port / IrDA; Expansion bay / Media bay; VRAM slot / VRAM SIMM; RJ-11 / Phone jack; Comm Slot II
+
+Q Name a chip (processor or support chip) used in an Apple computer before 2010
+1 6502 / MOS 6502; 68000 / Motorola 68000; PowerPC; G3 / PowerPC G3 / PowerPC 750; G4 / PowerPC G4 / PowerPC 7400 / 7450; G5 / PowerPC G5 / PowerPC 970; Core 2 Duo / Intel Core 2 Duo
+2 65C816 / 65816
+3 65C02; 68020; 68030; 68040; 68LC040; PowerPC 601 / 601; PowerPC 603 / 603; PowerPC 603e / 603e; PowerPC 604 / 604; PowerPC 604e / 604e; Core Duo; Core Solo; Xeon; Core i5; Core i7; 68881; 68882; ATI Rage / Rage; Radeon / ATI Radeon; GeForce / Nvidia GeForce
+4 IWM / Integrated Woz Machine; SWIM; Zilog 8530 / Z8530 / SCC; NCR 5380 / 5380; 6522 / VIA; Ensoniq 5503 / Ensoniq DOC; Apple Sound Chip / ASC; Mega II; Rage 128; Intel GMA 950 / GMA 950; Cuda; Egret; PMU / Power Manager; Grand Central; Heathrow; KeyLargo / Key Largo; UniNorth / Uni-N; DSP3210 / AT&T DSP3210
+5 VGC; FPI; AWACS; Burgundy; MESH; Curio; RBV; DAFB; Valkyrie; Platinum; Intrepid; Shasta; U3; K2; IOP; Bandit; Paddington
+6 486 / Intel 486
+
+Q Name a part of the classic Mac OS Toolbox whose name ends in Manager
+1 Window Manager / Window; Menu Manager / Menu; Memory Manager / Memory; Resource Manager / Resource; File Manager / File; Event Manager / Event; Font Manager / Font
+3 Dialog Manager / Dialog; Control Manager / Control; Sound Manager / Sound; Printing Manager / Print Manager / Printing; Process Manager / Process; List Manager / List; Scrap Manager / Scrap; Desk Manager / Desk; Device Manager / Device; Help Manager / Help; Speech Manager / Speech; Color Manager / Color; Palette Manager / Palette; Time Manager / Time; Script Manager / Script; Notification Manager / Notification; Alias Manager / Alias; Apple Event Manager / Apple Events / Apple Event; Gestalt Manager / Gestalt; Power Manager / Power; Slot Manager / Slot; SCSI Manager / SCSI
+4 Edition Manager / Edition; Component Manager / Component; Thread Manager / Thread; Drag Manager / Drag; Appearance Manager / Appearance; Code Fragment Manager / CFM; Text Services Manager; Display Manager / Display; Folder Manager / Folder; Vertical Retrace Manager / Vertical Retrace; Shutdown Manager / Shutdown; Start Manager; ADB Manager / ADB; AppleTalk Manager / AppleTalk; Sound Input Manager; Image Compression Manager; Contextual Menu Manager; Keychain Manager / Keychain; Package Manager
+5 Data Access Manager; Comm Resource Manager / Communications Resource Manager; Connection Manager; Terminal Manager; File Transfer Manager; Deferred Task Manager; Translation Manager; Collection Manager; Mixed Mode Manager; Exception Manager
+
+Q Name a voice the Mac's text-to-speech offered before 2010
+1 Fred; Victoria; Alex; Whisper; Princess; Bad News
+2 Zarvox
+3 Agnes; Albert; Bruce; Kathy; Ralph; Junior; Vicki; Hysterical; Good News; Bubbles; Boing; Bells; Deranged; Trinoids
+4 Bahh; Cellos; Pipe Organ
+
+Q Name an expansion card or peripheral made for the Apple II
+1 Disk II; Joystick / Apple Joystick; Apple Mouse / Mouse; ImageWriter / ImageWriter II; Paddles / Game paddles / Hand Controller
+2 Z-80 SoftCard / SoftCard / Microsoft SoftCard
+3 Language Card; 80-Column Card / 80-Column Text Card; Extended 80-Column Card; Super Serial Card; Mockingboard; KoalaPad / Koala Pad; Apple Graphics Tablet / Graphics Tablet; Thunderclock; Videoterm / Videx Videoterm; UniDisk 3.5 / UniDisk; DuoDisk; ProFile; Apple Mouse Card / Mouse Card; Silentype; Apple Dot Matrix Printer; Monitor II / Apple Monitor II; Monitor III / Apple Monitor III; Apple 5.25 Drive; Apple 3.5 Drive; Apple Modem; Apple Scribe
+4 Grappler / Grappler Plus; RamWorks; RamFactor; TransWarp; Zip Chip; Sider; Echo II; Apple-Cat / Novation Apple-Cat; Micromodem II / Hayes Micromodem; Parallel Interface Card / Apple Parallel Interface Card; Serial Interface Card / Apple Serial Interface Card; Communications Card / Apple Communications Card; Apple High-Speed SCSI Card / SCSI Card; Saturn 128K / Saturn card; RamCard / Microsoft RamCard; Phasor; Apple Letter Quality Printer; Apple Color Plotter; Thunderscan; Numeric keypad / Apple Numeric Keypad; IIc Flat Panel Display / Apple IIc Flat Panel
+5 Sup'R'Terminal; Sup'R'Mod; ALF Music Card; UltraTerm / Videx UltraTerm; Applicard; Rocket Chip; Corvus hard disk / Corvus; Rana Elite / Rana drive; Timemaster; Z-80 Plus
+6 Apple II Video Overlay Card / Video Overlay Card
+
+Q Name a compiler, assembler or development tool for the Apple II or classic Mac
+1 Applesoft BASIC / Applesoft; HyperCard; MPW / Macintosh Programmer's Workshop; CodeWarrior / Metrowerks CodeWarrior; THINK C / Lightspeed C; Integer BASIC
+2 ResEdit
+3 THINK Pascal / Lightspeed Pascal; MacsBug; Apple Pascal / UCSD Pascal; Merlin; Macintosh Pascal; MacApp; SuperCard; Prograph; Lisa Workshop / Workshop; Microsoft BASIC; ZBasic; FutureBASIC; True BASIC; REALbasic; Turbo Pascal; HyperTalk; Script Editor; AppleScript; Apple Logo / Logo; Mini-Assembler / Mini Assembler
+4 ORCA / ORCA-M / ORCA-C; APW / Apple IIgs Programmer's Workshop; EDASM; Sweet 16; TMON / The Monitor; Aztec C; Consulair C; Kyan Pascal; MacForth; Mops; Neon; Macintosh Common Lisp / MCL / Coral Common Lisp; Symantec C++; Resorcerer; Fantasm; S-C Macro Assembler; MDS / Macintosh 68000 Development System; PowerPlant; THINK Class Library / TCL; Apple Fortran; Apple PILOT / SuperPILOT
+5 LISA / LISA assembler; Instant Pascal; MacAsm; TASC / The Applesoft Compiler; The Debugger / Jasik Debugger; GPLE
+
+Q Name an extension Apple shipped in the classic Mac OS Extensions folder
+1 QuickTime; AppleScript; Open Transport; ColorSync; QuickDraw 3D
+3 Apple Guide; QuickDraw GX; AppleShare; File Sharing Extension / File Sharing; Network Extension; Speech Manager; MacinTalk / MacinTalk Pro / MacinTalk 3; Apple CD-ROM; Foreign File Access; High Sierra File Access; ISO 9660 File Access; Audio CD Access; Apple Photo Access; Printer Share; LaserWriter 8 / LaserWriter; ImageWriter; StyleWriter; Sound Manager; PrintMonitor; Desktop Printer Spooler; Find By Content; Color Picker; Appearance Extension; Contextual Menu Extension; Open Transport PPP
+4 Text Encoding Converter; Shared Library Manager; SOMobjects for Mac OS / SOMobjects; OpenDoc Libraries / OpenDoc; Mac OS Runtime for Java / MRJ; ObjectSupportLib; Thread Manager; WorldScript Power Adapter; URL Access; EtherTalk Phase 2 / EtherTalk; Apple Enet; Ethernet (Built-In); QuickTime Musical Instruments; QuickTime PowerPlug; QuickTime MPEG Extension; Apple Modem Tool; Serial Tool; AppleTalk ImageWriter; Desktop PrintMonitor; Clipping Extension; Location Manager Extension / Location Manager; File Sharing Library
+
+Q Name an Apple advertising campaign, advert or slogan from before 2010
+1 Think Different / Here's to the Crazy Ones / The Crazy Ones; 1984 / Big Brother; Get a Mac / I'm a Mac / Hello, I'm a Mac / Mac vs PC; Switch / Switchers; iPod silhouettes / Silhouettes / Silhouette
+2 Lemmings
+3 Computer for the rest of us / The computer for the rest of us; 1,000 songs in your pocket; There's an app for that; Rip. Mix. Burn.; The power to be your best; Hello (again) / Hello again; Hello
+4 Byte into an Apple; Test Drive a Macintosh; Welcome, IBM. Seriously.; What's on your PowerBook?; Apple II Forever; Snail / Pentium Snail; Toasted Bunny / Bunny
+5 Yum; Sorry, no beige
+
+Q Name a company that published software for the Apple II (not Apple itself)
+1 Broderbund / Broderbund Software; Microsoft; Electronic Arts / EA; Sierra On-Line / Sierra / On-Line Systems; Infocom; MECC
+3 Sirius Software / Sirius; Sir-Tech; Muse Software / Muse; Epyx / Automated Simulations; MicroProse; SSI / Strategic Simulations; Origin Systems / Origin; Beagle Bros; Activision; Accolade; Interplay; Spinnaker / Spinnaker Software; The Learning Company / Learning Company; Davidson / Davidson & Associates; Softdisk; Mindscape; Sublogic / subLOGIC; Adventure International; Avalon Hill; Datasoft; Data East; The Software Toolworks / Software Toolworks; Spectrum HoloByte; VisiCorp / Personal Software
+4 Datamost; Penguin Software / Polarware; Synergistic Software; Edu-Ware; Southwestern Data Systems; Gebelli Software; Stoneware; Hayden Software / Hayden; California Pacific / California Pacific Computer; Continental Software; Sensible Software; Artsci; Micro Lab; LJK Enterprises / LJK; Springboard / Springboard Software; Timeworks; Berkeley Softworks / GeoWorks; Applied Engineering; Central Point Software / Central Point; Omega Microware; Roger Wagner Publishing; Byte Works / The Byte Works; Sunburst / Sunburst Communications; Optimum Resource
+5 Quality Software; Monogram; Arktronics; Funk Software; Lightning Software; Krell Software / Krell; Terrapin
+
+Q Name a company other than Apple that published Macintosh software before 2000
+1 Microsoft; Adobe / Adobe Systems; Quark; Macromedia; Netscape; Symantec; Aldus
+2 Bungie
+3 Broderbund; Cyan; Ambrosia Software / Ambrosia; Silicon Beach Software / Silicon Beach; Deneba; Altsys; Spectrum HoloByte; Aladdin Systems; Connectix; Casady & Greene; Now Software; Berkeley Systems; Intuit; Mark of the Unicorn / MOTU; Opcode / Opcode Systems; Digidesign; Metrowerks; Bare Bones Software / Bare Bones; Electronic Arts / EA; Sierra On-Line / Sierra; LucasArts; Blizzard / Blizzard Entertainment; MacPlay; MacSoft; Aspyr; Activision; Maxis; Wolfram Research; WordPerfect Corporation / WordPerfect; Lotus / Lotus Development; Corel; Qualcomm; Avid / Avid Technology; Interplay; Infocom
+4 CE Software; Delta Tao; Nisus Software / Nisus; Ann Arbor Softworks; Living Videotext; Fifth Generation Systems; Dubl-Click Software / Dubl-Click; Central Point Software / Central Point; Farallon; Global Village; ACI / ACIUS; Blyth Software / Blyth; ProVUE; Odesta; Fractal Design; MetaCreations / MetaTools; Specular International / Specular; Strata; Diehl Graphsoft / Graphsoft; Dantz Development / Dantz; Insignia Solutions / Insignia; MacroMind; Paracomp; Electric Image; Sir-Tech; Mindscape; Data Translation / Media 100; Inspiration Software; Stairways Software
+5 MathWorks / The MathWorks; MYOB; UserLand / UserLand Software; TGS Systems; Thought I Could
+
+C Computing
+Q Name a computer sold by Sinclair, Acorn or Amstrad
+1 ZX Spectrum / Spectrum / Sinclair Spectrum; BBC Micro / BBC Model B; ZX81 / Sinclair ZX81; Amstrad CPC; Acorn Electron / Electron; Archimedes / Acorn Archimedes
+3 ZX80 / Sinclair ZX80; ZX Spectrum 128 / Spectrum 128; ZX Spectrum Plus / Spectrum Plus; ZX Spectrum +2 / Spectrum +2; ZX Spectrum +3 / Spectrum +3; Sinclair QL / QL; Acorn Atom / Atom; BBC Master / Master 128; Risc PC / RiscPC; CPC 464; CPC 6128; CPC 664; Amstrad PCW / PCW; PCW 8256; PCW 8512; PCW 9512; PC1512 / Amstrad PC1512; PC1640 / Amstrad PC1640; A3000 / Acorn A3000
+4 BBC Model A; BBC B Plus / BBC Model B Plus; Master Compact; A5000; A7000; A3010; A3020; A4000; Acorn A4; A310; A440; A540; A305; Acorn System 1 / System 1; MK14; 464 Plus / CPC 464 Plus; 6128 Plus / CPC 6128 Plus; PPC 512; PPC 640; PC2086; PC2386; Mega PC / Amstrad Mega PC; NC100 / Amstrad NC100 / Notepad Computer; NC200; PcW16 / PCW16; Sinclair PC200 / PC200
+5 Acorn System 2; Acorn System 3; Acorn System 4; Acorn System 5; BBC Master Turbo; BBC Domesday System / Domesday System; Acorn Cambridge Workstation
+
+Q Name a computer sold by Commodore or by Atari
+1 Commodore 64 / C64; VIC-20 / VIC 20 / VC-20; Amiga 500 / A500; Atari ST; Commodore PET / PET; Atari 800; Amiga 1200 / A1200; Commodore 128 / C128
+3 Amiga 1000 / A1000; Amiga 2000 / A2000; Amiga 3000 / A3000; Amiga 4000 / A4000; Amiga 600 / A600; Commodore 16 / C16; Plus 4 / Commodore Plus 4; SX-64 / Executive 64; Atari 400; 800XL / Atari 800XL; 130XE / Atari 130XE; 65XE / Atari 65XE; 520ST / Atari 520ST; 1040ST / Atari 1040ST; Atari Falcon / Falcon030; Atari TT / TT030; Mega ST / Atari Mega ST; Atari STE / STE; XE Game System / XEGS; Atari Portfolio / Portfolio; CDTV / Commodore CDTV
+4 Commodore 64C / C64C; Commodore 128D / C128D; Commodore 116 / C116; SuperPET; CBM-II / Commodore B128 / B128; KIM-1; Max Machine / Ultimax; Educator 64; PET 2001; CBM 8032; Amiga 500 Plus / A500 Plus; Amiga 1500 / A1500; Amiga 2500 / A2500; Amiga 3000T / A3000T; Amiga 4000T / A4000T; Commodore PC10 / PC10; Commodore PC20 / PC20; Commodore PC1; Commodore Colt / Colt; Atari 1200XL / 1200XL; Atari 600XL / 600XL; Atari 800XE / 800XE; Mega STE; Atari Stacy / Stacy; ST Book / Atari ST Book; Atari PC1; 520STFM
+5 Atari Transputer Workstation / ATW800; CBM 4032; CBM 3032; Amiga 3000UX
+
+Q Name a microcomputer or home computer first sold before 1980
+1 Apple II; Apple I / Apple 1; Altair 8800 / Altair / MITS Altair; Commodore PET / PET / PET 2001; TRS-80 / TRS-80 Model I
+3 IMSAI 8080 / IMSAI; Atari 400; Atari 800; TI-99 4 / TI-99; Apple II Plus; Sol-20 / Sol; KIM-1; Heathkit H8 / H8; Heathkit H89 / H89 / Zenith Z-89; Exidy Sorcerer / Sorcerer; Ohio Scientific Challenger / Challenger; Compucolor II; North Star Horizon; IBM 5100; Kenbak-1 / Kenbak; Micral N / Micral; TRS-80 Model II
+4 Cromemco Z-1; Cromemco Z-2; Vector Graphic Vector 1 / Vector 1; SWTPC 6800; Mark-8; Scelbi-8H / Scelbi; Sphere 1; Wang 2200; Altair 680; Poly-88 / PolyMorphic Poly-88; Nascom 1 / Nascom; Research Machines 380Z / 380Z; Microtan 65 / Tangerine Microtan; MK14; Acorn System 1; Sharp MZ-80K / MZ-80K; NEC TK-80 / TK-80; NEC PC-8001 / PC-8001; COSMAC ELF / ELF; COSMAC VIP / RCA COSMAC VIP; Apple II Europlus; IBM 5110; Intertec SuperBrain / SuperBrain
+5 Heathkit H11 / H11; Interact Home Computer / Interact; ELF II / Netronics ELF II; Superboard II / Ohio Scientific Superboard; SYM-1 / Synertek SYM-1; AIM-65 / Rockwell AIM-65; Hitachi Basic Master / Basic Master; Q1; Compucolor 8001
+
+Q Name a dialect or version of the BASIC programming language
+1 Applesoft BASIC / Applesoft; Visual Basic; QBasic; GW-BASIC; BBC BASIC; Commodore BASIC
+3 Integer BASIC; Microsoft BASIC / MS BASIC; BASICA; QuickBASIC; Turbo Basic; PowerBASIC; True BASIC; Dartmouth BASIC; Atari BASIC; Sinclair BASIC; Locomotive BASIC; AmigaBASIC; AMOS; STOS; Blitz Basic / BlitzBasic; PureBasic; FreeBASIC; Liberty BASIC; Tiny BASIC; Altair BASIC; MSX BASIC; VBA / Visual Basic for Applications; VBScript; REALbasic; Visual Basic .NET / VB.NET; TI BASIC; Small Basic / Microsoft Small Basic
+4 Palo Alto Tiny BASIC; MBASIC / BASIC-80; Apple Business BASIC; Color BASIC; Extended Color BASIC; Level I BASIC; Level II BASIC; Simons' BASIC; HP Time-Shared BASIC; ST BASIC; GFA BASIC; Omikron BASIC; ZBasic; FutureBASIC; Chipmunk Basic; DarkBASIC / Dark Basic; Mallard BASIC; BASIC09 / Basic09; BlitzMax; TI Extended BASIC; BASIC-PLUS; Cassette BASIC; Atari Microsoft BASIC; SuperBASIC; Turbo Basic XL; Beta BASIC; PBASIC; QB64; Gambas; XBasic; Atom BASIC
+5 Benton Harbor BASIC; Bally BASIC; Business BASIC; Galaksija BASIC
+
+Q Name a keyword or function in a classic BASIC such as Applesoft or GW-BASIC
+1 PRINT; GOTO; IF; THEN; FOR; NEXT; INPUT; REM; END; LET; GOSUB; RUN
+3 RETURN; ELSE; TO; STEP; DIM; LIST; NEW; LOAD; SAVE; DATA; READ; RESTORE; ON; POKE; PEEK; CLS; HOME; STOP; CONT; CLEAR; RND; INT; ABS; SQR; SIN; COS; TAN; LOG; LEN; LEFT$; RIGHT$; MID$; CHR$; ASC; STR$; VAL; GET; INKEY$; LOCATE; BEEP; SOUND; WHILE; WEND; CIRCLE; LINE; COLOR; AND; OR; NOT; DEF FN; HTAB; VTAB; PLOT; HPLOT; GR; HGR; CALL; TAB
+4 ATN; EXP; SGN; SPC; PLAY; PAINT; DRAW; SCREEN; WIDTH; HCOLOR; USR; FRE; POS; TRACE; NOTRACE; TRON; TROFF; INVERSE; NORMAL; FLASH; WAIT; POP; ONERR; RESUME; OPEN; CLOSE; KEY; RANDOMIZE; SWAP; ERASE; LPRINT; OUT; INP; DELETE; AUTO; RENUM; EDIT; FILES; KILL; MERGE; CHAIN; TIMER; DATE$; TIME$; HIMEM; LOMEM
+5 XDRAW; ROT; SCALE; PDL; SCRN; SPEED; SHLOAD; STORE; RECALL; ERL; ERR; COMMON; VARPTR; HGR2
+
+Q Name a reserved keyword of the C programming language (any standard)
+1 int; char; if; else; for; while; return; void; float; double
+3 auto; break; case; const; continue; default; do; enum; extern; goto; long; register; short; signed; sizeof; static; struct; switch; typedef; union; unsigned; volatile
+4 inline; restrict; bool / _Bool; true; false; nullptr; typeof; constexpr; static_assert / _Static_assert; thread_local / _Thread_local; alignas / _Alignas; alignof / _Alignof
+5 _Complex; _Imaginary; _Atomic; _Generic; _Noreturn; typeof_unqual; _BitInt; _Decimal32; _Decimal64; _Decimal128
+6 entry
+
+Q Name a function in the C standard library
+1 printf; scanf; malloc; free; strlen; strcpy; fopen; exit; strcmp
+3 calloc; realloc; strcat; strncpy; strncmp; strncat; memcpy; memset; memmove; memcmp; fclose; fread; fwrite; fprintf; fscanf; fgets; fputs; fgetc; fputc; getchar; putchar; gets; puts; sprintf; snprintf; sscanf; atoi; atof; atol; strtol; strtod; abort; atexit; qsort; bsearch; rand; srand; time; clock; abs; sqrt; pow; sin; cos; tan; exp; log; floor; ceil; fabs; isalpha; isdigit; isspace; toupper; tolower; strchr; strrchr; strstr; strtok; getc; putc; fseek; ftell; feof
+4 memchr; strtoul; difftime; mktime; strftime; localtime; gmtime; asctime; ctime; labs; div; log10; fmod; atan2; isupper; islower; isalnum; ispunct; strerror; ungetc; rewind; fflush; ferror; setjmp; longjmp; signal; raise; getenv; system; remove; rename; tmpfile; tmpnam; perror; setvbuf; freopen; vprintf; setlocale; strspn; strcspn; strpbrk
+5 localeconv; mblen; mbstowcs; wcstombs; strcoll; strxfrm; ldexp; frexp; modf; setbuf; clearerr; fgetpos; fsetpos; vfprintf; vsprintf; ldiv
+
+Q Name a Unix or Linux shell command
+1 ls; cd; rm; cp; mv; cat; grep; mkdir; pwd; sudo; man; chmod
+3 rmdir; echo; find; tar; more; less; head; tail; sort; uniq; wc; diff; ln; du; df; mount; umount; who; whoami; passwd; su; crontab; kill; ps; top; vi; make; awk; sed; touch; date; ssh; scp; chown; gzip; gunzip; zip; unzip; curl; wget; history; alias; export; which; clear; exit; reboot; shutdown; ifconfig; ping; telnet; ftp; nano; vim; emacs; tee; xargs; file; cal; sleep; uname; hostname; free; env; locate
+4 ed; tr; cut; paste; bc; dc; expr; chgrp; umask; nohup; nice; whereis; netstat; dd; fsck; mkfs; od; strings; nm; split; join; cmp; comm; fmt; nroff; troff; lpr; lp; write; wall; mesg; talk; at; yes; banner; fortune; uptime; w; last; id; groups; chroot; rsync; screen; tmux; jobs; fg; bg; time; watch; finger; killall; pkill; tput; stty; printenv; basename; dirname; seq; rev; tac; nl; pr; col; look; cowsay
+5 uucp; cu; rlogin; rsh; biff; mail; ar; ranlib; lint; yacc; lex; m4; units; factor; apropos; whatis; newgrp; logname; tty; sync
+
+Q Name a Unix or Unix-like operating system (not a Linux distribution)
+1 Linux; macOS / Mac OS X / OS X; FreeBSD; Solaris; BSD / Berkeley Software Distribution / Berkeley Unix
+3 NetBSD; OpenBSD; SunOS; AIX; HP-UX; IRIX; Xenix; A-UX / AUX / Apple A-UX; Ultrix; Tru64 / Digital UNIX / OSF-1; System V / Unix System V / SVR4; Minix; NeXTSTEP; Darwin; UnixWare; SCO OpenServer / OpenServer / SCO Unix; QNX; Research Unix / Version 7 Unix / Version 7 / V7; Coherent; DragonFly BSD / DragonFly
+4 386BSD; BSD-OS / BSDi; OpenSolaris; illumos; OpenIndiana; SmartOS; Dynix / DYNIX-ptx; Reliant UNIX / SINIX; UNICOS; Domain-OS; DG-UX; INTERACTIVE UNIX; LynxOS; GNU Hurd / Hurd; OS-9; System III / Unix System III; PC-BSD / TrueOS; GhostBSD; MidnightBSD; Mac OS X Server; OPENSTEP
+5 UTS / Amdahl UTS; PC-IX; Venix; Idris; Cromix; MiNT / FreeMiNT; Amix; Trusted Solaris; MirOS BSD; ConvexOS; Sprite; UNOS
+6 PWB-UNIX / Programmer's Workbench
+
+Q Name an HTML tag (element) that web browsers knew before 2000
+1 html; body; head; title; p; a; img; br; table; b; i
+3 hr; h1; h2; h3; h4; h5; h6; tr; td; th; ul; ol; li; u; em; strong; font; center; div; span; form; input; select; option; textarea; frame; frameset; iframe; blink; marquee; pre; code; blockquote; meta; link; script; style; sub; sup; tt; big; small; strike; map; area; applet; object; embed; noscript; caption
+4 dl; dt; dd; s; param; noframes; address; cite; kbd; var; samp; dfn; abbr; acronym; thead; tbody; tfoot; col; colgroup; label; fieldset; legend; button; base; basefont; isindex; menu; dir; del; ins; q; nobr; optgroup; bdo
+5 wbr; layer; ilayer; spacer; multicol; bgsound; xmp; listing; plaintext; nextid; keygen
+
+Q Name an online service or computer network that was running before 1995
+1 CompuServe; AOL / America Online; Prodigy; ARPANET; Usenet; Internet; World Wide Web / The Web; Minitel / Teletel
+3 GEnie; Delphi; The Source; BIX / Byte Information Exchange; AppleLink; eWorld; Quantum Link / Q-Link; MCI Mail; FidoNet; BITNET; NSFNET; CSNET; JANET; Prestel; Bildschirmtext / BTX; IRC / Internet Relay Chat; Gopher; The WELL / WELL; Telenet / SprintNet; Tymnet; EFnet
+4 PlayNET; Viewtron; CIX / Compulink Information Exchange; Micronet 800 / Micronet; ECHO; Cleveland Free-Net / Free-Net; EARN; MILNET; Dialog; LexisNexis / Lexis; Dow Jones News Retrieval; ImagiNation Network / Sierra Network; Undernet; DALnet; PC-Link; UUCPnet / UUCP; EUnet; ALOHAnet; Cyclades; Merit Network / Merit; Datapac; Transpac; Telidon; NewsNet
+5 NPL Network; SWIFT; RelayNet / RIME
+
+Q Name an abbreviation used in online chat, text messages or email
+1 LOL; BRB; OMG; BTW; IDK; TTYL; IMO; FYI; ROFL / ROTFL
+3 IMHO; AFK; AFAIK; IIRC; FWIW; TIA; JK; NP; TY; THX; GTG / G2G; BBL; CU / CYA; L8R; NVM; TBH; IRL; NSFW; PM; DM; ASL; WB; GG; GL; FTW; BFF; TLDR; YOLO; LMK; IKR; ILY; XOXO; OMW; TMI; PLS / PLZ; MSG; SMH; BF; GF; RN; ATM
+4 HTH; YMMV; OTOH; TTFN; BBIAB; B4N; NBD; ICYMI; FOMO; IMNSHO; AFAICT; IANAL; ETA; OP; HMU; HF; BRT; PPL; TXT; CUL8R; GR8; B4; EOD; EOM; OOO; NM; BTDT; IYKYK
+5 ISTR; HAND; FOAF; PEBKAC; AFAIR; WFM
+
+Q Name a program used to run a dial-up bulletin board system (BBS)
+1 WWIV; Wildcat! / Wildcat; PCBoard; Telegard; Renegade; Synchronet
+3 RemoteAccess / Remote Access; Maximus; Opus / Opus-CBCS; Fido / FidoBBS; TBBS; Searchlight / Searchlight BBS; The Major BBS / Major BBS / Galacticomm; Worldgroup; Citadel; GT Power; Spitfire; Hermes; FirstClass; TeleFinder; Mystic BBS / Mystic; Iniquity; AmiExpress / Ami-Express; C-Net; Color 64; QuickBBS; ProBoard; RBBS-PC / RBBS; CBBS
+4 Oblivion 2; Image BBS; GBBS; Red Ryder Host; DLG Pro / DLG; Waffle; PicoSpan; EzyCom; SuperBBS; TAG BBS / TAG; FoReM / FoReM ST; Punter BBS
+
+Q Name a file compression or archive format
+1 ZIP; RAR; 7z / 7-Zip; tar / Tarball; gzip / GZ
+2 StuffIt / SIT
+3 ARC; ARJ; LHA / LZH; bzip2 / BZ2; xz; cpio; shar / Shell archive; Compact Pro / CPT; Zoo; CAB / Cabinet; compress / Z; JAR; DiskDoubler; LZMA; Zstandard / zstd; WIM
+4 ar; pack; PAK; DMS; LZX; Squeeze / SQ; LBR; ACE; ZPAQ; PAQ; lzip; lzop; LZ4; Brotli; HA; UC2; PowerPacker; SEA / Self-extracting archive; XAR; Crunch
+
+Q Name a computer file system (on disk, over a network or in memory)
+1 FAT32; NTFS; HFS / Mac OS Standard; HFS Plus / Mac OS Extended; APFS; exFAT; ext4
+3 FAT / File Allocation Table; FAT12; FAT16; VFAT; MFS / Macintosh File System; ext2; ext3; ReiserFS / Reiser4; XFS; JFS; Btrfs; ZFS; UFS / Unix File System; FFS / Fast File System; ISO 9660; Joliet; UDF; HPFS; NFS / Network File System; SMB / CIFS; AFS / Andrew File System; tmpfs; procfs
+4 ext; OFS / Old File System; SFS / Smart File System; ADFS; BFS / Be File System; Minix file system; VxFS / Veritas File System; GFS2; OCFS2; F2FS; HAMMER; NILFS; SquashFS; cramfs; JFFS2; UBIFS; YAFFS; ReFS; Lustre; Coda; sysfs; devfs; romfs; Files-11; VMFS; WAFL; AdvFS; HDFS; CephFS; GPFS
+5 Xiafs; EFS / Extent File System; ProDOS; DFS / Acorn DFS; QNX4 file system; PFS / Professional File System
+
+Q Name a word processor program released before 2000
+1 Microsoft Word / Word; WordPerfect; WordStar; MacWrite; WordPad; Lotus Word Pro / Word Pro
+2 Electric Pencil
+3 Bank Street Writer; Apple Writer / AppleWriter; PFS:Write / PFS Write; MultiMate; XyWrite; Ami Pro; DisplayWrite; Volkswriter; EasyWriter; WriteNow; Nisus Writer; FullWrite; WordStar 2000; LocoScript; Protext; Wordwise; Mini Office; SpeedScript; Paperclip; Tasword; Final Writer; Wordworth; ProWrite; Kindwords; Windows Write / Write; StarWriter; Scripsit; AtariWriter; 1st Word / First Word; Magic Window; Screenwriter
+4 NewWord; PC-Write; Leading Edge Word Processor; Professional Write; View; EasyScript; Scribble!; Excellence!; 1st Word Plus / First Word Plus; Samna Word / Samna; Lotus Manuscript; Sprint; Q&A Write; Word Juggler; Letter Perfect; Perfect Writer; Peachtext; Textcraft; Ichitaro; Hangul / HWP; AbiWord; Signum; Interword
+5 Final Copy; Pen Pal; Wordcraft; Superscript
+
+Q Name a spreadsheet program released before 2000
+1 Microsoft Excel / Excel; Lotus 1-2-3 / 1-2-3 / Lotus 123; VisiCalc; Quattro Pro / Quattro; SuperCalc
+3 Multiplan; Wingz; Lotus Improv / Improv; StarCalc / StarOffice Calc; Javelin; Resolve / Claris Resolve; VP-Planner; As-Easy-As; PlanPerfect; Trapeze; Full Impact
+4 Lucid 3-D; Boeing Calc; Logistix; Magic Calc / MagiCalc; PractiCalc; CalcResult; Twin / Mosaic Twin; Xess; Oleo; sc; Abacus; PipeDream; ViewSheet; Lotus Symphony / Symphony
+5 BusiCalc; VisiCalc Advanced Version
+
+Q Name a magazine about computers or video games first published before 2000
+1 Byte; PC Magazine / PC Mag; Macworld; Wired; PC World; Nintendo Power; PC Gamer
+3 MacUser; MacWeek; Compute!; Compute!'s Gazette; Creative Computing; Dr. Dobb's Journal / Dr. Dobb's; Kilobaud / Kilobaud Microcomputing; 80 Micro; Nibble; A+; inCider; Softalk; Antic; ANALOG Computing / ANALOG; Ahoy!; Run; Family Computing; InfoWorld; Computerworld; MacAddict; MacFormat; Amiga Format; Amiga Power; CU Amiga; AmigaWorld; Zzap!64 / Zzap; Crash; Your Sinclair; Sinclair User; Commodore User; Personal Computer World / PCW; Acorn User; Computer Gaming World / CGW; Computer and Video Games / C+VG / CVG; ST Format; Amstrad Action; PC Zone; Edge; Electronic Gaming Monthly / EGM; GamePro; Electronic Games; Next Generation; Famitsu; PC Format; Computer Shopper; 2600 / 2600: The Hacker Quarterly
+4 Call-A.P.P.L.E.; The Micro User; Electron User; Popular Computing Weekly; Your Computer; Atari User; Page 6; Amtix!; Mean Machines; MacTech / MacTutor; PC Week; PC Plus; Home Computing Weekly; Commodore Format; Amiga Computing; Your Spectrum; Big K; ACE / Advanced Computer Entertainment; The Games Machine; Zero; GamesMaster; Super Play; Total!; GameFan; Mondo 2000; Boardwatch; Input; Dragon User; Sega Power; Official PlayStation Magazine; Sinclair Programs
+5 Interface Age; Micro Adventurer; Hardcore Computist; Open-Apple / A2-Central; MacHome / MacHome Journal; Amiga Shopper
+
+Q Name a founder or co-founder of a computer, chip or software company founded before 1990
+1 Bill Gates; Steve Jobs; Steve Wozniak / Woz; Paul Allen; Michael Dell; Larry Ellison
+2 Ronald Wayne / Ron Wayne
+3 Jack Tramiel; Nolan Bushnell; Ken Olsen; An Wang; Gary Kildall; Adam Osborne; Clive Sinclair; Alan Sugar; Hermann Hauser; Chris Curry; Rod Canion; Scott McNealy; Andy Bechtolsheim; Vinod Khosla; Bill Joy; Bill Hewlett / William Hewlett; David Packard / Dave Packard; Robert Noyce / Bob Noyce; Gordon Moore; Jerry Sanders; Seymour Cray; Ed Roberts; Bob Metcalfe; Mitch Kapor; Dan Bricklin; Bob Frankston; Philippe Kahn; John Warnock; Charles Geschke / Chuck Geschke; Trip Hawkins; Ken Williams; Roberta Williams; Richard Garriott; Sid Meier; Jim Clark; Len Bosack; Sandy Lerner; Ted Waitt; Gene Amdahl
+4 Ted Dabney; Harlan Anderson; Jim Harris; Bill Murto; Paul Brainerd; Bill Stealey; Doug Carlston; Gary Carlston; Federico Faggin; Ralph Ungermann; Dennis Hayes; Dale Heatherington; Ray Ozzie; Bill Millard; George Morrow; Harry Garland; Roger Melen; Bob Marsh; Chuck Peddle; Max Palevsky; William Norris; Herman Hollerith; John Mauchly; J. Presper Eckert / Presper Eckert; Andy Hertzfeld; Burrell Smith; John Walker; Bob Miner; Ed Oates; Jonathan Sachs; David Crane; Alan Miller; Jim Levy; David Potter; Andrew Kay; Gary Hendrix; Dave Lebling; Marc Blank; Jon Freeman; Mike Hammond
+6 Owen Garriott
+
+C Video Games
+Q Name a person known for designing or programming video games before 2000
+1 Shigeru Miyamoto; Sid Meier; Will Wright; John Carmack; John Romero; Richard Garriott / Lord British; Hideo Kojima; Peter Molyneux
+2 Jordan Mechner
+3 Roberta Williams; Ken Williams; Ron Gilbert; Tim Schafer; Dave Grossman; Dani Bunten / Danielle Bunten Berry / Dan Bunten; Steve Meretzky; Dave Lebling; Marc Blank; Chris Crawford; David Braben; Ian Bell; Jeff Minter; Matthew Smith; Bill Budge; Nasir Gebelli; Tom Hall; American McGee; Ed Boon; Al Lowe; Jane Jensen; Warren Spector; Chris Roberts; Alexey Pajitnov; Eugene Jarvis; Toru Iwatani; Tomohiro Nishikado; Ralph Baer; Steve Russell; Allan Alcorn / Al Alcorn; Warren Robinett; Howard Scott Warshaw; David Crane; Yu Suzuki; Hironobu Sakaguchi; Yuji Horii; Satoshi Tajiri; Gunpei Yokoi; Masahiro Sakurai; Rand Miller; Robyn Miller; Tim Sweeney; Shinji Mikami; Brian Fargo; Eric Chahi; David Jones; Julian Gollop; Sandy Petersen
+4 Brian Moriarty; Jon Ritman; Archer Maclean; Lori Cole; Corey Cole; Michael Toy; Glenn Wichman; Garry Kitchen; Carol Shaw; Rob Fulop; Doug Smith; Dan Gorlin; Paul Reiche III / Paul Reiche; Jon Freeman; Anne Westfall; Keiji Inafune; Yoshio Sakamoto; Eiji Aonuma; Tetsuya Mizuguchi; Bruce Artwick; Robert Woodhead; Andrew Greenberg; Silas Warner; Will Crowther; Don Woods; Jason Jones; Ken Levine; Cliff Bleszinski; Hal Barwood; Noah Falstein; Brenda Romero / Brenda Brathwaite; Doug Church; Paul Neurath; Raph Koster; Jeff Vogel; Paul Cuisset; Michel Ancel; Frederick Raynal; Oliver Twins / Philip Oliver / Andrew Oliver; Dino Dini; Jon Hare; Mike Singleton; Andrew Braybrook; Raffaele Cecco; Jez San
+
+Q Name a game released for MS-DOS before 1996
+1 Doom; Wolfenstein 3D; Commander Keen; Prince of Persia; SimCity; Civilization / Sid Meier's Civilization; Lemmings; The Secret of Monkey Island / Monkey Island; Tetris; Doom II
+3 King's Quest; Day of the Tentacle; Duke Nukem; Jazz Jackrabbit; Raptor / Raptor: Call of the Shadows; One Must Fall 2097 / One Must Fall; Descent; Heretic; Hexen; Rise of the Triad; Ultima Underworld; Wing Commander; X-COM / UFO: Enemy Unknown; Dune II; Command & Conquer; Warcraft; Warcraft II; Master of Orion; Syndicate; Theme Park; Alone in the Dark; Full Throttle; Sam & Max Hit the Road / Sam and Max; Fate of Atlantis / Indiana Jones and the Fate of Atlantis; Leisure Suit Larry; Space Quest; Police Quest; Quest for Glory; Gabriel Knight; Scorched Earth; Gorillas; Microsoft Flight Simulator / Flight Simulator; Pirates!; Railroad Tycoon; Transport Tycoon; Stunts; The Incredible Machine; Carmen Sandiego / Where in the World Is Carmen Sandiego; Mortal Kombat; Rayman; Magic Carpet; System Shock; TIE Fighter; X-Wing; Dark Forces; SimCity 2000; Ultima VII; The 7th Guest / 7th Guest; Another World / Out of This World; Flashback; Cannon Fodder; Worms; The Lost Vikings / Lost Vikings; Elite; Frontier: Elite II / Frontier; Star Control II; Heroes of Might and Magic; Colonization
+4 Jill of the Jungle; Blake Stone; Master of Magic; Lands of Lore; Eye of the Beholder; Little Big Adventure / Relentless; Prehistorik; SkyRoads; Nibbles; Digger; Alley Cat; Hugo's House of Horrors; F-19 Stealth Fighter; Gunship; Test Drive; Crystal Caves; Secret Agent; Cosmo's Cosmic Adventure; Bio Menace; Hocus Pocus; Major Stryker; Jetpack; Comanche / Comanche: Maximum Overkill; Crusader: No Remorse / Crusader; Terminal Velocity; Tyrian; Epic Pinball; Pinball Fantasies; Wasteland; Starflight; Maniac Mansion; Zak McKracken; Loom; Privateer; Under a Killing Moon; Dungeon Master; Betrayal at Krondor; Darklands; Links; Jagged Alliance; Phantasmagoria; ZZT
+5 Paratrooper; Sopwith; Kroz; Castle Adventure; Thexder; Monuments of Mars; Dangerous Dave
+
+Q Name a game published by Infocom before 1990
+1 Zork / Zork I; Hitchhiker's Guide / The Hitchhiker's Guide to the Galaxy; Planetfall; Zork II; Zork III
+2 Leather Goddesses of Phobos
+3 Enchanter; Sorcerer; Spellbreaker; Deadline; The Witness / Witness; Suspect; Starcross; Suspended; Infidel; Wishbringer; A Mind Forever Voyaging; Trinity; Ballyhoo; Bureaucracy; The Lurking Horror / Lurking Horror; Stationfall; Beyond Zork; Zork Zero; Hollywood Hijinx; Cutthroats; Moonmist; Plundered Hearts; Seastalker; Sherlock / Riddle of the Crown Jewels
+4 Border Zone; Journey; Shogun; Arthur / Arthur: The Quest for Excalibur; Nord and Bert; BattleTech / The Crescent Hawk's Inception; Quarterstaff; Mines of Titan
+5 Fooblitzky
+
+Q Name a game developed or published by Sierra On-Line before 2000
+1 King's Quest; Space Quest; Leisure Suit Larry; Police Quest; Half-Life
+2 Mystery House
+3 Quest for Glory / Hero's Quest; Gabriel Knight; Phantasmagoria; The Colonel's Bequest / Laura Bow; The Dagger of Amon Ra; Conquests of Camelot; Conquests of the Longbow; Codename: ICEMAN / Code-Name Iceman; Manhunter / Manhunter: New York; Gold Rush!; Mixed-Up Mother Goose; The Black Cauldron / Black Cauldron; Lighthouse / Lighthouse: The Dark Being; Shivers; Torin's Passage; Freddy Pharkas / Freddy Pharkas: Frontier Pharmacist; Homeworld; Caesar II; Pharaoh; Red Baron; The Incredible Machine / Incredible Machine; Starsiege: Tribes / Tribes; EcoQuest; The Castle of Dr. Brain / Castle of Dr. Brain; Hoyle / Hoyle's Official Book of Games
+4 Wizard and the Princess / Adventure in Serenia; Ulysses and the Golden Fleece; Frogger; Jawbreaker; Crossfire; Time Zone; Mission Asteroid; Cranston Manor; The Dark Crystal / Dark Crystal; Oil's Well; B.C.'s Quest for Tires; Troll's Tale; Winnie the Pooh / Winnie the Pooh in the Hundred Acre Wood; Donald Duck's Playground; Thexder; Silpheed; Rise of the Dragon; Heart of China; Willy Beamish / The Adventures of Willy Beamish; Aces of the Pacific; Earthsiege / MetalTech: Earthsiege; Lords of the Realm II; Pepper's Adventures in Time; Outpost; Betrayal in Antara; Front Page Sports Football; 3-D Ultra Pinball; Lode Runner Legend Returns / Lode Runner: The Legend Returns; NASCAR Racing 2
+5 Ultima II; Threshold
+
+Q Name a game by LucasArts or Lucasfilm Games before 2000
+1 The Secret of Monkey Island / Monkey Island; Day of the Tentacle; Grim Fandango; Full Throttle; Maniac Mansion; X-Wing / Star Wars: X-Wing
+2 Loom
+3 Monkey Island 2 / LeChuck's Revenge; Fate of Atlantis / Indiana Jones and the Fate of Atlantis; Last Crusade / Indiana Jones and the Last Crusade; Zak McKracken / Zak McKracken and the Alien Mindbenders; Sam & Max Hit the Road / Sam and Max; The Dig; The Curse of Monkey Island / Curse of Monkey Island; TIE Fighter; X-Wing vs. TIE Fighter; Dark Forces / Star Wars: Dark Forces; Jedi Knight / Dark Forces II; Rebel Assault; Rebel Assault II; Rogue Squadron; Shadows of the Empire; Super Star Wars; Outlaws; Episode I Racer / Star Wars Episode I: Racer; The Phantom Menace; Infernal Machine / Indiana Jones and the Infernal Machine; Zombies Ate My Neighbors
+4 Afterlife; Herc's Adventures; Rebellion / Supremacy; Yoda Stories; Ballblazer; Rescue on Fractalus!; Koronis Rift; The Eidolon / Eidolon; Habitat; Labyrinth; PHM Pegasus; Strike Fleet; Battlehawks 1942; Their Finest Hour; Secret Weapons of Luftwaffe / Secret Weapons of the Luftwaffe; Night Shift; Mysteries of the Sith; Super Empire Strikes Back; Super Return of the Jedi; Ghoul Patrol; Big Sky Trooper; Greatest Adventures / Indiana Jones' Greatest Adventures; Droidworks; Metal Warriors
+5 Mortimer; Masterblazer; Defenders of Dynatron City; Pit Droids; Desktop Adventures / Indiana Jones and His Desktop Adventures
+
+Q Name a game published by Electronic Arts before 1995
+1 FIFA International Soccer / FIFA; John Madden Football / Madden; Road Rash; NHL Hockey / NHL; Populous; Desert Strike
+2 M.U.L.E. / MULE
+3 Pinball Construction Set; Archon; Seven Cities of Gold; Hard Hat Mack; One on One / Dr. J and Larry Bird Go One on One; The Bard's Tale / Bard's Tale; Wasteland; Starflight; Powermonger; Syndicate; Theme Park; Magic Carpet; Jungle Strike; Urban Strike; Populous II; Marble Madness; Skate or Die / Skate or Die!; Ski or Die; PGA Tour Golf; NBA Live 95 / NBA Live; The Need for Speed / Need for Speed; Budokan / Budokan: The Martial Spirit; Mutant League Football; Lakers versus Celtics
+4 Murder on the Zinderneuf; Racing Destruction Set; Skyfox; Adventure Construction Set; Realm of Impossibility; Mail Order Monsters; Chuck Yeager / Chuck Yeager's Advanced Flight Trainer; Indianapolis 500 / Indianapolis 500: The Simulation; Ferrari Formula One; Zany Golf; Keef the Thief; Earl Weaver Baseball; The Immortal / Immortal; Sentinel Worlds; Jordan vs Bird / Jordan vs. Bird: One on One; Arctic Fox; Abrams Battle Tank; Lords of Conquest; World Tour Golf; Return to Atlantis; Patton vs. Rommel; Bill Walsh College Football; Rings of Power; Mutant League Hockey; Haunting / Haunting Starring Polterguy; Shaq Fu; PGA European Tour
+
+Q Name a game played on a text terminal or teletype before 1995
+1 Rogue; NetHack; Zork / Dungeon; Colossal Cave Adventure / Adventure / Advent; Hunt the Wumpus / Wumpus; The Oregon Trail / Oregon Trail
+3 Hack; Moria; Angband; ADOM / Ancient Domains of Mystery; Larn; Star Trek / Super Star Trek; Hamurabi / Hammurabi; Empire; Lunar Lander / Lunar; Robots; Hangman; MUD / MUD1; Legend of the Red Dragon / LORD; TradeWars 2002 / Trade Wars; Omega; Nim; Animal
+4 Backgammon; Mille / Mille Bornes; Monop; Atc; Boggle; Canfield; Cribbage; Gomoku; Phantasia; Sail; Worm; Battlestar; Snake; Hunt; Barren Realms Elite / BRE; Ularn; Bagels
+5 Mystery Mansion; Acheton; Hurkle; Mugwump; Acey Ducey; Wander; Civil War
+6 The Sumerian Game / Sumerian Game
+
+Q Name a game released for the Commodore 64
+1 Impossible Mission; Boulder Dash; Elite; The Last Ninja / Last Ninja; Maniac Mansion; Bubble Bobble; Pac-Man; Summer Games; California Games; Ghostbusters; Paradroid
+2 Uridium
+3 Commando; Ghosts 'n Goblins; Wizball; Turrican; Creatures; Mayhem in Monsterland; IK+ / IK Plus / International Karate Plus; International Karate; Winter Games; Raid over Moscow; Beach-Head; Spy vs. Spy; Jumpman; Choplifter; Lode Runner; Pitstop II; Zak McKracken; Pirates!; Archon; M.U.L.E. / MULE; Little Computer People; Ultima IV; Pool of Radiance; The Bard's Tale / Bard's Tale; Wasteland; Zork; Montezuma's Revenge; Bruce Lee; Barbarian; The Way of the Exploding Fist / Exploding Fist; Monty on the Run; Nebulus; Gauntlet; Paperboy; Out Run; Green Beret; Yie Ar Kung-Fu; Bomb Jack; Frogger; Donkey Kong; Defender of the Crown; Tetris; Zaxxon; Flight Simulator II; Ballblazer; Rescue on Fractalus!; Head over Heels
+4 Forbidden Forest; Attack of the Mutant Camels; Gridrunner; Mercenary; The Sentinel / Sentinel; Thrust; Delta; Armalyte; Katakis; Sanxion; Hawkeye; Wanted: Monty Mole / Monty Mole; Auf Wiedersehen Monty; Hunter's Moon; Buggy Boy; Kikstart; Rambo: First Blood Part II; Platoon; RoboCop; Impossible Mission II; Fort Apocalypse; Blue Max; Druid; Dropzone; Encounter; Koronis Rift; Cauldron; Cauldron II; Shadow of the Beast; Myth / Myth: History in the Making; Mega Apocalypse; Bounder; Firelord; Batman: The Movie; Revenge of the Mutant Camels; Hover Bovver; Sword of Fargoal; Lazy Jones
+5 Neutral Zone; Aztec Challenge; Spindizzy; Toy Bizarre; Bounty Bob Strikes Back
+
+Q Name a game released for the ZX Spectrum
+1 Manic Miner; Jet Set Willy; Knight Lore; Elite; Chuckie Egg; Horace Goes Skiing; Dizzy; Head over Heels
+2 Skool Daze
+3 Atic Atac; Jetpac; Sabre Wulf; Lunar Jetman; Back to Skool; Hungry Horace; The Hobbit / Hobbit; The Lords of Midnight / Lords of Midnight; Chaos; Fantasy World Dizzy; Treasure Island Dizzy; Spellbound; Knight Tyme; Match Day; Daley Thompson's Decathlon; Hyper Sports / Hypersports; The Way of the Exploding Fist / Exploding Fist; Saboteur! / Saboteur; Commando; Ghosts 'n Goblins; Renegade; Target: Renegade; Alien 8; Ant Attack; Chase H.Q.; Rainbow Islands; R-Type; RoboCop; Batman: The Movie; Wanted: Monty Mole / Monty Mole; Starquake; Ghostbusters; Laser Squad; Bomb Jack; Arkanoid; Bubble Bobble; Paperboy; Gauntlet; Out Run; Operation Wolf; Tetris; Lemmings; Football Manager; Batman
+4 Doomdark's Revenge; Finders Keepers; Cobra; Gunfright; Nightshade; Pentagram; Underwurlde; 3D Deathchase / Deathchase; Wheelie; Turbo Esprit; Pyjamarama; Everyone's a Wally; Herbert's Dummy Run; Technician Ted; Jack the Nipper; Avalon; Dragontorc; Rebelstar; Lords of Chaos; Highway Encounter; Alien Highway; Tir Na Nog; Dun Darach; Marsport; Fairlight; Bounder; The Trap Door / Trap Door; Exolon; Cybernoid; Zynaps; Stormlord; Saboteur 2 / Saboteur II; Driller; Total Eclipse; Uridium; Dan Dare / Dan Dare: Pilot of the Future; Hunchback; Frank N Stein; Tranz Am; Kokotoni Wilf; Valhalla; Codename MAT; Sir Fred; Thanatos; Psst; Cookie
+5 Auf Wiedersehen Monty; Monty on the Run; Shadowfire; Heavy on the Magick; Sweevo's World; Movie
+
+C Computing
+Q Name a sound or graphics chip used in a home computer or games console before 2000
+1 SID / 6581; VIC-II; Paula; Agnus; Denise; TIA; POKEY
+3 ANTIC; GTIA; CTIA; AY-3-8910; YM2149; SN76489; YM2612; YM2151; OPL2 / YM3812; OPL3 / YMF262; SPC700; S-DSP; 2A03 / Ricoh 2A03; 2C02 / Ricoh 2C02; TMS9918; VIC / VIC-I / 6560; TED; ULA; Blitter; Lisa; Alice; Super FX; Reality Coprocessor / RCP; Graphics Synthesizer; VDP1; VDP2; SCSP; PowerVR / PowerVR2
+4 Ensoniq 5503 / Ensoniq DOC; Apple Sound Chip; YM2413 / OPLL; SCC / Konami SCC; HuC6270; Shifter; YM2203 / OPN; YM2608 / OPNA; YM2610; V9938; V9958; 6845 / MC6845 / CRTC; SAA5050; SAA1099; VDC / 8563; Tom; Jerry; Suzy; Mikey; MARIA; STIC; SVP; Madam; Clio
+
+Q Name a key on a computer keyboard that is not a letter or a digit
+1 Enter; Return; Space bar / Space / Spacebar; Shift; Escape / Esc; Tab; Backspace; Delete / Del; Control / Ctrl; Alt; Caps Lock
+2 Option
+3 Command / Cmd; Insert / Ins; Home; End; Page Up / PgUp; Page Down / PgDn; Print Screen / PrtSc; Scroll Lock; Pause / Break; Num Lock; Windows key / Windows / Win; Menu key / Application key; Fn; Function key / F1 / F12; Up arrow / Up; Down arrow / Down; Left arrow / Left; Right arrow / Right; Arrow key / Cursor key; Comma; Period / Full stop / Dot; Semicolon; Apostrophe / Quote; Slash / Forward slash; Backslash; Minus / Hyphen; Equals; Square bracket / Bracket; Backtick / Grave / Tilde; Plus; Asterisk
+4 SysRq / System Request; Clear; Help; Power key / Power; Eject; Open Apple; Closed Apple / Solid Apple; Reset; Alt Gr / AltGr; Mute; Shift Lock; Undo; Copy
+5 Repeat / REPT; Run Stop / RUN-STOP; Restore; Commodore key; Amiga key; Compose; Meta; Hyper; Super; Rubout / Rub Out; Line Feed; Alpha Lock; Graph; Props; Again
+6 Here Is
+
+Q Name a device for putting input into a computer
+1 Mouse; Keyboard; Joystick; Microphone; Touchscreen / Touch screen; Trackpad / Touchpad; Scanner; Webcam / Camera
+3 Trackball; Light pen; Graphics tablet / Drawing tablet / Digitizer / Pen tablet; Stylus / Pen; Gamepad / Game controller / Joypad; Paddle / Paddle controller; Steering wheel / Racing wheel; Barcode reader / Barcode scanner; Pointing stick / TrackPoint; Numeric keypad / Keypad; MIDI keyboard; Data glove / Wired glove / Power Glove; Light gun / Zapper; Dance pad / Dance mat; Wii Remote / Wiimote; Kinect; Fingerprint reader / Fingerprint scanner; Digital camera; Remote control; Punched card reader / Card reader; Paper tape reader; Foot pedal; 3D mouse / SpaceMouse / Spaceball
+4 Chorded keyboard / Keyset; Eye tracker; Magnetic stripe reader / Card swipe; Mark sense reader / Optical mark reader / OMR; Smart card reader; RFID reader; Puck; Head mouse / Head pointer; Sip-and-puff / Sip and puff; Jog wheel / Jog dial / Shuttle; Arcade stick / Fight stick; Throttle / HOTAS; Rudder pedals; Spinner; Video capture card / Frame grabber; Teletype / Teleprinter; Accelerometer; Brain-computer interface / BCI; Motion sensor; Balance board / Wii Balance Board
+
+Q Name a fictional computer or artificial intelligence (not a robot) from before 2010
+1 HAL 9000 / HAL; Skynet; KITT; WOPR / Joshua; Deep Thought; Mother / MU-TH-UR 6000; Holly
+3 Orac; Zen; Colossus; Master Control Program / MCP; Eddie; Proteus IV / Proteus; Alpha 60; SAL 9000; Edgar; VIKI; Mike / Mycroft Holmes; Multivac; Wintermute; Neuromancer; SHODAN; GLaDOS; AM; Ziggy; KARR; JARVIS; Red Queen; Cortana; Agent Smith; The Oracle / Oracle; The Architect / Architect; Max Headroom; Tron; Landru; M-5 / M5; The Gibson / Gibson
+4 HARLIE; Shalmaneser; Father; Guardian; Hactar; The Earth / Earth; Slave; Dr. Theopolis / Theopolis; Bomb 20 / Bomb Number 20; SID 6.7; Jane; The Librarian / Librarian; Puppet Master; Max; Leela; Tycho
+6 Durandal
+
+Q Name a chess-playing computer program or chess machine
+1 Deep Blue; Stockfish; Chessmaster / The Chessmaster; Fritz / Deep Fritz; AlphaZero
+3 Deep Thought; Belle; Mac Hack / Mac Hack VI; Cray Blitz; HiTech; Rybka; Houdini; Komodo / Komodo Dragon; Shredder / Deep Shredder; Junior / Deep Junior; Hiarcs; Crafty; Sargon; Chess Challenger / Fidelity Chess Challenger; Mephisto; Kaissa; GNU Chess; Hydra; Leela Chess Zero / Lc0; Battle Chess; Microchess; Video Chess; Colossus Chess; Psion Chess; Cyrus
+4 Zarkov; ChessGenius / Genius; Rebel; Zappa; Fruit; Glaurung; Nimzo; Chess 4.6 / Chess 4.5 / Northwestern Chess; ChipTest; Socrates; Boris; Duchess; Ostrich; Bebe; Novag; Chess System Tal; Arasan; Ferret; Toga; Spike
+6 Turochamp; El Ajedrecista; Los Alamos chess / MANIAC chess
+
+
+Q Name a Microsoft product (software or hardware) released before 2000
+1 Windows / Microsoft Windows; MS-DOS; Microsoft Word / Word; Excel / Microsoft Excel; PowerPoint; Internet Explorer; Microsoft Office / Office; Flight Simulator / Microsoft Flight Simulator; Solitaire; Minesweeper; Paint / MS Paint
+2 Microsoft Bob / Bob
+3 Access / Microsoft Access; Outlook; Encarta; Microsoft Works / Works; Publisher / Microsoft Publisher; FrontPage; Visual Basic; Visual C++; QuickBASIC; QBasic; GW-BASIC; Altair BASIC; Multiplan; Microsoft Money / Money; Microsoft Mouse; SideWinder; Natural Keyboard / Microsoft Natural Keyboard; IntelliMouse; Exchange / Exchange Server; SQL Server; Windows NT; Xenix; MSN / The Microsoft Network; Hotmail; NetMeeting; Outlook Express; Windows Media Player; Notepad; WordPad; FreeCell; Hearts; Age of Empires; Age of Empires II / Age of Kings; Windows CE; DirectX; MSN Messenger; SkiFree; 3D Pinball / Space Cadet; Microsoft Project / Project; Entertainment Pack / Microsoft Entertainment Pack
+4 Reversi; Cinemania; Dangerous Creatures; Microsoft Golf; Monster Truck Madness; Midtown Madness; Motocross Madness; Combat Flight Simulator; Close Combat; Hellbender; Fury3; Asheron's Call; Schedule+; Microsoft Mail; Plus! / Microsoft Plus; Bookshelf / Microsoft Bookshelf; Microsoft Dinosaurs; Microsoft Arcade; Visual J++; Visual InterDev; Visual FoxPro / FoxPro; WebTV; JezzBall; Rodent's Revenge; Microsoft Picture It / Picture It!; Ballpoint Mouse; MSX-DOS; MSX BASIC; Microsoft Adventure / Adventure; Olympic Decathlon; Microsoft Chart; Microsoft File; Typing Tutor; Write / Windows Write; Paintbrush / Windows Paintbrush; Clippy / Office Assistant
+5 Z-80 SoftCard / SoftCard; RAMCard / Microsoft RamCard; Microsoft Gaming Zone / Zone.com
+
+Q Name a command in MS-DOS
+1 DIR; CD / CHDIR; COPY; DEL / ERASE; FORMAT; CLS; EDIT; MD / MKDIR; TYPE
+3 RD / RMDIR; XCOPY; REN / RENAME; FDISK; CHKDSK; SCANDISK; DEFRAG; EDLIN; MEM; VER; VOL; LABEL; DATE; TIME; PROMPT; PATH; SET; ECHO; PAUSE; REM; GOTO; IF; FOR; CALL; ATTRIB; DISKCOPY; FIND; SORT; MORE; TREE; DELTREE; MOVE; SYS; MODE; DOSKEY; UNDELETE; QBASIC; HELP; PRINT; EXIT; MSD; EMM386; SMARTDRV
+4 SHIFT; CHOICE; BACKUP; RESTORE; DISKCOMP; COMP; FC; KEYB; MSAV; UNFORMAT; MEMMAKER; DBLSPACE; DRVSPACE; APPEND; ASSIGN; SUBST; JOIN; SHARE; DEBUG; LINK; COMMAND; BREAK; VERIFY; LOADHIGH / LH; SETVER; GRAPHICS; RECOVER; MIRROR; FASTOPEN; EXPAND; INTERLNK; INTERSVR; POWER; MSBACKUP
+5 EXE2BIN; CTTY; NLSFUNC; GRAFTABL; LOADFIX; TRUENAME
+
+Q Name a program for painting, drawing, photo editing or 3D graphics released before 2000
+1 Photoshop / Adobe Photoshop; MacPaint; Microsoft Paint / MS Paint / Paint; Illustrator / Adobe Illustrator; CorelDRAW; Deluxe Paint / DPaint
+2 Kid Pix
+3 Paint Shop Pro; PC Paintbrush; Windows Paintbrush / Paintbrush; SuperPaint; MacDraw; FreeHand / Aldus FreeHand; Painter / Fractal Design Painter; Canvas; Koala Painter / KoalaPainter; NEOchrome; DEGAS / DEGAS Elite; GIMP; 3D Studio / 3D Studio Max / 3ds Max; LightWave / LightWave 3D; Maya; Softimage / Softimage 3D; AutoCAD; POV-Ray; Blender; Cinema 4D; Bryce; Poser; Corel Photo-Paint / Photo-Paint; Visio; Fireworks / Macromedia Fireworks; ImageReady / Adobe ImageReady; PhotoDeluxe / Adobe PhotoDeluxe; Kai's Power Tools; Kai's Power Goo; MacDraft; Dazzle Draw
+4 FullPaint; PixelPaint; Doodle!; OCP Art Studio / The Art Studio; Brilliance; Personal Paint; Photon Paint; TVPaint; DigiPaint / Digi-Paint; GEM Paint; Picture Publisher; PhotoStyler / Aldus PhotoStyler; Micrografx Designer; Arts & Letters; Autodesk Animator / Animator Pro; Imagine; trueSpace / Caligari; Sculpt 3D; Infini-D; Ray Dream Designer; Strata StudioPro; Alias PowerAnimator / PowerAnimator; Electric Image; form-Z / formZ; Swivel 3D; Real 3D; RenderMan; Live Picture; PhotoImpact / Ulead PhotoImpact; ImageMagick; xpaint; xfig; MiniCAD; Spectrum 512; Deluxe Paint Animation
+5 Aegis Images; Aegis Animator
+
+Q Name a program for making or editing music released before 2000
+1 Pro Tools; Cubase; Logic / Notator Logic / Emagic Logic; Cakewalk; FruityLoops / FL Studio
+3 Soundtracker / Ultimate Soundtracker; ProTracker; NoiseTracker; Scream Tracker; FastTracker / FastTracker 2; Impulse Tracker; OctaMED / MED; Notator; Performer / Digital Performer; Sound Forge; Cool Edit / Cool Edit Pro; ReBirth / ReBirth RB-338; Finale; Encore; Band-in-a-Box; Acid / Sonic Foundry Acid; SoundEdit / SoundEdit 16; Music Construction Set; Deluxe Music Construction Set / Deluxe Music; Sibelius; Csound; Max / Max-MSP; Vision / Studio Vision; MTV Music Generator / Music 2000; eJay / Dance eJay; ModPlug Tracker
+4 Music-X; Bars & Pipes; MUSIC-N / MUSIC; Sound Designer; Deck / Deck II; Peak; Samplitude; Pro-24 / Steinberg Pro-24; Creator / C-Lab Creator; KCS / Dr. T's KCS; Buzz / Jeskola Buzz; Reaktor / Generator; SuperCollider; Pure Data / Pd; Kyma; Concertware; Professional Composer; Master Tracks Pro / Mastertracks Pro; Instant Music; Music Studio
+6 Music Mouse
+
+Q Name an emulator of a computer or games console
+1 MAME; DOSBox; QEMU; Dolphin; VICE; WinUAE / UAE
+3 FS-UAE; Stella; Nestopia; FCEUX; ZSNES; Snes9x; PCSX2; ePSXe; Basilisk II; SheepShaver; Mini vMac; vMac; Executor; PearPC; Bochs; Fuse; Hatari; Steem; AppleWin; MESS; Gens; Kega Fusion; Project64; UltraHLE; Mednafen; bsnes / higan; VisualBoyAdvance; NO$GBA; DeSmuME; PPSSPP; Citra; Cemu; RPCS3; Xenia; yuzu; Ryujinx; Virtual PC; SoftPC; SoftWindows; ShapeShifter; Bleem!; Virtual Game Station / VGS
+4 KEGS; Bernie II the Rescue / Bernie; Spectaculator; Genesis Plus; Atari800; Altirra; Frodo; CCS64; Hoxs64; Virtual II; Sweet16; GSport; LisaEm; SIMH; Hercules; PCem; 86Box; RealPC; Gambatte; mGBA; BGB; FinalBurn / FinalBurn Neo; Kawaks; Nebula; A-Max; Spectre GCR / Magic Sac; WinAPE; BeebEm; B-em; Arculator; RPCEmu; Previous

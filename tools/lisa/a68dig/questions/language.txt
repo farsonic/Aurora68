@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Words and language
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Language
+Q Name a language native to Europe
+1 English; French; German; Spanish; Italian; Portuguese; Russian; Greek; Dutch; Polish
+2 Basque
+3 Swedish; Norwegian; Danish; Finnish; Icelandic; Irish / Irish Gaelic; Welsh; Scottish Gaelic / Gaelic; Czech; Hungarian; Romanian; Ukrainian; Bulgarian; Serbian; Croatian; Catalan; Albanian; Slovak; Slovenian / Slovene; Latin
+4 Lithuanian; Latvian; Estonian; Breton; Cornish; Manx; Galician; Luxembourgish; Maltese; Belarusian; Macedonian; Bosnian; Frisian / West Frisian; Faroese; Romansh; Occitan; Sami / Saami; Yiddish; Romani; Sardinian; Corsican; Asturian; Montenegrin; Scots; Low German / Plattdeutsch
+5 Sorbian; Friulian; Ladino; Ladin; Aromanian; Kashubian; Karelian; Walloon; Silesian; Rusyn; Chuvash; Tatar; Bashkir; Udmurt; Mari; Komi; Erzya / Mordvin; Kalmyk; Aragonese; Leonese; Picard; Venetian; Neapolitan; Sicilian; Piedmontese; Lombard; Ligurian; Norman; Vepsian; Limburgish
+6 Livonian; Mirandese
+Q Name a language spoken natively in Africa
+1 Arabic; Swahili / Kiswahili; Zulu / isiZulu; Afrikaans
+3 Amharic; Yoruba; Xhosa / isiXhosa; Hausa; Igbo / Ibo; Somali; Berber / Tamazight / Amazigh; Shona; Malagasy; Tswana / Setswana; Sotho / Sesotho; Wolof; Kinyarwanda; Tigrinya; Oromo; Lingala; Twi / Akan
+4 Fula / Fulani / Fulfulde / Pulaar; Bambara; Ewe; Kikuyu / Gikuyu; Luganda / Ganda; Chichewa / Nyanja / Chewa; Kirundi / Rundi; Ndebele; Swati / Swazi / siSwati; Tsonga / Xitsonga; Venda / Tshivenda; Kongo / Kikongo; Mandinka; Tigre; Afar; Luo / Dholuo; Bemba; Sango; Kanuri; Dinka; Nuer; Kabyle; Tuareg / Tamasheq; Herero; Fon; Ga; Krio; Soninke; Songhay / Songhai; Mossi / Moore; Nubian; Maasai / Maa
+5 Kimbundu; Umbundu; Makua / Emakhuwa; Tumbuka; Ibibio; Efik; Tiv; Nupe; Edo / Bini; Ijaw; Kalenjin; Luhya; Kamba; Sukuma; Lozi; Ovambo / Oshiwambo; Serer; Dyula / Jula; Temne; Mende; Kpelle; Vai; Duala; Zande / Azande; Acholi; Lunda; Chokwe; Comorian / Shikomori; Mauritian Creole / Morisien; Hassaniya
+6 Hadza / Hadzane; Khoekhoe / Nama
+Q Name a language native to Asia
+1 Chinese / Mandarin; Japanese; Korean; Hindi; Arabic; Thai; Vietnamese
+3 Cantonese; Hebrew; Persian / Farsi; Turkish; Urdu; Bengali / Bangla; Punjabi; Tamil; Indonesian; Malay; Tagalog / Filipino; Mongolian; Tibetan; Burmese; Nepali; Sanskrit; Kurdish; Armenian; Georgian
+4 Telugu; Marathi; Gujarati; Kannada; Malayalam; Sinhala / Sinhalese; Khmer / Cambodian; Lao / Laotian; Pashto; Uzbek; Kazakh; Kyrgyz / Kirghiz; Tajik; Turkmen; Azerbaijani / Azeri; Uyghur / Uighur; Javanese; Hokkien; Hakka; Shanghainese / Wu; Aramaic; Odia / Oriya; Assamese; Dzongkha; Dhivehi / Maldivian; Kashmiri; Sindhi; Cebuano; Ilocano; Balinese; Sundanese; Hmong; Okinawan; Balochi / Baluchi
+5 Konkani; Tulu; Santali; Maithili; Bhojpuri; Manipuri / Meitei; Mizo; Newari / Nepal Bhasa; Karen; Shan; Zhuang; Tetum; Hiligaynon; Waray; Minangkabau; Acehnese; Buginese; Madurese; Tuvan / Tuvinian; Yakut / Sakha; Buryat; Evenki; Chukchi; Brahui; Lepcha; Gondi; Khasi; Iban; Kapampangan; Ainu
+6 Burushaski
+Q Name an indigenous language of the Americas
+1 Quechua / Kichwa; Navajo / Navaho; Cherokee; Nahuatl / Aztec; Maya / Yucatec Maya; Inuktitut / Inuit; Apache
+3 Guarani; Aymara; Lakota / Sioux; Dakota; Cree; Ojibwe / Ojibwa / Chippewa; Mohawk; Hopi; Zuni; Comanche; Cheyenne; Choctaw; Mapuche / Mapudungun; Kiche / Quiche; Seneca; Arawak; Tupi; Blackfoot; Shoshone; Ute
+4 Mixtec; Zapotec; Otomi; Kaqchikel; Tzotzil; Tzeltal; Totonac; Purepecha / Tarascan; Yaqui; Tohono Oodham / Papago; Paiute; Crow; Osage; Pawnee; Arapaho; Kiowa; Muscogee / Creek; Chickasaw; Oneida; Onondaga; Cayuga; Tuscarora; Wyandot / Huron; Mikmaq / Micmac; Abenaki; Lenape / Delaware; Shawnee; Potawatomi; Ho-Chunk / Winnebago; Tlingit; Haida; Yupik; Aleut / Unangan; Taino; Miskito; Kuna / Guna; Wayuu
+5 Mam; Huastec / Teenek; Massachusett; Menominee; Meskwaki / Fox; Tsimshian; Kwakwala / Kwakiutl; Nuu-chah-nulth / Nootka; Gwichin; Chipewyan / Dene; Shuar; Ashaninka; Yanomami; Tikuna / Ticuna; Selknam / Ona; Tehuelche; Mohegan; Natchez; Tunica
+6 Yaghan / Yamana; Lushootseed
+Q Name a constructed or invented language
+1 Esperanto; Klingon; Quenya / Elvish; Dothraki
+3 Sindarin; Volapuk; Ido; Interlingua; Lojban; Toki Pona; Na'vi; High Valyrian / Valyrian; Newspeak; Nadsat; Simlish; Dovahzul / Dragon tongue; Black Speech; Khuzdul
+4 Loglan; Novial; Occidental / Interlingue; Solresol; Basic English; Ithkuil; Laadan; Brithenig; Enochian; Kotava; Lingua Franca Nova / Elefen; Interslavic; Lapine; Adunaic; Latino sine flexione; Blissymbols / Blissymbolics; Atlantean; Kryptonian
+5 aUI; Ro; Mundolinco; Idiom Neutral; Universalglot; Sambahsa; Slovio; Afrihili; Wenedyk; Talossan; Verdurian; Balaibalan
+6 Lingua Ignota
+Q Name a language family, or a branch of one (like Romance)
+1 Indo-European; Romance; Germanic; Slavic / Slavonic; Celtic; Semitic
+3 Sino-Tibetan; Afroasiatic / Hamito-Semitic; Austronesian; Niger-Congo; Bantu; Dravidian; Uralic; Finno-Ugric; Turkic; Baltic; Indo-Iranian; Indo-Aryan / Indic; Iranian; Hellenic; Italic; Polynesian; Berber; Mayan
+4 Austroasiatic; Mon-Khmer; Kra-Dai / Tai-Kadai; Hmong-Mien / Miao-Yao; Japonic; Koreanic; Mongolic; Tungusic; Kartvelian; Nilo-Saharan; Cushitic; Chadic; Omotic; Eskimo-Aleut / Eskaleut; Na-Dene; Athabaskan / Athapaskan; Uto-Aztecan; Algonquian / Algonkian; Iroquoian; Siouan; Quechuan; Tupian / Tupi-Guarani; Arawakan; Cariban; Pama-Nyungan; Malayo-Polynesian; Sinitic; Tibeto-Burman; Goidelic; Brythonic / Brittonic; North Germanic; West Germanic; Balto-Slavic; Anatolian; Tocharian
+5 Samoyedic; Salishan; Wakashan; Muskogean; Caddoan; Mande; Kwa; Nilotic; Trans-New Guinea; Oto-Manguean; Mixe-Zoque; Chibchan; Panoan; Formosan; Oceanic; Dardic; Nuristani; East Germanic; Northwest Caucasian; Nakh-Daghestanian / Northeast Caucasian; Albanian; Armenian
+6 Yeniseian; Chukotko-Kamchatkan
+Q Name a language that no one speaks as a native tongue any more
+1 Latin; Ancient Greek / Classical Greek; Old English / Anglo-Saxon; Sumerian; Ancient Egyptian / Egyptian; Old Norse
+3 Akkadian / Babylonian; Hittite; Etruscan; Gothic; Phoenician; Coptic; Middle English; Old French; Gaulish; Pictish; Old Irish; Old High German; Pali
+4 Punic; Ugaritic; Elamite; Hurrian; Luwian; Lycian; Lydian; Phrygian; Oscan; Umbrian; Old Prussian; Dalmatian; Polabian; Tocharian; Sogdian; Bactrian; Avestan; Old Persian; Old Church Slavonic; Cumbric; Mozarabic; Guanche; Thracian; Ge'ez; Mycenaean Greek; Old Saxon; Frankish; Iberian; Celtiberian
+5 Urartian; Tangut; Khitan; Jurchen; Moabite; Lombardic; Vandalic; Dacian; Illyrian; Faliscan; Messapic; Lepontic; Crimean Gothic; Hattic; Kassite; Palaic; Carian; Middle Persian / Pahlavi
+6 Norn; Yola
+Q Name a writing system, script or alphabet
+1 Latin / Roman alphabet; Greek; Cyrillic; Arabic; Hebrew; Chinese characters / Hanzi / Kanji / Hanja; Hieroglyphs / Hieroglyphics; Runes / Runic / Futhark; Cuneiform
+2 Braille
+3 Hiragana; Katakana; Hangul / Hangeul; Devanagari; Thai; Armenian; Georgian; Ogham; Linear B; Linear A; Tibetan; Bengali / Bangla; Phoenician; Mongolian
+4 Gurmukhi; Tamil; Telugu; Kannada; Malayalam; Gujarati; Odia / Oriya; Sinhala; Khmer; Lao; Burmese / Myanmar; Geez / Ethiopic; Syriac; Aramaic; Coptic; Glagolitic; Gothic; Brahmi; Kharosthi; Cherokee syllabary / Cherokee; Canadian syllabics / Cree syllabics; Tifinagh; Demotic; Hieratic; Maya script / Maya glyphs; Bopomofo / Zhuyin; Javanese; Balinese; Thaana; Samaritan; Ugaritic
+5 N'Ko; Vai; Ol Chiki; Mandaic; Manchu; Sogdian; Tangut; Yi; Baybayin; Batak; Limbu; Lepcha; Bamum; Osmanya; Adlam; Pahawh Hmong; Shavian; Avestan; Old Turkic / Orkhon; Old Hungarian / Rovas; Sharada; Siddham; Grantha; Kawi; Modi; Phags-pa; Cypriot syllabary; Carian
+6 Rongorongo; Nushu; Deseret
+Q Name a letter of the Hebrew alphabet
+1 Aleph / Alef; Bet / Beth / Beit / Vet; Gimel; Dalet / Daleth; Shin / Sin
+3 He / Hei / Hey; Vav / Waw / Vau; Yod / Yud / Jod; Mem; Nun; Resh; Tav / Taw / Taf; Lamed / Lamedh; Kaf / Kaph / Khaf; Pe / Peh / Fe
+4 Zayin; Het / Heth / Chet / Cheth; Tet / Teth; Samekh / Samech; Ayin; Tsadi / Tzadi / Tsade / Sadhe / Tzaddik; Qof / Qoph / Kuf / Koph
+Q Name a code word of the NATO phonetic alphabet (like Bravo)
+1 Alfa / Alpha; Bravo; Charlie; Delta; Echo; Foxtrot; Tango; Zulu; Romeo; Oscar
+3 Golf; Hotel; India; Juliett / Juliet; Kilo; Lima; Mike; November; Papa; Sierra; Victor; Whiskey / Whisky; X-ray / Xray; Yankee
+4 Uniform; Quebec
+Q Name a French word or phrase that English uses
+1 Cafe; Restaurant; Menu; Chef; Ballet; Croissant; Deja vu; Rendezvous; Bon appetit; Bouquet; Souvenir; Encore; Fiance / Fiancee
+3 Boutique; Genre; Entrepreneur; Facade; Lingerie; Chauffeur; Bourgeois; Cliche; Debut; Etiquette; Gourmet; Hors d'oeuvre; Matinee; Naive; Plateau; Potpourri; Premiere; Protege; Repertoire; Resume; Sabotage; Silhouette; Souffle; Avant-garde; Bon voyage; Camouflage; Cul-de-sac; Decor; Faux pas; Mousse; Baguette; Chic; Cuisine; Dossier; Coup d'etat; Laissez-faire; Femme fatale; Soiree; Sommelier; Chateau; Voila; Concierge; Connoisseur; Au pair; Au revoir; A la carte; Entree; Fete
+4 Raison d'etre; Joie de vivre; Je ne sais quoi; Savoir-faire; Panache; Ennui; Tete-a-tete; Milieu; Detente; Coup de grace; Carte blanche; Creme de la creme; Haute couture; Nouveau riche; Sang-froid; Gauche; Risque; Raconteur; Fait accompli; Enfant terrible; Noblesse oblige; Pied-a-terre; Trompe l'oeil; Bete noire; Double entendre; Idee fixe; Agent provocateur; Belle epoque; Bric-a-brac; Mise en scene; Bon vivant; Chaise longue; Charcuterie; Denouement; Entourage; Insouciance; Negligee; Pirouette; Soupcon; Tour de force; Esprit de corps; Cause celebre; Objet d'art
+5 Hors de combat; Succes de scandale; Sauve qui peut; Mot juste; Fin de siecle; Jeu d'esprit; Arriviste; Flaneur; Parvenu; Demimonde; Ancien regime; Ingenue
+6 Esprit d'escalier
+Q Name a German word that English uses (like Angst)
+1 Kindergarten; Angst; Wanderlust; Schadenfreude; Zeitgeist; Doppelganger; Poltergeist; Pretzel; Sauerkraut; Gesundheit
+3 Kitsch; Delicatessen / Deli; Frankfurter; Strudel; Bratwurst; Lager; Rucksack; Hinterland; Blitz; Blitzkrieg; Leitmotif / Leitmotiv; Wunderkind; Ersatz; Kaput / Kaputt; Uber; Gestalt; Glockenspiel; Lederhosen; Dachshund; Rottweiler; Schnauzer; Autobahn; Realpolitik; Kaiser; Reich; Panzer; Edelweiss; Muesli; Schnitzel; Pumpernickel; Schnapps; Wunderbar; Verboten; Oktoberfest; Weltanschauung; Lebensraum; Kohlrabi; Noodle; Poodle; Waltz; Yodel; Hamster; Spiel; Wiener; Dirndl; Hausfrau; Ubermensch; Umlaut
+4 Gemutlichkeit; Bildungsroman; Lied; Festschrift; Gedankenexperiment; Sitzfleisch; Ostpolitik; Weltschmerz; Wurst; Stollen; Streusel; Sauerbraten; Kirsch; Spritzer; Seltzer; Pilsner; Quartz; Cobalt; Zinc; Nickel; Gneiss; Feldspar; Wolfram; Abseil; Strafe; Flak; Ablaut; Zugzwang; Kaffeeklatsch / Klatsch; Rathskeller; Stein; Schuss; Sturm und Drang; Gotterdammerung; Kulturkampf
+5 Loess; Bismuth; Sprachgefuhl; Zwischenzug; Lumpenproletariat; Wanderjahr
+6 Torschlusspanik; Fingerspitzengefuhl
+Q Name an Italian word that English uses, other than a term from music
+1 Pizza; Pasta; Spaghetti; Cappuccino; Espresso; Latte; Gelato; Ciao; Bravo; Paparazzi / Paparazzo; Graffiti / Graffito
+3 Fiasco; Ghetto; Volcano; Lava; Studio; Fresco; Stanza; Influenza; Malaria; Al dente; Al fresco; Incognito; Inferno; Vendetta; Mafia; Manifesto; Motto; Gusto; Piazza; Villa; Terracotta; Casino; Confetti; Regatta; Gondola; Lasagne / Lasagna; Ravioli; Risotto; Polenta; Prosciutto; Salami; Pepperoni; Mozzarella; Ricotta; Biscotti; Tiramisu; Panini / Panino; Bruschetta; Antipasto / Antipasti; Minestrone; Broccoli; Zucchini; Pesto; Ciabatta; Focaccia; Macaroni; Stiletto; Ballerina; Barista; Macchiato; Gnocchi
+4 Chiaroscuro; Sfumato; Impasto; Cupola; Loggia; Portico; Pergola; Belvedere; Imbroglio; Intaglio; Tempera; Dolce vita; Omerta; Capo; Consigliere; Gondolier; Lido; Linguine; Vermicelli; Cannoli; Panettone; Calzone; Carpaccio; Mascarpone; Pancetta; Affogato; Grappa; Semifreddo; Zabaglione; Cognoscenti; Stucco; Scampi; Lotto; Tombola; Bocce; Extravaganza; Scenario; Dilettante; Novella; Grotto; Arancini; Mafioso
+5 Replica; Gelateria; Trattoria; Pizzeria; Osteria; Risorgimento; Sprezzatura; Campanile; Putto / Putti
+6 Ditto; Dolce far niente
+Q Name a Spanish word that English uses (like Patio)
+1 Patio; Plaza; Fiesta; Siesta; Rodeo; Canyon; Mosquito; Taco; Salsa; Tortilla; Burrito; Macho; Amigo; Adios; Sombrero; Poncho
+3 Tornado; Nacho / Nachos; Guerrilla; Bonanza; Bravado; Embargo; Armada; Flotilla; Junta; Desperado; Aficionado; Hombre; Gringo; Bodega; Cafeteria; Lasso; Corral; Ranch / Rancho; Mesa; Sierra; Arroyo; Pueblo; Hacienda; Matador; Toreador; Machete; Vigilante; Mustang; Bronco; Cilantro; Jalapeno; Quesadilla; Enchilada; Guacamole; Churro; Paella; Tapas; Chorizo; Sangria; Flamenco; Conquistador; Manana; Loco; Pinata; Cantina; Barrio; Machismo; Fajita; Tamale
+4 Cargo; Alligator; Barbecue; Buckaroo; Chocolate; Tomato; Avocado; Hurricane; Stampede; Vamoose; Lariat; Picador; Mantilla; Peccadillo; Incommunicado; Renegade; Cigar; Chilli / Chili; Cacao; Mojito; Pinto; Palomino; Chaparral; Margarita; Tilde
+5 Cockroach; Canoe; Potato; Guano; Llama; Puma; Condor; Jerky; Hammock; Mesquite; Cabana; Sassafras
+6 Hoosegow; Calaboose
+Q Name a Japanese word that English uses (like Tsunami)
+1 Tsunami; Karaoke; Emoji; Anime; Manga; Sushi; Karate; Judo; Origami; Bonsai; Haiku; Kimono; Samurai; Ninja
+2 Tycoon; Honcho
+3 Sake; Sumo; Geisha; Futon; Tofu; Ramen; Tempura; Teriyaki; Wasabi; Miso; Edamame; Sashimi; Udon; Umami; Zen; Kamikaze; Banzai; Shogun; Ronin; Kabuki; Ikebana; Tatami; Shiitake; Aikido; Kendo; Jujitsu / Jiu-jitsu / Jujutsu; Dojo; Sensei; Sudoku; Bento; Shiatsu; Koi; Katana; Kanji; Hiragana; Katakana; Otaku; Kawaii; Reiki; Kaizen; Sayonara; Yakuza; Shinto
+4 Koan; Daimyo; Noh; Bunraku; Kudzu; Hibachi; Wabi-sabi; Kaiju; Nori; Mochi; Yakitori; Gyoza; Matcha; Dashi; Seppuku; Harakiri / Hara-kiri; Shuriken; Kana; Pachinko; Sukiyaki; Kombu / Konbu; Natto; Obi; Geta; Zori; Torii; Ukiyo-e; Koto; Taiko; Shamisen; Tanka
+5 Netsuke; Hikikomori; Karoshi; Wakame; Zaibatsu; Keiretsu; Kanban; Satori; Mikado; Shoji; Renga; Tokonoma; Kakemono; Furoshiki
+6 Rickshaw
+Q Name an English word taken from Hindi, Urdu or Sanskrit
+1 Yoga; Karma; Guru; Avatar; Bungalow; Pyjamas / Pajamas; Jungle; Mantra; Nirvana
+2 Shampoo; Thug
+3 Loot; Dungarees; Chutney; Juggernaut; Pundit / Pandit; Bandana / Bandanna; Khaki; Cheetah; Bangle; Cot; Dinghy; Chit; Pukka; Blighty; Cushy; Gymkhana; Sari / Saree; Chai; Masala; Tandoori; Naan / Nan; Basmati; Ghee; Dal / Dhal / Daal; Bhaji; Samosa; Korma; Pakora; Raita; Biryani; Chapati / Chapatti; Paratha; Paneer; Lassi; Tikka; Maharaja / Maharajah; Raja / Rajah; Swastika; Sutra; Dharma; Chakra; Ashram; Swami; Yogi; Tantra; Mandala
+4 Chintz; Mogul / Mughal; Nabob; Sahib; Wallah; Purdah; Mahout; Howdah; Cummerbund; Seersucker; Kurta; Dhoti; Punkah; Charpoy; Rani / Ranee; Begum; Ahimsa; Samsara; Moksha; Toddy; Puttee; Kedgeree
+5 Atman; Bodhisattva; Pranayama; Namaste
+6 Dekko
+Q Name an English word that came from Arabic, directly or through another language
+1 Algebra; Algorithm; Alcohol; Sultan; Hummus; Falafel
+2 Magazine; Coffee
+3 Sugar; Sofa; Giraffe; Zero; Admiral; Assassin; Alchemy; Alkali; Candy; Cotton; Mattress; Lemon; Apricot; Artichoke; Saffron; Syrup; Sherbet; Cipher / Cypher; Tariff; Arsenal; Monsoon; Elixir; Zenith; Nadir; Emir; Caliph; Harem; Hashish; Henna; Ghoul; Jinn / Djinn; Bedouin; Minaret; Imam; Halal; Tahini; Safari; Sheikh / Sheik; Souk; Fatwa; Mosque; Hijab; Kohl
+4 Lime; Jar; Mummy; Burqa / Burka; Niqab; Kismet; Loofah / Luffa; Hookah; Muezzin; Hajj; Wadi; Azimuth; Talisman; Vizier / Vizir; Carat / Karat; Aubergine; Tamarind; Amber; Lute; Crimson; Alcove; Carafe; Gazelle; Intifada; Jihad
+5 Mohair; Alembic; Albacore; Garble; Sash; Sequin; Sirocco
+6 Ream; Tare
+Q Name an English word taken from Dutch (like Yacht)
+1 Yacht; Cookie; Waffle; Coleslaw; Santa Claus; Brandy
+2 Boss; Landscape
+3 Easel; Skate; Sketch; Sloop; Deck; Gin; Booze; Cruise; Freebooter; Snoop; Spook; Pickle; Decoy; Bumpkin; Iceberg; Wagon; Uproar; Etch; Stoop; Polder; Knapsack; Avast; Keelhaul; Skipper; Buoy; Yawl; Maelstrom; Cruller; Gherkin; Sleigh; Furlough; Onslaught; Beleaguer; Snack; Frolic; Hustle
+4 Dope; Sled; Drill; Stipple; Manikin / Mannequin; Boodle; Hunk; Loiter; Smuggle; Bowsprit; Hop; Kink; Scow; Brackish; Slim; Rover; Slurp; Tattoo
+6 Wiseacre; Caboose
+Q Name an English word that came from Yiddish (like Chutzpah)
+1 Chutzpah; Schmooze / Shmooze; Kvetch; Klutz; Bagel; Kosher; Oy vey; Mensch; Schlep / Shlep; Nosh
+3 Lox; Shtick / Schtick; Schmuck; Maven / Mavin; Tush / Tushie; Kibitz; Schmaltz; Schlock / Shlock; Schlemiel / Shlemiel; Schlimazel / Shlimazel; Nebbish; Putz; Yenta; Bubbe / Bubbie; Mazel tov; Dreck; Megillah; Tchotchke; Schmear / Shmear; Knish; Blintz; Latke; Kugel; Challah; Gefilte fish; Pastrami; Bialy; Rugelach; Kvell; Meshugga / Meshuga / Meshugah; Zaftig; Shtetl; Shul; Yarmulke; Klezmer; Bupkis / Bubkes; Plotz; Schnozz / Schnozzle; Nudnik; Schmutz
+4 Shiksa; Schnorrer; Gonif / Ganef / Goniff; Mishpocha / Mishpacha; Schmatte / Shmatte; Schvitz / Shvitz; Schlub / Zhlub; Shnook; Kishkes; Gelt; Boychik; Feh; Shtum / Schtum; Gevalt / Oy gevalt; Bubeleh / Bubbeleh
+Q Name a figure of speech (like a simile)
+1 Metaphor; Simile; Hyperbole; Alliteration; Onomatopoeia; Personification; Irony; Oxymoron; Pun
+3 Euphemism; Understatement; Metonymy; Synecdoche; Apostrophe; Anaphora; Antithesis; Paradox; Rhetorical question; Assonance; Consonance; Sarcasm; Litotes; Zeugma; Chiasmus; Ellipsis; Climax; Anticlimax; Bathos; Allusion; Analogy; Tautology; Circumlocution; Double entendre; Pathetic fallacy
+4 Epistrophe / Epiphora; Syllepsis; Hendiadys; Hyperbaton; Anastrophe; Polysyndeton; Asyndeton; Aposiopesis; Apophasis / Paralipsis / Praeteritio; Pleonasm; Antonomasia; Merism; Epizeuxis; Anadiplosis; Antanaclasis; Catachresis; Kenning; Meiosis; Prolepsis; Hypallage / Transferred epithet; Antimetabole; Hypophora; Periphrasis; Parallelism; Tricolon; Paronomasia; Prosopopoeia; Anacoluthon
+5 Epanalepsis; Symploce; Polyptoton; Isocolon; Enallage; Metalepsis; Epanorthosis; Aporia; Ecphonesis; Diacope; Erotema; Auxesis
+6 Paraprosdokian; Hysteron proteron
+Q Name a grammatical case (like the nominative)
+1 Nominative; Accusative; Genitive; Dative
+3 Ablative; Vocative; Locative; Instrumental; Possessive; Objective; Subjective; Prepositional; Oblique
+4 Ergative; Absolutive; Partitive; Comitative; Essive; Translative; Inessive; Elative; Illative; Adessive; Allative; Abessive; Instructive; Benefactive; Causal-final / Causal; Sociative; Terminative
+5 Superessive; Sublative; Delative; Lative; Perlative; Prolative; Equative; Distributive; Temporal; Exessive; Aversive; Caritive / Privative; Semblative; Ornative
+Q Name a technical term of grammar (a word class, tense, mood or sentence part)
+1 Noun; Verb; Adjective; Adverb; Pronoun; Preposition; Conjunction; Sentence; Tense; Subject; Object; Plural
+3 Interjection; Article; Determiner; Predicate; Clause; Phrase; Participle; Gerund; Infinitive; Singular; Gender; Mood; Indicative; Subjunctive; Imperative; Conditional; Active voice / Active; Passive voice / Passive; Auxiliary verb / Auxiliary; Modal verb / Modal; Transitive; Intransitive; Conjugation; Declension; Inflection; Suffix; Prefix; Syntax; Comparative; Superlative; Past tense; Present tense; Future tense; Perfect; Pluperfect / Past perfect; Imperfect; Proper noun; Common noun; Collective noun; Abstract noun; Split infinitive; Relative clause; Antecedent; Complement; Modifier; Contraction; Agreement / Concord; Case; Phrasal verb; Direct object; Indirect object
+4 Affix; Infix; Morpheme; Copula; Aorist; Aspect; Progressive / Continuous; Preterite / Preterit; Particle; Clitic; Diminutive; Augmentative; Dual; Optative; Gerundive; Supine; Mass noun / Uncountable noun; Count noun / Countable noun; Subordinate clause / Dependent clause; Main clause / Independent clause; Demonstrative; Interrogative; Quantifier; Numeral; Postposition; Apposition; Valency / Valence; Person; Middle voice; Deponent verb / Deponent; Reflexive; Circumfix; Classifier
+5 Jussive; Cohortative; Evidential / Evidentiality; Periphrasis; Ablative absolute; Enclitic; Proclitic; Suppletion; Telicity; Antipassive
+Q Name a punctuation mark or typographical symbol
+1 Full stop / Period; Comma; Colon; Semicolon; Question mark; Exclamation mark / Exclamation point; Apostrophe; Quotation marks / Inverted commas / Speech marks / Quote marks; Hyphen; Dash; Parentheses / Brackets / Round brackets
+3 Square brackets; Braces / Curly brackets; Angle brackets / Chevrons; Ellipsis; Slash / Forward slash / Solidus / Stroke / Virgule; Backslash; Asterisk; Ampersand; At sign; Hash / Number sign / Octothorpe; Underscore; Em dash; En dash; Bullet; Tilde; Caret; Percent sign; Pipe / Vertical bar
+4 Interrobang; Guillemets / Guillemet; Pilcrow / Paragraph mark; Section sign; Dagger / Obelisk; Double dagger; Prime; Double prime; Degree sign; Per mille sign / Per mille; Copyright sign; Trademark sign; Inverted question mark; Inverted exclamation mark; Interpunct / Middle dot; Ditto mark; Dollar sign; Swung dash; Lozenge; Pound sign
+5 Asterism; Fleuron; Reference mark; Irony mark; Figure dash
+6 Manicule; Percontation point
+Q Name a diacritic or accent mark used on letters
+1 Acute accent / Acute; Grave accent / Grave; Circumflex; Cedilla; Umlaut; Tilde
+3 Diaeresis / Dieresis / Trema; Macron; Breve; Caron / Hacek / Wedge; Ring / Ring above / Overring
+4 Ogonek; Double acute; Dot above / Overdot; Dot below / Underdot; Hook above; Horn; Comma below; Iota subscript; Rough breathing / Spiritus asper; Smooth breathing / Spiritus lenis; Virama / Halant; Nukta; Anusvara; Visarga; Candrabindu / Chandrabindu; Dagesh; Niqqud / Nikud; Shadda; Sukun; Hamza; Fatha; Kasra; Damma; Tanwin
+5 Koronis; Tittle; Apex; Inverted breve; Double grave; Dakuten; Handakuten; Sheva / Shva; Maddah
+6 Titlo
+Q Name a typeface first released before the year 2000
+1 Helvetica; Times New Roman / Times; Arial; Courier; Comic Sans; Garamond; Verdana; Futura
+3 Baskerville; Gill Sans; Bodoni; Caslon; Palatino; Optima; Univers; Frutiger; Georgia; Impact; Tahoma; Trebuchet; Franklin Gothic; Akzidenz-Grotesk; Avant Garde; Bookman; Century Gothic; Century Schoolbook; Rockwell; Cooper Black; Copperplate Gothic / Copperplate; Eurostile; Lucida; Wingdings; Webdings; Chicago; Geneva; Monaco; New York; Courier New; Book Antiqua; Papyrus; Avenir; Didot; Clarendon; Zapf Dingbats; Zapf Chancery; Brush Script; Bauhaus
+4 News Gothic; Microgramma; Johnston; Kabel; Myriad; Minion; Perpetua; Plantin; Sabon; Bembo; Centaur; Goudy Old Style; Trajan; Zapfino; Peignot; Benguiat; Souvenir; Andale Mono; Rotis; DIN 1451 / DIN; Trade Gothic; Bell Gothic; Cheltenham; Windsor; Clearface; Stone Sans; Mistral; Snell Roundhand; Lithos; Bank Gothic; Curlz; Algerian; Joanna; Albertus; Antique Olive; Hobo; Broadway; Memphis; Melior; Galliard; Janson; Electra; Caledonia; Metro; OCR-A; OCR-B; Letter Gothic; Charcoal; Officina; Meta / FF Meta; Interstate; Hoefler Text; Tekton; Haettenschweiler
+5 Ehrhardt; Dante; Granjon; Fairfield; Kennerley; Aldus; Excelsior; Prestige Elite; Big Caslon; Template Gothic; Data 70; Scala / FF Scala; Arnold Boecklin
+6 Mrs Eaves; Westminster
+Q Name a term from printing or typesetting (like Kerning)
+1 Font / Fount; Typeface; Bold; Italic; Serif; Sans serif; Margin; Uppercase / Upper case / Capitals; Lowercase / Lower case; Header; Footer; Footnote
+3 Kerning; Leading; Tracking; Ligature; Ascender; Descender; Baseline; X-height; Cap height; Point; Pica; Em; En; Widow; Orphan; Justification / Justified; Drop cap; Small caps; Glyph; Gutter; Bleed; Crop marks; Halftone; Offset / Offset printing; Letterpress; Lithography; Gravure; Woodcut; Linocut; Galley / Galley proof; Proof; Folio; Recto; Verso; Ream; Colophon; Frontispiece; Imprint; Masthead; Byline; Running head; Typesetting; Linotype; Monotype; Hot metal; CMYK; Registration; Spot colour / Spot color; Pantone; Roman; Oblique; Condensed; Swash; Slab serif; Pull quote; Watermark; Screen printing; Type case
+4 Intaglio; Imposition; Quire; Signature; Dingbat; Fleuron; Duotone; Moire; Overprint; Measure; Rivers; Stem; Bowl; Counter; Hairline; Platen; Slug; Sort; Chase; Forme; Composing stick; Furniture; Brayer; Ink trap; Kern; Lead / Leads; Hyphenation; Ragged right; Flush left; Printers devil
+5 Tympan; Stet; Quad; Agate; Nonpareil; Brevier
+6 Quoin; Frisket
+Q Name a word for a group of people (like Crowd)
+1 Team; Crowd; Gang; Band; Crew; Club; Family; Tribe; Army; Choir; Class; Audience
+3 Committee; Orchestra; Troop; Squad; Platoon; Company; Regiment; Battalion; Brigade; Cast; Congregation; Mob; Posse; Clique; Faction; Party; Delegation; Panel; Board; Council; Jury; Cabinet; Parliament; Union; Guild; League; Society; Association; Fraternity; Sorority; Clan; Household; Cult; Sect; Coven; Cabal; Troupe; Ensemble; Quartet; Trio; Duo; Throng; Horde; Rabble; Multitude; Assembly; Congress; Militia; Legion; Staff; Faculty; Community; Nation
+4 Junta; Caucus; Cohort; Contingent; Syndicate; Cartel; Consortium; Coalition; Entourage; Retinue; Cortege; Coterie; Cadre; Fellowship; Brotherhood; Sisterhood; Workforce; Personnel; Conclave; Synod; Commune; Kibbutz; Collective; Electorate; Populace; Clergy; Laity; Nobility; Gentry; Proletariat; Intelligentsia; Politburo; Squadron; Garrison; Corps; Detachment; Patrol; Phalanx; Quintet; Sextet; Septet; Octet; Chorus; Dynasty
+5 Presidium; Camarilla; Claque; Junto; Sodality; Tong
+6 Maniple; Century
+Q Name a well-known nickname of a city (like the Big Apple)
+1 Big Apple; Windy City; City of Light / City of Lights; Eternal City; Big Easy; Sin City; City of Angels; Motor City / Motown; Big Smoke; City of Love
+3 Emerald City; Auld Reekie; Athens of the North; Venice of the North; Granite City; Steel City; City of Brotherly Love; Mile High City; Beantown; Music City; Magic City; Crescent City; Gotham; Queen City; Rose City / City of Roses; Space City; Second City; Pink City; City of Joy; Chi-Town / Chitown; Holy City; Philly; Twin Cities; Big D; Hotlanta
+4 City of a Hundred Spires; City of Dreaming Spires; Blue City; Garden City; Hub of the Universe / The Hub; Pearl of the Orient; La Serenissima / Serenissima; City of Seven Hills; Brum; Lion City; City of Gold; Mother City; Pearl of the Adriatic; Pearl of the Danube; Red City; City of David; City by the Bay; Paris of the East
+5 Cream City; Rubber City; Brew City; Cowtown; Pompey; Madchester; Athens of America; Hogtown; City of Sails; Third Rome; Empire City
+6 Cottonopolis; Dear Green Place
+Q Name a term of endearment (like Honey)
+1 Honey; Darling; Sweetheart; Sweetie; Baby; Babe; Love; Dear; Sugar; Pumpkin
+3 Cupcake; Angel; Pet; Duck / Duckie / Ducky; Petal; Poppet; Treasure; Precious; Sweetie pie; Honey bunch; Honeybun / Honey bun; Snookums / Schnookums; Cutie; Cutie pie; Buttercup; Lamb; Dearest; Beloved; Hun / Hon; Boo; Bae; Sunshine; Kitten; Tiger; Muffin; Peanut; Princess; Doll; Sweet pea; Bunny; Teddy bear; Lovey; Sugarplum; Babycakes; Dearie; Gorgeous; Handsome; Sweetness; Honey pie; Sweet cheeks; Baby doll
+4 Chuck; Hen; Flower; Toots / Tootsie; Chicken; Cherub; Pookie; Cookie; Monkey; Lovebug; Turtle dove; Lambkin; Cariad; Mavourneen
+5 Hinny; Acushla; Alanna; Asthore
+Q Name a word or phrase used when talking on a two-way radio (like Over)
+1 Over; Out; Roger; Mayday; Copy; Ten-four / 10-4
+3 Wilco; Affirmative / Affirm; Negative; Break; Say again; Standby / Stand by; Pan-pan / Pan pan; Roger that; Copy that; Go ahead; Radio check; Loud and clear; Wait; Disregard; Correction; Breaker; Five by five; How do you read
+4 Read back; Acknowledge; Securite; Mayday relay; Words twice; I spell; Unable; Verify; Wait out; Squawk; Good buddy; Handle; Smokey; CQ; Seventy-three / 73
+5 Seelonce / Silence; Seelonce feenee; Prudonce
+C Words
+Q Name a word for a kind of fortune-telling, ending in -mancy
+1 Necromancy; Pyromancy; Geomancy; Hydromancy
+3 Chiromancy; Aeromancy; Cartomancy; Bibliomancy; Oneiromancy; Arithmancy / Arithmomancy; Lithomancy; Crystallomancy; Rhabdomancy; Tasseomancy; Ornithomancy; Hepatomancy; Cleromancy; Astromancy; Theomancy
+4 Capnomancy; Sciomancy; Belomancy; Onomancy / Onomatomancy; Sideromancy; Spodomancy; Tephromancy; Myomancy; Axinomancy; Ceromancy; Daphnomancy; Gastromancy; Lecanomancy; Libanomancy; Molybdomancy; Oomancy; Scapulimancy; Pegomancy; Dactylomancy; Alomancy / Halomancy; Botanomancy; Catoptromancy; Coscinomancy; Onychomancy; Rhapsodomancy; Stichomancy; Xylomancy; Gyromancy; Metopomancy; Ichthyomancy; Hieromancy; Anthropomancy; Lampadomancy; Lychnomancy; Ophiomancy; Austromancy; Hippomancy; Uromancy; Aleuromancy; Sycomancy; Oenomancy
+6 Tyromancy; Alectryomancy / Alectoromancy
+Q Name a word ending in -cide
+1 Homicide; Suicide; Genocide; Pesticide; Insecticide; Herbicide
+2 Decide; Coincide
+3 Fungicide; Patricide; Matricide; Fratricide; Infanticide; Regicide; Parricide; Rodenticide; Bactericide; Germicide; Spermicide; Ecocide; Femicide / Feminicide; Deicide; Tyrannicide; Uxoricide; Filicide; Sororicide; Mariticide
+4 Familicide; Democide; Biocide; Algicide / Algaecide; Larvicide; Acaricide; Miticide; Ovicide; Nematicide / Nematocide; Molluscicide; Avicide; Piscicide; Virucide / Viricide; Sporicide; Prolicide; Siblicide; Neonaticide; Senicide / Geronticide; Gendercide; Urbicide; Ethnocide; Politicide; Vermicide; Microbicide; Feticide / Foeticide; Parasiticide; Omnicide; Amoebicide / Amebicide; Scabicide; Termiticide
+6 Vaticide; Liberticide
+Q Name a word ending in -meter or -metre
+1 Thermometer; Barometer; Speedometer; Odometer; Pedometer; Kilometre / Kilometer; Centimetre / Centimeter; Millimetre / Millimeter; Diameter; Perimeter
+2 Parameter
+3 Altimeter; Ammeter; Voltmeter; Ohmmeter; Multimeter; Hygrometer; Anemometer; Seismometer; Accelerometer; Hydrometer; Manometer; Spectrometer; Photometer; Tachometer; Taximeter; Galvanometer; Magnetometer; Micrometer / Micrometre; Nanometre / Nanometer; Pentameter; Hexameter; Calorimeter; Oximeter; Spirometer; Sphygmomanometer; Chronometer; Decimetre / Decimeter; Ergometer; Dosimeter
+4 Tetrameter; Trimeter; Dimeter; Heptameter; Octameter; Colorimeter; Densitometer; Dynamometer; Electrometer; Interferometer; Lactometer; Pyrometer; Radiometer; Refractometer; Saccharimeter; Viscometer / Viscosimeter; Wattmeter; Goniometer; Inclinometer; Clinometer; Gravimeter; Psychrometer; Pluviometer; Audiometer; Optometer; Pachymeter; Tonometer; Actinometer; Atmometer; Bolometer; Planimeter; Nephelometer; Polarimeter; Salinometer; Sonometer; Udometer; Hectometre / Hectometer; Decametre / Decameter / Dekameter; Picometre / Picometer; Femtometre / Femtometer; Variometer; Flowmeter; Glucometer
+5 Pyrheliometer; Tachymeter; Ombrometer; Evaporimeter
+6 Eudiometer; Hypsometer
+Q Name a word with no vowel letters A, E, I, O or U (like Rhythm)
+1 Rhythm; Myth; Gym; Fly; Sky; Cry; Dry; Try; Shy; Spy; Why; My; By
+3 Sly; Fry; Pry; Ply; Sty; Wry; Lynx; Lymph; Nymph; Crypt; Glyph; Hymn; Tryst; Myrrh; Synth; Sync / Synch; Psych; Pygmy; Shyly; Slyly; Dryly; Wryly; Spry; Cyst; Sylph; Thy; Flyby; Hmm; Shh; Brr; Psst; Tsk
+4 Syzygy; Spryly; Xyst; Pyx; Wynn; Flysch; Nth; Pfft; Fyrd; Hwyl
+6 Crwth; Cwm
+Q Name an English word taken from Old Norse or a Scandinavian language
+1 Sky; Egg; Knife; Window; Husband; Ski; Fjord / Fiord; Viking; Saga; Troll; Berserk
+2 They
+3 Law; Ugly; Skin; Skull; Skirt; Steak; Ransack; Thrall; Take; Get; Leg; Wing; Cake; Kid; Odd; Rotten; Rag; Raise; Root; Scare; Sly; Weak; Wrong; Anger; Awkward; Slalom; Lemming; Tungsten; Moped; Smorgasbord; Gravlax / Gravadlax; Hygge; Kraken; Geyser; Outlaw
+4 Them; Their; Bask; Call; Dirt; Freckle; Gape; Glitter; Hit; Loan; Meek; Muck; Reindeer; Rug; Scab; Scrap; Seat; Skill; Snare; Stagger; Thrift; Thrust; Wand; Die; Ombudsman; Kindle; Mire; Score; Ill; Both; Gift; Gasp; Club; Crawl; Dregs; Keel; Oaf; Skulk; Slaughter; Snub; Tidings; Want; Floe; Eider; Auk; Narwhal; Vole; Sister
+6 Bylaw / Byelaw; Rorqual

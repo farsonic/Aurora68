@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Geography and places
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Geography
+Q Name an independent country of the Americas, the Caribbean included
+1 United States / USA / US / America / United States of America; Canada; Mexico; Brazil; Argentina; Cuba; Jamaica; Peru; Chile; Colombia
+2 Belize
+3 Venezuela; Ecuador; Bolivia; Paraguay; Uruguay; Guatemala; Honduras; Nicaragua; Costa Rica; Panama; El Salvador; Haiti; Dominican Republic; Bahamas; Barbados; Trinidad and Tobago / Trinidad
+4 Guyana; Suriname / Surinam; Grenada; Dominica; Saint Lucia / St Lucia; Antigua and Barbuda / Antigua
+5 St Kitts and Nevis / Saint Kitts and Nevis / St Kitts / Saint Kitts; St Vincent and the Grenadines / Saint Vincent and the Grenadines / St Vincent / Saint Vincent
+Q Name an island or island group of the West Indies
+1 Jamaica; Cuba; Puerto Rico; Barbados; Bahamas; Trinidad; Aruba; Antigua
+2 Hispaniola
+3 Grenada; Saint Lucia / St Lucia; Dominica; Martinique; Guadeloupe; Curacao; Bonaire; Cayman Islands / Caymans; Grand Cayman; Turks and Caicos Islands / Turks and Caicos; Virgin Islands / British Virgin Islands / US Virgin Islands; Tobago; Saint Kitts / St Kitts; Nevis; Montserrat; Anguilla; Saint Martin / St Martin / Sint Maarten / St Maarten; Saint Barthelemy / St Barts / Saint Barts / St Barths / Saint Barths; Saint Vincent / St Vincent; Barbuda
+4 Tortola; Saint Thomas / St Thomas; Saint Croix / St Croix; Saint John / St John; Grenadines; Andros; New Providence; Grand Bahama; Eleuthera; Abaco / Abaco Islands; Isla de la Juventud / Isle of Youth / Isle of Pines; Margarita / Isla Margarita; Vieques; Culebra; Saba; Sint Eustatius / St Eustatius / Statia; Bequia; Mustique; Little Cayman; Cayman Brac; Virgin Gorda; Greater Antilles; Lesser Antilles; Leeward Islands; Windward Islands; Exuma / Exumas; Bimini; Carriacou
+5 Jost Van Dyke; Anegada; Marie-Galante; Les Saintes; La Desirade; Basse-Terre; Grande-Terre; Great Inagua / Inagua; San Salvador; Cat Island; Mona; Gonave / La Gonave; Tortuga; Saona; Canouan; Union Island; Petit Martinique
+6 Redonda; Navassa Island / Navassa
+Q Name a country or territory in Oceania
+1 Australia; New Zealand; Fiji; Papua New Guinea / PNG; Samoa; Tonga
+2 Pitcairn Islands / Pitcairn / Pitcairn Island
+3 Vanuatu; Solomon Islands; Kiribati; Tuvalu; Nauru; Palau; Marshall Islands; Micronesia / Federated States of Micronesia; Guam; New Caledonia; French Polynesia; Cook Islands; American Samoa
+4 Northern Mariana Islands / Northern Marianas; Niue; Tokelau; Wallis and Futuna; Norfolk Island; Easter Island / Rapa Nui
+5 Wake Island; Coral Sea Islands; Midway Atoll / Midway / Midway Islands; Johnston Atoll; Palmyra Atoll; Howland Island; Baker Island; Jarvis Island
+6 Kingman Reef
+Q Name a capital city in Asia
+1 Tokyo; Beijing / Peking; New Delhi; Bangkok; Seoul; Manila; Jakarta; Singapore
+2 Ulaanbaatar / Ulan Bator / Ulaanbaatar City
+3 Hanoi; Kuala Lumpur; Islamabad; Tehran / Teheran; Baghdad; Riyadh; Kabul; Kathmandu; Dhaka / Dacca; Damascus; Beirut; Amman; Doha; Kuwait City / Kuwait; Abu Dhabi; Muscat; Pyongyang; Phnom Penh; Vientiane; Ankara
+4 Bishkek; Dushanbe; Ashgabat / Ashkhabad; Tbilisi; Yerevan; Baku; Manama; Sanaa / Sana'a; Male; Thimphu; Naypyidaw / Nay Pyi Taw / Naypyitaw; Astana / Nur-Sultan; Tashkent
+5 Bandar Seri Begawan; Dili
+6 Sri Jayawardenepura Kotte / Kotte
+Q Name a capital city in Africa
+1 Cairo; Nairobi; Cape Town; Pretoria; Addis Ababa
+2 Ouagadougou
+3 Rabat; Algiers; Tunis; Tripoli; Khartoum; Kinshasa; Abuja; Accra; Dakar; Kampala; Kigali; Harare; Lusaka; Luanda; Maputo; Mogadishu; Antananarivo; Bloemfontein; Windhoek; Gaborone; Freetown; Monrovia
+4 Dodoma; Yamoussoukro; Bamako; Niamey; N'Djamena / Ndjamena; Nouakchott; Conakry; Bissau; Banjul; Lome; Porto-Novo; Yaounde; Libreville; Brazzaville; Bangui; Lilongwe; Maseru; Mbabane; Asmara; Juba
+5 Gitega; Lobamba; Victoria; Moroni; Praia; Sao Tome; Djibouti / Djibouti City; Port Louis
+Q Name the capital city of a country in the Americas
+1 Washington, D.C. / Washington / Washington DC; Ottawa; Mexico City; Brasilia; Buenos Aires; Lima; Havana; Santiago
+3 Bogota; Caracas; Quito; Montevideo; Asuncion; La Paz; Kingston; Panama City; San Jose; Managua; Tegucigalpa; San Salvador; Guatemala City; Santo Domingo; Port-au-Prince; Nassau
+4 Sucre; Belmopan; Georgetown; Paramaribo; Port of Spain; Bridgetown
+5 Castries; St George's / Saint George's; Roseau; Basseterre; Kingstown; St John's / Saint John's
+C Places
+Q Name a river in Asia
+1 Ganges / Ganga; Yangtze / Chang Jiang / Yangtse; Mekong; Indus; Euphrates; Tigris; Yellow River / Huang He / Huang Ho; Jordan
+3 Brahmaputra; Irrawaddy / Ayeyarwady; Salween / Thanlwin; Ob; Yenisei / Yenisey; Lena; Amur / Heilong Jiang; Pearl River / Zhujiang; Chao Phraya; Red River / Song Hong; Yamuna / Jumna; Godavari; Krishna; Narmada; Kaveri / Cauvery; Hooghly / Hugli; Amu Darya / Oxus; Syr Darya / Jaxartes; Irtysh; Han; Yalu; Sutlej; Jhelum; Chenab
+4 Ravi; Beas; Mahanadi; Tapti / Tapi; Ghaghara; Gandaki; Kosi; Son; Chambal; Teesta / Tista; Meghna; Padma; Sittaung / Sittang; Chindwin; Kolyma; Indigirka; Angara; Selenga; Ussuri; Songhua / Sungari; Huai; Tarim; Kabul River / Kabul; Helmand; Karun; Orontes; Litani
+5 Yana; Khatanga; Shilka; Argun; Liao; Xi Jiang / Xi; Min; Zeravshan; Ili; Chu; Ishim; Tobol; Sakarya; Kapuas; Mahakam; Musi; Rajang; Kinabatangan; Ishikari; Kiso; Cagayan
+Q Name a river in Africa
+1 Nile; Congo / Zaire; Niger; Zambezi; Limpopo; Orange
+3 Blue Nile; White Nile; Senegal; Gambia; Volta; Okavango; Ubangi / Oubangui; Benue; Vaal; Kasai; Lualaba; Atbara; Juba; Shebelle / Shabelle; Cuanza / Kwanza; Rufiji; Tana; Omo
+4 Ruvuma / Rovuma; Sobat; Kagera; Awash; Chari / Shari; Logone; Sanaga; Ogooue / Ogowe; Cunene / Kunene; Save / Sabi; Shire; Luangwa; Kafue; Lomami; Uele; Aruwimi; Sankuru; Kwango; Black Volta; White Volta; Oti; Mono; Comoe; Bandama; Draa; Moulouya; Sebou; Medjerda; Chelif; Tugela / Thukela; Olifants; Pangani; Mara; Baro; Tekeze
+5 Great Fish River / Great Fish; Breede; Cavally; Sassandra; Casamance; Corubal; Wouri; Kaduna; Sokoto; Sangha; Luapula; Chambeshi; Malagarasi; Ruzizi / Rusizi; Semliki; Victoria Nile; Albert Nile; Bahr el Ghazal; Betsiboka; Mangoky; Galana / Athi
+Q Name a river in South America
+1 Amazon; Orinoco; Parana; Rio Negro / Negro
+3 Uruguay; Paraguay; Sao Francisco; Magdalena; Madeira; Xingu; Tapajos; Tocantins; Araguaia; Purus; Jurua; Japura / Caqueta; Putumayo / Ica; Napo; Ucayali; Maranon; Pilcomayo; Iguazu / Iguacu / Iguassu; Essequibo; Cauca
+4 Bermejo; Salado; Colorado; Atrato; Beni; Mamore; Madre de Dios; Guapore / Itenez; Caroni; Apure; Meta; Guaviare; Vaupes / Uaupes; Branco / Rio Branco; Trombetas; Suriname / Surinam; Corantijn / Courantyne; Maroni / Marowijne; Oyapock / Oiapoque; Demerara; Berbice; Chubut; Limay; Neuquen; Biobio / Bio Bio; Maule; Urubamba; Apurimac; Mantaro; Huallaga; Guayas
+5 Jari; Mazaruni; Cuyuni; Santa Cruz; Loa; Baker; Paraiba do Sul; Doce; Jequitinhonha; Parnaiba; Tiete; Paranapanema; Paranaiba; Teles Pires; Juruena; Javari / Yavari
+Q Name a river in North America
+1 Mississippi; Missouri; Colorado; Rio Grande / Rio Bravo; Hudson; Ohio; St Lawrence / Saint Lawrence; Potomac
+3 Columbia; Snake; Yukon; Mackenzie; Arkansas; Red River; Tennessee; Delaware; Susquehanna; Connecticut; Sacramento; San Joaquin; Platte; Niagara; Fraser; Ottawa; Saskatchewan; Nelson; Charles; James; Savannah; Shenandoah; Allegheny; Monongahela; Illinois; Cumberland; Yellowstone; Brazos; Pecos; Gila; Chattahoochee; Suwannee / Swanee; Willamette; Mohawk; Athabasca; Peace; Wabash
+4 Kennebec; Penobscot; Merrimack; Rappahannock; Roanoke; Cape Fear; Pee Dee; Santee; Altamaha; Apalachicola; Tombigbee; Alabama; Sabine; Trinity; Nueces; Canadian; Cimarron; Minnesota; Wisconsin; Des Moines
+5 Usumacinta; Grijalva; Lerma; Balsas; Panuco; Yaqui; Conchos; Coco / Segovia; Motagua; Ulua; Chagres; Miramichi; Thelon; Albany; Moose
+Q Name an island or island group in the Pacific Ocean
+1 Hawaii / Big Island; Tahiti; Fiji; Easter Island / Rapa Nui; Galapagos Islands / Galapagos; Guam; Okinawa; Japan
+2 Pitcairn Island / Pitcairn / Pitcairn Islands
+3 Bora Bora; Maui; Oahu; Kauai; Honshu; Hokkaido; Kyushu; Shikoku; Taiwan / Formosa; Luzon; Mindanao; New Guinea; Guadalcanal; Iwo Jima / Iwo To; Midway Atoll / Midway; Saipan; Marquesas Islands / Marquesas; Cook Islands; Solomon Islands; Vanuatu / New Hebrides; New Caledonia; Samoa; Tonga; Aleutian Islands / Aleutians; Vancouver Island; Bikini Atoll / Bikini; North Island; South Island; Philippines; Hawaiian Islands
+4 New Britain; Bougainville; Wake Island; Tinian; Kuril Islands / Kurils; Sakhalin; Norfolk Island; Lord Howe Island; Stewart Island; Chatham Islands; Nauru; Tuvalu; Palau; Yap; Chuuk / Truk; Pohnpei; Tarawa; Kwajalein; Moorea; Rarotonga; Upolu; Savai'i / Savaii; Tongatapu
+5 Kosrae; Enewetak; Funafuti; Raiatea; Huahine; Aitutaki; Espiritu Santo; Efate; Tanna; Niue; Tokelau; Niihau; Kahoolawe; Henderson Island; Clipperton Island; Isabela; Bonin Islands / Ogasawara Islands
+6 Robinson Crusoe Island / Mas a Tierra
+Q Name an island or island group in the Atlantic Ocean, outside the West Indies
+1 Iceland; Bermuda; Canary Islands / Canaries; Azores; Madeira; Ireland; Great Britain / Britain; Falkland Islands / Falklands; Newfoundland
+2 Saint Helena / St Helena
+3 Tenerife; Gran Canaria; Lanzarote; Fuerteventura; La Palma; Cape Verde / Cabo Verde; Ascension Island / Ascension; Tristan da Cunha; South Georgia; Faroe Islands / Faroes; Shetland / Shetland Islands; Orkney / Orkney Islands; Outer Hebrides / Western Isles; Long Island; Nantucket; Martha's Vineyard; Cape Breton Island; Prince Edward Island / PEI; Bioko / Fernando Po; Sao Tome; Isles of Scilly / Scilly; Jersey; Guernsey
+4 La Gomera / Gomera; El Hierro / Hierro; Porto Santo; Sao Miguel; Terceira; Pico; Faial; Flores; Principe; Bijagos Islands / Bijagos; Fernando de Noronha; Marajo; Sable Island; Anticosti; Lewis and Harris / Lewis / Harris; Achill Island / Achill; Aran Islands; Lundy; Alderney; Sark; Ushant / Ouessant; Belle-Ile / Belle Ile; Ile de Re; Oleron; Hilton Head Island / Hilton Head; Outer Banks
+5 Gough Island; Bouvet Island / Bouvet; Inaccessible Island; Annobon; Trindade; St Peter and St Paul Rocks; Rockall; Westman Islands / Vestmannaeyjar; Heimaey; Cumberland Island; Assateague; Block Island; Grand Manan; Brava; Santo Antao; Desertas Islands; Savage Islands / Selvagens; Corvo; Graciosa; Sao Jorge
+6 Surtsey
+Q Name an island or island group in the Indian Ocean
+1 Madagascar; Sri Lanka / Ceylon; Maldives; Mauritius; Seychelles; Zanzibar; Reunion
+3 Comoros; Mayotte; Rodrigues; Andaman Islands / Andamans; Nicobar Islands / Nicobars; Lakshadweep / Laccadives; Socotra; Pemba; Mafia Island / Mafia; Lamu; Diego Garcia; Chagos Archipelago / Chagos Islands; Christmas Island; Cocos Islands / Cocos Keeling Islands / Keeling Islands; Kerguelen Islands / Kerguelen; Phuket; Mahe; Praslin; La Digue; Male
+4 Heard Island / Heard and McDonald Islands; Amsterdam Island; Crozet Islands / Crozet; Prince Edward Islands; Marion Island; Aldabra; Masirah; Grande Comore / Ngazidja; Anjouan / Nzwani; Moheli / Mwali; Nosy Be; Sainte-Marie / Nosy Boraha; Langkawi; Phi Phi Islands / Ko Phi Phi; Rottnest Island / Rottnest; Barrow Island; Dirk Hartog Island; Car Nicobar; Great Nicobar; Minicoy; Kavaratti; Addu Atoll; Mannar Island; Bird Island; Silhouette Island
+5 Agalega; Tromelin; Europa Island; Juan de Nova; Glorioso Islands; Saint Paul Island; McDonald Islands; North Sentinel Island / North Sentinel; Havelock Island / Swaraj Dweep; South Andaman; Abd al Kuri; Houtman Abrolhos / Abrolhos Islands; Similan Islands; Mergui Archipelago / Myeik Archipelago; Cosmoledo; Astove; Hulhule; Agatti; Pamban Island / Rameswaram Island
+Q Name an island or island group off the coast of Great Britain or Ireland
+1 Isle of Wight / Wight; Isle of Man / Man; Anglesey; Isle of Skye / Skye; Orkney / Orkney Islands; Shetland / Shetland Islands; Hebrides; Isles of Scilly / Scilly
+3 Arran / Isle of Arran; Lewis; Harris; Mull / Isle of Mull; Islay; Jura; Iona; Lindisfarne / Holy Island; Lundy; Aran Islands; Achill Island / Achill; Rathlin Island / Rathlin; St Kilda / Saint Kilda; Staffa; Bute / Isle of Bute; Inner Hebrides; Outer Hebrides / Western Isles; Skellig Michael / Skelligs / Skellig Islands; Farne Islands / Farnes; St Michael's Mount; Sheppey / Isle of Sheppey; Canvey Island / Canvey
+4 Tiree; Coll; Eigg; Rum / Rhum; Canna; Muck; Barra; North Uist; South Uist; Benbecula; Eriskay; Raasay; Colonsay; Gigha; Lismore; Great Cumbrae / Cumbrae; Hoy; Unst; Yell; Fair Isle; Foula; Westray; Sanday; Stronsay; Rousay; South Ronaldsay; North Ronaldsay
+5 Mingulay; Ulva; Kerrera; Fetlar; Shapinsay; Papa Westray / Papay; Stroma; Coquet Island; Skokholm; Steep Holm; Flat Holm; Foulness; Bryher; Dalkey Island; Inishbofin; Clare Island; Arranmore / Arranmore Island; Inisheer / Inis Oirr; Inishmaan / Inis Meain; Sherkin Island; Bere Island
+6 Hirta; Ailsa Craig
+C Places
+Q Name a national park of the United States (one of the official National Parks)
+1 Yellowstone; Yosemite; Grand Canyon; Zion; Everglades; Grand Teton; Glacier; Rocky Mountain; Great Smoky Mountains / Smoky Mountains / Great Smokies; Arches
+3 Bryce Canyon / Bryce; Acadia; Olympic; Mount Rainier / Rainier; Joshua Tree; Death Valley; Sequoia; Kings Canyon; Redwood; Crater Lake; Denali; Canyonlands; Mesa Verde; Badlands; Shenandoah; Big Bend; Carlsbad Caverns; Hawaii Volcanoes; Petrified Forest; Saguaro; Mammoth Cave; Glacier Bay; Capitol Reef; White Sands
+4 Haleakala; Wind Cave; Hot Springs; Biscayne; Dry Tortugas; Theodore Roosevelt; Isle Royale; Great Sand Dunes; North Cascades; Lassen Volcanic / Lassen; Channel Islands; Great Basin; Katmai; Kenai Fjords; Gateway Arch; Cuyahoga Valley; Voyageurs; Pinnacles; Indiana Dunes; New River Gorge; Wrangell-St Elias / Wrangell-Saint Elias
+5 Black Canyon of the Gunnison / Black Canyon; Guadalupe Mountains; Congaree; Virgin Islands; American Samoa; Lake Clark; Gates of the Arctic; Kobuk Valley
+Q Name a national park in Africa
+1 Kruger; Serengeti; Kilimanjaro; Chobe; Etosha; Virunga
+3 Tsavo / Tsavo East / Tsavo West; Amboseli; Lake Nakuru; Nairobi; Tarangire; Lake Manyara; Ruaha; Bwindi Impenetrable / Bwindi; Queen Elizabeth; Murchison Falls; Volcanoes; Hwange; Mana Pools; South Luangwa; Table Mountain; Addo Elephant / Addo; Kgalagadi Transfrontier / Kgalagadi; Namib-Naukluft; Skeleton Coast; Gorongosa; Mount Kenya; Simien Mountains / Simien; Gombe Stream / Gombe
+4 Mikumi; Mahale Mountains / Mahale; Katavi; Arusha; Kidepo Valley / Kidepo; Akagera; Nyungwe; Kahuzi-Biega; Garamba; Salonga; Odzala-Kokoua / Odzala; Loango; Lope; Matobo / Matopos; Gonarezhou; Victoria Falls; Mosi-oa-Tunya; North Luangwa; Kafue; Lower Zambezi; Liuwa Plain; Golden Gate Highlands; Augrabies Falls / Augrabies; Garden Route; Pilanesberg; Makgadikgadi Pans / Makgadikgadi; Nxai Pan; Bwabwata; Aberdare
+5 Upemba; Nyerere; Limpopo; Quirimbas; Omo; Mago; Nechisar; Mole; Kakum; Yankari; Cross River; Waza; Bouba Njida; Zakouma; Liwonde; Nyika; Kasungu; Ifrane; Souss-Massa; El Kala; Ras Mohammed; Ichkeul
+Q Name a bridge by its own name
+1 Golden Gate Bridge / Golden Gate; Tower Bridge; Brooklyn Bridge / Brooklyn; London Bridge; Sydney Harbour Bridge / Sydney Harbour; Rialto Bridge / Rialto; Ponte Vecchio; Bridge of Sighs
+3 Forth Bridge; Forth Road Bridge; Humber Bridge / Humber; Severn Bridge; Clifton Suspension Bridge / Clifton; Millennium Bridge; Westminster Bridge; Waterloo Bridge; Charles Bridge / Karluv most; Pont Neuf; Pont du Gard; Pont Alexandre III; Chain Bridge / Szechenyi Chain Bridge; Akashi Kaikyo Bridge / Akashi Kaikyo; Oresund Bridge / Oresund; Great Belt Bridge / Great Belt; Mackinac Bridge / Mackinac; George Washington Bridge; Verrazzano-Narrows Bridge / Verrazzano / Verrazano; Manhattan Bridge; Williamsburg Bridge; Queensboro Bridge; Bay Bridge; Tacoma Narrows Bridge / Tacoma Narrows; Confederation Bridge; Lions Gate Bridge / Lions Gate; Bosphorus Bridge; Galata Bridge; Stari Most / Mostar Bridge; Millau Viaduct / Millau; Iron Bridge / Ironbridge; Menai Suspension Bridge / Menai Bridge; Tyne Bridge; Howrah Bridge / Howrah; Seven Mile Bridge
+4 Ambassador Bridge; Quebec Bridge; Jacques Cartier Bridge; Rainbow Bridge; Sunshine Skyway Bridge / Sunshine Skyway; Lake Pontchartrain Causeway; Chesapeake Bay Bridge; Ponte 25 de Abril / 25 de Abril Bridge; Vasco da Gama Bridge; Erasmus Bridge / Erasmusbrug; Ha'penny Bridge; Britannia Bridge; Albert Bridge; Blackfriars Bridge; Hammersmith Bridge; Story Bridge; West Gate Bridge; Auckland Harbour Bridge; Tsing Ma Bridge / Tsing Ma; Hong Kong-Zhuhai-Macau Bridge; Bandra-Worli Sea Link
+5 Glienicke Bridge; Ludendorff Bridge / Remagen Bridge; John Frost Bridge; Garabit Viaduct; Alcantara Bridge; Puente Nuevo; Dom Luis I Bridge / Luis I Bridge; Rio-Niteroi Bridge; Bridge of the Americas; Hercilio Luz Bridge; Zakim Bridge; Eads Bridge; Roebling Suspension Bridge; Pont Mirabeau; Pont de l'Alma; Ponte dell'Accademia
+Q Name a canal by its own name
+1 Panama Canal / Panama; Suez Canal / Suez; Grand Canal / Canal Grande; Erie Canal / Erie; Kiel Canal / Kiel; Corinth Canal / Corinth; Manchester Ship Canal
+3 Grand Union Canal; Leeds and Liverpool Canal; Caledonian Canal; Regent's Canal / Regents Canal; Bridgewater Canal; Kennet and Avon Canal; Canal du Midi; Rhine-Main-Danube Canal; Gota Canal; Welland Canal; Rideau Canal; Chesapeake and Ohio Canal / C and O Canal; Cape Cod Canal; Volga-Don Canal; White Sea-Baltic Canal / Belomorkanal; Moscow Canal; Mittelland Canal / Mittellandkanal; Forth and Clyde Canal; Union Canal; Llangollen Canal; Royal Canal; Canal Saint-Martin; Herengracht; Prinsengracht; Keizersgracht
+4 Dortmund-Ems Canal; Albert Canal; Amsterdam-Rhine Canal; North Sea Canal / Noordzeekanaal; Canal de Bourgogne / Burgundy Canal; Crinan Canal; Shropshire Union Canal; Trent and Mersey Canal; Oxford Canal; Rochdale Canal; Huddersfield Narrow Canal; Lancaster Canal; Montgomery Canal; Stratford-upon-Avon Canal; Illinois and Michigan Canal; Delaware and Raritan Canal; Morris Canal; Champlain Canal; Ohio and Erie Canal; Dismal Swamp Canal / Great Dismal Swamp Canal; Lachine Canal; Chambly Canal; Trent-Severn Waterway / Trent-Severn; Karakum Canal / Garagum Canal; Saimaa Canal; Danube-Black Sea Canal; Telemark Canal; Grand Canal of China / Beijing-Hangzhou Grand Canal
+5 Exeter Ship Canal / Exeter Canal; Gloucester and Sharpness Canal; Basingstoke Canal; Monmouthshire and Brecon Canal; Canal de Briare / Briare Canal; Canal de Castilla; Imperial Canal of Aragon / Canal Imperial de Aragon; Juliana Canal; Ludwig Canal; Elbe-Lubeck Canal; Mahmoudiyah Canal; Indira Gandhi Canal; Ganges Canal; Augusta Canal; Cannaregio Canal; Worcester and Birmingham Canal
+6 Fossdyke; Lingqu Canal / Lingqu; Xerxes Canal
+Q Name a castle in Great Britain or Ireland
+1 Windsor / Windsor Castle; Edinburgh / Edinburgh Castle; Balmoral / Balmoral Castle; Stirling / Stirling Castle; Warwick / Warwick Castle; Leeds / Leeds Castle; Blarney / Blarney Castle; Caernarfon / Caernarvon / Caernarfon Castle / Caernarvon Castle; Dover / Dover Castle
+3 Conwy / Conway / Conwy Castle / Conway Castle; Harlech / Harlech Castle; Beaumaris / Beaumaris Castle; Bodiam / Bodiam Castle; Alnwick / Alnwick Castle; Bamburgh / Bamburgh Castle; Durham / Durham Castle; Lancaster / Lancaster Castle; Lincoln / Lincoln Castle; Kenilworth / Kenilworth Castle; Corfe / Corfe Castle; Tintagel / Tintagel Castle; Arundel / Arundel Castle; Hever / Hever Castle; Glamis / Glamis Castle; Urquhart / Urquhart Castle; Eilean Donan / Eilean Donan Castle; Cawdor / Cawdor Castle; Dunnottar / Dunnottar Castle; Inveraray / Inveraray Castle; Culzean / Culzean Castle; Caerphilly / Caerphilly Castle; Cardiff / Cardiff Castle; Pembroke / Pembroke Castle; Chepstow / Chepstow Castle; Rochester / Rochester Castle; Colchester / Colchester Castle; Carlisle / Carlisle Castle; Tower of London; Dublin Castle; Kilkenny / Kilkenny Castle; Bunratty / Bunratty Castle; Carrickfergus / Carrickfergus Castle; Dunluce / Dunluce Castle; Ludlow / Ludlow Castle; Raglan / Raglan Castle; Dunrobin / Dunrobin Castle; Doune / Doune Castle
+4 Lindisfarne / Lindisfarne Castle; Dunstanburgh / Dunstanburgh Castle; Warkworth / Warkworth Castle; Raby / Raby Castle; Belvoir / Belvoir Castle; Sudeley / Sudeley Castle; Berkeley / Berkeley Castle; Kidwelly / Kidwelly Castle; Carreg Cennen / Carreg Cennen Castle; Powis / Powis Castle; Chirk / Chirk Castle; Trim / Trim Castle; Ashford / Ashford Castle; Malahide / Malahide Castle; Cahir / Cahir Castle; King John's Castle; Dunvegan / Dunvegan Castle; Duart / Duart Castle; Kisimul / Kisimul Castle
+5 St Mawes / St Mawes Castle; Launceston / Launceston Castle; Totnes / Totnes Castle; Castle Rising; Tamworth / Tamworth Castle; Lewes / Lewes Castle; Middleham / Middleham Castle; Pickering / Pickering Castle; Knaresborough / Knaresborough Castle; Pontefract / Pontefract Castle; Conisbrough / Conisbrough Castle; Clifford's Tower; Muncaster / Muncaster Castle; Hermitage / Hermitage Castle
+Q Name a station on the London Underground
+1 King's Cross St Pancras / Kings Cross / King's Cross; Victoria; Waterloo; Paddington; Oxford Circus; Piccadilly Circus; Baker Street; Liverpool Street; Euston; Bank; Westminster
+2 Mornington Crescent
+3 Leicester Square; Covent Garden; Tottenham Court Road; Holborn; Charing Cross; Embankment; Green Park; Hyde Park Corner; Knightsbridge; South Kensington; Earl's Court / Earls Court; Notting Hill Gate; Marble Arch; Bond Street; Regent's Park / Regents Park; Camden Town; Angel; Old Street; Moorgate; Barbican; Farringdon; Aldgate; Tower Hill; Monument; London Bridge; Elephant and Castle; Brixton; Wimbledon; Richmond; Hammersmith; Shepherd's Bush / Shepherds Bush; Wembley Park; Stratford; Canary Wharf; Swiss Cottage; Hampstead; Golders Green; Highgate; Finsbury Park; Arsenal; Cockfosters; Morden; Upminster; Uxbridge; Ealing Broadway; Sloane Square; Pimlico; Vauxhall; Oval
+4 Aldgate East; Southwark; Stockwell; Clapham Common; Mile End; Bethnal Green; St John's Wood / Saint John's Wood; Archway; Seven Sisters; Tottenham Hale; Walthamstow Central; Holloway Road; Highbury and Islington; Edgware
+5 Theydon Bois; Roding Valley; Chigwell; Snaresbrook; Gants Hill; Dollis Hill; Neasden; Burnt Oak; Colindale; Mill Hill East
+Q Name a building, monument, street, square, park or district in Paris
+1 Eiffel Tower / Tour Eiffel; Louvre; Notre-Dame / Notre Dame / Notre-Dame de Paris; Arc de Triomphe; Champs-Elysees; Sacre-Coeur / Sacre Coeur; Montmartre; Moulin Rouge; Pompidou Centre / Centre Pompidou / Beaubourg
+3 Musee d'Orsay / Orsay; Les Invalides / Invalides; Pantheon; Place de la Concorde / Concorde; Tuileries / Tuileries Garden / Jardin des Tuileries; Luxembourg Gardens / Jardin du Luxembourg; Latin Quarter / Quartier Latin; Le Marais / Marais; Pigalle; Bastille / Place de la Bastille; Palais Garnier / Opera Garnier; Sainte-Chapelle; Pere Lachaise; Montparnasse; Saint-Germain-des-Pres; Ile de la Cite; Ile Saint-Louis; Place Vendome; Place des Vosges; Rue de Rivoli; Conciergerie; Hotel de Ville; Palais-Royal; Grand Palais; Petit Palais; Bois de Boulogne; Bois de Vincennes; Catacombs / Catacombes; Trocadero; Elysee Palace / Palais de l'Elysee; Sorbonne; Champ de Mars; Galeries Lafayette; Folies Bergere; Canal Saint-Martin
+4 Tour Montparnasse; Palais de Chaillot; Pont Neuf; Pont Alexandre III; La Madeleine / Madeleine; Saint-Sulpice; Saint-Eustache; Les Halles; Boulevard Saint-Germain; Le Bon Marche / Bon Marche; Parc de la Villette / La Villette; Cite des Sciences; Buttes-Chaumont / Parc des Buttes-Chaumont; Parc Monceau; Jardin des Plantes; Rodin Museum / Musee Rodin; Orangerie / Musee de l'Orangerie; Musee de Cluny / Cluny; Ecole Militaire; Place de la Republique / Republique
+5 Arc de Triomphe du Carrousel; Tour Saint-Jacques; Fontaine Saint-Michel / Place Saint-Michel; Institut du Monde Arabe; Moulin de la Galette; Lapin Agile; Olympia; Place de la Nation / Nation; Place d'Italie; Rue du Faubourg Saint-Honore; Auteuil; Place du Tertre; Bateau-Lavoir; Hotel Lambert; Hotel de Sully
+6 Wall of the Federates / Mur des Federes
+
+C Geography
+Q Name a body of water with the word Gulf or Bay in its name
+1 Gulf of Mexico; Persian Gulf / Arabian Gulf; Hudson Bay; Bay of Bengal; Bay of Biscay; Gulf of Aden; San Francisco Bay; Chesapeake Bay; Botany Bay
+2 Bay of Pigs
+3 Gulf of Thailand / Gulf of Siam; Gulf of Oman; Gulf of Finland; Gulf of Bothnia; Gulf of Guinea; Gulf of California / Sea of Cortez; Gulf of Alaska; Gulf of St Lawrence / Gulf of Saint Lawrence; Gulf of Tonkin; Gulf of Aqaba; Gulf of Suez; Gulf of Carpentaria; Bay of Fundy; Bay of Naples / Gulf of Naples; Tokyo Bay; Manila Bay; Galway Bay; Dublin Bay; Ha Long Bay / Halong Bay; Baffin Bay; James Bay; Tampa Bay; Monterey Bay; Bay of Islands; Bay of Plenty; Gulf of Maine; Gulf of Riga; Gulf of Corinth; Massachusetts Bay; Cardigan Bay; Morecambe Bay; Table Bay; Port Phillip Bay / Port Phillip
+4 Gulf of Lion / Gulf of Lions; Gulf of Genoa; Gulf of Taranto; Gulf of Trieste; Gulf of Sidra / Gulf of Sirte; Gulf of Gabes; Saronic Gulf; Thermaic Gulf; Gulf of Paria; Gulf of Darien; Gulf of Honduras; Gulf of Fonseca; Gulf of Panama; Gulf of Papua; Gulf of Kutch / Gulf of Kachchh; Gulf of Khambhat / Gulf of Cambay; Gulf of Mannar; Gulf of Ob; Gulf of Tehuantepec; Gulf of Venezuela; Gulf of Gdansk
+5 Gulf of Martaban / Gulf of Mottama; Gulf of Anadyr; Gulf of Saint-Malo; Gulf of Hammamet; Gulf of Tunis; Gulf of Izmit; Gulf of Saros; Gulf of Patras; Gulf of Kalamata / Messenian Gulf; Gulf of Chiriqui; Gulf of Nicoya; Gulf of Uraba; Gulf of Guayaquil; Gulf of San Jorge / San Jorge Gulf; Spencer Gulf; Gulf St Vincent / Gulf Saint Vincent
+Q Name a lake that is not in North America
+1 Lake Victoria; Loch Ness; Lake Titicaca / Titicaca; Lake Geneva / Lac Leman; Lake Baikal / Baikal; Lake Como / Como; Lake Garda / Garda; Lake Tanganyika / Tanganyika; Lake Windermere / Windermere
+2 Lake Malawi / Lake Nyasa
+3 Lake Chad; Lake Tana; Lake Turkana / Lake Rudolf; Lake Albert; Lake Edward; Lake Kivu; Lake Volta; Lake Nasser; Lake Kariba / Kariba; Lake Balkhash / Balkhash; Issyk-Kul / Lake Issyk-Kul; Lake Toba / Toba; Tonle Sap; Lake Biwa / Biwa; Dal Lake; Lake Van; Sea of Galilee / Lake Tiberias / Kinneret; Lake Ladoga / Ladoga; Lake Onega / Onega; Lake Constance / Bodensee; Lake Lucerne; Lake Maggiore / Maggiore; Lake Balaton / Balaton; Lake Ohrid / Ohrid; Lake Bled / Bled; Loch Lomond; Lough Neagh; Lake Zurich; Lake Eyre / Kati Thanda; Lake Taupo / Taupo; Lake Wakatipu / Wakatipu; Lake Burley Griffin; Lake Annecy
+4 Lake Peipus / Peipus; Lake Vanern / Vanern; Lake Vattern / Vattern; Lake Saimaa / Saimaa; Lake Inari / Inari; Lake Neuchatel; Lake Prespa / Prespa; Lake Skadar / Lake Scutari; Lake Trasimeno / Trasimeno; Lake Iseo; Lake Orta; Lake Lugano; Chiemsee; Konigssee / Koenigssee; Lake Starnberg / Starnberger See; Lake Hallstatt / Hallstatter See; Wolfgangsee; Lake Mjosa / Mjosa; Lake Ilmen / Ilmen; Lake Taihu / Tai Lake
+5 Lake Abaya; Lake Ziway; Lake Assal; Lake Retba / Lac Rose; Lake Bosumtwi; Lake Gairdner; Lake Mackay; Lake Hawea; Lake Rotorua; Lake Pukaki; Lake Chungara; Lake Junin; Lake Khanka; Lake Seliger; Lake Teletskoye; Lake Tuz / Tuz Golu
+6 Lake Guatavita / Guatavita
+Q Name a waterfall
+1 Niagara Falls / Niagara; Victoria Falls / Mosi-oa-Tunya; Angel Falls / Kerepakupai Meru; Iguazu Falls / Iguacu Falls / Iguassu Falls / Iguazu; Yosemite Falls
+2 Reichenbach Falls
+3 Horseshoe Falls; American Falls; Gullfoss; Dettifoss; Skogafoss; Seljalandsfoss; Godafoss; Bridalveil Fall / Bridal Veil Falls; Multnomah Falls; Havasu Falls; Shoshone Falls; Snoqualmie Falls; Kaieteur Falls; Tugela Falls; Sutherland Falls; Huka Falls; Jog Falls; Rhine Falls / Rheinfall; Krimml Falls / Krimml Waterfalls; Murchison Falls; Blue Nile Falls / Tis Issat; Montmorency Falls; Dunn's River Falls / Dunns River Falls; Kegon Falls; Detian Falls / Ban Gioc Falls / Ban Gioc; Khone Falls / Khone Phapheng; Lower Yellowstone Falls / Lower Falls
+4 Dudhsagar Falls; Athirappilly Falls; Hogenakkal Falls; Nohkalikai Falls; Trummelbach Falls; Staubbach Falls; Giessbach Falls; Vettisfossen; Langfossen; Voringsfossen; Seven Sisters; Kjosfossen; Steinsdalsfossen; Latefossen; Ouzoud Falls; Kalambo Falls; Wallaman Falls; Jim Jim Falls; Wentworth Falls; Takakkaw Falls; Helmcken Falls; Della Falls; Nachi Falls; Huangguoshu Falls; Hukou Waterfall / Hukou Falls; Kuang Si Falls
+5 Howick Falls; Marmore Falls / Cascata delle Marmore; Gavarnie Falls / Cascade de Gavarnie; Shiraito Falls; Fukuroda Falls; Shivanasamudra Falls; Dhuandhar Falls; Baatara Gorge Waterfall / Baatara Gorge; Kravica Waterfall / Kravica; Skradinski Buk; Erawan Falls; Tad Fane; Sipiso-piso; Bigar Waterfall; Lodore Falls; Glomach / Falls of Glomach; Mardalsfossen; Feigumfoss; Ramnefjellsfossen; Kukenan Falls / Kukenan Tepui Falls
+6 Eas a' Chual Aluinn / Eas a Chual Aluinn
+C Places
+Q Name one of the 47 prefectures of Japan
+1 Tokyo; Osaka; Kyoto; Hiroshima; Okinawa; Hokkaido; Nagasaki
+3 Nara; Fukuoka; Kanagawa; Chiba; Saitama; Aichi; Hyogo; Niigata; Nagano; Shizuoka; Fukushima; Kagoshima; Kumamoto; Miyagi; Aomori
+4 Akita; Yamagata; Iwate; Ibaraki; Tochigi; Gunma; Toyama; Ishikawa; Fukui; Yamanashi; Gifu; Mie; Shiga; Wakayama; Okayama; Yamaguchi; Kagawa; Ehime; Kochi; Oita; Miyazaki
+5 Tottori; Shimane; Tokushima; Saga
+Q Name a province, autonomous region, municipality or SAR of China
+1 Beijing / Peking; Shanghai; Hong Kong; Tibet / Xizang; Sichuan / Szechuan / Szechwan; Macau / Macao
+3 Guangdong / Kwangtung; Xinjiang / Sinkiang; Inner Mongolia / Nei Mongol; Yunnan; Hunan; Tianjin / Tientsin; Chongqing / Chungking; Hainan; Fujian / Fukien; Zhejiang / Chekiang; Jiangsu / Kiangsu; Shandong / Shantung
+4 Hubei / Hupeh; Hebei / Hopeh; Henan / Honan; Guangxi / Kwangsi; Gansu / Kansu; Qinghai / Tsinghai; Heilongjiang; Jilin / Kirin; Liaoning; Shanxi / Shansi; Shaanxi / Shensi; Anhui / Anhwei; Jiangxi / Kiangsi; Guizhou / Kweichow; Ningxia
+Q Name a state of Mexico
+1 Jalisco; Oaxaca; Chihuahua; Yucatan; Baja California; Sonora; Veracruz
+3 Baja California Sur; Chiapas; Quintana Roo; Nuevo Leon; Puebla; Guerrero; Sinaloa; Durango; Zacatecas; Coahuila; Tamaulipas; Tabasco; Campeche; Michoacan; Guanajuato; State of Mexico / Mexico / Estado de Mexico
+4 Aguascalientes; Queretaro; San Luis Potosi; Hidalgo; Morelos; Nayarit; Colima; Tlaxcala
+Q Name a state of Brazil
+1 Sao Paulo; Rio de Janeiro; Bahia; Amazonas; Minas Gerais; Parana
+3 Rio Grande do Sul; Santa Catarina; Pernambuco; Ceara; Para; Mato Grosso; Mato Grosso do Sul; Goias; Espirito Santo; Maranhao
+4 Acre; Alagoas; Amapa; Paraiba; Piaui; Rondonia; Roraima; Sergipe; Tocantins; Rio Grande do Norte
+Q Name a state or union territory of India
+1 Goa; Kerala; Punjab; Rajasthan; Gujarat; Kashmir / Jammu and Kashmir; Delhi; West Bengal; Tamil Nadu; Maharashtra
+3 Uttar Pradesh; Madhya Pradesh; Andhra Pradesh; Karnataka; Bihar; Assam; Sikkim; Odisha / Orissa; Himachal Pradesh; Haryana; Uttarakhand / Uttaranchal; Andaman and Nicobar Islands; Ladakh; Telangana; Puducherry / Pondicherry
+4 Arunachal Pradesh; Jharkhand; Chhattisgarh; Manipur; Meghalaya; Mizoram; Nagaland; Tripura; Chandigarh; Lakshadweep
+5 Dadra Nagar Haveli Daman Diu / Dadra and Nagar Haveli / Daman and Diu / Dadra and Nagar Haveli and Daman and Diu
+Q Name a province, autonomous community or autonomous city of Spain
+1 Madrid; Catalonia / Catalunya / Cataluna; Andalusia / Andalucia; Basque Country / Pais Vasco / Euskadi; Galicia; Valencia / Valencian Community; Balearic Islands / Baleares / Illes Balears; Canary Islands / Canarias; Barcelona; Seville / Sevilla
+3 Aragon; Asturias; Cantabria; Navarre / Navarra; La Rioja / Rioja; Murcia; Extremadura; Castile and Leon / Castilla y Leon; Castile-La Mancha / Castilla-La Mancha; Malaga; Granada; Cordoba; Toledo; Salamanca; Zaragoza / Saragossa; Alicante; Cadiz; Ceuta; Melilla
+4 A Coruna / La Coruna / Corunna; Almeria; Avila; Badajoz; Biscay / Vizcaya / Bizkaia; Burgos; Caceres; Castellon; Ciudad Real; Cuenca; Gipuzkoa / Guipuzcoa; Girona / Gerona; Guadalajara; Huelva; Huesca; Jaen; Leon; Lleida / Lerida; Lugo; Ourense / Orense; Palencia; Pontevedra; Segovia; Soria; Tarragona; Teruel; Valladolid; Zamora; Las Palmas; Santa Cruz de Tenerife
+5 Alava / Araba; Albacete
+Q Name a county of England, past or present
+1 Yorkshire; Kent; Cornwall; Devon; Essex; Surrey; Sussex; Lancashire; Norfolk; Suffolk
+3 Somerset; Dorset; Hampshire; Wiltshire; Cumbria; Northumberland; Durham / County Durham; Cheshire; Derbyshire; Nottinghamshire; Lincolnshire; Leicestershire; Staffordshire; Warwickshire; Worcestershire; Gloucestershire; Oxfordshire; Berkshire; Buckinghamshire; Bedfordshire; Hertfordshire; Cambridgeshire; Shropshire / Salop; Herefordshire; Northamptonshire; Greater London; Greater Manchester; Merseyside; West Midlands; Isle of Wight; Middlesex; Rutland
+4 North Yorkshire; South Yorkshire; West Yorkshire; East Riding of Yorkshire / East Riding; East Sussex; West Sussex; Tyne and Wear; Cumberland; Westmorland; Huntingdonshire; Avon; Cleveland; Humberside; Bristol / City of Bristol
+5 Hereford and Worcester; City of London; Huntingdon and Peterborough; Isle of Ely; Soke of Peterborough
+Q Name a department of France
+1 Paris; Dordogne; Gironde; Bouches-du-Rhone; Alpes-Maritimes; Calvados; Somme; Nord
+3 Var; Vaucluse; Rhone; Isere; Savoie; Haute-Savoie; Finistere; Pas-de-Calais; Marne; Moselle; Meuse; Vosges; Jura; Loire; Lot; Tarn; Gard; Herault; Aude; Ardennes; Ardeche; Vendee; Charente; Manche; Bas-Rhin; Haut-Rhin; Landes; Guadeloupe; Martinique; Guyane / French Guiana; Reunion / La Reunion; Mayotte; Corse-du-Sud; Haute-Corse; Cote-d'Or; Loire-Atlantique; Haute-Garonne; Seine-Maritime; Charente-Maritime
+4 Loiret; Yvelines; Hauts-de-Seine; Seine-Saint-Denis; Val-de-Marne; Essonne; Val-d'Oise; Seine-et-Marne; Pyrenees-Orientales; Pyrenees-Atlantiques; Hautes-Pyrenees; Oise; Aisne; Eure; Orne; Sarthe; Mayenne; Morbihan; Cotes-d'Armor; Ille-et-Vilaine; Maine-et-Loire; Indre-et-Loire; Loir-et-Cher; Cher; Indre; Vienne; Haute-Vienne; Correze; Cantal; Puy-de-Dome; Allier; Yonne; Aube; Doubs; Ain; Drome; Hautes-Alpes; Aveyron; Gers; Ariege; Lozere; Saone-et-Loire
+5 Creuse; Nievre; Haute-Marne; Haute-Saone; Territoire de Belfort; Alpes-de-Haute-Provence; Tarn-et-Garonne; Lot-et-Garonne; Haute-Loire; Deux-Sevres; Meurthe-et-Moselle; Eure-et-Loir
+Q Name a former name of a country or city, one it no longer officially uses
+1 Bombay; Peking; Constantinople; Leningrad; Stalingrad; Saigon; Siam; Persia; Ceylon; Burma; Calcutta; Madras
+2 New Amsterdam
+3 Byzantium; Edo; Rhodesia; Zaire; Abyssinia; Gold Coast; Kampuchea; Tanganyika; Swaziland; East Pakistan; Rangoon; Batavia; Canton; Petrograd; Christiania / Kristiania; Salisbury; Leopoldville; Danzig; Konigsberg / Koenigsberg; Bangalore; Dacca; Smyrna; Angora; Adrianople; Londinium; Lutetia; Eboracum; Macedonia; Dahomey; Upper Volta
+4 Nyasaland; Basutoland; Bechuanaland; British Honduras; British Guiana; Dutch Guiana; Dutch East Indies; Malagasy Republic; Ubangi-Shari; Northern Rhodesia; Southern Rhodesia; Belgian Congo; South West Africa; Transjordan; New Hebrides; Western Samoa; Elisabethville; Stanleyville; Lourenco Marques; Fort-Lamy; Tsaritsyn; Sverdlovsk
+5 French Sudan; Spanish Guinea; Portuguese Guinea; Trucial States; Ellice Islands; Khmer Republic; Bytown; York; Yerba Buena; Terminus; Ville-Marie; Port Natal; Hanyang; Heian-kyo; Aelia Capitolina; Lugdunum; Massilia
+6 Pile o' Bones; Berlin; Pig's Eye
+C Geography
+Q Name a peninsula
+1 Iberian Peninsula / Iberia; Arabian Peninsula / Arabia; Scandinavian Peninsula / Scandinavia; Florida; Korean Peninsula / Korea; Balkan Peninsula / Balkans; Sinai; Crimea; Baja California; Yucatan; Italian Peninsula / Italy
+3 Jutland; Peloponnese; Kamchatka; Malay Peninsula; Indochina; Anatolia / Asia Minor; Cape York Peninsula / Cape York; Gallipoli; Kola Peninsula / Kola; Taymyr / Taimyr; Yamal; Brittany; Cornwall; Wirral; Gower; Kintyre; Dingle Peninsula / Dingle; Cotentin; Istria; Halkidiki / Chalkidiki; Shandong Peninsula; Liaodong Peninsula / Liaodong; Kowloon; Delmarva; Upper Peninsula; Olympic Peninsula; Kenai Peninsula / Kenai; Alaska Peninsula; Gaspe Peninsula / Gaspe; Labrador Peninsula; Cape Cod; Antarctic Peninsula; Horn of Africa / Somali Peninsula
+4 Chukotka / Chukchi Peninsula; Seward Peninsula; Avalon Peninsula; Valdes Peninsula / Peninsula Valdes; Guajira Peninsula / La Guajira; Paraguana; Azuero; Osa Peninsula; Nicoya; Eyre Peninsula; Yorke Peninsula; Fleurieu Peninsula; Mornington Peninsula; Coromandel Peninsula / Coromandel; Banks Peninsula; Otago Peninsula; Cap Bon; Cape Peninsula; Musandam; Absheron / Apsheron
+5 Kanin Peninsula; Gydan Peninsula; Mangyshlak / Mangystau Peninsula; Bruce Peninsula; Door Peninsula; Monterey Peninsula; San Francisco Peninsula; Penwith; The Lizard / Lizard Peninsula; Isle of Purbeck / Purbeck; Jaffna Peninsula / Jaffna; Bataan; Zamboanga Peninsula; Leizhou Peninsula; Shimokita Peninsula; Tsugaru Peninsula
+Q Name a mountain or peak in the Alps
+1 Mont Blanc; Matterhorn / Cervino / Mont Cervin; Eiger; Jungfrau; Monch / Moench; Zugspitze; Grossglockner
+3 Monte Rosa; Dufourspitze; Dom; Weisshorn; Dent Blanche; Grand Combin; Grandes Jorasses; Aiguille du Midi; Aiguille Verte; Dent du Geant; Barre des Ecrins; La Meije / Meije; Gran Paradiso / Grand Paradis; Pilatus / Mount Pilatus; Rigi / Mount Rigi; Titlis / Mount Titlis; Schilthorn; Piz Bernina; Piz Palu; Finsteraarhorn; Aletschhorn; Schreckhorn; Wetterhorn; Breithorn; Lyskamm / Liskamm; Ortler / Ortles; Wildspitze; Marmolada; Monte Viso / Monviso; Watzmann; Dachstein; Triglav; Santis / Saentis; Tre Cime di Lavaredo / Drei Zinnen
+4 Weissmies; Allalinhorn; Dent d'Herens; Ober Gabelhorn; Zinalrothorn; Taschhorn; Nadelhorn; Bietschhorn; Blumlisalp; Wildstrubel; Bishorn; Pigne d'Arolla; Mont Dolent; Aiguille du Dru / Les Drus / Petit Dru; Mont Maudit; Dome du Gouter; Mont Blanc du Tacul; Grivola; Monte Leone; Pizzo Badile / Piz Badile; Piz Buin; Grossvenediger
+5 Grosses Wiesbachhorn; Zuckerhutl; Weisskugel; Hochalmspitze; Strahlhorn; Rimpfischhorn; Alphubel; Mont Pelvoux / Pelvoux; Aiguille d'Argentiere; Aiguille de Bionnassay; Mont Collon; Lagginhorn; Fletschhorn; Galenstock; Dammastock; Todi
+6 Mont Aiguille

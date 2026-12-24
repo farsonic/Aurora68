@@ -1536,6 +1536,7 @@ END;
 PROCEDURE DoFiler;
 VAR ext: FilerExt;
     err: INTEGER;
+    fi: FontInfo;
 BEGIN
   GetAddParms (err, theEvent, ext);
   CASE ext.theFlrOp OF
@@ -1545,6 +1546,12 @@ BEGIN
         myWindow := theEvent.who;
         NameAside;
         SetPort (myWindow);
+        { the lines spaced for the font the window draws in: the desktop's port, measured at the start, can
+          hold another (24 December 2026: after the Office System's Wait box for the copy from the diskette,
+          every line came out half as far apart again, docs/28 section 92) }
+        GetFontInfo (fi);
+        lineBase := fi.ascent + 1;
+        lineHigh := fi.ascent + fi.descent + fi.leading + 1;
         FolderSize (myWindow, winWidth, winHigh, FALSE);
         DrawAll;
         IF myWindow = activeFolder THEN ShowMenus;

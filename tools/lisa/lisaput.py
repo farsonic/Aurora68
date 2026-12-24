@@ -31,6 +31,11 @@
 # file's own data blocks and nothing else. A floppy's tags hold no check of the data. Since 15 December 2026
 # files are added to a floppy as to a ProFile (the 12-byte tag is described at make_tag), for the LisaTCP test
 # diskette (docs/28-lisa.md, section 56.3): to a volume Lisa OS initialised and put away itself.
+# On 24 December 2026, for the LisaDig diskette (docs/28-lisa.md, section 92): a floppy Lisa OS has initialised is
+# free in three runs (63, 186 and 501 pages: the catalog sits between them), so a file longer than the longest run
+# goes in several, as Lisa OS's own catalog and the Workshop's longer text files do on the disks it wrote: the
+# small map holds up to ten runs, the hint page in one of them, and each page's tag still links the pages before
+# and after it in the file, from one run to the next. A file that fits in one run is written as before.
 #
 #   lisaput.py IMAGE OUT NAME=FILE ...        IMAGE with the files added, as OUT (IMAGE is not changed)
 #   lisaput.py IMAGE OUT --list LIST          the same for each "NAME<tab>FILE" line of LIST
@@ -175,6 +180,39 @@ class Volume(lisafs.LisaVolume):
                 self.mddf_set(186, '>i', free - count)
                 return first
         raise PutError('no run of %d free pages left on the volume' % count)
+
+    def allocate_runs(self, count, most=10):
+        """count free pages as runs, [(first, length), ...] in page order: one run if there is one long enough,
+        else the longest free runs, as few as will do (up to most), the last one cut to what is still needed"""
+        try:
+            return [(self.allocate(count), count)]
+        except PutError:
+            pass
+        bm = self.bitmap()
+        free, run = [], None
+        for p in range(self.bitmap_bits):
+            if bm[p >> 3] >> (p & 7) & 1 or p not in self.page_block:
+                run = None
+                continue
+            if run is None:
+                run = [p, 0]
+                free.append(run)
+            run[1] += 1
+        taken, left = [], count
+        for first, length in sorted(free, key=lambda r: -r[1]):
+            if left <= 0:
+                break
+            taken.append((first, min(length, left)))
+            left -= length
+        if left > 0 or len(taken) > most:
+            raise PutError('%d pages are not free on the volume in %d runs or fewer' % (count, most))
+        for first, length in taken:
+            for q in range(first, first + length):
+                bm[q >> 3] |= 1 << (q & 7)
+        self.set_bitmap(bm)
+        m = self.page_bytes(0)
+        self.mddf_set(186, '>i', struct.unpack('>i', m[186:190])[0] - count)
+        return sorted(taken)
 
     # ---- the s-list
 
@@ -342,8 +380,11 @@ class Volume(lisafs.LisaVolume):
         if sfile >= self.max_files:
             raise PutError('no free file number (the s-list is full)')
         hint_page, version, hint_tag = self.template_hint()
-        first = self.allocate(pages + 1)
-        hint_at, data_at = first, first + 1
+        runs = self.allocate_runs(pages + 1)
+        hint_at = runs[0][0]
+        runs = [(f + 1, n - 1) if k == 0 else (f, n) for k, (f, n) in enumerate(runs)]
+        runs = [(f, n) for f, n in runs if n]
+        data_at = runs[0][0] if runs else hint_at + 1
         # the hint page: name, unique id, dates, the small map
         raw = name.encode('mac_roman')
         hint_page[0:34] = bytes([len(raw)]) + raw + bytes(33 - len(raw))
@@ -353,17 +394,13 @@ class Volume(lisafs.LisaVolume):
         struct.pack_into('>II', hint_page, 58, 0, 0)
         at = self.small_map_at
         hint_page[at:at + 8 + 6 * 10] = bytes(8 + 6 * 10)
-        struct.pack_into('>ihh', hint_page, at, pages, 9, 1 if pages else 0)
-        if pages:
-            struct.pack_into('>ih', hint_page, at + 8, data_at, pages)
+        struct.pack_into('>ihh', hint_page, at, pages, 9, len(runs))
+        for k, (f, n) in enumerate(runs):
+            struct.pack_into('>ih', hint_page, at + 8 + 6 * k, f, n)
         hint_page[self.label_at:512] = bytes(512 - self.label_at)
         tag = self.make_tag(version, struct.unpack('>H', hint_tag[2:4])[0], -sfile, 0, 0, NONE, NONE)
         self.write_page(hint_at, bytes(hint_page), tag)
-        for i in range(pages):
-            chunk = data[i * 512:(i + 1) * 512]
-            tag = self.make_tag(version, 0, sfile, len(chunk), i,
-                                data_at + i + 1 if i + 1 < pages else NONE, data_at + i - 1 if i else NONE)
-            self.write_page(data_at + i, chunk + bytes(512 - len(chunk)), tag)
+        self.write_data(sfile, version, data, runs)
         self.set_slist_entry(sfile, (hint_at, data_at if pages else 0, len(data), version))
         m = self.page_bytes(0)
         self.mddf_set(176, '>h', struct.unpack('>h', m[176:178])[0] + 1)
@@ -371,6 +408,16 @@ class Volume(lisafs.LisaVolume):
         self.insert_record(key, record)
         self.read_mddf()
         return sfile
+
+    def write_data(self, sfile, version, data, runs):
+        """data into the pages of runs, in order: each page's tag gives its page in the file and the pages before
+        and after it, which in several runs are the end of one run and the start of the next"""
+        order = [f + i for f, n in runs for i in range(n)]
+        for i, page in enumerate(order):
+            chunk = data[i * 512:(i + 1) * 512]
+            tag = self.make_tag(version, 0, sfile, len(chunk), i,
+                                order[i + 1] if i + 1 < len(order) else NONE, order[i - 1] if i else NONE)
+            self.write_page(page, chunk + bytes(512 - len(chunk)), tag)
 
     def overwrite(self, name, data):
         """New contents for a file already on the volume, of the same length: its own pages are rewritten in

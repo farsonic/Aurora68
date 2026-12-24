@@ -1,0 +1,381 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Animals and plants
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Animals
+Q Name a dinosaur (a bird does not count)
+1 Tyrannosaurus / T rex / Tyrannosaurus rex; Triceratops; Stegosaurus; Velociraptor; Brachiosaurus; Diplodocus; Brontosaurus; Iguanodon
+2 Spinosaurus
+3 Allosaurus; Ankylosaurus; Apatosaurus; Parasaurolophus; Pachycephalosaurus; Megalosaurus; Gallimimus; Dilophosaurus; Deinonychus; Hadrosaurus; Oviraptor; Protoceratops; Giganotosaurus; Compsognathus; Argentinosaurus; Baryonyx; Carnotaurus; Edmontosaurus; Maiasaura
+4 Albertosaurus; Ceratosaurus; Coelophysis; Corythosaurus; Lambeosaurus; Styracosaurus; Euoplocephalus; Kentrosaurus; Plateosaurus; Microraptor; Troodon; Utahraptor; Therizinosaurus; Mamenchisaurus; Camarasaurus; Herrerasaurus; Eoraptor; Tarbosaurus; Struthiomimus; Pachyrhinosaurus; Amargasaurus; Suchomimus; Acrocanthosaurus; Carcharodontosaurus
+5 Chasmosaurus; Scelidosaurus; Muttaburrasaurus; Dreadnoughtus; Patagotitan; Daspletosaurus; Gorgosaurus; Yutyrannus; Nigersaurus; Cryolophosaurus; Sinosauropteryx; Caudipteryx; Majungasaurus; Heterodontosaurus; Massospondylus
+6 Irritator; Bambiraptor
+
+Q Name a prehistoric animal that is not a dinosaur
+1 Woolly mammoth / Mammoth; Sabre-toothed cat / Sabre-toothed tiger / Smilodon; Pterodactyl; Megalodon; Woolly rhinoceros / Woolly rhino; Mastodon; Trilobite
+2 Dimetrodon
+3 Plesiosaur; Ichthyosaur; Mosasaur; Pteranodon; Quetzalcoatlus; Giant ground sloth / Megatherium; Cave bear; Irish elk / Giant deer / Megaloceros; Dire wolf; Glyptodon; Ammonite; Archelon; Elasmosaurus; Liopleurodon; Dunkleosteus; Terror bird / Phorusrhacid; Sarcosuchus
+4 Deinosuchus; Titanoboa; Megalania; Diprotodon; Thylacoleo / Marsupial lion; Arsinoitherium; Andrewsarchus; Basilosaurus; Ambulocetus; Pakicetus; Indricotherium / Paraceratherium; Deinotherium; Gomphothere; Chalicothere; Entelodont; Eurypterid / Sea scorpion; Anomalocaris; Opabinia; Meganeura; Arthropleura; Tiktaalik; Ichthyostega; Acanthostega; Lystrosaurus; Edaphosaurus; Rhamphorhynchus; Dimorphodon; Tanystropheus; Kronosaurus; Helicoprion; Gastornis / Diatryma; Cave lion; Short-faced bear; Macrauchenia; Toxodon
+5 Hatzegopteryx; Pelagornis; Argentavis; Uintatherium; Brontotherium / Megacerops; Hyracotherium / Eohippus; Procoptodon; Genyornis; Thylacosmilus; Livyatan; Stethacanthus; Pikaia; Dickinsonia; Charnia; Jaekelopterus; Shonisaurus; Moschops; Postosuchus
+6 Tullimonstrum / Tully monster
+
+Q Name a songbird or other perching bird
+1 Robin; Sparrow; Blackbird; Thrush; Starling; Finch; Canary; Crow; Magpie; Wren; Swallow; Blue tit / Tit
+3 Nightingale; Lark / Skylark; Warbler; Goldfinch; Chaffinch; Bullfinch; Greenfinch; Jay / Blue jay; Raven; Rook; Jackdaw; Cardinal; Oriole; Mockingbird; Bluebird; Song thrush; Mistle thrush; Great tit; Coal tit; Long-tailed tit; Chickadee; Nuthatch; Treecreeper; House martin / Martin; Wagtail; Pipit; Dunnock / Hedge sparrow; Linnet; Yellowhammer; Crossbill; Waxwing; Shrike; Flycatcher; Redstart; Wheatear; Stonechat; Fieldfare; Redwing; Blackcap
+4 Lyrebird; Bowerbird; Bird of paradise; Weaver / Weaverbird; Sunbird; Honeyeater; Fairywren; Tanager; Cowbird; Meadowlark; Vireo; Goldcrest; Chiffchaff; Dipper; Chough; Nutcracker; Ring ouzel; Hawfinch
+5 Manakin; Cotinga; Ovenbird; Tyrant flycatcher; Kiskadee; Pitta; Wallcreeper; Penduline tit; Bearded reedling / Bearded tit
+6 Rifleman; Wrentit
+
+Q Name a seabird
+1 Seagull / Gull; Albatross; Puffin; Penguin; Pelican; Cormorant; Tern
+3 Gannet; Shearwater; Petrel; Storm petrel; Booby; Skua; Guillemot / Murre; Razorbill; Kittiwake; Herring gull; Black-headed gull; Arctic tern; Fulmar; Shag; Frigatebird / Frigate bird; Emperor penguin; King penguin; Wandering albatross; Brown pelican; Little auk / Dovekie; Great auk; Eider
+4 Tropicbird; Noddy; Prion; Diving petrel; Sooty tern; Sandwich tern; Roseate tern; Little tern; Caspian tern; Skimmer / Black skimmer; Jaeger; Black guillemot; Auklet; Murrelet; Ivory gull; Glaucous gull; Laughing gull; Sabine's gull; Manx shearwater; Sooty shearwater; Giant petrel; Blue-footed booby; Adelie penguin; Gentoo penguin; Chinstrap penguin; Rockhopper penguin; Macaroni penguin; African penguin / Jackass penguin; Little penguin / Fairy penguin; Magellanic penguin; Humboldt penguin
+5 Bermuda petrel / Cahow; Rhinoceros auklet; Crested auklet; Tufted puffin; Horned puffin; Marbled murrelet; Cory's shearwater; Short-tailed shearwater / Muttonbird; Inca tern; Swallow-tailed gull; Ross's gull; Lava gull; Yellow-eyed penguin; Galapagos penguin; Flightless cormorant; Guanay cormorant; Red-footed booby; Waved albatross; Light-mantled albatross
+6 Ancient murrelet
+
+Q Name a parrot, macaw, cockatoo or other bird of the parrot order
+1 Macaw; Cockatoo; Budgerigar / Budgie; Cockatiel; Parakeet; Lovebird; African grey / Grey parrot
+2 Kakapo
+3 Scarlet macaw; Blue-and-yellow macaw; Hyacinth macaw; Amazon parrot / Amazon; Lorikeet; Rainbow lorikeet; Kea; Lory; Conure; Galah; Rosella; Sulphur-crested cockatoo; Ring-necked parakeet / Rose-ringed parakeet; Monk parakeet / Quaker parrot; Eclectus parrot / Eclectus; Kaka; Carolina parakeet; Black cockatoo; Major Mitchell's cockatoo / Pink cockatoo; Corella; Caique; Parrotlet; Spix's macaw; Military macaw
+4 Palm cockatoo; Gang-gang cockatoo; Red-tailed black cockatoo; Glossy black cockatoo; Eastern rosella; Crimson rosella; Princess parrot; Superb parrot; Regent parrot; Red-rumped parrot; Bourke's parrot; Turquoise parrot; Swift parrot; Orange-bellied parrot; Ground parrot; King parrot / Australian king parrot; Ringneck / Mallee ringneck; Hanging parrot; Fig parrot; Senegal parrot; Meyer's parrot; Cape parrot; Vasa parrot; Hawk-headed parrot; Sun conure / Sun parakeet; Jenday conure; Nanday conure; Burrowing parrot / Patagonian conure; Thick-billed parrot; Lear's macaw; Great green macaw
+5 Pesquet's parrot / Vulturine parrot; Pygmy parrot; Musk lorikeet; Mulga parrot; Hooded parrot; Golden-shouldered parrot; Echo parakeet / Mauritius parakeet; Antipodes parakeet; Fischer's lovebird; Rosy-faced lovebird / Peach-faced lovebird; Black-capped lory; Chattering lory; Goffin's cockatoo; Moluccan cockatoo / Salmon-crested cockatoo; Umbrella cockatoo
+6 Night parrot; Paradise parrot
+
+Q Name a lizard
+1 Iguana; Gecko; Chameleon; Komodo dragon; Monitor lizard / Monitor; Gila monster; Skink
+2 Bearded dragon
+3 Frilled lizard / Frill-necked lizard; Horned lizard / Horned toad; Basilisk / Jesus lizard; Anole; Green iguana; Marine iguana; Thorny devil / Moloch; Slow worm / Slowworm; Goanna; Leopard gecko; Tokay gecko; Glass lizard; Water dragon; Blue-tongued skink; Nile monitor; Common lizard / Viviparous lizard; Sand lizard; Wall lizard; Collared lizard; Flying dragon / Draco; Beaded lizard / Mexican beaded lizard; Crested gecko; Shingleback / Bobtail; Perentie; Savannah monitor
+4 Fence lizard; Whiptail; Chuckwalla; Desert iguana; Rhinoceros iguana; Fijian iguana; Spiny-tailed iguana; Land iguana / Galapagos land iguana; Green lizard / European green lizard; Ocellated lizard / Jewelled lizard; Alligator lizard; Legless lizard; Day gecko; Leaf-tailed gecko; Flying gecko; House gecko; Panther chameleon; Veiled chameleon; Jackson's chameleon; Parson's chameleon; Armadillo lizard; Sungazer; Tegu; Caiman lizard; Agama; Uromastyx / Spiny-tailed lizard; Sailfin lizard; Lace monitor; Crocodile monitor; Water monitor; Night lizard; Green anole
+5 Earless monitor; Crocodile lizard / Chinese crocodile lizard; Knob-scaled lizard; Blue iguana; Ackie / Ridge-tailed monitor; Pygmy chameleon / Leaf chameleon; Gargoyle gecko; Fat-tailed gecko; Web-footed gecko; Knob-tailed gecko; Crocodile skink; Pink-tongued skink; Toad-headed agama
+6 Satanic leaf-tailed gecko; Galliwasp
+
+Q Name a turtle or tortoise
+1 Sea turtle; Tortoise; Terrapin; Snapping turtle; Giant tortoise / Galapagos tortoise; Leatherback / Leatherback turtle; Green turtle / Green sea turtle; Loggerhead / Loggerhead turtle
+3 Hawksbill / Hawksbill turtle; Box turtle; Red-eared slider / Slider; Painted turtle; Aldabra giant tortoise / Aldabra tortoise; Olive ridley; Kemp's ridley; Flatback / Flatback turtle; Softshell turtle; Musk turtle / Stinkpot; Mud turtle; Map turtle; Alligator snapping turtle; Spur-thighed tortoise / Greek tortoise; Hermann's tortoise; Leopard tortoise; Sulcata / African spurred tortoise; Gopher tortoise; Desert tortoise; Star tortoise / Indian star tortoise; Matamata; Diamondback terrapin; Wood turtle; Pond turtle / European pond turtle
+4 Pig-nosed turtle / Fly River turtle; Snake-necked turtle; Side-necked turtle; Radiated tortoise; Ploughshare tortoise / Angulated tortoise; Pancake tortoise; Hinge-back tortoise; Red-footed tortoise; Yellow-footed tortoise; Horsfield's tortoise / Russian tortoise; Marginated tortoise; Bog turtle; Blanding's turtle; Chicken turtle; Reeves' turtle; Spiny softshell; Big-headed turtle; Mary River turtle; Yangtze giant softshell turtle; Eastern box turtle; Ornate box turtle; Cooter; Spotted turtle; Arrau turtle / Giant South American turtle; Yellow-spotted river turtle; Bolson tortoise; Texas tortoise; Egyptian tortoise; Razorback musk turtle; Chinese softshell turtle
+5 Western swamp turtle; Painted terrapin; Spiny turtle; Keeled box turtle; Tent tortoise; Geometric tortoise; Twist-necked turtle; Toad-headed turtle; Helmeted terrapin / Marsh terrapin; Flapshell turtle / Indian flapshell turtle; Cantor's softshell turtle; Burmese star tortoise; Seychelles giant tortoise
+6 Padloper / Speckled padloper; Pinta Island tortoise
+
+Q Name a frog, toad, newt, salamander or other amphibian
+1 Frog; Toad; Newt; Salamander; Axolotl; Bullfrog; Tree frog; Poison dart frog
+2 Caecilian
+3 Common frog; Common toad; Cane toad; Natterjack toad; Great crested newt; Smooth newt; Palmate newt; Fire salamander; Tiger salamander; Hellbender; Mudpuppy; Olm; Chinese giant salamander / Giant salamander; Japanese giant salamander; Red-eyed tree frog; Goliath frog; African clawed frog / Clawed frog; Horned frog / Pacman frog; Leopard frog; Wood frog; Spadefoot toad; Midwife toad; Fire-bellied toad; Golden toad; Glass frog; Flying frog; Marsh frog; Edible frog; Siren; Amphiuma / Congo eel
+4 Surinam toad / Pipa; Tomato frog; Budgett's frog; Darwin's frog; Gastric-brooding frog; Hairy frog; Corroboree frog; Water-holding frog; Desert rain frog; Reed frog; Mantella; Golden poison frog; Strawberry poison frog; Spring peeper; Chorus frog; Coqui; Cuban tree frog; White's tree frog / Dumpy tree frog; Monkey frog; Tailed frog; Yellow-bellied toad; Green toad; Colorado River toad / Sonoran Desert toad; American toad; Red-spotted newt / Eastern newt; Rough-skinned newt; Alpine newt; Marbled newt
+5 Lake Titicaca frog / Titicaca water frog; Wallace's flying frog; Mossy frog; Ensatina; Hula painted frog; Bornean flat-headed frog; Ghost frog; Seychelles frog; Kihansi spray toad; Harlequin toad; Panamanian golden frog
+6 Purple frog; Mountain chicken
+
+Q Name a spider, scorpion or other arachnid
+1 Spider; Scorpion; Tarantula; Black widow; Tick; Mite; Daddy longlegs / Harvestman
+2 Huntsman spider / Huntsman
+3 Wolf spider; Jumping spider; Funnel-web spider / Funnel-web; Redback; Brown recluse / Recluse; Orb-weaver / Orb weaver; Garden spider / Cross spider; House spider; Money spider; Crab spider; Trapdoor spider; Camel spider / Sun spider / Solifuge / Wind scorpion; Goliath birdeater / Bird-eating spider; Water spider / Diving bell spider; Raft spider / Fishing spider; Brazilian wandering spider; White-tailed spider; Cellar spider; Zebra spider; Mouse spider; False widow; Golden silk orb-weaver; Dust mite / House dust mite; Spider mite; Chigger / Harvest mite; Deer tick; Emperor scorpion; Deathstalker; Bark scorpion; Vinegaroon / Whip scorpion; Pseudoscorpion; Whip spider / Tailless whip scorpion
+4 Wasp spider; Ladybird spider; Spitting spider; Ogre-faced spider / Net-casting spider; Bolas spider; Lynx spider; Nursery web spider; Sac spider; Woodlouse spider; Purse-web spider; Peacock spider; Mirror spider; Spiny orb-weaver / Jewel spider; Six-eyed sand spider; Hobo spider; Grass spider; Bird-dropping spider; Pirate spider; Velvet spider; Tube web spider; Red-knee tarantula / Mexican red-knee tarantula; Chilean rose tarantula / Rose hair tarantula; Cobalt blue tarantula; Greenbottle blue tarantula; Fat-tailed scorpion; Varroa mite; Red velvet mite / Velvet mite; Water mite; Scabies mite / Itch mite; Follicle mite / Demodex; Lone star tick; Dog tick
+5 Wheeling spider; Assassin spider / Pelican spider; Long-jawed orb weaver; Schizomid / Short-tailed whipscorpion; Microwhip scorpion / Palpigrade; Book scorpion
+6 Hooded tickspider / Ricinuleid; Darwin's bark spider
+
+Q Name a butterfly or moth
+1 Monarch; Red admiral; Cabbage white / Large white; Swallowtail; Peacock / Peacock butterfly; Painted lady; Silk moth / Silkworm moth; Clothes moth
+2 Atlas moth
+3 Small tortoiseshell / Tortoiseshell; Comma; Brimstone; Orange tip; Holly blue; Common blue; Small copper; Meadow brown; Ringlet; Speckled wood; Gatekeeper; Fritillary; Purple emperor; White admiral; Camberwell beauty / Mourning cloak; Blue morpho / Morpho; Birdwing; Queen Alexandra's birdwing; Glasswing; Zebra longwing; Viceroy; Skipper; Hairstreak; Hawk moth / Hawkmoth; Death's-head hawk moth; Hummingbird hawk moth; Luna moth; Emperor moth; Tiger moth; Garden tiger; Gypsy moth / Spongy moth; Codling moth; Peppered moth; Puss moth
+4 Elephant hawk moth; Poplar hawk moth; Privet hawk moth; Eyed hawk moth; Cinnabar moth / Cinnabar; Burnet moth; Magpie moth; Oak eggar; Vapourer; Buff-tip; Large yellow underwing / Yellow underwing; Red underwing; Angle shades; Silver Y; Ghost moth; Goat moth; Bogong moth; Cecropia moth; Polyphemus moth; Io moth; Rosy maple moth; Plume moth; Adonis blue; Chalkhill blue; Large blue; Duke of Burgundy; Marbled white; Grayling; Clouded yellow
+5 Comet moth / Madagascan moon moth; Hercules moth; White witch moth; Madagascan sunset moth; Kentish glory; Scarlet tiger
+6 Merveille du Jour; Mother Shipton
+
+Q Name a beetle
+1 Ladybird / Ladybug; Stag beetle; Dung beetle; Scarab; Weevil; Firefly / Lightning bug; Colorado beetle / Colorado potato beetle
+3 Rhinoceros beetle; Hercules beetle; Goliath beetle; Atlas beetle; Click beetle; Bombardier beetle; Tiger beetle; Ground beetle; Great diving beetle / Diving beetle; Whirligig beetle; Cockchafer / Maybug; Japanese beetle; June bug / June beetle; Longhorn beetle; Jewel beetle; Glow-worm; Boll weevil; Rove beetle; Devil's coach horse; Bark beetle; Elm bark beetle; Deathwatch beetle; Woodworm / Furniture beetle; Darkling beetle / Mealworm beetle; Flour beetle; Carpet beetle; Larder beetle; Grain weevil; Leaf beetle; Blister beetle; Oil beetle; Soldier beetle; Sexton beetle / Burying beetle; Carrion beetle; Dor beetle; Tortoise beetle
+4 Lily beetle / Scarlet lily beetle; Asparagus beetle; Flea beetle; Rose chafer; Garden chafer; Titan beetle; Actaeon beetle; Elephant beetle; Violin beetle; Wasp beetle; Musk beetle; Cardinal beetle; Asian longhorn beetle; Emerald ash borer; Mountain pine beetle; Hister beetle; Water scavenger beetle; Screech beetle; Bloody-nosed beetle; Minotaur beetle; Sacred scarab; Golden tortoise beetle; Ironclad beetle; Toktokkie; Bess beetle; Hide beetle; Drugstore beetle; Cigarette beetle; Khapra beetle
+5 Featherwing beetle; Ten-lined June beetle; Eyed click beetle; Rainbow stag beetle; Lesser stag beetle; Tansy beetle
+6 Namib desert beetle / Fogstand beetle; Telephone-pole beetle
+
+Q Name a fish that lives in the sea
+1 Cod; Tuna; Mackerel; Herring; Sardine / Pilchard; Haddock; Plaice; Shark; Swordfish; Salmon
+3 Anchovy; Halibut; Sole; Turbot; Flounder; Mullet; Sea bass; Red snapper / Snapper; Grouper; Barracuda; Marlin; Sailfish; Manta ray / Manta; Stingray; Moray eel / Moray; Conger eel / Conger; Pollock / Pollack; Hake; Whiting; Monkfish; John Dory; Sprat; Clownfish; Parrotfish; Pufferfish / Blowfish; Lionfish; Seahorse; Ocean sunfish / Mola; Flying fish; Wrasse; Dogfish; Skate; Sea bream / Bream; Dab; Gurnard; Mahi-mahi / Dorado; Bonito; Tarpon; Coley / Saithe
+4 Pipefish; Leafy seadragon / Sea dragon; Triggerfish; Butterflyfish; Surgeonfish / Tang; Damselfish; Goby; Blenny; Wolffish; Lumpsucker / Lumpfish; Weever; Garfish / Needlefish; Scorpionfish; Stonefish; Frogfish; Boxfish; Remora; Cobia; Amberjack; Yellowtail; Trevally; Pompano; Croaker
+5 Hogfish; Garibaldi; Sheepshead; Tautog; Halfbeak; Escolar
+6 Sarcastic fringehead; Louvar
+
+Q Name an animal that lives mainly in the deep sea, below its sunlit waters
+1 Anglerfish; Giant squid; Viperfish; Gulper eel / Pelican eel; Vampire squid; Colossal squid; Blobfish; Lanternfish
+3 Hatchetfish; Dragonfish; Fangtooth; Oarfish; Frilled shark; Goblin shark; Greenland shark; Sixgill shark; Megamouth shark; Cookiecutter shark; Giant isopod; Dumbo octopus; Barreleye; Tripod fish; Grenadier / Rattail; Black swallower; Sea pig; Yeti crab; Giant tube worm / Tube worm; Chimaera / Ghost shark; Orange roughy; Bristlemouth; Bigfin squid; Glass squid; Firefly squid; Stoplight loosejaw
+4 Telescope octopus; Glass octopus; Flapjack octopus; Footballfish; Lancetfish; Snipe eel; Halosaur; Spookfish; Helmet jelly; Atolla jellyfish; Venus's flower basket; Harp sponge; Scaly-foot snail; Pompeii worm; Bone-eating worm / Zombie worm / Osedax; Supergiant amphipod; Whipnose angler; Kitefin shark; Lanternshark; Portuguese dogfish; Sleeper shark; Deep-sea lizardfish; Strawberry squid / Cock-eyed squid; Coffinfish / Sea toad; Snailfish / Hadal snailfish; Sabretooth fish
+5 Ping-pong tree sponge; Barbeled dragonfish; Slickhead; Tubeshoulder; Bigscale; Pricklefish; Ridgehead; Hairy angler
+6 Faceless fish / Faceless cusk
+
+Q Name a kind of deer (living or extinct)
+1 Red deer; Reindeer / Caribou; Moose; Roe deer; Fallow deer; White-tailed deer; Mule deer; Elk / Wapiti
+2 Muntjac / Barking deer
+3 Sika deer / Sika; Chital / Axis deer / Spotted deer; Sambar; Chinese water deer / Water deer; Pere David's deer / Milu; Barasingha / Swamp deer; Hog deer; Pudu; Irish elk / Giant deer / Megaloceros; Black-tailed deer; Key deer; Brocket / Brocket deer; Marsh deer; Pampas deer; Huemul / South Andean deer; Rusa / Javan rusa
+4 Taruca / North Andean deer; Thorold's deer / White-lipped deer; Tufted deer; Eld's deer / Brow-antlered deer; Philippine spotted deer / Visayan spotted deer; Calamian deer; Bawean deer / Kuhl's deer; Hangul / Kashmir stag; Persian fallow deer / Mesopotamian fallow deer; Reeves's muntjac / Chinese muntjac; Indian muntjac; Giant muntjac; Fea's muntjac; Leaf muntjac; Red brocket; Grey brocket; Northern pudu; Southern pudu; Tule elk; Roosevelt elk; Peary caribou; Svalbard reindeer; Woodland caribou; Barren-ground caribou; Siberian roe deer; Bactrian deer; Philippine deer; Formosan sika deer
+5 Schomburgk's deer; Truong Son muntjac / Annamite muntjac; Roosevelt's muntjac; Gongshan muntjac; Black muntjac; Bornean yellow muntjac; Pygmy brocket; Dwarf brocket; Little red brocket; Yucatan brown brocket; Merriam's elk; Shou / Tibetan red deer; Corsican red deer; Barbary stag / Barbary red deer; Sardinian deer; Bukhara deer; Thamin
+6 Cervalces / Stag-moose; Eucladoceros
+
+Q Name an antelope
+1 Gazelle; Impala; Springbok; Wildebeest / Gnu; Kudu; Eland; Oryx
+3 Gemsbok; Arabian oryx; Scimitar oryx / Scimitar-horned oryx; Addax; Sable antelope / Sable; Roan antelope / Roan; Hartebeest; Topi; Bontebok; Nyala; Bongo; Bushbuck; Sitatunga; Waterbuck; Lechwe; Reedbuck; Duiker; Dik-dik; Klipspringer; Steenbok; Oribi; Gerenuk; Thomson's gazelle / Tommy; Grant's gazelle; Dorcas gazelle; Saiga; Chiru / Tibetan antelope; Blackbuck; Nilgai / Blue bull; Blue wildebeest; Black wildebeest / White-tailed gnu
+4 Tsessebe; Blesbok; Grysbok; Four-horned antelope / Chousingha; Royal antelope; Suni; Puku; Kob / Uganda kob; Rhebok / Grey rhebok; Goitered gazelle; Mountain gazelle; Dama gazelle; Slender-horned gazelle / Rhim; Speke's gazelle; Chinkara / Indian gazelle; Mongolian gazelle; Tibetan gazelle; Red-fronted gazelle; Soemmerring's gazelle; Giant sable; Giant eland / Lord Derby's eland; Common eland; Greater kudu; Lesser kudu; Mountain nyala; Zebra duiker; Blue duiker; Yellow-backed duiker; Common duiker / Grey duiker
+5 Hirola / Hunter's antelope; Dibatag; Beira; Mountain reedbuck; Bohor reedbuck; Southern reedbuck; Bates's pygmy antelope; Sharpe's grysbok; Silver dik-dik; Guenther's dik-dik; Black-fronted duiker; Jentink's duiker; Abbott's duiker
+
+Q Name a wild member of the dog family (living or extinct)
+1 Wolf / Grey wolf / Timber wolf; Fox / Red fox; Coyote; Jackal; Dingo; Arctic fox
+2 Maned wolf
+3 African wild dog / Painted dog / Wild dog; Dhole; Fennec fox / Fennec; Raccoon dog; Bush dog; Red wolf; Ethiopian wolf; Golden jackal; Black-backed jackal; Side-striped jackal; Grey fox; Kit fox; Swift fox; Bat-eared fox; Corsac fox; Tibetan fox; Island fox; Dire wolf; Arctic wolf; Mexican wolf; Eastern wolf
+4 Culpeo; Darwin's fox; Pampas fox; Sechuran fox; South American grey fox / Chilla; Hoary fox; Crab-eating fox; Short-eared dog; Falkland Islands wolf / Warrah; Blanford's fox; Ruppell's fox; Pale fox; Cape fox; Bengal fox; Indian wolf; Himalayan wolf; Iberian wolf; African golden wolf; New Guinea singing dog; Japanese wolf / Honshu wolf; Hokkaido wolf / Ezo wolf
+5 Epicyon; Hesperocyon; Borophagus; Newfoundland wolf; Kenai Peninsula wolf; Arabian wolf; Tundra wolf; Mongolian wolf; Italian wolf / Apennine wolf; Sardinian dhole
+6 Xenocyon; Leptocyon
+
+Q Name a marsupial (living or extinct)
+1 Kangaroo; Koala; Wombat; Wallaby; Opossum / Possum; Tasmanian devil; Sugar glider; Bandicoot
+2 Thylacine / Tasmanian tiger / Tasmanian wolf
+3 Quokka; Numbat; Quoll; Bilby; Bettong; Potoroo; Pademelon; Wallaroo / Euro; Tree kangaroo; Red kangaroo; Eastern grey kangaroo / Grey kangaroo; Rock wallaby; Brushtail possum; Ringtail possum; Cuscus; Greater glider; Dunnart; Antechinus; Marsupial mole; Virginia opossum; Diprotodon; Marsupial lion / Thylacoleo; Honey possum; Pygmy possum; Feathertail glider; Hare-wallaby; Nail-tail wallaby; Woylie
+4 Kowari; Mulgara; Phascogale; Rat-kangaroo / Musky rat-kangaroo; Planigale; Kultarr; Ningaui; Monito del monte; Shrew opossum; Water opossum / Yapok; Woolly opossum; Mouse opossum; Procoptodon; Leadbeater's possum; Mahogany glider; Squirrel glider; Yellow-bellied glider; Striped possum; Scaly-tailed possum; Tiger quoll / Spotted-tailed quoll; Eastern quoll; Northern quoll; Chuditch / Western quoll; Tammar wallaby; Red-necked wallaby / Bennett's wallaby; Parma wallaby; Swamp wallaby; Agile wallaby; Hairy-nosed wombat; Common wombat; Mala / Rufous hare-wallaby
+5 Pig-footed bandicoot; Lesser bilby; Toolache wallaby; Crescent nail-tail wallaby; Desert rat-kangaroo; Lumholtz's tree kangaroo; Goodfellow's tree kangaroo; Lemuroid ringtail possum; Green ringtail possum; Mountain pygmy possum
+6 Palorchestes; Zygomaturus
+
+Q Name an animal that lives wild in Africa
+1 Lion; Elephant / African elephant; Giraffe; Zebra; Hippopotamus / Hippo; Rhinoceros / Rhino; Cheetah; Leopard; Gorilla; Chimpanzee
+2 Aardvark
+3 Hyena / Spotted hyena; Wildebeest / Gnu; Cape buffalo / Buffalo; Warthog; Meerkat; Baboon; Nile crocodile / Crocodile; Ostrich; Okapi; Gazelle; Impala; Springbok; Kudu; Eland; Oryx; Jackal; African wild dog / Painted dog; Mongoose; Lemur; Fennec fox; Bonobo; Mandrill; Serval; Caracal; Honey badger / Ratel; Pangolin; Secretary bird; Black mamba; Puff adder; Dik-dik; Bushbaby / Galago; Colobus; Vervet monkey
+4 Aardwolf; Bat-eared fox; Bongo; Sitatunga; Gerenuk; Klipspringer; Rock hyrax / Hyrax / Dassie; Elephant shrew / Sengi; Genet; African civet; Fossa; Aye-aye; Potto; Red river hog; Giant forest hog; Pygmy hippo / Pygmy hippopotamus; Forest elephant; Grevy's zebra; Ethiopian wolf; Gelada; Drill; Shoebill; Marabou stork / Marabou; Kori bustard; Guineafowl; Oxpecker; Naked mole-rat
+5 Black-footed cat; African golden cat; Water chevrotain; Golden mole; Otter shrew; Tenrec; Rockfowl / Picathartes
+6 Hirola; Walia ibex
+
+Q Name an animal that lives wild in South America
+1 Jaguar; Llama; Sloth; Anaconda; Piranha; Toucan; Capybara; Armadillo; Andean condor / Condor
+2 Vicuna
+3 Guanaco; Tapir; Giant anteater / Anteater; Puma / Cougar / Mountain lion; Ocelot; Spider monkey; Howler monkey; Capuchin; Squirrel monkey; Tamarin; Marmoset; Macaw; Rhea; Caiman; Boa constrictor / Boa; Poison dart frog; Electric eel; Hummingbird; Coati; Peccary; Chinchilla; Giant otter; Amazon river dolphin / Boto / Pink river dolphin; Spectacled bear / Andean bear; Maned wolf; Harpy eagle; Hoatzin; Magellanic penguin; Galapagos tortoise; Marine iguana; Vampire bat
+4 Uakari; Titi monkey; Saki; Woolly monkey; Agouti; Paca; Viscacha; Kinkajou; Bush dog; Margay; Jaguarundi; Pudu; Huemul; Seriema; Oilbird; Cock-of-the-rock; Arapaima / Pirarucu; Matamata; Golden lion tamarin; Pygmy marmoset; Emperor tamarin; Night monkey / Owl monkey; Giant armadillo; Three-toed sloth; Two-toed sloth; Tayra; Coypu / Nutria; Mara / Patagonian mara; Degu
+5 Muriqui; Grison; Andean cat; Culpeo; Mountain tapir; Pacarana; Tuco-tuco; Darwin's rhea / Lesser rhea
+6 Monito del monte; Darwin's frog
+
+Q Name an animal that lives in the Arctic
+1 Polar bear; Arctic fox; Walrus; Reindeer / Caribou; Snowy owl; Narwhal; Seal; Beluga / Beluga whale / White whale; Musk ox / Muskox; Arctic hare
+2 Lemming
+3 Arctic wolf; Stoat / Ermine; Bowhead whale; Ringed seal; Bearded seal; Harp seal; Hooded seal; Arctic tern; Ptarmigan / Rock ptarmigan; Puffin; Snow goose; Snow bunting; Gyrfalcon; Wolverine; Arctic char; Arctic cod / Polar cod; Greenland shark; Ivory gull; Little auk / Dovekie; King eider; Brent goose / Brant; Barnacle goose; Collared lemming; Arctic ground squirrel
+4 Red-throated diver / Red-throated loon; Long-tailed duck; Sabine's gull; Ross's gull; Brunnich's guillemot / Thick-billed murre; Glaucous gull; Hoary redpoll / Arctic redpoll; Lapland longspur / Lapland bunting; Red knot / Knot; Sanderling; Grey phalarope / Red phalarope; Arctic skua / Parasitic jaeger; Long-tailed skua / Long-tailed jaeger; Pomarine skua / Pomarine jaeger; Peary caribou; Svalbard reindeer; Spotted seal; Ribbon seal; Capelin; Greenland halibut; Lion's mane jellyfish; Sea angel / Clione; Tundra swan / Bewick's swan; Steller's eider; Spectacled eider; Emperor goose; Yellow-billed loon / White-billed diver; Black-throated diver / Arctic loon; Snow crab; Common eider / Eider
+5 Arctic woolly bear moth; Arctic bumblebee
+
+Q Name a breed of cattle
+1 Holstein / Friesian / Holstein Friesian; Jersey; Hereford; Aberdeen Angus / Angus / Black Angus; Highland / Highland cattle; Texas Longhorn / Longhorn; Brahman; Guernsey
+2 Wagyu
+3 Charolais; Limousin; Simmental / Fleckvieh; Shorthorn; Ayrshire; Brown Swiss; Galloway; Belted Galloway; Dexter; Kerry; Welsh Black; Belgian Blue; Red Devon / Devon; Red Poll; Sussex; Lincoln Red; Chianina; Piedmontese; Ankole-Watusi / Watusi; Brangus; Santa Gertrudis; Beefmaster; Gelbvieh; Blonde d'Aquitaine; Salers; Aubrac; Normande; Murray Grey; Red Angus; White Park; South Devon
+4 Maine-Anjou; Montbeliarde; Tarentaise; Milking Shorthorn; Dutch Belted / Lakenvelder; Droughtmaster; Florida Cracker; Pineywoods; Gloucester; British White; Shetland; Irish Moiled; Chillingham / Chillingham wild cattle; Luing; Nguni; Afrikaner; Boran; Sahiwal; Gir / Gyr; Red Sindhi; Ongole / Nellore; Tuli; Bonsmara; Romagnola; Marchigiana; Pinzgauer; Hungarian Grey; Camargue
+5 Randall; Vaynol; Tharparkar; Kankrej; Hariana; Mashona; Maremmana; Podolica; Tyrolean Grey / Tiroler Grauvieh; Criollo
+6 Kuri; Mishima
+
+Q Name a breed of sheep
+1 Merino; Suffolk; Texel; Cheviot; Jacob; Romney; Dorset Horn / Dorset; Herdwick
+2 Soay
+3 Scottish Blackface / Blackface; Swaledale; Border Leicester; Wensleydale; Shetland; Hampshire Down / Hampshire; Southdown; Lincoln Longwool / Lincoln; Cotswold; Rambouillet; Corriedale; Dorper; Karakul; Awassi; Icelandic; Romanov; Finnsheep / Finnish Landrace; East Friesian; Lleyn; Welsh Mountain; Bluefaced Leicester; Clun Forest; Ryeland; Shropshire; Oxford Down; Charollais; Beltex; Zwartbles; Valais Blacknose; Hebridean; North Ronaldsay; Manx Loaghtan; Rough Fell; Poll Dorset; Katahdin; Navajo-Churro / Churro
+4 Dartmoor; Exmoor Horn; Kerry Hill; Polwarth; Coopworth; Perendale; Drysdale; Gulf Coast Native; Tunis; St Croix; Barbados Blackbelly; Damara; Van Rooy; Dohne Merino; Lacaune; Manchega; Churra; Sarda / Sardinian; Bergamasca; Ouessant; Boreray; Portland; Wiltshire Horn; Norfolk Horn; Whitefaced Woodland; Dalesbred; Lonk; Derbyshire Gritstone
+5 Beulah Speckled Face; Devon and Cornwall Longwool; Debouillet; Montadale; Tsigai; Racka
+6 Castlemilk Moorit
+
+Q Name a breed of pig
+1 Large White / Yorkshire; Tamworth; Berkshire; Gloucestershire Old Spots / Old Spot; Duroc; Landrace; Pot-bellied pig / Vietnamese pot-bellied; Kunekune
+2 Mangalica / Mangalitsa
+3 Hampshire; British Saddleback / Saddleback; Large Black; Middle White; Welsh; Oxford Sandy and Black; Pietrain; Iberian / Iberico; Meishan; Poland China; Chester White; Spotted / Spotted pig; Ossabaw Island hog / Ossabaw; American Guinea Hog / Guinea Hog; Red Wattle; Mulefoot; British Lop / Lop
+4 Choctaw hog; Lacombe; Wessex Saddleback; Essex; Cumberland; Lincolnshire Curly Coat; Swedish Landrace; Danish Landrace; Belgian Landrace; Basque pig; Bisaro; Casertana; Cinta Senese; Nero Siciliano; Mora Romagnola; Turopolje; Krskopolje; Angeln Saddleback; Bentheim Black Pied; Swabian-Hall pig; Jinhua; Min pig; Tibetan pig; Mong Cai; Arapawa pig; Auckland Island pig; Hereford hog / Hereford; Gottingen minipig; Yucatan minipig; Black Slavonian; Alentejano; Gascon pig; Limousin pig; Bayeux pig
+5 Moura; Bazna; Hezuo; Ba Xuyen; Mukota; Windsnyer; Leicoma
+
+Q Name a breed of chicken
+1 Rhode Island Red; Leghorn; Silkie; Orpington / Buff Orpington; Plymouth Rock / Barred Rock; Sussex / Light Sussex; Wyandotte; Australorp; Cochin
+2 Ayam Cemani
+3 Brahma; Marans / Cuckoo Marans; Araucana; Ameraucana; Welsummer; Faverolles; Hamburg; Polish / Poland; Sebright; Pekin; Frizzle; Barnevelder; Dorking; Indian Game / Cornish; Old English Game; Minorca; Ancona; Andalusian / Blue Andalusian; Jersey Giant; New Hampshire / New Hampshire Red; Buckeye; Dominique; Delaware; Chantecler; Langshan / Croad Langshan; Naked Neck / Turken; Cream Legbar / Legbar; Serama; Houdan; Bresse
+4 Lakenvelder; Appenzeller Spitzhauben; Sumatra; Malay; Shamo; Aseel / Asil; Phoenix; Onagadori; Yokohama; Scots Dumpy; Scots Grey; Derbyshire Redcap / Redcap; Ixworth; Norfolk Grey; La Fleche; Crevecoeur; Marsh Daisy; Campine; Fayoumi; Penedesenca; Vorwerk; Sultan; Java; Cubalaya; Modern Game; Rosecomb; Japanese Bantam / Chabo; Nankin; Dutch Bantam; Belgian d'Uccle / D'Uccle; Booted Bantam / Sablepoot; Barbu d'Anvers
+5 Empordanesa; Hedemora; Ko Shamo; Tuzo; Kraienkoppe; Bergische Kraher; Denizli; Kosovo Longcrower
+
+Q Name a collective noun for a group of animals (such as a pride of lions)
+1 Herd; Flock; Pack; Swarm; School; Pride; Shoal; Gaggle; Litter
+2 Murder
+3 Colony; Troop; Pod; Hive; Brood; Nest; Parliament; Murmuration; Skein; Covey; Drove; Clutch; Mob; Band; Crash; Tower; Business; Leap; Coalition; Parade; Sleuth / Sloth; Exaltation; Charm; Unkindness; Conspiracy; Kettle; Convocation; Bevy; Raft; Paddling; Wedge; Rafter; Clowder; Kindle; Skulk; Waddle; Rookery; Army; Plague; Mischief; Pandemonium
+4 Cast; Watch; Siege; Wisp; Fall; Nye / Nide; Team; Ostentation; Muster; Peep; Earth; Leash; Drift; Sounder; Labour / Labor; Knot; Bed; Mute; Cry; Rout / Route; Chattering; Shrewdness; Flight
+5 Cete; Husk; Singular; Sedge; Gam
+
+Q Name a word for a young animal (such as kitten or foal)
+1 Puppy / Pup; Kitten; Calf; Foal; Lamb; Cub; Chick; Duckling; Piglet; Tadpole / Polliwog
+2 Joey
+3 Kid; Fawn; Gosling; Cygnet; Eaglet; Owlet; Fledgling; Nestling; Leveret; Colt; Filly; Heifer; Kit; Larva; Caterpillar; Maggot; Grub; Nymph; Fry; Fingerling; Elver; Hatchling; Spiderling; Squab; Poult; Pullet; Cockerel; Whelp; Yearling; Cria; Froglet
+4 Shoat / Shote; Gilt; Weaner / Weanling; Hogget; Pinkie; Squeaker; Keet; Eyas; Puggle; Smolt; Parr; Alevin; Grilse; Spat; Peachick; Cheeper; Flapper; Hoglet; Stirk; Codling; Lambkin
+5 Teg; Shearling; Brancher; Kitling
+
+Q Name a kind of duck, goose or swan (wild or a farm breed)
+1 Mallard; Mute swan; Canada goose; Black swan; Mandarin duck; Teal; Eider; Muscovy duck / Muscovy; Greylag goose / Greylag
+2 Nene / Hawaiian goose
+3 Wood duck / Carolina duck; Pintail; Shoveler; Wigeon / Widgeon; Gadwall; Pochard; Tufted duck; Goldeneye; Merganser; Goosander; Smew; Scaup; Shelduck; Ruddy duck; Long-tailed duck; Scoter; Harlequin duck; Canvasback; Redhead; Bufflehead; Whistling duck; Brent goose / Brant; Barnacle goose; Snow goose; Pink-footed goose; White-fronted goose; Bean goose; Bar-headed goose; Egyptian goose; Whooper swan; Bewick's swan / Tundra swan; Trumpeter swan; Aylesbury duck / Aylesbury; Pekin duck; Indian Runner / Runner duck; Khaki Campbell; Call duck; Toulouse goose
+4 Cayuga; Rouen; Embden; Chinese goose; Emperor goose; Ross's goose; Red-breasted goose; Black-necked swan; Coscoroba swan; Steamer duck; Torrent duck; Magpie goose; Cape Barren goose; Hooded merganser; Garganey; Blue-winged teal; Cinnamon teal; Baikal teal; Marbled duck; Ferruginous duck; Red-crested pochard; White-headed duck; King eider; Steller's eider
+5 Pink-eared duck; Pink-headed duck; Hartlaub's duck; Knob-billed duck / Comb duck; Crested duck; Kelp goose
+6 Auckland Islands merganser; Moa-nalo
+
+Q Name a bird of the order with pheasants, grouse, quail and turkeys
+1 Pheasant; Turkey; Quail; Grouse; Partridge; Peafowl / Peacock / Peahen; Chicken; Guineafowl / Guinea fowl
+2 Capercaillie
+3 Ptarmigan; Black grouse; Red grouse; Golden pheasant; Lady Amherst's pheasant; Silver pheasant; Reeves's pheasant; Common pheasant / Ring-necked pheasant; Grey partridge; Red-legged partridge / French partridge; Chukar; Bobwhite / Northern bobwhite; California quail; Gambel's quail; Japanese quail; Sage grouse; Ruffed grouse; Prairie chicken; Wild turkey; Ocellated turkey; Red junglefowl / Junglefowl; Green peafowl; Congo peafowl; Malleefowl; Brush turkey / Australian brush-turkey; Megapode; Curassow; Guan; Chachalaca; Francolin
+4 Spurfowl; Snowcock; Himalayan monal / Monal; Tragopan; Great argus / Argus; Peacock-pheasant; Koklass; Eared pheasant; Blood pheasant; Hazel grouse / Hazel hen; Spruce grouse; Sharp-tailed grouse; Willow ptarmigan / Willow grouse; White-tailed ptarmigan; Dusky grouse / Blue grouse; Mountain quail; Scaled quail; Montezuma quail; Harlequin quail; Rock partridge; Barbary partridge; Crested partridge / Roulroul; Helmeted guineafowl; Vulturine guineafowl; Crested guineafowl; Grey junglefowl; Sri Lankan junglefowl / Ceylon junglefowl; Green junglefowl
+5 Stone partridge; See-see partridge; Hill partridge; Bulwer's pheasant; Edwards's pheasant; Horned guan; Sickle-winged guan; Wattled curassow; Razor-billed curassow; Helmeted curassow; Nicobar megapode
+6 Udzungwa partridge; Black-fronted piping guan
+
+Q Name a member of the weasel family (mustelids, not skunks)
+1 Weasel; Stoat / Ermine; Otter; Badger; Ferret; Mink; Polecat; Wolverine
+2 Honey badger / Ratel
+3 Pine marten / Marten; Sable; Fisher; Sea otter; Giant otter; North American river otter / River otter; Eurasian otter; American badger; European badger; Black-footed ferret; American mink; European mink; Least weasel; Long-tailed weasel; Tayra; Grison; Zorilla / Striped polecat; Marbled polecat; Steppe polecat; Beech marten / Stone marten
+4 Yellow-throated marten; American marten; Japanese marten; Hog badger; Ferret-badger; Smooth-coated otter; Asian small-clawed otter / Small-clawed otter; Hairy-nosed otter; Spotted-necked otter; African clawless otter / Cape clawless otter; Congo clawless otter; Marine otter; Neotropical otter; Southern river otter; Siberian weasel / Kolinsky; Japanese weasel; Mountain weasel; Yellow-bellied weasel; Back-striped weasel; Malayan weasel; Amazon weasel; Patagonian weasel; Saharan striped polecat; African striped weasel; Nilgiri marten; Japanese badger; Asian badger; Sea mink; Lesser grison; Greater grison
+5 Colombian weasel; Indonesian mountain weasel
+6 Enhydriodon; Siamogale
+
+Q Name a mammal that has hooves
+1 Horse; Cow / Cattle; Pig; Sheep; Goat; Deer; Giraffe; Zebra; Camel; Donkey
+3 Moose; Reindeer / Caribou; Elk / Wapiti; Antelope; Gazelle; Bison / Buffalo; Yak; Llama; Alpaca; Okapi; Tapir; Rhinoceros / Rhino; Wildebeest / Gnu; Warthog; Wild boar / Boar; Mule; Pony; Ibex; Chamois; Mountain goat; Bighorn sheep / Bighorn; Musk ox / Muskox; Water buffalo; Peccary / Javelina; Pronghorn; Guanaco; Vicuna; Dromedary; Bactrian camel; Impala; Kudu; Springbok; Eland; Oryx; Hippopotamus / Hippo
+4 Zebu; Gaur; Banteng; Onager; Kiang; Przewalski's horse; Mouflon; Argali; Urial; Markhor; Tahr; Takin; Serow; Goral; Saiga; Chiru; Nilgai; Blackbuck; Duiker; Dik-dik; Chevrotain / Mouse deer; Musk deer; Babirusa; Red river hog; Bushpig; Giant forest hog; Anoa; Tamaraw; Aurochs
+5 Kouprey; Saola; Pygmy hog; Chacoan peccary; Tarpan; Bluebuck
+
+Q Name a sea animal that has no backbone
+1 Jellyfish; Octopus; Starfish / Sea star; Crab; Lobster; Squid; Sea urchin; Shrimp / Prawn; Coral; Oyster
+2 Portuguese man o' war / Man o' war
+3 Mussel; Clam; Scallop; Cockle; Whelk; Limpet; Barnacle; Sea anemone / Anemone; Sea cucumber; Sea slug / Nudibranch; Cuttlefish; Nautilus; Krill; Hermit crab; Sponge / Sea sponge; Box jellyfish / Sea wasp; Lion's mane jellyfish; Moon jellyfish; Sand dollar; Brittle star; Sea lily / Crinoid; Spider crab; King crab; Horseshoe crab; Mantis shrimp; Periwinkle / Winkle; Conch; Cowrie; Abalone; Giant squid; Blue-ringed octopus; Spiny lobster / Rock lobster; Langoustine / Norway lobster / Scampi
+4 Feather star; Sea hare; Chiton; Tube worm; Lugworm; Ragworm; Fan worm / Feather duster worm; Bristle worm; Comb jelly / Ctenophore; Salp; Sea squirt; Copepod; Sea butterfly / Pteropod; Sea angel; Blue dragon / Glaucus; By-the-wind sailor / Velella; Sea pen; Sea fan / Gorgonian; Brain coral; Staghorn coral; Fire coral; Giant clam; Geoduck; Razor clam; Quahog; Shipworm; Argonaut / Paper nautilus; Mimic octopus; Vampire squid
+5 Blue button; Sea gooseberry; Hydroid; Bryozoan / Sea mat; Lamp shell / Brachiopod; Sea lemon
+6 Lancelet / Amphioxus
+
+Q Name a bird that cannot fly (living or extinct)
+1 Ostrich; Emu; Penguin; Kiwi; Dodo; Cassowary; Rhea
+2 Kakapo
+3 Emperor penguin; King penguin; Moa; Elephant bird; Great auk; Takahe; Weka; Flightless cormorant / Galapagos cormorant; Adelie penguin; Gentoo penguin; Chinstrap penguin; Rockhopper penguin; Macaroni penguin; Little penguin / Fairy penguin / Blue penguin; African penguin / Jackass penguin; Humboldt penguin; Magellanic penguin; Galapagos penguin; Yellow-eyed penguin; Terror bird; Kagu
+4 Darwin's rhea / Lesser rhea; Greater rhea; Southern cassowary; Dwarf cassowary; Northern cassowary; Great spotted kiwi; Little spotted kiwi; Brown kiwi; Tokoeka; Rowi; Rodrigues solitaire / Solitaire; Gastornis; Dromornis / Mihirung; Genyornis; Inaccessible Island rail; Guam rail; Lord Howe woodhen; Adzebill / Aptornis; Auckland Island teal; Campbell teal; Hesperornis; Red rail; Snares penguin; Fiordland penguin; Erect-crested penguin; Royal penguin; Giant moa; Upland moa; Somali ostrich; Falkland steamer duck; Titicaca grebe; Tasmanian native hen
+5 Henderson crake; Moa-nalo; Bush moa; Heavy-footed moa
+6 Stephens Island wren / Lyall's wren
+
+Q Name an animal that has died out since the year 1500
+1 Dodo; Passenger pigeon; Thylacine / Tasmanian tiger; Great auk; Quagga; Steller's sea cow
+2 Aurochs
+3 Carolina parakeet; Heath hen; Golden toad; Pyrenean ibex / Bucardo; Western black rhinoceros; Javan tiger; Caspian tiger; Bali tiger; Huia; Laughing owl; Labrador duck; Tarpan; Bluebuck / Blue antelope; Falkland Islands wolf / Warrah; Japanese wolf; Sea mink; Caribbean monk seal; Japanese sea lion; Rodrigues solitaire; Stephens Island wren; Xerces blue; Atlas bear; Pinta Island tortoise
+4 Schomburgk's deer; Hokkaido wolf; Newfoundland wolf; Toolache wallaby; Pig-footed bandicoot; Lesser bilby; Crescent nail-tail wallaby; Desert rat-kangaroo; Broad-faced potoroo; Maclear's rat / Christmas Island rat; Bramble Cay melomys; Christmas Island pipistrelle; Gastric-brooding frog; Red rail; Bush wren; Piopio; Kioea; Kauai oo; Hawaii mamo; Poouli; Guadalupe caracara; Cuban macaw; Spectacled cormorant; Dusky seaside sparrow; Bachman's warbler; Rocky Mountain locust; Mauritius blue pigeon; Lord Howe pigeon; Norfolk kaka; Paradise parrot; Chinese paddlefish; Round Island burrowing boa; Tecopa pupfish
+5 Bonin grosbeak; Kosrae starling; Oahu oo
+6 St Helena giant earwig; Rodrigues giant tortoise
+
+C Plants
+Q Name a flower that people grow in gardens
+1 Rose; Tulip; Daisy; Sunflower; Lily; Daffodil; Carnation; Marigold; Pansy; Geranium
+3 Lavender; Chrysanthemum / Mum; Dahlia; Peony; Iris; Poppy; Snapdragon / Antirrhinum; Sweet pea; Lupin / Lupine; Delphinium; Hollyhock; Foxglove; Petunia; Begonia; Busy Lizzie / Impatiens; Aster / Michaelmas daisy; Cornflower; Zinnia; Cosmos; Nasturtium; Forget-me-not; Lily of the valley; Hyacinth; Crocus; Snowdrop; Gladiolus; Phlox; Primrose; Violet; Sweet William; Wallflower; Lobelia; Fuchsia; Hydrangea; Camellia; Azalea; Clematis; Columbine / Aquilegia
+4 Stock; Larkspur; Canterbury bells; Love-in-a-mist / Nigella; Scabious; Verbena; Salvia; Coneflower / Echinacea; Black-eyed Susan / Rudbeckia; Blanket flower / Gaillardia; Gazania; African daisy / Osteospermum; Gerbera; Pot marigold / Calendula; Ageratum; Astilbe; Hellebore / Christmas rose; Ranunculus; Dianthus / Pinks; Baby's breath / Gypsophila; Allium; Agapanthus; Crocosmia / Montbretia; Red hot poker / Kniphofia
+5 Geum; Nemesia; Diascia; Bacopa; Cleome / Spider flower; Celosia / Cockscomb
+6 Love-lies-bleeding; Chocolate cosmos
+
+Q Name a plant that people keep as a houseplant
+1 Spider plant; Cactus; Aloe vera / Aloe; Peace lily; Rubber plant; Boston fern / Fern; Moth orchid / Orchid / Phalaenopsis; Swiss cheese plant / Cheese plant / Monstera; Snake plant / Sansevieria / Mother-in-law's tongue; English ivy / Ivy; Jade plant; Pothos / Devil's ivy
+3 Fiddle-leaf fig; Weeping fig / Ficus benjamina; Yucca; Dracaena / Dragon tree; Philodendron; Cyclamen; African violet; Poinsettia; Christmas cactus; Begonia; Pelargonium; Bromeliad; Air plant / Tillandsia; ZZ plant / Zanzibar gem; Cast iron plant / Aspidistra; Parlour palm; Kentia palm; Areca palm; Chinese evergreen / Aglaonema; Dumb cane / Dieffenbachia; Croton; Calathea; Prayer plant / Maranta; Peperomia; Chinese money plant / Pilea; String of pearls; Wax plant / Hoya; Anthurium / Flamingo flower; Bird of paradise / Strelitzia; Umbrella plant / Schefflera; Money tree / Pachira; Venus flytrap; Ponytail palm; Amaryllis / Hippeastrum; Lucky bamboo
+4 Echeveria; Haworthia; Kalanchoe; Gardenia; Stephanotis; Jasmine; Cape primrose / Streptocarpus; Gloxinia; Coleus; Tradescantia / Inch plant; Polka dot plant; Nerve plant / Fittonia; Asparagus fern; Maidenhair fern; Bird's nest fern; Staghorn fern; Elephant ear / Alocasia; Caladium; Urn plant / Aechmea; Guzmania; Shrimp plant; Lipstick plant; Goldfish plant; Zebra plant / Aphelandra; Grape ivy / Cissus; Rhipsalis / Mistletoe cactus
+5 Medinilla; Flame violet / Episcia; Columnea; Ctenanthe; Stromanthe; Rabbit's foot fern
+6 Mimosa pudica / Sensitive plant
+
+Q Name a mushroom, mould or other fungus
+1 Button mushroom / White mushroom; Fly agaric; Truffle; Yeast; Mould / Mold; Shiitake; Chanterelle; Penicillium
+2 Death cap
+3 Portobello; Oyster mushroom; Morel; Porcini / Cep / Penny bun / King bolete; Puffball / Giant puffball; Enoki; Field mushroom; Destroying angel; Shaggy ink cap / Ink cap / Lawyer's wig; Chicken of the woods; Maitake / Hen of the woods; Lion's mane; Honey fungus; Wood ear / Jelly ear; Stinkhorn; Earthstar; Bracket fungus; Turkey tail; Reishi / Lingzhi; Cordyceps / Caterpillar fungus; Ergot; Rust; Smut; Mildew; Candida; Aspergillus; Bread mould / Rhizopus; Liberty cap / Magic mushroom; Matsutake
+4 Black truffle / Perigord truffle; White truffle / Alba truffle; Nameko; King oyster; Blewit; Parasol mushroom / Parasol; Panther cap; Sulphur tuft; Fairy ring champignon; Amethyst deceiver; Waxcap; Saffron milk cap; Brittlegill / Russula; Slippery jack; Bay bolete; Hedgehog mushroom; Horn of plenty / Black trumpet; Cauliflower fungus; Dryad's saddle; Beefsteak fungus; Birch polypore; Hoof fungus / Tinder fungus; Artist's bracket; Dead man's fingers; Witches' butter; Scarlet elf cup; Orange peel fungus; Bird's nest fungus; Yellow stainer; St George's mushroom; Deadly webcap; Botrytis / Grey mould
+5 King Alfred's cakes / Cramp balls; Earth tongue; Devil's fingers / Octopus stinkhorn; Veiled lady; Funeral bell; Fool's funnel; Velvet shank; Chytrid; Fusarium; Shaggy parasol
+
+Q Name a seaweed
+1 Kelp; Nori / Laver / Purple laver; Bladderwrack; Sea lettuce / Ulva; Wakame; Kombu
+2 Dulse
+3 Giant kelp / Bladder kelp; Irish moss / Carrageen / Carrageen moss; Sargassum / Gulfweed; Hijiki; Gelidium; Spiral wrack; Egg wrack / Knotted wrack; Channelled wrack; Serrated wrack / Toothed wrack; Thongweed / Sea spaghetti; Sugar kelp / Sea belt; Oarweed / Laminaria; Gutweed; Coralline algae; Sea grapes / Umibudo; Caulerpa; Codium / Dead man's fingers
+4 Arame; Mozuku; Gracilaria / Ogonori; Bull kelp; Sea palm; Furbelows; Pepper dulse; Wireweed / Japweed; Feather boa kelp; Dabberlocks / Winged kelp; Maerl; Elkhorn kelp; Cochayuyo / Southern bull kelp; Sea bamboo / Ecklonia
+5 Mermaid's wineglass / Acetabularia; Oyster thief / Colpomenia; Peacock's tail / Padina; Sea oak; Gigartina; Mermaid's tresses; Sea potato; Killer algae / Caulerpa taxifolia
+6 Sailor's eyeball / Valonia
+
+Q Name a tree that grows wild in the tropics
+1 Coconut palm / Coconut; Mango; Mahogany; Teak; Rubber tree / Para rubber tree; Kapok / Ceiba / Silk cotton tree; Baobab; Cacao / Cocoa
+2 Banyan
+3 Ebony; Balsa; Breadfruit; Jackfruit; Durian; Avocado; Guava; Cashew; Brazil nut; Mangrove; Rosewood; Sandalwood; Cinnamon; Clove; Nutmeg; Coffee; Tamarind; Neem; Frangipani / Plumeria; Royal poinciana / Flame tree / Flamboyant; Jacaranda; Strangler fig; Oil palm; Lychee; Rambutan; Mangosteen; Star fruit / Carambola; Soursop; Sapodilla / Chicle; Ackee; Allspice / Pimento; Kola / Kola nut; Bodhi tree / Sacred fig / Peepal
+4 Ylang-ylang; Annatto / Achiote; Lignum vitae; Greenheart; Purpleheart; Bubinga; Sapele; Iroko; Meranti; Tualang; Cinchona; Cecropia; Brazilwood / Pernambuco; Rain tree / Monkey pod; Sausage tree; Traveller's palm; Moringa / Drumstick tree; Cannonball tree; African tulip tree; Tembusu; Breadnut; Candlenut; Calabash tree; Guanacaste; Trumpet tree / Tabebuia; Golden shower tree / Cassia fistula; Indian almond / Tropical almond; Mamey sapote; Jamun / Java plum; Longan; Royal palm
+5 Ramin; Bilimbi; Kapur; Belian / Borneo ironwood; Ceylon ironwood; Sal; Jelutong
+
+Q Name a kind of palm (a true palm tree)
+1 Coconut palm / Coconut; Date palm; Oil palm / African oil palm; Royal palm; Fan palm; Palmyra palm
+3 Sago palm; Saw palmetto; Cabbage palm / Cabbage palmetto / Sabal palm; California fan palm / Desert fan palm; Mexican fan palm; Canary Island date palm; Windmill palm / Chusan palm; Kentia palm; Areca palm / Butterfly palm; Betel palm / Areca nut palm; Parlour palm; Fishtail palm; Talipot palm; Coco de mer / Double coconut; Rattan; Raffia palm; Quindio wax palm / Wax palm; Carnauba palm / Carnauba; Bottle palm; Queen palm; Foxtail palm; Bismarck palm; Lady palm; Peach palm / Pejibaye; Acai palm / Acai; Nipa palm
+4 Doum palm; Chilean wine palm; Sugar palm; Jelly palm / Pindo palm; Needle palm; Mediterranean fan palm / European fan palm; Triangle palm; Spindle palm; Christmas palm; MacArthur palm; Majesty palm; Pygmy date palm; Ivory palm / Tagua; Babassu; Buriti / Moriche palm; Salak / Snake fruit; Silver date palm / Wild date palm; Senegal date palm; Lipstick palm / Sealing wax palm; Ruffled fan palm / Licuala; Bamboo palm; Cretan date palm
+5 Hurricane palm; Blue hesper palm; Princess palm; Joey palm; Zombie palm
+6 Suicide palm / Tahina
+
+Q Name a carnivorous plant
+1 Venus flytrap; Pitcher plant; Sundew; Butterwort; Bladderwort
+2 Cobra lily / California pitcher plant / Darlingtonia
+3 Monkey cup / Nepenthes / Tropical pitcher plant; Trumpet pitcher / Sarracenia; Waterwheel plant / Aldrovanda; Purple pitcher plant; Yellow pitcher plant; Albany pitcher plant / Cephalotus; Sun pitcher / Heliamphora; Rainbow plant / Byblis; Dewy pine / Drosophyllum; Roridula; Corkscrew plant / Genlisea; Cape sundew; Round-leaved sundew; Great sundew / English sundew; Common butterwort; Pygmy sundew; Fork-leaved sundew; King sundew; Rajah pitcher plant / Nepenthes rajah
+4 Attenborough's pitcher plant; Parrot pitcher plant; Hooded pitcher plant; Green pitcher plant; White-topped pitcher plant; Sweet pitcher plant; Pale pitcher plant; Mountain sweet pitcher plant; Brocchinia; Triphyophyllum; Low's pitcher plant; Lesser bladderwort; Greater bladderwort; Thread-leaved sundew; Spoon-leaved sundew; Alpine butterwort; Mexican butterwort; Pale butterwort; Large-flowered butterwort
+5 Philcoxia; Catopsis
+
+
+Q Name a variety of potato
+1 King Edward; Maris Piper; Russet Burbank / Russet; Yukon Gold; Desiree; Charlotte; Jersey Royal
+3 Kennebec; Pink Fir Apple; Rooster; Cara; Estima; Nicola; Anya; Ratte / La Ratte; Kipfler; Bintje; Golden Wonder; Kerr's Pink; Arran Pilot; Duke of York; Red Pontiac; Adirondack Blue; Purple Majesty; Vitelotte; Russian Banana; Agria; Marabel; Sebago; Sharpe's Express; Home Guard; Maris Peer; Belle de Fontenay; Sieglinde; Atlantic; Norland; Kestrel; Wilja; Accent; Rocket; Majestic
+4 Linzer Delikatess; Pentland Javelin; Pentland Dell; Pentland Crown; Romano; Sante; Shetland Black; Highland Burgundy Red; Katahdin; Chieftain; Superior; Norkotah; Lady Balfour; Sarpo Mira; Pink Eye; Champion; Epicure; Ulster Sceptre; Red Duke of York; British Queen
+6 Lumper
+5 All Blue; Mayan Gold; Inca Bella; Arran Victory; Edzell Blue; Vivaldi; Harmony; Purple Peruvian; Papa Amarilla; Huckleberry Gold; Magic Molly; Cherie; Amandine
+
+
+Q Name a variety or type of tomato
+1 Cherry tomato / Cherry; Beefsteak; Plum tomato / Plum; Roma; San Marzano; Moneymaker; Vine tomato / Tomato on the vine
+2 Heirloom tomato / Heritage tomato
+3 Brandywine; Gardener's Delight; Cherokee Purple; Black Krim; Green Zebra; Sungold / Sun Gold; Marmande; Ailsa Craig; Alicante; Early Girl; Better Boy; Big Boy; Celebrity; Yellow Pear; Mortgage Lifter; Tigerella; Costoluto Genovese; Oxheart / Coeur de Boeuf; Black Russian; Amish Paste; Grape tomato; Sweet Million; Sweet 100; Tumbling Tom; Kumato; Pineapple tomato; Black Cherry; Golden Sunrise; Datterino / Datterini; Campari; Shirley; Rutgers
+4 Principe Borghese; Mr Stripey; Big Rainbow; Hillbilly; Arkansas Traveler; Pomodorino del Piennolo; Tiny Tim; Red Robin; Totem; Ferline; Legend; Stupice; Glacier; Matt's Wild Cherry; Juliet; German Johnson; Rose de Berne; Paul Robeson; Japanese Black Trifele; Banana Legs; Striped German; Aunt Ruby's German Green; Lemon Boy; Jet Star; Beefmaster
+5 Black Sea Man; Purple Calabash; Ananas Noire; Dr Wyche's Yellow; Hawaiian Currant; Currant tomato; Riesentraube; Corbarino
+6 Reisetomate
+
+Q Name a fern, moss or other plant that never has flowers
+1 Fern; Moss; Bracken; Horsetail; Liverwort; Sphagnum / Peat moss; Tree fern; Clubmoss / Club moss
+2 Ginkgo / Maidenhair tree
+3 Maidenhair fern; Boston fern; Bird's nest fern; Staghorn fern; Hart's tongue fern; Royal fern; Lady fern; Male fern; Ostrich fern / Fiddlehead fern; Cinnamon fern; Sword fern; Holly fern; Polypody; Spleenwort; Wall rue; Rustyback fern; Hard fern; Shield fern; Buckler fern; Water fern / Azolla / Mosquito fern; Silver fern / Ponga; Cycad; Welwitschia; Yew; Hornwort; Spikemoss / Selaginella; Quillwort
+4 Bladder fern; Nardoo / Water clover; Whisk fern / Psilotum; Adder's-tongue fern; Moonwort; Filmy fern; Soft tree fern / Dicksonia; Ephedra / Joint pine; Gnetum; Haircap moss / Hair moss; Cushion moss; Feather moss; Luminous moss / Goblin gold; Star moss; Fire moss; Common liverwort / Marchantia; Crescent-cup liverwort; Rabbit's foot fern; Kangaroo fern; Elkhorn fern; Climbing fern; Tongue fern; Brake fern; Christmas fern; Interrupted fern; Hay-scented fern; Sensitive fern; Marsh fern; Oak fern; Beech fern; Parsley fern; Giant horsetail; Field horsetail; Scouring rush / Rough horsetail; Stag's-horn clubmoss; Fir clubmoss
+5 Killarney fern; Tunbridge filmy fern; Resurrection fern; Walking fern; Bristle fern; Tassel fern
+6 Wollemi pine
+
+Q Name a shrub or bush that people grow in gardens
+1 Rose bush / Rose; Lavender; Hydrangea; Rhododendron; Azalea; Box / Boxwood; Holly; Privet; Lilac; Buddleia / Butterfly bush
+3 Forsythia; Camellia; Fuchsia; Hebe; Magnolia; Hibiscus; Viburnum; Cotoneaster; Pyracantha / Firethorn; Mahonia; Berberis / Barberry; Cherry laurel / Laurel; Photinia / Red robin; Spiraea; Weigela; Mock orange / Philadelphus; Deutzia; Escallonia; Ceanothus / California lilac; Choisya / Mexican orange blossom; Daphne; Skimmia; Pieris; Euonymus; Hypericum / St John's wort; Rosemary; Gardenia; Heather / Ling; Heath / Erica; Juniper; Elder / Elderberry; Dogwood; Smoke bush / Cotinus; Witch hazel; Flowering currant; Japanese quince / Chaenomeles; Oleander; Bottlebrush / Callistemon
+4 Shrubby cinquefoil / Potentilla; Hazel; Kerria; Sumac; Elaeagnus; Griselinia; Pittosporum; Abelia; Beautyberry / Callicarpa; Himalayan honeysuckle / Leycesteria; Beauty bush / Kolkwitzia; Christmas box / Sarcococca; Fatsia; Spotted laurel / Aucuba; Osmanthus; Box-leaved honeysuckle; Rock rose / Cistus; Jerusalem sage / Phlomis; Cotton lavender / Santolina; Bluebeard / Caryopteris; Russian sage / Perovskia; Broom; Tamarisk; Sea buckthorn; Snowberry
+5 Fothergilla; Enkianthus; Leucothoe; Clethra / Sweet pepperbush; Ceratostigma; Ozothamnus; Corokia
+
+Q Name a wild flower that is native to Britain
+1 Daisy; Buttercup; Dandelion; Bluebell; Common poppy / Poppy / Field poppy; Primrose; Foxglove; Cowslip; Clover / Red clover / White clover
+3 Wild daffodil / Daffodil; Dog violet / Violet; Forget-me-not; Oxeye daisy; Red campion; White campion; Ragged robin; Lesser celandine / Celandine; Wood anemone; Wild garlic / Ramsons; Herb Robert; Speedwell; Bird's-foot trefoil; Meadowsweet; Yarrow; Thistle; Teasel; Knapweed; Scabious; Harebell; Heather; Honeysuckle; Dog rose; Bramble / Blackberry; Rosebay willowherb / Willowherb / Fireweed; Purple loosestrife; Yellow iris / Yellow flag; Marsh marigold / Kingcup; Cuckooflower / Lady's smock; Selfheal; Tufted vetch / Vetch; Meadow cranesbill; Thrift / Sea pink; Viper's bugloss; Lords-and-ladies / Cuckoo pint; Bee orchid; Early purple orchid; Snake's head fritillary / Fritillary
+4 Bloody cranesbill; White water lily; Sea holly; Wood sorrel; Common spotted orchid; Pyramidal orchid; Oxlip; Pasque flower; Tansy; Chamomile; Eyebright; Yellow rattle; Sundew; Bogbean; Grass of Parnassus; Mountain avens; Columbine; Lily of the valley; Solomon's seal; Monkshood; Traveller's joy / Old man's beard; Greater stitchwort / Stitchwort; Scarlet pimpernel
+6 Snowdon lily; Starfruit
+5 Spring gentian; Lady's slipper orchid; Military orchid; Ghost orchid; Purple saxifrage; Twinflower; Oysterplant; Wild pansy / Heartsease
+
+Q Name an orchid (a genus, a species or a common name)
+1 Moth orchid / Phalaenopsis; Vanilla; Cattleya; Dendrobium; Cymbidium; Lady's slipper / Slipper orchid
+2 Bee orchid
+3 Dancing lady / Oncidium; Paphiopedilum; Vanda; Pansy orchid / Miltonia; Masdevallia; Zygopetalum; Epidendrum; Brassia / Spider orchid; Lycaste; Odontoglossum; Coelogyne; Bulbophyllum; Stanhopea; Ghost orchid; Monkey orchid; Dracula; Early purple orchid; Common spotted orchid; Pyramidal orchid; Fly orchid; Lizard orchid; Man orchid; Military orchid; Lady orchid; Frog orchid; Bird's-nest orchid; Twayblade; Helleborine; Fragrant orchid; Marsh orchid; Burnt orchid
+4 Pink lady's slipper / Moccasin flower; Showy lady's slipper; Phragmipedium; Jewel orchid / Ludisia; Angraecum; Darwin's orchid / Comet orchid; Laelia; Sobralia; Encyclia; Maxillaria; Pleione; Calanthe; Hyacinth orchid / Bletilla; Disa; Lady's tresses / Spiranthes; Habenaria; Butterfly orchid / Platanthera; Tiger orchid / Grammatophyllum; Rothschild's slipper orchid; Dove orchid / Holy Ghost orchid; Flying duck orchid; Hammer orchid; Donkey orchid; Sun orchid; Greenhood; Naked man orchid; Tulip orchid / Anguloa; Swan orchid / Cycnoches; Bucket orchid / Coryanthes; Scorpion orchid / Arachnis
+5 Underground orchid / Rhizanthella; Lepanthes; Dendrochilum; Pleurothallis; Restrepia; Sophronitis; Brassavola; Aerangis; Ansellia / Leopard orchid; Bamboo orchid / Arundina
+6 Platystele
+
+Q Name a plant of the daisy family (Asteraceae or Compositae)
+1 Daisy; Sunflower; Dandelion; Marigold; Chrysanthemum / Mum; Thistle
+2 Lettuce
+3 Globe artichoke / Artichoke; Dahlia; Aster; Zinnia; Cosmos; Chicory; Endive; Radicchio; Jerusalem artichoke / Sunchoke; Tarragon; Chamomile; Yarrow; Ragwort; Groundsel; Burdock; Cornflower; Knapweed; Coneflower / Echinacea; Black-eyed Susan / Rudbeckia; Gerbera; Edelweiss; Tansy; Feverfew; Wormwood; Mugwort; Sagebrush; Safflower; Stevia; Salsify; Cardoon; Pot marigold / Calendula; Michaelmas daisy; Oxeye daisy; Goldenrod; Milk thistle; Coltsfoot; Arnica
+4 Scorzonera; Yacon; Gazania; Osteospermum / African daisy; Ageratum; Butterbur; Fleabane; Hawkweed; Ragweed; Sow thistle; Scotch thistle / Cotton thistle; Strawflower / Everlasting flower; Leopard's bane / Doronicum; Cotton lavender / Santolina; Cineraria; Blanket flower / Gaillardia; Tickseed / Coreopsis; Sneezeweed / Helenium; Blazing star / Liatris; Joe Pye weed; Cup plant / Silphium; Pyrethrum; Mexican sunflower / Tithonia; Beggarticks / Bidens; Gallant soldier / Galinsoga; Pineapple weed; Hawkbit; Nipplewort; Cat's-ear; Daisy bush / Olearia; Swan River daisy
+5 Silversword; Espeletia / Frailejon; Daisy tree / Scalesia; Mutisia
+6 Saussurea / Snow lotus
+
+Q Name a plant of the rose family (Rosaceae)
+1 Rose; Apple; Pear; Strawberry; Cherry; Plum; Peach; Raspberry; Blackberry / Bramble; Apricot
+2 Almond
+3 Hawthorn / May; Quince; Medlar; Loquat; Rowan / Mountain ash; Whitebeam; Wild service tree / Service tree; Blackthorn / Sloe; Damson; Greengage / Gage; Nectarine; Mirabelle; Cherry plum; Crab apple; Meadowsweet; Agrimony; Cotoneaster; Firethorn / Pyracantha; Spiraea; Cinquefoil / Potentilla; Lady's mantle; Avens / Geum; Salad burnet / Burnet; Loganberry; Tayberry; Boysenberry; Cloudberry; Dewberry; Dog rose; Wild strawberry; Sour cherry / Morello
+4 Wineberry; Salmonberry; Thimbleberry; Chokeberry / Aronia; Serviceberry / Juneberry / Amelanchier; Photinia; Kerria; Japanese quince / Chaenomeles; Mountain avens / Dryas; Silverweed; Tormentil; Sweetbriar / Eglantine; Burnet rose; Chokecherry; Bird cherry; Alpine strawberry; Marionberry; Ume / Japanese apricot; Nashi / Asian pear; Cherry laurel; Portugal laurel; Ninebark; Goatsbeard / Aruncus; Pearlbush / Exochorda; Mountain mahogany; Toyon / Christmas berry; Bidi-bidi / Acaena; Black cherry; Sand cherry; Beach plum; Japanese rose / Rugosa rose
+5 Hagenia / African redwood; Cliffrose; Bitterbrush; Jetbead / Rhodotypos
+
+Q Name a plant of the cabbage and mustard family (Brassicaceae)
+1 Cabbage; Broccoli; Cauliflower; Brussels sprout / Sprouts; Kale; Turnip; Radish; Mustard; Watercress
+2 Wasabi
+3 Swede / Rutabaga; Kohlrabi; Bok choy / Pak choi; Chinese cabbage / Napa cabbage; Rocket / Arugula; Horseradish; Rapeseed / Oilseed rape / Canola; Garden cress / Cress; Mizuna; Mustard greens; Collard greens / Collards; Broccoli rabe / Rapini / Cime di rapa; Romanesco; Savoy cabbage; Red cabbage; Broccolini / Tenderstem; Chinese broccoli / Gai lan / Kai lan; Daikon / Mooli; Black mustard; White mustard; Brown mustard; Shepherd's purse; Charlock; Wallflower; Stock; Honesty; Sweet alyssum / Alyssum; Aubrieta; Candytuft
+4 Rock cress / Arabis; Sweet rocket / Dame's violet; Woad; Sea kale; Garlic mustard / Jack-by-the-hedge; Cuckooflower / Lady's smock; Thale cress / Arabidopsis; Hairy bittercress; Pennycress; Maca; Gold-of-pleasure / Camelina; Tatsoi; Komatsuna; Choy sum; Kalettes / Flower sprouts; Cavolo nero / Tuscan kale; Land cress / American cress; Sea rocket; Wild radish; Hoary cress; Whitlow grass; Rose of Jericho / Anastatica; Wild cabbage; Perennial wall rocket / Wild rocket
+5 Scurvy grass; Bladderpod / Lesquerella; Sea stock; Penwiper / Notothlaspi
+6 Kerguelen cabbage
+
+Q Name a plant of the pea and bean family (legumes)
+1 Pea; Peanut / Groundnut; Lentil; Chickpea / Garbanzo; Soybean / Soya bean / Soy; Clover; Broad bean / Fava bean; Green bean / French bean
+2 Liquorice / Licorice
+3 Kidney bean; Lima bean / Butter bean; Mung bean; Black-eyed pea / Cowpea; Pinto bean; Haricot bean / Navy bean; Runner bean; Adzuki bean; Alfalfa / Lucerne; Lupin / Lupine; Sweet pea; Wisteria; Gorse / Furze; Broom; Laburnum / Golden chain; Wattle / Acacia; Mimosa; Tamarind; Carob; Fenugreek; Vetch; Bird's-foot trefoil; Kudzu; Mesquite; Black locust / Robinia; Honey locust; Redbud / Judas tree; Rooibos; Indigo; Senna; Snow pea / Mangetout; Sugar snap pea
+4 Sainfoin; Jicama / Yam bean; Pigeon pea; Guar; Winged bean; Jack bean; Velvet bean; Rosary pea / Jequirity; Royal poinciana / Flame tree; Rosewood; Padauk; Brazilwood; Logwood; Coral tree / Erythrina; Bambara groundnut; Tepary bean; Hyacinth bean / Lablab; Moth bean; Black gram / Urad; Horse gram; Grass pea; Black medick; Melilot / Sweet clover; Kidney vetch; Restharrow; Goat's rue; Milkvetch / Astragalus; Crown vetch; Kentucky coffee tree; Yellowwood; Pagoda tree / Sophora; Kowhai; Sturt's desert pea; Butterfly pea / Clitoria
+5 Tonka bean; Locust bean / Parkia; Ice-cream bean / Inga; Pongamia
+6 Sensitive plant

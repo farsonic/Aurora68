@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Sport, games and pastimes
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C Games
+Q Name a board game
+1 Monopoly; Chess; Scrabble; Cluedo / Clue; Draughts / Checkers; Snakes and Ladders / Chutes and Ladders; Backgammon; Trivial Pursuit; Risk; Ludo
+2 Go / Weiqi / Baduk
+3 Battleship / Battleships; Connect Four / Connect 4; Othello / Reversi; Mouse Trap; Operation; The Game of Life / Life; Pictionary; Catan / Settlers of Catan; Chinese checkers / Chinese chequers; Mastermind; Stratego; Guess Who?; Candy Land; Sorry!; Parcheesi / Pachisi; Ticket to Ride; Carcassonne; Pandemic; Trouble / Frustration; Diplomacy; Mancala / Oware; Nine men's morris; Halma; Shogi; Xiangqi / Chinese chess; Scotland Yard; Hungry Hungry Hippos
+4 Axis and Allies; Agricola; Puerto Rico; Power Grid / Funkenschlag; Tigris and Euphrates; Acquire; Cosmic Encounter; Talisman; HeroQuest; Hare and Tortoise; Blokus; Labyrinth; Azul; Wingspan; Escape from Colditz / Colditz; Buccaneer; Careers; Fox and geese; Pente; Abalone; Quoridor; Small World; Arkham Horror; Betrayal at House on the Hill; Terraforming Mars; Gloomhaven; Scythe; Twilight Imperium; Twilight Struggle; Dune; Kingmaker; Civilization; Squad Leader; Game of the Goose / Goose; Mensch aergere Dich nicht; Payday; Hex; Senet
+5 Tablut; Mu torere; Konane; Chaturanga; Shatranj; Surakarta; Yut / Yunnori; Chaupar; Hounds and jackals; Morabaraba; Lasca; Twixt; Havannah; Focus; Fanorona; Alquerque; Bao; El Grande; Totopoly
+6 Hnefatafl; Mehen; Royal Game of Ur / Game of Ur
+
+Q Name a card game
+1 Poker; Bridge / Contract bridge; Blackjack / Twenty-one / Pontoon; Solitaire / Patience; Rummy; Snap; Go Fish; Uno; Old Maid; Crazy Eights; Hearts; War
+3 Whist; Canasta; Cribbage; Gin rummy; Spades; Euchre; Baccarat; Pinochle; Bezique; Beggar my neighbour; Cheat / I Doubt It; Racing Demon; Spit / Speed; Newmarket; Happy Families; Top Trumps; Magic: The Gathering / Magic; Three card brag / Brag; Piquet; Nap / Napoleon; Sevens / Fan Tan / Card dominoes; Chase the Ace; Knockout whist; Oh Hell; Durak; Skat; Belote; Tarot / Tarock; Hanafuda; Mau-Mau; Faro; Chemin de fer; Texas hold'em / Hold'em; Pelmanism / Concentration / Memory; Slapjack; Egyptian Ratscrew; Spoons; President / Scum; Rook; Scopa; Briscola; Cassino / Casino; Skip-Bo; Phase 10; Dobble / Spot It; Mille Bornes; Pit; Yu-Gi-Oh!; Pokemon Trading Card Game
+4 Kalooki; Sheepshead / Schafkopf; Jass; Tressette; Mus; Truco; Exploding Kittens; Dominion; Hanabi; Love Letter; Bang!; Fluxx; Munchkin; Sushi Go; Set; Lexicon; Ninety-nine; Five hundred / 500; Sixty-six / Schnapsen; Pitch / Setback; Preference; Klaberjass / Klabberjass; Seven-card stud
+5 Ombre; Primero; Basset; Quadrille; Loo; Pope Joan; Speculation; Commerce; Put; All Fours; Spoil Five; Forty-five; Tute; Bourre; Tonk; Manille; Vint; Watten
+6 Karnoffel; Gleek
+
+Q Name a patience (solitaire) card game
+1 Klondike; FreeCell; Spider / Spider Solitaire; Pyramid; Golf
+3 TriPeaks / Tri Peaks; Canfield / Demon; Forty Thieves / Napoleon at St Helena; Yukon; Scorpion; Clock; Accordion; La Belle Lucie / Fan; Aces Up / Idiot's Delight; Baker's Dozen; Beleaguered Castle; Calculation / Broken Intervals; Monte Carlo / Weddings; Gaps / Montana
+4 Streets and Alleys; Eight Off; Seahaven Towers; Sir Tommy / Old Patience; Bisley; Penguin; Easthaven; Miss Milligan; Osmosis; Poker Squares / Poker Patience; Cruel; Flower Garden / Bouquet; King Albert; Grandfather's Clock; Black Hole; Baker's Game; Simple Simon; Spiderette; Little Spider; Russian Solitaire; Fortress; Duchess
+5 Raglan; Agnes; Westcliff; Labyrinth; Royal Cotillion; Puss in the Corner; Auld Lang Syne; Perpetual Motion; Napoleon's Square; Busy Aces; Mrs Mop; Somerset; Interregnum; Captive Queens
+
+
+Q Name a word with a special meaning in poker
+1 Bluff; Flush; Straight; Full house; Royal flush; Pair; Ante; Pot; Fold; Raise; All in; Chips
+3 Straight flush; Four of a kind / Quads; Three of a kind; Two pair; High card; Kicker; Call; Check; Big blind; Small blind; River; Turn; Flop; Hole cards / Pocket cards; Showdown; Button / Dealer button; Bad beat; Tell; The nuts; Poker face; Bankroll; Buy-in; Rake; Side pot; Tilt / On tilt; Wild card; Stud; Draw; Hold'em; Omaha; Heads-up; Check-raise; Slow play / Slowplay; Burn card; Community cards; Board; Pot odds; Cash game; Tournament
+4 Trips; Set; Limp; Muck; Freeroll; Rebuy; Bubble; Chop; Gutshot; Flush draw; Backdoor; Overpair; Pocket aces / Pocket rockets; Dead man's hand; Wheel; Broadway; Cowboys; Big slick; Fish; Shark; Calling station; Implied odds; Value bet; Straddle; Bring-in; Satellite; Bracelet; Final table; Cooler; Suck out; Runner-runner; Fifth street; Three-bet; Nit; Donkey
+5 Rounder; Float; Ladies; Ducks; Snowmen; Dead money; Squeeze play; Hijack; Cutoff; Under the gun
+
+Q Name a game in which dice are the main equipment (not a board game)
+1 Yahtzee / Kniffel; Craps; Liar's dice / Perudo / Dudo / Bluff; Poker dice; Farkle / Ten Thousand / Zilch
+3 Bunco / Bunko; Sic bo; Shut the box; Chuck-a-luck / Birdcage; Crown and anchor; Hazard; Boggle; Pig; Pass the Pigs; Yacht; Yatzy; Generala; Beetle / Cootie; Ship, Captain and Crew / Ship Captain Crew; Cee-lo; Mexico; Left Center Right / LCR; Under and over / Under-over seven
+4 Kismet; Balut; Mia / Meyer; Schocken; Drop Dead; Zombie Dice; Qwixx; Tenzi; Chicago; Fifty; Help Your Neighbour; Dice cricket; Martinetti
+5 Bidou; Barbudi / Barbooth
+
+Q Name a game played in casinos
+1 Roulette; Blackjack / Twenty-one; Poker; Craps; Baccarat / Punto banco; Slot machine / Slots / Fruit machine / One-armed bandit
+3 Keno; Bingo; Sic bo; Caribbean stud poker / Caribbean stud; Three card poker; Let It Ride; Texas hold'em / Hold'em; Video poker; Wheel of Fortune / Big Six / Money wheel; Chemin de fer; Pai gow poker; Pai gow; Casino war; Red dog; Spanish 21; Pontoon
+4 Faro; Chuck-a-luck; Crown and anchor; Fan-tan; Trente et quarante / Rouge et noir; Boule; Two-up; Mini baccarat; Ultimate Texas hold'em; Mississippi stud; Dragon Tiger; Double exposure; Blackjack Switch; Banca francesa; Hazard
+
+Q Name a word with a special meaning in chess
+1 King; Queen; Bishop; Knight; Rook / Castle; Pawn; Check; Checkmate / Mate; Stalemate; Castling
+3 En passant; Gambit; Opening; Endgame; Middlegame; Fork; Pin; Skewer; Discovered check; Double check; Promotion; Queening; Grandmaster; Draw; Resign; Zugzwang; Fianchetto; Rank; File; Diagonal; Sacrifice; Blunder; Tempo; Fool's mate; Scholar's mate; Back rank mate; Smothered mate; Perpetual check; Threefold repetition; Fifty-move rule; Passed pawn; Isolated pawn; Doubled pawns; J'adoube; Elo / Elo rating; Blitz; Kingside; Queenside; Exchange; Minor piece; Major piece
+4 Underpromotion; Pawn chain; Bullet; Rapid; Time control; Flag; Zwischenzug; Desperado; Outpost; Open file; Half-open file; Bishop pair; Exchange sacrifice; Poisoned pawn; Hanging piece; Algebraic notation; Descriptive notation; Prophylaxis; Initiative; Battery; Windmill; Deflection; Decoy; Overloading; Fortress; Opposition; Simul / Simultaneous exhibition; Blindfold chess; International Master; Patzer; Kibitzer; Woodpusher; Swiss system
+5 Lucena position; Philidor position; Triangulation; Interference; Zeitnot; Luft; Fingerfehler
+6 Zwischenschach
+
+Q Name a square on the classic London or Atlantic City Monopoly board
+1 Go; Jail; Free Parking; Go to Jail; Chance; Community Chest; Mayfair; Park Lane; Old Kent Road; Boardwalk
+3 Income Tax; Super Tax; Luxury Tax; Electric Company; Water Works; Whitechapel Road; The Angel Islington / Angel Islington; Euston Road; Pentonville Road; Pall Mall; Whitehall; Northumberland Avenue; Bow Street; Marlborough Street; Vine Street; Strand / The Strand; Fleet Street; Trafalgar Square; Leicester Square; Coventry Street; Piccadilly; Regent Street; Oxford Street; Bond Street; King's Cross Station / Kings Cross; Marylebone Station / Marylebone; Fenchurch St. Station / Fenchurch Street Station; Liverpool Street Station / Liverpool Street; Park Place; Mediterranean Avenue; Baltic Avenue; Oriental Avenue; Vermont Avenue; Connecticut Avenue; St. Charles Place / Saint Charles Place; States Avenue; Virginia Avenue; St. James Place / Saint James Place; Tennessee Avenue; New York Avenue; Kentucky Avenue; Indiana Avenue; Illinois Avenue; Atlantic Avenue; Ventnor Avenue; Marvin Gardens; Pacific Avenue; North Carolina Avenue; Pennsylvania Avenue; Reading Railroad; Pennsylvania Railroad; B and O Railroad / B&O Railroad; Short Line / Short Line Railroad
+
+Q Name a tabletop role-playing game published before 2020
+1 Dungeons & Dragons / Dungeons and Dragons / D&D; Pathfinder; Call of Cthulhu; Warhammer Fantasy Roleplay / WFRP; Vampire: The Masquerade; Shadowrun; GURPS; Traveller
+3 RuneQuest; Cyberpunk 2020 / Cyberpunk; Paranoia; Werewolf: The Apocalypse; Mage: The Ascension; Middle-earth Role Playing / MERP; Rolemaster; Champions; Gamma World; Tunnels & Trolls / Tunnels and Trolls; Marvel Super Heroes; Deadlands; Legend of the Five Rings / L5R; Savage Worlds; Fate; Exalted; Earthdawn; Rifts; Dark Heresy; Twilight: 2000 / Twilight 2000; Top Secret; Boot Hill; Ghostbusters; Toon; Star Frontiers; Pendragon / King Arthur Pendragon; Ars Magica; Starfinder; Delta Green; Numenera; 13th Age; The One Ring; Dungeon World; Apocalypse World; Blades in the Dark; Fiasco; Mouse Guard; Mutants & Masterminds / Mutants and Masterminds; Fighting Fantasy / Advanced Fighting Fantasy; MechWarrior
+4 Changeling: The Dreaming; Wraith: The Oblivion; Hunter: The Reckoning; 7th Sea; Feng Shui; Torg; Over the Edge; Unknown Armies; Burning Wheel; Dungeon Crawl Classics; Lamentations / Lamentations of the Flame Princess / LotFP; Tales from the Loop; Mutant Year Zero; Eclipse Phase; Hackmaster; Chivalry & Sorcery / Chivalry and Sorcery; Metamorphosis Alpha; Space 1889; Dragon Warriors; Maelstrom; Kult; DC Heroes; Palladium Fantasy; Amber Diceless; Edge of the Empire; Monster of the Week; Shadow of the Demon Lord; Stormbringer; Villains and Vigilantes; Mutant Chronicles; Trail of Cthulhu; Spirit of the Century; Dogs in the Vineyard; Ironsworn; Stars Without Number; Monsterhearts; Dread; Ten Candles
+5 Empire of the Petal Throne; Gangbusters; Bunnies & Burrows / Bunnies and Burrows; Bushido; Prince Valiant; Mythras; Masks
+6 Golden Sky Stories
+
+Q Name a monster from Dungeons & Dragons
+1 Dragon; Goblin; Orc; Troll; Zombie; Skeleton; Vampire; Ogre; Giant; Beholder
+2 Gelatinous cube; Mind flayer / Illithid
+3 Owlbear; Kobold; Gnoll; Lich; Mimic; Displacer beast; Rust monster; Tarrasque; Bugbear; Hobgoblin; Basilisk; Medusa; Minotaur; Hydra; Griffon / Griffin; Manticore; Chimera; Wyvern; Werewolf; Ghoul; Wraith; Wight; Banshee; Harpy; Cockatrice; Gargoyle; Golem; Imp; Lizardfolk / Lizard man; Kraken; Mummy; Ettin; Treant; Unicorn; Pegasus; Hell hound; Will-o'-wisp; Ghost; Doppelganger; Succubus; Hag / Night hag
+4 Black pudding; Ochre jelly; Gray ooze / Grey ooze; Carrion crawler; Umber hulk; Purple worm; Drider; Ankheg; Bulette; Hook horror; Otyugh; Roper; Stirge; Piercer; Shambling mound; Lamia; Naga; Sahuagin; Kuo-toa; Aboleth; Githyanki; Githzerai; Yuan-ti; Rakshasa; Djinni / Djinn; Efreeti; Salamander; Xorn; Behir; Death knight; Demilich; Dracolich; Intellect devourer; Myconid; Kenku; Balor; Pit fiend; Mephit; Cloaker; Gibbering mouther
+5 Flumph; Grick; Modron; Slaad; Chuul; Quaggoth; Lemure; Marilith; Vrock; Hezrou; Glabrezu; Barghest; Nothic; Darkmantle; Couatl; Ki-rin; Thri-kreen; Grell; Bodak
+6 Flail snail
+
+
+Q Name a party or parlour game
+1 Charades; Musical chairs; Pass the parcel; Pin the tail on the donkey; Hide and seek; Simon says; Spin the bottle; Truth or dare; Musical statues; Treasure hunt
+3 Sardines; Blind man's buff / Blind man's bluff; Chinese whispers / Telephone; Twenty questions / Animal, vegetable, mineral; I spy; Murder in the dark; Wink murder; Musical bumps; Bobbing for apples / Apple bobbing; Consequences; Pictionary; Twister; Taboo; Sleeping lions / Dead lions; Mafia / Werewolf; Hangman; Postman's knock; Forfeits; Limbo; Egg and spoon race; Sack race; Three-legged race; Scavenger hunt; Pinata; Hot potato; Never have I ever; Two truths and a lie; Who am I?; Fizz buzz
+4 Botticelli; Kim's game; Fictionary; Hunt the thimble; Snapdragon; Squeak piggy squeak; The Minister's Cat; Celebrity / Hat game / Fishbowl; Ghost; Blow football; Pass the orange; Pass the slipper / Hunt the slipper
+5 Dumb crambo / Crambo; Spoof; Are you there, Moriarty?; Up Jenkins
+
+Q Name a game played in a school playground
+1 Tag / Tig / It / Tiggy; Hopscotch; Hide and seek; Skipping / Jump rope; Marbles; Conkers; Leapfrog; Duck duck goose; Tug of war; Rock paper scissors / Paper scissors stone; British bulldog / Bulldog
+3 Kiss chase; Red rover; What's the time, Mr Wolf?; Grandmother's footsteps / Red light, green light; Stuck in the mud; Freeze tag; Kick the can; Cops and robbers; Follow the leader; Piggy in the middle / Monkey in the middle; Four square; Tetherball; Kickball; Dodgeball; Capture the flag; Jacks / Knucklebones / Fivestones; Cat's cradle; Elastics / Chinese jump rope; Ring a ring o' roses / Ring around the rosie; Oranges and lemons; The farmer's in his den / The farmer in the dell; Mother may I?; Simon says; Double Dutch; Chain tag; King of the castle / King of the hill; Hula hoop; Clapping games / Pat-a-cake
+4 In and out the dusty bluebells; Off-ground tag / Off-ground touch; Sharks and minnows; Fox and hounds; Wall ball; Kerby / Curby; Thumb war; Red hands / Slaps; Spinning tops / Tops; Hoop rolling; Shadow tag; Hot potato; Statues
+5 Queenie; Relievo / Ring-a-levio; Forty-forty; Spud; Butts up
+
+Q Name a toy brand or toy line sold before 2000
+1 Lego; Barbie; Slinky; Rubik's Cube; Etch A Sketch; Tamagotchi; Furby; Play-Doh; Action Man; Transformers; Cabbage Patch Kids; My Little Pony
+3 Hot Wheels; G.I. Joe / GI Joe; Meccano; Erector Set; Hornby; Scalextric; Matchbox; Corgi / Corgi Toys; Dinky / Dinky Toys; Tonka; Fisher-Price; Playmobil; K'Nex; Polly Pocket; Troll dolls / Trolls; Beanie Babies; Tickle Me Elmo; Super Soaker; Nerf; Silly Putty; Magic 8 Ball / Magic 8-Ball; Frisbee; Hula Hoop; Lincoln Logs; Tinkertoy / Tinker Toy; Spirograph; Stretch Armstrong; Mr. Potato Head; View-Master; Lite-Brite; Speak & Spell / Speak and Spell; Care Bears; Masters of the Universe / He-Man; Sindy; Sylvanian Families / Calico Critters; Micro Machines; Pogs; Sea-Monkeys; Weebles; Easy-Bake Oven; Teenage Mutant Ninja Turtles; ThunderCats; Strawberry Shortcake; Duplo; Airfix; Teddy Ruxpin; Space Hopper
+4 Big Trak; Stickle Bricks; Fuzzy-Felt; Evel Knievel Stunt Cycle; Gobots; Pound Puppies; Rainbow Brite; Popples; Jem; Glo Worm; Mighty Max; Raggedy Ann; Kewpie; Steiff; Tiny Tears; Girl's World; Chatty Cathy; Baby Born; Clackers / Klackers; Ant Farm; Rock 'Em Sock 'Em Robots; Magna Doodle; Shrinky Dinks; Little Tikes; Cozy Coupe; Big Wheel; Radio Flyer; Bop It; Brio; Revell; Tamiya; Majorette; Mega Bloks; Zoids; Talkboy; Lazer Tag / Laser Tag; Koosh / Koosh ball; Simon; Power Rangers
+5 Britains; Bayko; Betta Bilda; M.A.S.K. / MASK; Micronauts; Giga Pets; Colorforms; Creepy Crawlers; Sasha; Tressy; Pippa; Daisy
+
+Q Name a kind of puzzle
+1 Jigsaw / Jigsaw puzzle; Crossword; Sudoku; Rubik's Cube; Word search / Wordsearch; Maze; Riddle; Anagram; Spot the difference
+3 Cryptic crossword; Kakuro; Tangram; Logic puzzle; Rebus; Dot-to-dot / Connect the dots; Sliding puzzle / Fifteen puzzle / 15 puzzle; Tower of Hanoi; Peg solitaire; Cryptogram; Acrostic; Codeword; Brain teaser; Lateral thinking puzzle; Magic square; Nonogram / Griddler / Picross / Hanjie; KenKen / Calcudoku; Killer sudoku; Word ladder / Doublets; Burr puzzle; Puzzle box / Secret box; Wire puzzle / Disentanglement puzzle; Pentominoes / Pentomino; Rush Hour; Chess problem; Knight's tour; Eight queens; Matchstick puzzle; Jumble; Escape room; Hidden picture; Fill-in / Kriss kross; Arrow word / Arroword
+4 Futoshiki; Hashi / Bridges / Hashiwokakero; Slitherlink; Nurikabe; Hitori; Masyu; Fillomino; Light Up / Akari; Heyawake; Shikaku; Battleships; Mechanical puzzle; Dissection puzzle; Soma cube; Megaminx; Pyraminx; Skewb; Rubik's Snake; Lights Out; Zebra puzzle / Einstein's puzzle; River crossing puzzle; Spot the ball; Word wheel; Polyomino; Interlocking puzzle; Number pyramid
+5 Bridge problem; Kakurasu; Tentai Show; Star Battle; Norinori; Dominosa
+6 Retrograde analysis
+
+Q Name a word with a special meaning in stage magic or conjuring
+1 Wand; Abracadabra; Sleight of hand; Illusion; Misdirection; Levitation; Escapology / Escape artist; Card trick; Hey presto / Presto; Hocus pocus; Assistant
+3 Patter; Palm / Palming; Force; Gimmick / Gaff; Stooge / Plant / Confederate; Close-up magic; Prestidigitation; Legerdemain; Mentalism; Vanish; Production; Transposition; Double lift; False shuffle; Faro shuffle; Thumb tip; Pepper's ghost; Zig Zag Girl; Sawing a woman in half; Cups and balls; Linking rings / Chinese linking rings; Three-card monte / Find the lady; Shell game; Bullet catch; Indian rope trick; Straitjacket escape; Mind reading; Magic circle; Sim sala bim; Alakazam; Illusionist; Magician's oath; Reveal
+4 Restoration; Penetration; Glide; Pass; Topit; Servante; Black art; Metamorphosis; Water torture cell; Spirit cabinet; Svengali deck; Stripper deck; Marked deck; Key card; Bottom deal; False cut; French drop; Coin roll / Knuckle roll; Flash paper; Effect; Method; Load; Steal; Ditch; Billet; Equivoque / Magician's choice; Short card; Crimp; Elmsley count; Top change; Second deal; Muscle pass; Classic pass; Milk can escape; Floating ball; Silks; Appearing cane
+5 Bottom palm; Thumb palm; Classic palm; Tenkai palm; Si Stebbins stack / Si Stebbins; Mnemonica; Glimpse; Peek; Centre tear; Hindu shuffle; Out to Lunch
+
+Q Name a word with a special meaning in snooker, pool or billiards
+1 Cue; Break; Pocket; Pot; Snooker; Cushion; Chalk; Frame; Foul; Cue ball / White; Red; Black
+3 Century / Century break; Maximum / Maximum break / 147; Rest; Spider; Swan; Baulk / Baulk line; The D / D; Plant; Double; Kiss; Screw / Draw / Backspin; Side / Sidespin / English; Topspin / Follow; Stun; Safety; Free ball; Miss; Re-spotted black; Colours / Colors; Clearance; Break-off; Long pot; Rack; Triangle; Eight ball / 8-ball; Nine ball / 9-ball; Stripes; Solids / Spots; Scratch; Jump shot; Masse; Bank shot; Cannon / Carom; In-off; Push shot; Baize; Fluke; Snookered; Yellow; Green; Brown; Blue; Pink; Jaws; Bridge
+4 Cocked hat double; Touching ball; Extension; Tip; Ferrule; Butt; Kick shot; Combination shot / Combo; Lag; Call shot / Call pocket; Break and run; Golden break; Middle pocket / Centre pocket; Long rest; Nap; Spot; Shot clock; Total clearance
+5 Hill-hill; On the hill; Kitchen; Head string; Foot spot; Pyramid spot; Swerve
+
+Q Name a club that played in the top division of English football before 2020
+1 Manchester United / Man United / Man Utd / Newton Heath; Liverpool; Arsenal / Woolwich Arsenal; Chelsea; Manchester City / Man City; Tottenham Hotspur / Tottenham / Spurs; Everton; Newcastle United / Newcastle; Aston Villa; West Ham United / West Ham; Leeds United / Leeds
+3 Leicester City / Leicester / Leicester Fosse; Southampton; Sunderland; Wolverhampton Wanderers / Wolves; Nottingham Forest; Blackburn Rovers / Blackburn; Middlesbrough; Fulham; Crystal Palace; Stoke City / Stoke; West Bromwich Albion / West Brom; Sheffield Wednesday; Sheffield United; Derby County / Derby; Ipswich Town / Ipswich; Norwich City / Norwich; Bolton Wanderers / Bolton; Burnley; Watford; Portsmouth; Queens Park Rangers / QPR; Coventry City / Coventry; Charlton Athletic / Charlton; Birmingham City / Birmingham / Small Heath; Preston North End / Preston; Wigan Athletic / Wigan; Swansea City / Swansea; Hull City / Hull; AFC Bournemouth / Bournemouth; Brighton and Hove Albion / Brighton; Huddersfield Town / Huddersfield; Cardiff City / Cardiff; Wimbledon; Luton Town / Luton; Reading; Blackpool
+4 Bradford City; Barnsley; Swindon Town / Swindon; Oxford United; Notts County; Oldham Athletic / Oldham; Millwall; Bristol City; Carlisle United / Carlisle; Northampton Town / Northampton; Grimsby Town / Grimsby; Bury; Brentford; Leyton Orient / Orient
+5 Bradford Park Avenue
+6 Glossop North End / Glossop; Darwen; Accrington
+
+Q Name a club that played in Italy's Serie A before 2020
+1 Juventus / Juve; AC Milan / Milan; Inter Milan / Inter / Internazionale / Ambrosiana; Roma / AS Roma; Lazio; Napoli; Fiorentina
+3 Torino; Genoa; Sampdoria; Bologna; Atalanta; Udinese; Parma; Hellas Verona / Verona; Chievo / Chievo Verona; Cagliari; Palermo; Bari; Lecce; Brescia; Sassuolo; Empoli; Catania; Livorno; Siena; Perugia; Piacenza; Reggina; Vicenza / Lanerossi Vicenza; Venezia; Cremonese; Ascoli; Avellino; Pescara; Cesena; Foggia; SPAL; Como; Frosinone; Benevento; Crotone; Salernitana
+4 Messina; Pisa; Padova; Triestina; Novara; Modena; Ancona; Reggiana; Treviso; Carpi; Lucchese; Varese; Mantova; Catanzaro; Ternana; Alessandria; Pro Vercelli; Pro Patria; Pistoiese
+5 Legnano
+
+Q Name a club that played in Spain's La Liga before 2020
+1 Real Madrid; Barcelona / Barca; Atletico Madrid / Atletico; Sevilla / Seville; Valencia; Athletic Bilbao / Athletic Club; Real Sociedad; Villarreal
+3 Real Betis / Betis; Celta Vigo / Celta; Deportivo La Coruna / Deportivo / Depor; Espanyol; Malaga; Real Zaragoza / Zaragoza; Sporting Gijon / Sporting; Real Oviedo / Oviedo; Osasuna; Mallorca / Real Mallorca; Getafe; Levante; Eibar; Leganes; Alaves / Deportivo Alaves; Rayo Vallecano / Rayo; Granada; Almeria; Cadiz; Elche; Real Valladolid / Valladolid; Racing Santander / Racing; Tenerife; Las Palmas
+4 Hercules; Real Murcia / Murcia; Recreativo Huelva / Recreativo; Numancia; Xerez; Salamanca; Logrones; Merida; Extremadura; Albacete; Burgos; Castellon; Sabadell; Lleida; Compostela; Huesca; Girona; Cordoba; Jaen / Real Jaen; Pontevedra; Gimnastic Tarragona / Gimnastic / Nastic
+5 Real Union / Real Union Irun; Arenas / Arenas Club; Europa / CE Europa; Condal; Alcoyano; Atletico Tetuan; Cultural Leonesa
+
+Q Name a club that played in Germany's Bundesliga before 2020
+1 Bayern Munich / Bayern / FC Bayern; Borussia Dortmund / Dortmund / BVB; Schalke 04 / Schalke; Hamburger SV / Hamburg / HSV; Werder Bremen / Bremen; Borussia Monchengladbach / Gladbach / Monchengladbach; Bayer Leverkusen / Leverkusen
+3 VfB Stuttgart / Stuttgart; Eintracht Frankfurt / Frankfurt; 1. FC Koln / Koln / Cologne / FC Cologne; Kaiserslautern / 1. FC Kaiserslautern; Hertha BSC / Hertha Berlin / Hertha; VfL Wolfsburg / Wolfsburg; Hannover 96 / Hannover / Hanover; 1. FC Nurnberg / Nurnberg / Nuremberg; 1860 Munich / TSV 1860 Munich / 1860 Munchen; MSV Duisburg / Duisburg / Meidericher SV; VfL Bochum / Bochum; Fortuna Dusseldorf / Dusseldorf; Karlsruher SC / Karlsruhe; Eintracht Braunschweig / Braunschweig; Hansa Rostock / Rostock; Energie Cottbus / Cottbus; Dynamo Dresden; Arminia Bielefeld / Bielefeld; SC Freiburg / Freiburg; Mainz 05 / Mainz; Hoffenheim / TSG Hoffenheim; RB Leipzig; FC Augsburg / Augsburg; St. Pauli / FC St. Pauli; Union Berlin
+4 SC Paderborn / Paderborn; Greuther Furth / Furth; Kickers Offenbach / Offenbach; Rot-Weiss Essen; Alemannia Aachen / Aachen; Darmstadt 98 / Darmstadt; Bayer Uerdingen / KFC Uerdingen / Uerdingen; Waldhof Mannheim; Stuttgarter Kickers; Wattenscheid 09 / Wattenscheid; Rot-Weiss Oberhausen; Preussen Munster; 1. FC Saarbrucken / Saarbrucken; FC Ingolstadt / Ingolstadt; SSV Ulm / Ulm; Unterhaching / SpVgg Unterhaching; Wuppertaler SV / Wuppertal; VfB Leipzig; Fortuna Koln
+5 Borussia Neunkirchen / Neunkirchen; Tasmania Berlin / Tasmania; Tennis Borussia Berlin / Tennis Borussia; Blau-Weiss Berlin / Blau-Weiss 90; FC Homburg / Homburg
+
+Q Name a national team that played at a men's FIFA World Cup before 2020
+1 Brazil; Germany / West Germany; Argentina; Italy; France; England; Spain; Netherlands / Holland; Uruguay; Mexico; USA / United States
+3 Portugal; Belgium; Croatia; Sweden; Denmark; Switzerland; Poland; Russia / Soviet Union / USSR; Scotland; Wales; Northern Ireland; Republic of Ireland / Ireland; Colombia; Chile; Peru; Paraguay; Ecuador; Bolivia; Cameroon; Nigeria; Ghana; Senegal; Ivory Coast / Cote d'Ivoire; South Africa; Egypt; Morocco; Tunisia; Algeria; Japan; South Korea / Korea Republic; Australia; Saudi Arabia; Iran; Costa Rica; Honduras; Czechoslovakia; Yugoslavia; Austria; Hungary; Romania; Bulgaria; Norway; Greece; Turkey; Serbia; Czech Republic; Slovakia; Slovenia; Bosnia and Herzegovina / Bosnia; Ukraine; Iceland; Panama; New Zealand; Jamaica; China; North Korea
+4 Cuba; Haiti; El Salvador; Kuwait; Iraq; Canada; United Arab Emirates / UAE; Israel; Trinidad and Tobago; Angola; Togo; East Germany
+5 Zaire; Serbia and Montenegro
+6 Dutch East Indies
+
+Q Name a word with a special meaning in cricket
+1 Wicket; Bowled; Over; Innings; Boundary; Six; Four; Duck; Century; LBW / Leg before wicket; Stumps; Umpire
+3 Maiden / Maiden over; Bouncer; Yorker; Googly; Leg spin / Leg break; Off spin / Off break; Hat-trick; Caught; Run out; Stumped; Wide; No-ball; Bye; Leg bye; Extras; Crease; Popping crease; Bails; Pitch; Slip / Slips; Gully; Silly point; Silly mid-off; Silly mid-on; Square leg; Fine leg; Third man; Mid-off; Mid-on; Cover / Covers; Extra cover; Point; Long on; Long off; Mid-wicket; Wicketkeeper / Keeper; Nightwatchman; Declaration / Declare; Follow-on; Test match / Test; Tailender / Tail; Opener; All-rounder; Sledging; Seam; Swing; Reverse swing; Full toss; Beamer; Half-volley; Long hop; Sweep; Reverse sweep; Cover drive; Hook; Pull; Cut; Nick / Edge; Golden duck; Pair; Twelfth man; Dot ball; Run rate; Super over; Hit wicket; Twenty20 / T20; Powerplay
+4 Doosra; Chinaman; Flipper; Teesra; Carrom ball; Late cut; Leg glance / Glance; King pair; Five-for / Five-wicket haul; Strike rate; Economy rate; Duckworth-Lewis / DLS; DRS; Retired hurt; Timed out; Handled the ball; Obstructing the field; Mankad; Sticky wicket; Corridor of uncertainty; Jaffa; Leg slip; Short leg; Deep square leg; Cow corner; Fly slip; Return crease; Bump ball; Overthrow; Dead ball; Leg theory; Bodyline; Draw; Tie; Follow through; Wagon wheel
+5 Nelson; Rabbit; Pyjama cricket; Dibbly-dobbly; Arm ball; Slower ball; Knuckle ball; Leg cutter; Off cutter
+6 Ferret; Nurdle
+
+Q Name a word with a special meaning in baseball
+1 Home run / Homer; Strike; Strikeout / K; Pitcher; Catcher; Inning; Base; Out; Walk / Base on balls; Grand slam; Home plate / Plate; World Series
+3 Bunt; Double; Triple; Single; Shortstop; Outfield; Infield; Diamond; Dugout; Bullpen; Mound; Fastball; Curveball; Slider; Changeup; Knuckleball; Sinker; Splitter; Cutter; Screwball; Spitball; Forkball; Fly ball; Ground ball / Grounder; Line drive; Pop-up / Pop fly; Foul ball / Foul; Double play; Triple play; Stolen base / Steal; RBI / Run batted in; Batting average; ERA / Earned run average; No-hitter; Perfect game; Shutout; Save; Closer; Reliever; Designated hitter / DH; Pinch hitter; Pinch runner; Seventh-inning stretch; Balk; Sacrifice fly; Squeeze play; Hit and run; Hit by pitch; Walk-off; Bases loaded; Full count; Strike zone; On deck; Batter's box; Warning track; Foul pole; Bleachers; Southpaw; Rookie; Battery; Box score; Error; Lineup; Ball
+4 Rundown / Pickle; Force out; Infield fly rule; Hitting for the cycle / Cycle; Dinger; Brushback; Beanball; Gold Glove; Spring training; Farm team / Farm system; Doubleheader; Extra innings; Tag up; Leadoff; Cleanup hitter / Cleanup; Slugging percentage; Fielder's choice; Passed ball; Wild pitch; Ground rule double; Inside-the-park home run; Bloop; Ace; Utility player; Starter; Count; Tag
+5 Golden sombrero; Texas leaguer; Can of corn; Baltimore chop; Eephus; Tater; Frozen rope; Fireman; Mendoza Line; Chin music; OPS; WHIP; Sabermetrics; Quality start; Hold; Blown save; Bush league
+6 Uncle Charlie
+
+Q Name a word with a special meaning in tennis
+1 Ace; Love; Deuce; Set; Match; Serve; Volley; Lob; Advantage; Tiebreak / Tie-break; Grand Slam; Fault
+3 Double fault; Let; Game; Break / Break of serve; Break point; Set point; Match point; Game point; Backhand; Forehand; Smash / Overhead; Drop shot; Slice; Topspin; Rally; Baseline; Service line; Tramlines / Doubles alley / Alley; Net; Umpire; Line judge; Ball boy / Ball girl; Hawk-Eye; Seed / Seeding; Wild card; Qualifier; Half-volley; Passing shot; Approach shot; Serve and volley; Kick serve; Second serve; Foot fault; Challenge; Mixed doubles; Singles; Doubles; Love game; Unforced error; Winner; Grass court; Clay court; Hard court; Deuce court
+4 Bagel; Golden slam; Career Grand Slam; Lucky loser; Walkover; Bye; Moonball; Tweener; Super tiebreak / Match tiebreak; Changeover; Sweet spot; Continental grip; Eastern grip; Western grip; Two-handed backhand; Inside-out forehand; Forced error; Ad court; Net cord; Carpet; Retirement; Calendar Grand Slam; Flat serve; Chip and charge
+5 Breadstick; Double bagel; Hindrance; Rubber; Dead rubber; Australian formation; I-formation; No-ad; Centre mark / Center mark; Golden set
+
+
+
+Q Name a part of a bicycle
+1 Wheel; Pedal; Chain; Saddle / Seat; Handlebars / Handlebar; Brake / Brakes; Frame; Tyre / Tire; Spoke / Spokes; Bell; Gears
+3 Crank / Crank arm; Chainring; Sprocket; Cassette; Derailleur / Derailer; Hub; Rim; Inner tube / Tube; Valve; Fork; Headset; Stem; Seat post / Seatpost; Bottom bracket; Top tube / Crossbar; Down tube; Seat tube; Chainstay; Seat stay; Head tube; Brake lever; Brake pad / Brake block; Brake cable; Gear lever / Shifter; Freewheel; Mudguard / Fender; Kickstand / Stand; Rack / Pannier rack; Reflector; Bottle cage; Toe clip; Quick release; Axle; Dropout; Chain guard; Disc brake; Caliper / Calliper; Bar tape / Handlebar tape; Grips; Suspension fork; Bearings / Ball bearings; Crankset / Chainset; Cable
+4 Jockey wheel; Spoke nipple / Nipple; Rotor; Bar ends; Coaster brake; Hub gear; Dynamo; Groupset; Brake hoods / Hoods; Drops; Presta valve; Schrader valve; Clipless pedals; Cleat; Shock absorber / Rear shock; Chain tensioner; Lug; Cotter pin; Freehub
+5 Steerer tube; Fork crown; Rim tape; Dropper post; Barrel adjuster; Cable housing; Derailleur hanger; Spider; Head badge; Fork blade
+
+
+
+
+Q Name a playing position in a team sport
+1 Goalkeeper / Goalie / Keeper / Goaltender; Striker; Defender; Midfielder; Pitcher; Catcher; Quarterback; Centre forward / Center forward; Winger; Full-back / Fullback; Point guard
+3 Centre back / Center back; Sweeper; Libero; Wing-back; Centre half / Center half; Shortstop; First baseman; Second baseman; Third baseman; Left fielder; Centre fielder / Center fielder; Right fielder; Designated hitter; Running back; Wide receiver; Tight end; Linebacker; Cornerback; Safety; Tackle; Guard; Centre / Center; Defensive end; Kicker; Punter; Shooting guard; Small forward; Power forward; Prop; Hooker; Lock / Second row; Flanker; Number eight / No. 8; Scrum-half; Fly-half / Stand-off / Outside half; Inside centre; Outside centre; Wing; Wicketkeeper; Slip; Opener / Opening batsman; Goal shooter; Goal attack; Wing attack; Wing defence; Goal defence; Setter; Outside hitter; Middle blocker; Defenceman / Defenseman; Left wing; Right wing; Holding midfielder / Defensive midfielder; Attacking midfielder; Playmaker; Skip; Coxswain / Cox; Stroke
+4 Long snapper; Nose tackle; Free safety; Strong safety; Halfback; Tailback; Holder; Return specialist / Returner; Opposite hitter / Opposite; Pivot; Lead; Third / Vice-skip; Jammer; Blocker; Rover; Ruckman / Ruck; Full-forward; Dummy-half; Loose forward; Five-eighth; Target man; Inside forward; Second; Bowman / Bow; Gully; Short leg; Point
+5 Centre half-forward; Half-forward flank; Back pocket; Forward pocket; Regista; False nine; Stopper; Trequartista; Outside right; Inside left; Hole set
+
+Q Name a piece of equipment used in a sport
+1 Ball; Bat; Racket / Racquet; Golf club; Net; Goal / Goalposts; Puck; Shuttlecock / Shuttle; Hockey stick; Skis; Skateboard; Helmet
+3 Javelin; Discus; Shot; Hammer; Hurdle; Vaulting pole / Pole; Starting blocks; Baton; Cue; Dartboard; Darts; Ice skates / Skates; Snowboard; Bobsleigh / Bobsled; Toboggan; Ski poles; Surfboard; Paddle; Oar; Kayak; Canoe; Saddle; Stirrups; Bow; Arrow; Target; Quiver; Foil; Epee; Sabre / Saber; Fencing mask; Boxing gloves; Punchbag / Punching bag; Gumshield / Mouthguard; Shin pads / Shin guards; Batting pads / Pads; Box; Stumps; Bails; Tee; Putter; Driver; Iron; Golf bag; Baseball glove / Mitt; Basket / Hoop; Backboard; Rings; Pommel horse; Vaulting horse / Vault; Parallel bars; Uneven bars / Asymmetric bars; Horizontal bar / High bar; Balance beam / Beam; Trampoline; Springboard; Medicine ball; Dumbbell; Barbell; Kettlebell; Skipping rope / Jump rope; Corner flag; Crossbar; Curling stone / Stone; Curling broom / Brush; Lacrosse stick / Crosse; Hurley / Hurl; Sliotar; Mallet; Jack; Bowling ball; Pins / Skittles; Snorkel; Flippers / Fins; Goggles; Kickboard; Chalk; Climbing harness / Harness; Carabiner / Karabiner; Belay device; Crampons; Ice axe; Wakeboard; Water skis; Bodyboard
+4 Starting pistol; Ski boots; Bindings; Running spikes / Spikes; Stopwatch; Rowing shell / Shell; Scull; Rowlock / Oarlock; Ergometer / Erg; Gloves; Wedge; Wood; Bowls / Woods; Hack; Kite; Sail; Shot clock; Scoreboard; Bridle; Whip; Sled; Boom; Stopboard / Toe board; Take-off board; Sandpit / Landing pit; Crash mat / Landing mat; Wicket; Chest protector; Leg guards; Blocker; Trapper
+
+Q Name a sport in which a ball, puck or shuttlecock is hit with a bat, racket, club or stick
+1 Tennis; Cricket; Baseball; Golf; Hockey / Field hockey; Ice hockey; Table tennis / Ping pong; Squash; Badminton; Softball
+3 Polo; Rounders; Croquet; Hurling; Camogie; Shinty; Racquetball; Padel; Pickleball; Bandy; Floorball; Real tennis / Royal tennis / Court tennis; Rackets / Racquets; Roller hockey / Rink hockey; Inline hockey; Crazy golf / Minigolf / Mini golf; Pitch and putt; Sledge hockey / Para ice hockey; Stoolball; Wiffle ball; Stickball
+4 Underwater hockey; Bike polo / Cycle polo; Elephant polo; Pesapallo; Platform tennis; Paddle tennis; Beach tennis; Soft tennis; Broomball; Gateball; Indoor cricket; Lapta; Racketlon; Frontenis; Beach cricket; Squash tennis
+5 Bat and trap; Trap ball; Kilikiti; Oina; Shinny; Roque; Vigoro; Paleta; Segway polo; Tamburello
+6 Knurr and spell; Pall mall / Paille-maille
+
+Q Name a ground that was home to a Football League or Premier League club before 2020
+1 Old Trafford; Anfield; Emirates Stadium / Emirates; Stamford Bridge; Etihad Stadium / Etihad / City of Manchester Stadium; Goodison Park / Goodison; St James' Park; Villa Park; Highbury; White Hart Lane; Elland Road; Wembley / Wembley Stadium
+3 Maine Road; Upton Park / Boleyn Ground; London Stadium / Olympic Stadium; Hillsborough; Bramall Lane; Molineux; The Hawthorns; Selhurst Park; Craven Cottage; Loftus Road; Stadium of Light; Roker Park; The Dell; St Mary's / St Mary's Stadium; Ewood Park; Turf Moor; Deepdale; Burnden Park; Reebok Stadium / Macron Stadium; Riverside Stadium; Ayresome Park; Portman Road; Carrow Road; Filbert Street; King Power Stadium / Walkers Stadium; City Ground; Meadow Lane; Baseball Ground; Pride Park; Highfield Road; Ricoh Arena; St Andrew's; Fratton Park; Vicarage Road; Kenilworth Road; The Valley; The Den / New Den; Plough Lane; Britannia Stadium / bet365 Stadium; Victoria Ground; Bloomfield Road; Ashton Gate; Ninian Park; Cardiff City Stadium; Vetch Field; Liberty Stadium; Dean Court / Vitality Stadium; Goldstone Ground; Falmer Stadium / Amex Stadium / Amex; Madejski Stadium; Valley Parade; Oakwell
+4 Leeds Road; Kirklees Stadium / John Smith's Stadium; KC Stadium / KCOM Stadium; Boothferry Park; Elm Park; DW Stadium / JJB Stadium; Springfield Park; Brunton Park; County Ground; Manor Ground; Kassam Stadium; Boundary Park; Sixfields; Blundell Park; Gigg Lane; Griffin Park; Brisbane Road; Abbey Stadium; Home Park; Priestfield; Prenton Park; Edgeley Park; Gresty Road; Spotland; Field Mill; Sincil Bank; Vale Park; London Road; Roots Hall; Layer Road; Plainmoor; Moss Rose
+5 Gay Meadow; Saltergate; Bootham Crescent; Belle Vue; Feethams; Fellows Park; Sealand Road; Somerton Park; Peel Park
+
+Q Name a racecourse in Britain or Ireland (past or present)
+1 Ascot; Aintree; Epsom / Epsom Downs; Cheltenham; Newmarket; Goodwood; York; Doncaster
+3 Sandown Park / Sandown; Kempton Park / Kempton; Haydock Park / Haydock; Newbury; Chester / Roodee; Lingfield Park / Lingfield; Wincanton; Uttoxeter; Towcester; Fontwell Park / Fontwell; Plumpton; Ludlow; Market Rasen; Musselburgh; Ayr; Perth; Kelso; Carlisle; Cartmel; Catterick; Thirsk; Ripon; Redcar; Beverley; Pontefract; Wetherby; Sedgefield; Hexham; Newcastle; Southwell; Wolverhampton; Nottingham; Leicester; Warwick; Stratford / Stratford-on-Avon; Worcester; Huntingdon; Fakenham; Great Yarmouth / Yarmouth; Brighton; Windsor; Salisbury; Bath; Chepstow; Exeter; Taunton; Newton Abbot; Leopardstown; The Curragh / Curragh; Punchestown; Fairyhouse; Galway; Listowel; Navan; Naas
+4 Ffos Las; Down Royal; Downpatrick; Gowran Park; Killarney; Tramore; Tipperary; Limerick; Cork; Dundalk; Laytown; Ballinrobe; Bellewstown; Clonmel; Sligo; Roscommon; Kilbeggan; Thurles; Wexford; Folkestone; Hereford; Hamilton Park / Hamilton; Bangor-on-Dee; Chelmsford City
+5 Tralee; Lincoln; Manchester; Hurst Park; Gatwick; Alexandra Park
+
+Q Name a circuit that held a Formula One World Championship race before 2020
+1 Silverstone; Monza; Monaco / Monte Carlo; Spa-Francorchamps / Spa; Suzuka; Interlagos; Hockenheim / Hockenheimring; Nurburgring
+3 Imola; Zandvoort; Brands Hatch; Donington Park / Donington; Hungaroring; Circuit de Catalunya / Catalunya / Barcelona; Jerez; Estoril; Paul Ricard / Le Castellet; Magny-Cours; Reims / Reims-Gueux; Kyalami; Watkins Glen; Long Beach; Indianapolis; Circuit of the Americas / COTA; Gilles Villeneuve / Montreal; Hermanos Rodriguez / Mexico City; Buenos Aires; Adelaide; Albert Park / Melbourne; Sepang; Shanghai; Bahrain / Sakhir; Yas Marina / Abu Dhabi; Marina Bay / Singapore; Fuji / Fuji Speedway; Istanbul Park / Istanbul; Valencia; Sochi; Baku; Red Bull Ring / Osterreichring / A1-Ring; Zolder; Aintree; Detroit; Phoenix; Dallas; Caesars Palace / Las Vegas
+4 Rouen / Rouen-les-Essarts; Clermont-Ferrand / Charade; Dijon-Prenois / Dijon; Bugatti Circuit / Le Mans; Monsanto; Boavista / Porto; Ain-Diab / Casablanca; Pedralbes; Montjuic; Jarama; Prince George Circuit / East London; Sebring; Riverside; Mosport Park / Mosport; Mont-Tremblant; Jacarepagua; TI Circuit / Aida; Yeongam / Korea International Circuit; Buddh International Circuit / Buddh; AVUS; Anderstorp; Nivelles / Nivelles-Baulers; Bremgarten; Zeltweg
+5 Pescara
+
+Q Name a cricket ground that staged a Test match before 2020
+1 Lord's; The Oval / Oval / Kennington Oval; Old Trafford; Headingley; Trent Bridge; Edgbaston; Melbourne Cricket Ground / MCG; Sydney Cricket Ground / SCG; Eden Gardens
+3 The Gabba / Gabba / Brisbane Cricket Ground; Adelaide Oval; WACA / WACA Ground; Rose Bowl / Ageas Bowl; Sophia Gardens / Cardiff; Riverside Ground / Chester-le-Street; Wankhede Stadium / Wankhede; Brabourne Stadium; Chepauk / Chidambaram Stadium; Feroz Shah Kotla / Arun Jaitley Stadium; Chinnaswamy Stadium / Chinnaswamy; Green Park; Eden Park; Basin Reserve; Lancaster Park; Hagley Oval; Kensington Oval; Sabina Park; Queen's Park Oval; Bourda; Antigua Recreation Ground; Newlands; Wanderers / Wanderers Stadium; Kingsmead; SuperSport Park / Centurion; St George's Park; Gaddafi Stadium; National Stadium Karachi; Galle International Stadium / Galle; Sinhalese Sports Club / SSC; Harare Sports Club; Shere Bangla / Mirpur; Sharjah Cricket Stadium / Sharjah; Dubai / Dubai International Cricket Stadium
+4 Bellerive Oval / Bellerive; Perth Stadium / Optus Stadium; Manuka Oval; Mohali / PCA Stadium; Motera / Sardar Patel Stadium; Seddon Park; McLean Park; Carisbrook; University Oval; Bay Oval; Sir Vivian Richards Stadium; Arnos Vale; Beausejour; Warner Park; Windsor Park; Providence Stadium; Buffalo Park; Rawalpindi Cricket Stadium / Pindi; Multan Cricket Stadium; Iqbal Stadium; Asgiriya; Pallekele; Premadasa Stadium / Premadasa; P. Sara Oval / P Sara; Queens Sports Club; Zahur Ahmed Chowdhury Stadium; Sheikh Zayed Stadium / Abu Dhabi; Bramall Lane
+5 Malahide; Dehradun; Lucknow; Ellis Park; Cazaly's Stadium; Marrara Oval; Old Wanderers
+6 Exhibition Ground
+
+Q Name a named trophy, cup or award in sport
+1 Stanley Cup; The Ashes / Ashes urn; Webb Ellis Cup; Ryder Cup; Davis Cup; Claret Jug; Jules Rimet Trophy; Vince Lombardi Trophy / Lombardi Trophy; America's Cup; Ballon d'Or; FA Cup
+3 Larry O'Brien Trophy; Commissioner's Trophy; Grey Cup; Calcutta Cup; Bledisloe Cup; Heisman Trophy; Borg-Warner Trophy; Wanamaker Trophy; Solheim Cup; Walker Cup; Curtis Cup; Wightman Cup; Fed Cup / Billie Jean King Cup; Hopman Cup; Sam Maguire Cup; Liam MacCarthy Cup; Henri Delaunay Trophy; Conn Smythe Trophy; Hart Trophy / Hart Memorial Trophy; Vezina Trophy; Norris Trophy; Lady Byng Trophy; Calder Trophy; Art Ross Trophy; Cy Young Award; Lonsdale Belt; Thomas Cup; Uber Cup; Sudirman Cup; Admiral's Cup; Venus Rosewater Dish; Coupe des Mousquetaires; Frank Worrell Trophy; Border-Gavaskar Trophy; Wisden Trophy; Presidents Cup; Mosconi Cup; Melbourne Cup; Golden Boot; Brownlow Medal; Golden Ball; Golden Glove
+4 Swaythling Cup; Corbillon Cup; Suzanne Lenglen Cup; Norman Brookes Challenge Cup; Daphne Akhurst Memorial Cup; Chappell-Hadlee Trophy; Weber Cup; Memorial Cup; Allan Cup; Clarence Campbell Bowl; Prince of Wales Trophy; Presidents' Trophy; Grand Challenge Cup; Diamond Challenge Sculls / Diamond Sculls; Doggett's Coat and Badge; George Halas Trophy; Lamar Hunt Trophy; Naismith Award / Naismith Trophy; Lance Todd Trophy; Norm Smith Medal; Selke Trophy; Jack Adams Award; Ted Lindsay Award; Basil D'Oliveira Trophy; Cook Cup; Giuseppe Garibaldi Trophy; Millennium Trophy; Centenary Quaich; Rocket Richard Trophy / Maurice Richard Trophy; Hank Aaron Award; Silver Slugger Award; Gold Glove Award; Coleman Medal; Dally M Medal
+5 Warren Giles Trophy; William Harridge Trophy; John R. Wooden Award / Wooden Award; Maurice Podoloff Trophy; Lou Marsh Trophy; Val Barker Trophy; Segrave Trophy
+
+
+
+Q Name a word with a special meaning in football (soccer)
+1 Goal; Offside; Penalty; Corner / Corner kick; Free kick; Throw-in; Hat-trick; Red card; Yellow card; Header; Own goal; Goal kick
+3 Foul; Handball; Dribble; Volley; Bicycle kick / Overhead kick; Nutmeg; Tackle; Slide tackle; Cross; Through ball; One-two / Wall pass; Chip; Lob; Clean sheet; Injury time / Stoppage time / Added time; Extra time; Penalty shoot-out / Shootout; Golden goal; Kick-off; Half-time; Full-time; Draw; Equaliser / Equalizer; Assist; Brace; Six-yard box; Penalty area / Penalty box; Penalty spot; Centre circle; Halfway line; Goal line / Byline; Touchline; Crossbar; Post / Goalpost; Woodwork; Set piece; Wall; Dead ball; Advantage; Booking / Caution; Sending off; Dive / Simulation; VAR; Linesman / Assistant referee; Referee; Substitute; Formation; Long ball; Tiki-taka; Catenaccio; Total football; Counter-attack; Offside trap; Man marking; Zonal marking; Back-heel / Backheel; Promotion; Relegation; Derby; Treble; Double; Transfer window; Fourth official
+4 Away goals rule; Pressing / Gegenpressing; Parking the bus; False nine; Panenka; Rabona; Step-over; Cruyff turn; Rainbow flick; Toe poke; Hospital pass; Sitter; Screamer; Howler; Keepie-uppie / Keepy-uppy; Bosman ruling / Bosman; Play-off; Cup tie; Replay; Technical area; Dugout; Cap
+5 Silver goal; Scorpion kick; Elastico / Flip flap; Marseille turn / Roulette; Worldie; Top bins; Row Z; Route one; Sweeper keeper; Squeaky bum time
+
+
+Q Name a word with a special meaning in skiing or snowboarding
+1 Piste; Slalom; Ski lift; Chairlift; Apres-ski; Off-piste; Moguls / Mogul; Black run / Black diamond; Powder; Snowplough / Snowplow / Pizza; Ski pass / Lift pass; Nursery slope / Bunny slope / Bunny hill
+3 Schuss; Parallel turn; Telemark; Carving; Downhill; Giant slalom; Super-G; T-bar; Button lift / Poma; Drag lift; Gondola; Cable car; Red run; Blue run; Green run; Double black diamond; Crud; Corduroy; Piste basher / Snowcat / Groomer; Halfpipe; Kicker; Rail; Ollie; Goofy / Goofy foot; Regular; Fakie; Switch; Bindings; Edges; Wax; Ski poles / Poles; Herringbone; Sidestep; Traverse; Fall line; Freeride; Backcountry; Couloir; Whiteout; Avalanche; Snow park / Terrain park; Big air; Slopestyle; Boardercross / Snowboard cross; Ski cross; Ski school; Ski touring; Heli-skiing; Cross-country / Langlauf
+4 Stem christie / Stem christiania; Hardpack; Crust; Corn snow / Spring snow; Champagne powder; First tracks / Freshies; Yard sale; Glades / Tree run; Ski-in ski-out; Skate skiing; Klister; Skins / Skinning; Cat skiing; Mono-ski / Monoski; Snowblades; Jump turn; Hockey stop; Indy grab; Tail grab; Method; Buttering / Butter; Stance; Sit ski
+5 Sastrugi; Breakable crust; Kick turn; Wedeln; Firn
+
+
+Q Name a word with a special meaning in rock climbing or mountaineering
+1 Rope; Harness; Belay / Belayer; Abseil / Rappel; Carabiner / Karabiner / Krab; Crampons; Ice axe; Summit; Bouldering; Chalk; Free solo
+3 Piton; Nut / Chock; Cam / Friend; Quickdraw; Belay device; Figure of eight; Prusik; Jumar / Ascender; Rack; Sling; Anchor; Top rope / Top roping; Lead climbing; Sport climbing; Trad / Traditional climbing; Multi-pitch; Pitch; Crux; Beta; Onsight / On-sight; Flash; Redpoint; Send; Crag; Overhang; Roof; Chimney; Crack; Arete; Slab; Dihedral / Open book; Crimp; Jug; Sloper; Pinch; Pocket; Undercling; Jamming / Jam; Layback / Lieback; Mantle; Smearing / Smear; Heel hook; Toe hook; Dyno; Bivouac / Bivvy; Base camp; Scree; Via ferrata; Scrambling; Bolt; Chalk bag; Crash pad; Spotter; Grade; Ice screw; Crevasse; Fixed rope; Death zone; Alpine style; Hold; Pumped
+4 Drop knee; Deadpoint; Gaston; Campus board; Hangboard / Fingerboard; Whipper; Runout; Hanger; Bergschrund; Serac; Cornice; Glissade; Self-arrest; Flapper; Choss; Pinkpoint; Abalakov / V-thread; Deadman; Dead hang; Gripped; Grigri; Daisy chain; Cordelette; Haul bag; Portaledge; Aid climbing; Big wall; Simul-climbing
+5 Alpine start; Siege style; Bomber; Elvis leg / Sewing-machine leg; Thank God hold
+
+Q Name a word with a special meaning in ice hockey
+1 Puck; Face-off / Faceoff; Icing; Offside; Power play; Penalty box / Sin bin; Hat trick; Slapshot / Slap shot; Body check / Check / Checking; Goalie / Goaltender; Rink; Zamboni
+3 Wrist shot; Snapshot / Snap shot; Backhand; Deke; Boarding; Cross-checking; High-sticking; Slashing; Hooking; Tripping; Roughing; Interference; Spearing; Elbowing; Charging; Holding; Major penalty; Minor penalty; Misconduct; Game misconduct; Penalty shot; Shootout; Empty net; Pulling the goalie; Five-hole; Glove side; Crease; Blue line; Red line / Centre line; Goal line; Neutral zone; Face-off circle; Dump and chase; Forecheck; Backcheck; Breakaway; One-timer; Rebound; Screen; Deflection; Assist; Plus-minus; Original Six; Enforcer / Goon; Line change; Penalty kill; Short-handed / Shorthanded; Even strength; Delayed penalty; Hip check; Poke check; Butterfly; Stick save; Kick save; Overtime
+4 Gordie Howe hat trick; Two-line pass; Stacking the pads; Wraparound; Slot; Point; Top shelf; Bar down; Biscuit; Barn; Sweater; Changing on the fly; Dangle; Celly; Apple; Coincidental penalties; Double minor; Trapezoid; Neutral zone trap / Trap; Hybrid icing; Lacrosse goal / Michigan; Spin-o-rama; Toe drag; Saucer pass; Chirp / Chirping
+5 Bender; Duster; Pylon; Flow; Lettuce; Grinder
+
+C Pastimes
+
+Q Name a knot, hitch or bend
+1 Reef knot / Square knot; Bowline; Granny knot; Slip knot; Figure-eight knot / Figure of eight; Clove hitch; Sheet bend; Half hitch; Overhand knot; Hangman's knot / Noose; Sheepshank; Windsor knot / Windsor
+3 Round turn & two half hitches / Round turn and two half hitches; Rolling hitch; Timber hitch; Cow hitch / Lark's head / Girth hitch; Highwayman's hitch; Trucker's hitch / Waggoner's hitch; Taut-line hitch; Prusik knot / Prusik; Fisherman's knot; Double fisherman's / Grapevine knot; Water knot / Tape knot; Alpine butterfly / Butterfly knot; Constrictor knot; Monkey's fist; Turk's head; Carrick bend; Bowline on a bight; Running bowline; Blood knot / Barrel knot; Clinch knot / Improved clinch knot; Palomar knot; Surgeon's knot; Bow knot / Shoelace knot; Half Windsor; Four-in-hand; Munter hitch / Italian hitch; Anchor bend / Fisherman's bend; Buntline hitch; Cat's paw; Two half hitches
+4 Spanish bowline; Halyard hitch; Marlinspike hitch; Icicle hitch; Klemheist; Zeppelin bend; Hunter's bend; Ashley stopper knot; Stevedore knot; Heaving line knot; Diamond knot; Crown knot; Wall knot; Matthew Walker knot; Thief knot; Pratt knot / Shelby; Bimini twist; Albright knot; Nail knot; Arbor knot; Dropper loop; Perfection loop; Snell knot; Uni knot / Grinner; Fireman's chair knot; Packer's knot; Draw hitch; Siberian hitch; Mooring hitch; Double bowline
+5 Eldredge knot; Ossel hitch; Pile hitch; Midshipman's hitch
+
+Q Name a needlecraft or a craft worked with yarn or thread
+1 Knitting; Crochet; Embroidery; Sewing; Cross-stitch; Quilting; Weaving; Tapestry; Patchwork
+3 Needlepoint; Macrame; Lace-making / Lacemaking; Bobbin lace; Tatting; Spinning; Felting / Needle felting; Applique; Smocking; Crewelwork / Crewel embroidery; Blackwork; Rug hooking; Latch hook / Latch hooking; Dressmaking; Darning; Whitework; Goldwork; Cutwork; Sashiko; Ribbon embroidery; Beadwork; Braiding / Plaiting; Finger knitting; Arm knitting; Loom knitting; Tunisian crochet; Filet crochet; Amigurumi; Fair Isle; Intarsia; Aran knitting; Friendship bracelets; Pom-pom making
+4 Hardanger; Stumpwork; Drawn thread work; Pulled thread work; Redwork; Boro; Bargello; Berlin wool work; Candlewicking; Trapunto; English paper piecing; Kantha; Shisha embroidery / Mirror work; Lucet; Nalbinding; Kumihimo; Inkle weaving; Tablet weaving / Card weaving; Broomstick lace; Hairpin lace; Tambour embroidery / Tambour work; Needle lace; Entrelac; Brioche knitting; Double knitting; Punch needle; Crazy quilting; Sampler; Assisi work; Mountmellick; Bead embroidery; French knitting / Spool knitting; Rag rug making / Proggy mat
+5 Sprang; Ply-split braiding; Teneriffe lace; Schwalm; Richelieu; Bunka; Battenberg lace; Huck embroidery / Swedish weaving

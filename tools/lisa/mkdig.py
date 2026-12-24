@@ -36,7 +36,9 @@ import zlib
 
 TIERS = {1: ('iMac', 10), 2: ('Newton', 20), 3: ('Macintosh', 40), 4: ('Lisa', 60), 5: ('Apple II', 80),
          6: ('Apple I', 100)}
-FLOPPY = 340 * 1024     # a 400 KB diskette's room for the bank beside the program (docs/28 section 92)
+FLOPPY = 706 * 512      # a 400 KB diskette's room for the bank beside the program and its icon, measured on 24
+                        # December 2026 on one Lisa OS initialised: 750 pages free, 38 and 5 for those, 1 for the
+                        # bank's hint page (docs/28 section 92)
 MAX_PROMPT = 90
 MAX_SHOWN = 30
 MAX_FORM = 40
@@ -153,7 +155,7 @@ def check(qs, errors, warn):
                 if k in owner and owner[k] != i:
                     errors.append('%s: "%s" matches "%s" too' % (q.where, x, q.answers[owner[k]][1][0]))
                 owner[k] = i
-        if warn:
+        if warn is not None:
             keys = [(k, i) for k, i in owner.items()]
             for a in range(len(keys)):
                 for b in range(a + 1, len(keys)):
@@ -578,11 +580,11 @@ def main(argv):
     if cmd in ('check', 'build'):
         files = argv[2:] if cmd == 'check' else argv[3:]
         qs, errors = parse(files)
-        warn = []
+        warn = [] if cmd == 'check' else None
         check(qs, errors, warn)
         for e in errors:
             print('mkdig: ' + e, file=sys.stderr)
-        if cmd == 'check':
+        if warn:
             for w in warn:
                 print('mkdig: note: ' + w, file=sys.stderr)
         if errors:

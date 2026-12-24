@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: History and people
+# Written for LisaDig on 24 December 2026, for the diskette that holds as many questions as fit (docs/28-lisa.md,
+# section 92); the format and the rules are README.md here.
+C History
+Q Name a king or emperor who ruled France or the Franks before 1900
+1 Louis XIV / Sun King; Napoleon / Napoleon Bonaparte / Napoleon I; Louis XVI; Charlemagne; Louis XV
+2 Hugh Capet
+3 Louis XIII; Henry IV; Francis I; Louis IX / Saint Louis; Napoleon III / Louis Napoleon; Louis XVIII; Charles X; Louis Philippe; Clovis I / Clovis; Philip IV / Philip the Fair; Charles VII; Louis XI; Pepin the Short / Pepin III
+4 Philip II / Philip Augustus; Henry II; Francis II; Charles IX; Henry III; Charles VIII; Louis XII; Charles V / Charles the Wise; Charles VI / Charles the Mad; Philip VI; John II / John the Good; Louis the Pious; Charles the Bald; Dagobert I / Dagobert; Louis VII; Louis VI / Louis the Fat
+5 Robert II / Robert the Pious; Henry I; Philip I; Louis VIII; Philip III / Philip the Bold; Louis X; Philip V; Charles IV; Childeric I; Clothar I; Chilperic I; Charles the Fat; Odo / Eudes; Louis the Stammerer; Carloman; Charles the Simple; Lothair; Louis IV; Louis V; Childeric III
+6 John I / John the Posthumous; Rudolph / Raoul
+Q Name a ruler of Russia or of Kievan Rus who reigned before 1917
+1 Peter the Great / Peter I; Catherine the Great / Catherine II; Ivan the Terrible / Ivan IV; Nicholas II; Alexander II
+2 Rurik
+3 Alexander I; Alexander III; Nicholas I; Ivan the Great / Ivan III; Boris Godunov; Michael Romanov / Michael I; Paul I; Elizabeth / Elizabeth Petrovna; Vladimir the Great / Saint Vladimir; Yaroslav the Wise; Alexander Nevsky; Anna / Anna Ioannovna
+4 Peter III; Peter II; Catherine I; Ivan VI; Ivan V; Alexis / Alexei Mikhailovich; Feodor I / Fyodor I; Feodor III / Fyodor III; Oleg / Oleg of Novgorod; Igor / Igor of Kiev; Olga / Olga of Kiev; Sviatoslav I / Sviatoslav; Dmitry Donskoy; Vasili III; Vladimir Monomakh; Ivan Kalita / Ivan I
+5 Feodor II / Fyodor II; Vasili Shuisky / Vasili IV; False Dmitry / False Dmitry I; Yuri Dolgoruky; Andrei Bogolyubsky; Yaropolk I; Mstislav the Great; Ivan II; Vasili I; Vasili II; Simeon the Proud; Sophia Alekseyevna / Sophia
+6 Vsevolod the Big Nest
+Q Name a Holy Roman Emperor (Charlemagne and the later emperors of the West count)
+1 Charlemagne; Charles V; Frederick Barbarossa / Frederick I / Barbarossa; Otto the Great / Otto I
+2 Rudolf II
+3 Frederick II; Maximilian I; Henry IV; Sigismund; Charles IV; Ferdinand I; Ferdinand II; Leopold I; Joseph II; Francis II; Charles VI; Francis I; Louis the Pious; Otto II; Otto III
+4 Henry II / Saint Henry; Conrad II; Henry III; Henry V; Henry VI; Otto IV; Frederick III; Maximilian II; Matthias; Ferdinand III; Joseph I; Leopold II; Charles VII; Lothair III; Louis IV / Louis the Bavarian; Henry VII
+5 Lothair I; Louis II; Charles the Bald; Charles the Fat; Arnulf of Carinthia / Arnulf; Guy of Spoleto; Lambert of Italy / Lambert; Louis the Blind / Louis III; Berengar I / Berengar
+Q Name a person who reigned as emperor of China before 1912
+1 Qin Shi Huang / Shi Huangdi / First Emperor; Kublai Khan / Kublai; Puyi / Pu Yi / Xuantong; Kangxi; Qianlong
+2 Wu Zetian / Empress Wu
+3 Yongle; Hongwu / Zhu Yuanzhang; Yongzheng; Han Wudi / Emperor Wu of Han; Taizong of Tang / Tang Taizong; Guangxu; Tongzhi; Xianfeng; Daoguang; Jiaqing; Shunzhi; Gaozu of Han / Liu Bang; Xuanzong of Tang / Tang Xuanzong; Wanli; Chongzhen; Jiajing
+4 Wen of Sui / Yang Jian / Sui Wendi; Yang of Sui / Sui Yangdi; Gaozu of Tang / Li Yuan; Taizu of Song / Zhao Kuangyin; Huizong of Song / Huizong; Zhengde; Xuande; Hongxi; Zhengtong / Yingzong; Jianwen; Wang Mang; Guangwu of Han; Gaozong of Tang; Qin Er Shi / Hu Hai; Xian of Han / Han Xiandi; Wu of Jin / Sima Yan
+5 Jing of Han; Wen of Han; Taizong of Song; Gaozong of Song; Shenzong of Song; Renzong of Song; Longqing; Tianqi; Chenghua; Hongzhi; Toghon Temur; Temur Khan / Chengzong of Yuan
+Q Name a sultan of the Ottoman Empire
+1 Suleiman the Magnificent / Suleiman I; Mehmed II / Mehmed the Conqueror; Osman I / Osman
+2 Selim the Grim / Selim I
+3 Orhan; Murad I; Bayezid I / Bayezid the Thunderbolt; Murad II; Selim II; Abdul Hamid II; Mehmed VI; Mahmud II; Selim III; Murad IV; Ibrahim / Ibrahim the Mad
+4 Mehmed I; Bayezid II; Murad III; Mehmed III; Ahmed I; Mustafa I; Osman II; Mehmed IV; Abdulmejid I / Abdulmejid; Abdulaziz; Murad V; Mehmed V; Ahmed III; Mustafa II
+5 Suleiman II; Ahmed II; Mahmud I; Osman III; Mustafa III; Abdul Hamid I; Mustafa IV
+Q Name a king or queen who ruled in ancient Mesopotamia, Persia, Israel or Judah before AD 1
+1 Nebuchadnezzar / Nebuchadnezzar II; Cyrus the Great / Cyrus; Darius the Great / Darius I; Xerxes / Xerxes I; Solomon / King Solomon; David / King David; Hammurabi
+2 Herod the Great / Herod; Sargon of Akkad / Sargon
+3 Ashurbanipal; Sennacherib; Saul / King Saul; Cambyses II / Cambyses; Artaxerxes I / Artaxerxes; Darius III; Nabonidus; Tiglath-Pileser III; Ahab; Hezekiah; Esarhaddon; Shalmaneser III
+4 Ur-Nammu; Shulgi; Naram-Sin; Ashurnasirpal II; Sargon II; Nabopolassar; Josiah; Jeroboam I / Jeroboam; Rehoboam; Omri; Jehu; Shamshi-Adad I; Zimri-Lim; Artaxerxes II; Artaxerxes III; Cambyses I; Tukulti-Ninurta I; Manasseh; Zedekiah; Jehoshaphat; Uzziah; Ahaz; Asa; Seleucus I / Seleucus Nicator; Antiochus III / Antiochus the Great; Antiochus IV / Antiochus Epiphanes
+5 Eannatum; Lugalzagesi; Rimush; Manishtushu; Ibbi-Sin; Nebuchadnezzar I; Merodach-Baladan; Shalmaneser V; Adad-nirari III; Ashur-uballit I; Darius II; Teispes; Arsaces I; Mithridates I; Mithridates II; Orodes II; Alexander Jannaeus; Aristobulus I
+6 Salome Alexandra
+Q Name a revolution, revolt or rebellion that began before 1950
+1 French Revolution; American Revolution / American War of Independence; Russian Revolution; Peasants' Revolt; Easter Rising; Glorious Revolution; Boxer Rebellion; Indian Mutiny / Indian Rebellion of 1857 / Sepoy Mutiny
+2 Spartacus revolt / Third Servile War
+3 Haitian Revolution; Mexican Revolution; Taiping Rebellion; October Revolution; February Revolution; Revolutions of 1848; July Revolution; Paris Commune; Jacobite Rising / Jacobite Rebellion; Warsaw Uprising; Whiskey Rebellion; Shays' Rebellion; Xinhai Revolution / Chinese Revolution of 1911; Pugachev's Rebellion; Decembrist Revolt; Pilgrimage of Grace; Dutch Revolt; Greek War of Independence / Greek Revolution; Texas Revolution; Warsaw Ghetto Uprising; Boudica's revolt / Boudicca's revolt; Arab Revolt / Great Arab Revolt; Nat Turner's Rebellion
+4 Jack Cade's Rebellion / Cade's Rebellion; Monmouth Rebellion; Irish Rebellion of 1798; Kronstadt Rebellion; Bacon's Rebellion; Pueblo Revolt; Belgian Revolution; Hungarian Revolution of 1848; Jacquerie; Fronde; Young Turk Revolution; Satsuma Rebellion; Shimabara Rebellion; Ionian Revolt; Bar Kokhba Revolt; Maccabean Revolt; Great Jewish Revolt; Nika riots; An Lushan Rebellion; Yellow Turban Rebellion; Red Turban Rebellion; Kett's Rebellion; Eureka Rebellion / Eureka Stockade; Morant Bay Rebellion; Philippine Revolution; German Revolution of 1918 / November Revolution; Spartacist uprising; Beer Hall Putsch; Wyatt's Rebellion; Rising of the North; Stono Rebellion; Tupac Amaru II's rebellion; Revolt of the Comuneros; Iranian Revolution of 1905 / Iranian Constitutional Revolution; German Peasants' War
+5 Newport Rising; Rum Rebellion; Prayer Book Rebellion; Glyndwr Rising; Hussite Revolution; Fenian Rising; Young Irelander Rebellion; Emmet's Rising / Robert Emmet's rebellion; Reapers' War / Catalan Revolt
+6 Sicilian Vespers; Ciompi Revolt
+Q Name a castle in the United Kingdom or Ireland
+1 Windsor Castle / Windsor; Edinburgh Castle / Edinburgh; Balmoral Castle / Balmoral; Warwick Castle / Warwick; Tower of London; Caernarfon Castle / Caernarfon / Caernarvon; Stirling Castle / Stirling; Leeds Castle / Leeds
+2 Eilean Donan Castle / Eilean Donan
+3 Conwy Castle / Conwy / Conway; Harlech Castle / Harlech; Beaumaris Castle / Beaumaris; Dover Castle / Dover; Bamburgh Castle / Bamburgh; Alnwick Castle / Alnwick; Tintagel Castle / Tintagel; Corfe Castle / Corfe; Bodiam Castle / Bodiam; Kenilworth Castle / Kenilworth; Lincoln Castle / Lincoln; Cardiff Castle / Cardiff; Blarney Castle / Blarney; Urquhart Castle / Urquhart; Glamis Castle / Glamis; Caerphilly Castle / Caerphilly; Pembroke Castle / Pembroke; Arundel Castle / Arundel; Hever Castle / Hever; Durham Castle / Durham; Lancaster Castle / Lancaster; Dunluce Castle / Dunluce; Rochester Castle / Rochester; Dublin Castle; Bunratty Castle / Bunratty; Kilkenny Castle / Kilkenny; Scarborough Castle / Scarborough
+4 Raglan Castle / Raglan; Carrickfergus Castle / Carrickfergus; Sudeley Castle / Sudeley; Pevensey Castle / Pevensey; Framlingham Castle / Framlingham; Richmond Castle / Richmond; Chepstow Castle / Chepstow; Ludlow Castle / Ludlow; Dunnottar Castle / Dunnottar; Cawdor Castle / Cawdor; Inveraray Castle / Inveraray; Blair Castle / Blair; Culzean Castle / Culzean; Dunvegan Castle / Dunvegan; Belvoir Castle / Belvoir; Lindisfarne Castle / Lindisfarne; Dunstanburgh Castle / Dunstanburgh; Warkworth Castle / Warkworth; Skipton Castle / Skipton; Nottingham Castle / Nottingham; Norwich Castle / Norwich; Colchester Castle / Colchester; Carlisle Castle / Carlisle; Powis Castle / Powis; Castell Coch; Hastings Castle / Hastings
+5 Cahir Castle / Cahir; Trim Castle / Trim; Orford Castle / Orford; Pendennis Castle / Pendennis; Rhuddlan Castle / Rhuddlan; Criccieth Castle / Criccieth; Chirk Castle / Chirk; Doune Castle / Doune; Caerlaverock Castle / Caerlaverock; Tantallon Castle / Tantallon; Malahide Castle / Malahide; Duart Castle / Duart; Dunrobin Castle / Dunrobin; Craigievar Castle / Craigievar; Carisbrooke Castle / Carisbrooke; Herstmonceux Castle / Herstmonceux
+Q Name a castle in Europe outside Britain and Ireland
+1 Neuschwanstein / Neuschwanstein Castle; Bran Castle / Bran / Dracula's Castle; Prague Castle; Hohenzollern Castle / Hohenzollern
+2 Chillon / Chateau de Chillon
+3 Chambord / Chateau de Chambord; Chenonceau / Chateau de Chenonceau; Heidelberg Castle; Wartburg; Malbork / Marienburg; Wawel / Wawel Castle; Kronborg / Elsinore; Alcazar of Segovia; Castel Sant'Angelo; Burg Eltz / Eltz Castle; Hohensalzburg; Bled Castle; Predjama Castle; Peles Castle / Peles
+4 Karlstejn; Frederiksborg; Egeskov; Castel del Monte; Sforza Castle / Castello Sforzesco; Trakai; Olavinlinna; Spis Castle; Bojnice; Corvin Castle / Hunyad Castle; Gruyeres Castle; Chateau Gaillard; Sao Jorge Castle / Castle of Saint George; Akershus; Rosenborg; Cesky Krumlov Castle; Castel Nuovo / Maschio Angioino; Hohenschwangau; Pierrefonds; Haut-Koenigsbourg; Chateau d'Amboise / Amboise; Chateau de Blois / Blois; Chateau de Vincennes / Vincennes
+5 Mir Castle; Nesvizh Castle; Kamianets-Podilskyi Castle; Vianden; Gravensteen; Muiderslot; Montsegur; Hochosterwitz; Marksburg; Lichtenstein Castle; Castle of Guimaraes; Vaduz Castle; Turku Castle; Kalmar Castle; Ksiaz Castle; Niedzica Castle; Orava Castle; Devin Castle; Trencin Castle; Visegrad Castle; Schwerin Castle; Castello Estense; Chateau d'Angers / Angers; Saumur; Chateau d'Usse / Usse; Peyrepertuse; Queribus; Belmonte Castle; Hohenwerfen; Vadstena Castle; Rozafa; Gjirokaster Castle
+Q Name a city or town in England with a Church of England cathedral
+1 Canterbury; York; London; Durham; Salisbury; Winchester
+2 Ely
+3 Lincoln; Wells; Exeter; Norwich; Gloucester; Worcester; Hereford; Lichfield; Peterborough; Chichester; Rochester; St Albans; Carlisle; Chester; Oxford; Bristol; Coventry; Liverpool; Manchester; Birmingham; Truro
+4 Bradford; Sheffield; Leicester; Derby; Newcastle upon Tyne / Newcastle; Blackburn; Chelmsford; Guildford; Portsmouth
+5 Ripon; Wakefield; Southwell; Bury St Edmunds
+Q Name a city in mainland Europe with a cathedral built in the Gothic style
+1 Paris; Cologne; Milan; Chartres; Reims / Rheims; Seville; Strasbourg
+2 Amiens
+3 Burgos; Toledo; Leon; Beauvais; Bourges; Rouen; Laon; Vienna; Prague; Florence; Siena; Orvieto; Barcelona; Antwerp; Brussels; Regensburg; Freiburg / Freiburg im Breisgau; Palma / Palma de Mallorca
+4 Uppsala; Trondheim; Magdeburg; Metz; Bayeux; Coutances; Le Mans; Tours; Sens; Albi; Limoges; Toul; Auxerre; Lausanne; Utrecht; 's-Hertogenbosch / Den Bosch; Mechelen; Kosice; Zagreb; Krakow; Munich; Erfurt; Meissen; Halberstadt; Naumburg; Roskilde; Turku; Segovia; Salamanca; Girona; Pamplona; Oviedo; Palencia; Valencia
+5 Clermont-Ferrand / Clermont; Troyes; Soissons; Noyon; Senlis; Evreux; Lisieux; Quimper; Nantes; Bordeaux; Narbonne; Rodez; Orleans; Saint-Denis; Gniezno; Linz
+Q Name a palace built before 1900
+1 Buckingham Palace / Buckingham; Versailles / Palace of Versailles; Kensington Palace; Hampton Court / Hampton Court Palace; Forbidden City; Winter Palace
+2 Blenheim Palace / Blenheim
+3 Schonbrunn / Schoenbrunn; Hofburg; Topkapi / Topkapi Palace; Alhambra; Louvre; Palace of Westminster / Houses of Parliament; Holyroodhouse / Holyrood Palace; St James's Palace; Peterhof; Fontainebleau; El Escorial / Escorial; Royal Palace of Madrid / Palacio Real; Sanssouci; Doge's Palace / Palazzo Ducale; Pitti Palace / Palazzo Pitti; Palazzo Vecchio; Summer Palace; Potala Palace / Potala; Knossos / Palace of Knossos; Catherine Palace
+4 Tuileries / Tuileries Palace; Belvedere; Dolmabahce; Charlottenburg; Nymphenburg; Wurzburg Residence; Linderhof; Herrenchiemsee; Royal Palace of Caserta / Caserta; Quirinal Palace / Quirinal; Lateran Palace; Apostolic Palace; Hawa Mahal; Gyeongbokgung; Iolani Palace; Royal Palace of Amsterdam; Amalienborg; Drottningholm; Stockholm Palace; Palais-Royal; Luxembourg Palace; Elysee Palace / Elysee; Pena Palace; Diocletian's Palace; Lambeth Palace; Kew Palace; Palace of Whitehall / Whitehall Palace; Golestan Palace; Grand Palace / Grand Palace Bangkok; Kyoto Imperial Palace
+5 Changdeokgung; Het Loo; Queluz; Mafra; Wilanow; Lazienki; Linlithgow Palace; Falkland Palace; Alexander Palace; Domus Aurea / Golden House; Phaistos; Palace of Nestor; Aranjuez / Royal Palace of Aranjuez; La Granja; Palazzo Farnese; Palace of Placentia / Greenwich Palace; Mandalay Palace; Zwinger; Lake Palace / Jag Niwas
+6 Crystal Palace
+Q Name an archaeological site or ruin of a place built before AD 1500
+1 Pompeii; Stonehenge; Machu Picchu; Pyramids of Giza / Giza / Great Pyramid; Acropolis / Parthenon; Colosseum; Petra; Troy; Angkor Wat / Angkor
+2 Skara Brae
+3 Herculaneum; Chichen Itza; Teotihuacan; Tikal; Knossos; Mycenae; Ephesus; Palmyra; Persepolis; Babylon; Carthage; Delphi; Olympia; Karnak; Valley of the Kings; Abu Simbel; Mohenjo-daro; Great Zimbabwe; Hadrian's Wall; Newgrange; Avebury; Masada; Jericho; Ur; Nineveh; Terracotta Army
+4 Leptis Magna; Baalbek; Jerash; Epidaurus; Luxor Temple / Luxor; Saqqara; Gobekli Tepe; Ostia Antica / Ostia; Paestum; Mesa Verde; Chaco Canyon; Palenque; Nazca Lines; Bagan; Borobudur; Sigiriya; Hampi; Ajanta Caves / Ajanta; Ellora Caves / Ellora; Aksum / Axum; Pergamon; Delos; Sutton Hoo; Carnac; Ayutthaya
+5 Harappa; Catalhoyuk; Cahokia; Monte Alban; Uxmal; Copan; Tiwanaku / Tiahuanaco; Akrotiri; Hattusa; Amarna / Tell el-Amarna; Meroe; Uruk; Sacsayhuaman
+6 Choirokoitia; Jenne-Jeno
+Q Name a kind of weapon that was in use before 1900
+1 Sword; Spear; Bow / Bow and arrow; Crossbow; Longbow; Battle axe / Axe; Mace; Dagger; Cannon; Catapult; Musket
+2 Trebuchet
+3 Halberd; Pike; Lance; Trident; Sling; Javelin; Flail; Morning star; War hammer; Scimitar; Rapier; Sabre / Saber; Cutlass; Katana; Claymore; Broadsword; Blunderbuss; Flintlock; Ballista; Battering ram; Greek fire; Boomerang; Blowgun / Blowpipe; Tomahawk; Bayonet; Revolver; Rifle; Gatling gun; Mortar; Stiletto
+4 Falchion; Gladius; Glaive; Billhook / Bill; Poleaxe / Pollaxe; Arquebus / Harquebus; Mangonel; Kukri; Pilum; Carronade; Maxim gun; Bolas; Atlatl / Spear-thrower; Naginata; Wakizashi; Tanto; Kris / Keris; Shuriken; Tulwar / Talwar; Dirk; Matchlock; Grenade
+5 Khopesh; Xiphos; Sarissa; Spatha; Seax; Francisca; Zweihander; Culverin; Chakram; Katar; Yataghan; Macuahuitl; Sai; Yari
+Q Name a piece or kind of armour, or a shield, used before 1700
+1 Helmet; Chain mail / Mail / Chainmail; Breastplate; Shield; Gauntlet; Plate armour / Plate armor / Suit of armour; Visor
+2 Codpiece
+3 Greave; Cuirass; Gorget; Pauldron; Vambrace; Hauberk; Buckler; Coif / Mail coif; Gambeson; Brigandine; Scale armour / Scale armor; Lamellar armour / Lamellar; Lorica segmentata; Great helm; Kite shield; Tasset; Sabaton
+4 Rerebrace; Couter; Poleyn; Cuisse; Fauld / Faulds; Bascinet; Sallet; Armet; Close helmet; Barbute; Morion; Burgonet; Kettle hat; Aventail / Camail; Haubergeon; Jack of plate / Jack; Lorica hamata; Linothorax; Heater shield; Pavise; Targe; Scutum; Hoplon / Aspis; Spaulder; Coat of plates; Bevor; Chanfron / Chamfron; Barding; Spangenhelm; Nasal helmet; Corinthian helmet; Galea; Pteruges; Plackart; Chausses
+5 Besagew; Gardbrace; Cabasset; Lobster-tail pot / Zischagge; Frog-mouth helm; Kabuto; Menpo / Mempo; Sode; Kote; Haidate; Suneate; O-yoroi; Peytral / Peytrel; Crinet; Cuir bouilli / Boiled leather; Rondache
+Q Name a type of sailing vessel or oared vessel that was in use before 1900
+1 Galleon; Galley; Trireme; Longship / Viking longship; Clipper; Frigate; Schooner; Junk; Caravel
+2 Man-of-war / Man o' war
+3 Carrack; Cog; Sloop; Brig; Brigantine; Barque / Bark; Ketch; Yawl; Dhow; Xebec / Chebec; Felucca; Ship of the line; Corvette; Bireme; Quinquereme; East Indiaman; Windjammer; Cutter; Lugger; Pinnace; Gondola; Whaleboat; Dory
+4 Fluyt / Flute; Knarr; Dromon; Galleass; Barquentine; Snow; Polacre / Polacca; Hoy; Smack; Proa; Caique; Tartane; Nao; Balinger; Buss / Herring buss; Hooker; Bugeye; Skipjack; Pink; Gundalow; Packet ship; Bomb vessel / Bomb ketch; Turtle ship / Geobukseon; Longboat; Hulk / Holk; Sampan; Coble; Jolly boat; Gig; Wherry; Shallop; Galiot / Galliot; Lorcha
+5 Sambuk; Baghlah; Trabaccolo; Penteconter; Hemiolia; Liburnian / Liburna; Fusta; Karve; Snekkja / Snekke; Tjalk; Botter; Bateau
+Q Name an aircraft or aircraft type that first flew before 1950
+1 Wright Flyer / Flyer; Supermarine Spitfire / Spitfire; Hawker Hurricane / Hurricane; Avro Lancaster / Lancaster; P-51 Mustang / Mustang; B-17 Flying Fortress / Flying Fortress / B-17; Hindenburg; Sopwith Camel / Camel; Mitsubishi Zero / Zero / A6M
+2 Spruce Goose / Hughes H-4 Hercules
+3 De Havilland Mosquito / Mosquito; B-29 Superfortress / Superfortress / B-29; Messerschmitt Bf 109 / Bf 109 / Me 109; Messerschmitt Me 262 / Me 262; Junkers Ju 87 / Stuka / Ju 87; Fokker Dr.I / Fokker Triplane; Spirit of St Louis; Douglas DC-3 / DC-3 / Dakota; Tiger Moth; Graf Zeppelin; Enola Gay; Bleriot XI; Ford Trimotor; Handley Page Halifax / Halifax; Vickers Wellington / Wellington; F4U Corsair / Corsair; F6F Hellcat / Hellcat; B-24 Liberator / Liberator; Bell X-1; Gloster Meteor / Meteor; Focke-Wulf Fw 190 / Fw 190
+4 Bristol Blenheim / Blenheim; Gloster Gladiator / Gladiator; Fairey Swordfish / Swordfish; Short Sunderland / Sunderland; PBY Catalina / Catalina; F4F Wildcat / Wildcat; P-47 Thunderbolt / Thunderbolt; P-38 Lightning / P-38; P-39 Airacobra / Airacobra; P-40 Warhawk / Kittyhawk / P-40; B-25 Mitchell / B-25; B-26 Marauder / B-26; SBD Dauntless / Dauntless; TBF Avenger / Avenger; Junkers Ju 88 / Ju 88; Heinkel He 111 / He 111; Messerschmitt Me 163 / Me 163; Fieseler Storch / Storch; Ilyushin Il-2 / Il-2 / Shturmovik; MiG-15; De Havilland Vampire / Vampire; De Havilland Comet; Lockheed Constellation; Boeing 314 Clipper / Boeing 314; Sopwith Pup; Hawker Typhoon / Typhoon; Hawker Tempest / Tempest; Bristol Beaufighter / Beaufighter; F-86 Sabre / Sabre; English Electric Canberra; Vickers Vimy; Junkers Ju 52 / Ju 52; Bf 110 / Me 110
+5 Dornier Do 17 / Do 17; Polikarpov I-16 / I-16; SPAD XIII; Fokker D.VII; Curtiss JN-4 / Jenny; Heinkel He 178; Santos-Dumont 14-bis / 14-bis; Curtiss NC-4 / NC-4; R101; USS Akron; Airship Norge / Norge; Lockheed Vega; Douglas DC-2 / DC-2; Convair B-36 / B-36
+Q Name a term used in heraldry (the description of coats of arms)
+1 Coat of arms; Shield; Crest; Motto; Rampant; Fleur-de-lis / Fleur-de-lys; Supporters; Chevron; Ermine
+2 Blazon
+3 Escutcheon; Mantling / Lambrequin; Helm; Field; Charge; Ordinary; Fess / Fesse; Pale; Bend; Saltire; Chief; Canton; Quartering / Quarterly; Lozenge; Roundel; Bordure; Passant; Couchant; Or; Argent; Gules; Azure; Vert; Sable; Purpure; Tincture; Dexter; Sinister; Griffin / Gryphon; Wyvern; Mullet; Martlet; Achievement; Hatchment; Coronet; Torse / Wreath; Impalement / Impaled; Bend sinister
+4 Pile; Bezant; Annulet; Statant; Sejant; Guardant / Gardant; Tenne / Tenny; Sanguine; Vair; Cadency; Label; Chequy / Checky; Gyronny; Displayed; Inescutcheon; Pall / Pairle; Proper; Engrailed; Escallop; Augmentation
+5 Murrey; Erased; Pheon; Garb; Bendlet; Potent; Ermines; Tierced
+Q Name a job or rank held by someone in a medieval castle or on a manor
+1 King; Queen; Lord; Lady; Knight; Squire; Page; Jester / Fool; Blacksmith / Smith; Cook; Serf / Peasant
+2 Gong farmer
+3 Steward; Constable; Chamberlain; Seneschal; Castellan; Marshal; Bailiff; Reeve; Chaplain; Butler; Falconer; Huntsman; Groom; Armourer; Fletcher; Bowyer; Carpenter; Stonemason / Mason; Porter; Gatekeeper; Minstrel; Troubadour; Herald; Clerk; Scribe; Laundress; Miller; Brewer; Baker; Man-at-arms; Archer; Villein; Guard
+4 Beadle; Almoner; Scullion / Scullery maid; Cupbearer; Kennelman / Dog boy; Ostler; Watchman; Crossbowman; Sergeant / Serjeant; Treasurer; Chancellor; Forester; Swineherd; Shepherd; Thatcher; Wheelwright; Cottar / Cotter; Lady-in-waiting; Wet nurse; Barber surgeon; Turnspit / Spit boy; Jailer / Gaoler; Chatelaine
+5 Hayward; Pantler; Ewerer; Warrener; Woodward; Pinder; Larderer; Waferer; Poulterer; Fewterer
+Q Name a coin or currency that was in use before 1950 and is no longer used
+1 Drachma; Denarius; Farthing; Doubloon; Piece of eight / Pieces of eight / Spanish dollar; Peseta; Deutsche Mark / Deutschmark / D-Mark; French franc; Ducat; Guinea; Sixpence; Groat
+2 Sestertius
+3 Italian lira; Dutch guilder / Gulden; Portuguese escudo; Austrian schilling; Finnish markka / Markka; Irish pound / Punt; Belgian franc; Half crown; Threepence / Threepenny bit / Thruppence; Halfpenny / Ha'penny; Aureus; Solidus; Obol / Obolus; Stater; Tetradrachm; Talent; Noble; Angel; Louis d'or; Livre; Sou; Denier; Thaler / Taler; Kreuzer; Groschen; Pfennig; Heller; Sequin / Zecchino; Reichsmark; Pengo; Tael / Liang; Wampum; Cowrie shell / Cowrie
+4 Rentenmark; Mon; Sucre; Cruzeiro; Maravedi; Rixdollar / Riksdaler / Rigsdaler; Ecu; Daric; As; Dupondius; Anna; Pice; Confederate dollar; Continental currency / Continental; Yugoslav dinar; Estonian kroon; Latvian lats; Lithuanian litas
+5 Ryo; Koban; Mohur; Pagoda; Skilling; Duit / Doit; Bawbee; Merk; Antoninianus; Follis; Nomisma / Bezant; Sycee; Rose noble / Ryal; Pistole
+Q Name a title of a monarch or ruler, other than the words king and queen
+1 Emperor; Empress; Pharaoh; Sultan; Tsar / Czar; Kaiser; Shah; Caliph; Khan; Emir / Amir; Prince; President
+2 Doge
+3 Maharaja; Raja / Rajah; Mikado; Negus; Pope; Grand Duke; Archduke; Elector / Prince-elector; Margrave; Sheikh; Bey; Dey; Khedive; Regent; Lord Protector; Chief / Chieftain; Dictator; Consul; Tyrant; Shogun; Tsarina / Tsaritsa; Maharani; Rani; Duke; Count; Stadtholder; Sapa Inca; Tlatoani / Huey Tlatoani; Basileus; Despot; Voivode; Jarl; Landgrave; Imperator; Caesar; Augustus; Viceroy; Daimyo; Sultana; Grand Prince
+4 Hospodar; Ban; Padishah; Shahanshah; Nizam; Chhatrapati; Nawab; Begum; Asantehene; Archon; Tenno; Khagan / Kagan; Princeps; Imam; Sharif; Prince-bishop; Negusa Nagast
+5 Mansa; Oba; Kabaka; Tetrarch; Lugal; Bretwalda; Hetman; Ard Ri; Jam Sahib
+Q Name an emperor or empress who ruled the Byzantine Empire (476 to 1453)
+1 Justinian I / Justinian the Great / Justinian; Constantine XI / Constantine XI Palaiologos; Basil II / Basil the Bulgar Slayer; Heraclius
+2 Irene / Irene of Athens
+3 Justinian II; Leo III / Leo the Isaurian; Leo VI / Leo the Wise; Basil I; Alexios I Komnenos / Alexius I Comnenus; Manuel I Komnenos / Manuel I Comnenus; Michael VIII Palaiologos / Michael VIII; Romanos IV Diogenes / Romanos IV; Nikephoros II Phokas / Nicephorus Phocas; John I Tzimiskes / John Tzimiskes; Zoe; Theodora; Constantine VII / Porphyrogenitus; Justin I; Zeno; Anastasius I / Anastasius; Maurice
+4 Justin II; Tiberius II; Phocas; Constans II; Constantine IV; Constantine V; Leo IV; Constantine VI; Nikephoros I; Michael I; Leo V; Michael II; Theophilos; Michael III; Romanos I Lekapenos; Romanos II; Constantine VIII; Romanos III; Michael IV; Michael V; Constantine IX Monomachos; Isaac I Komnenos; Constantine X Doukas; Michael VII Doukas; Nikephoros III; John II Komnenos; Andronikos I Komnenos; Isaac II Angelos; Alexios III Angelos; Alexios IV Angelos; Alexios V / Murzuphlus; Andronikos II; Andronikos III; John V; John VI Kantakouzenos; Manuel II; John VIII
+5 Michael VI; Alexios II; Andronikos IV; John VII; Theodore I Laskaris; John III Vatatzes; Heraklonas; Leontios; Tiberios III; Philippikos; Artabasdos; Stauracius
+Q Name a city-state or colony of ancient Greece
+1 Athens; Sparta; Corinth; Thebes; Argos; Syracuse; Rhodes; Miletus; Byzantium; Massalia / Massilia / Marseille
+2 Megara
+3 Ephesus; Samos; Chios; Mytilene; Neapolis / Naples; Taras / Tarentum / Taranto; Croton; Sybaris; Cyrene; Akragas / Agrigento; Gela; Messene; Mycenae; Eretria; Chalcis; Aegina; Sicyon; Elis; Tegea; Mantinea; Plataea; Halicarnassus; Knossos; Abdera; Olynthus; Potidaea; Amphipolis; Pella; Alexandria; Delphi; Smyrna; Phocaea
+4 Megalopolis; Orchomenus; Cnidus; Trapezus / Trebizond; Emporion / Empuries; Nikaia / Nice; Antipolis / Antibes; Poseidonia / Paestum; Cumae; Rhegium / Reggio; Locri; Zancle / Messina; Catana / Catania; Naxos; Corcyra / Corfu; Paros; Thasos; Kos; Priene; Epidaurus
+5 Gortyn; Sinope; Olbia; Chersonesus; Panticapaeum; Leontini; Selinus; Himera; Elea / Velia; Thurii; Lindos; Naucratis; Apollonia; Cyzicus; Chalcedon
+Q Name a ruler of a kingdom or empire in the Indian subcontinent before 1900
+1 Ashoka / Asoka; Akbar / Akbar the Great; Shah Jahan; Aurangzeb; Babur; Chandragupta Maurya; Tipu Sultan; Shivaji
+2 Rani of Jhansi / Rani Lakshmibai / Lakshmibai
+3 Humayun; Jahangir; Bahadur Shah Zafar / Bahadur Shah II; Bindusara; Samudragupta; Chandragupta II; Harsha / Harshavardhana; Kanishka; Hyder Ali / Haidar Ali; Ranjit Singh; Prithviraj Chauhan; Krishnadevaraya; Rajendra Chola / Rajendra I; Rajaraja Chola / Rajaraja I; Razia Sultana; Alauddin Khalji / Alauddin Khilji; Muhammad bin Tughlaq; Sher Shah Suri; Ibrahim Lodi; Maharana Pratap / Rana Pratap; Porus
+4 Firoz Shah Tughlaq; Iltutmish; Qutb ud-Din Aibak; Bahlul Lodi; Sikandar Lodi; Rana Sanga; Pulakeshin II; Skandagupta; Kumaragupta I; Menander I / Milinda; Dhana Nanda; Mahapadma Nanda; Bimbisara; Ajatashatru; Kharavela; Gautamiputra Satakarni; Muhammad of Ghor; Balban; Farrukhsiyar; Muhammad Shah; Shah Alam II; Ahilyabai Holkar; Sambhaji; Jai Singh II; Man Singh I; Duleep Singh; Rudrama Devi; Bhoja; Dharmapala; Devapala; Amoghavarsha; Narasimhavarman I; Mahendravarman I; Hemu; Bahadur Shah I; Akbar II; Siraj ud-Daulah; Wajid Ali Shah; Martanda Varma; Rani Durgavati; Kittur Chennamma
+5 Vikramaditya VI; Rana Kumbha; Jahandar Shah; Velu Nachiyar; Swathi Thirunal; Asaf Jah I / Nizam ul-Mulk; Mir Jafar
+C People
+Q Name a shogun, samurai or daimyo who died before 1900
+1 Tokugawa Ieyasu / Ieyasu; Oda Nobunaga / Nobunaga; Toyotomi Hideyoshi / Hideyoshi; Miyamoto Musashi / Musashi; Minamoto no Yoritomo / Yoritomo
+2 Saigo Takamori
+3 Takeda Shingen; Uesugi Kenshin; Date Masamune; Minamoto no Yoshitsune / Yoshitsune; Hattori Hanzo; Sanada Yukimura; Akechi Mitsuhide; Ashikaga Takauji; Sakamoto Ryoma; Tokugawa Yoshinobu; Tokugawa Iemitsu; Kusunoki Masashige; Taira no Kiyomori; Sasaki Kojiro
+4 Ishida Mitsunari; Kato Kiyomasa; Honda Tadakatsu; Imagawa Yoshimoto; Mori Motonari; Chosokabe Motochika; Shimazu Yoshihiro; Maeda Toshiie; Kuroda Kanbei; Ii Naomasa; Yagyu Munenori; Tokugawa Hidetada; Tokugawa Yoshimune; Tokugawa Tsunayoshi; Ashikaga Yoshimitsu; Ashikaga Yoshimasa; Hojo Tokimune; Minamoto no Yoshiie; Taira no Masakado; Toyotomi Hideyori; Katsu Kaishu; Hijikata Toshizo; Kondo Isami; Okita Soji; Takeda Katsuyori; Asai Nagamasa
+5 Sakanoue no Tamuramaro; Ashikaga Yoshiaki; Ashikaga Yoshiteru; Minamoto no Sanetomo; Minamoto no Yoriie; Hojo Soun; Mori Terumoto; Otani Yoshitsugu; Fukushima Masanori; Ukita Hideie; Kobayakawa Hideaki; Naoe Kanetsugu; Yamamoto Kansuke; Tokugawa Iemochi; Tokugawa Ienari; Ii Naosuke; Yamaoka Tesshu; Uesugi Kagekatsu
+6 Tomoe Gozen; Minamoto no Tametomo
+Q Name a poet, playwright or historian of ancient Greece (who died before AD 500)
+1 Homer; Sophocles; Euripides; Aeschylus; Aristophanes; Herodotus; Sappho
+2 Thucydides
+3 Hesiod; Pindar; Xenophon; Plutarch; Menander; Polybius; Pausanias; Callimachus; Theocritus; Anacreon; Archilochus; Apollonius of Rhodes
+4 Alcaeus; Simonides; Bacchylides; Stesichorus; Tyrtaeus; Alcman; Arrian; Appian; Cassius Dio; Diodorus Siculus; Dionysius of Halicarnassus; Hecataeus / Hecataeus of Miletus; Ctesias; Theognis; Solon; Aratus; Ibycus; Xenophanes
+5 Mimnermus; Hipponax; Corinna; Bion; Moschus; Agathon; Cratinus; Eupolis; Philemon; Ion of Chios; Theopompus; Timaeus; Ephorus; Nonnus; Quintus Smyrnaeus; Babrius; Herodas / Herondas; Phrynichus; Epicharmus; Megasthenes; Herodian
+6 Thespis; Erinna
+Q Name a person of ancient Rome who died before AD 100 and was not an emperor
+1 Julius Caesar / Caesar; Mark Antony / Marcus Antonius; Cicero; Brutus / Marcus Brutus; Pompey / Pompey the Great; Virgil / Vergil
+2 Cincinnatus
+3 Crassus; Cassius; Cato the Elder; Cato the Younger; Scipio Africanus; Sulla; Gaius Marius / Marius; Ovid; Horace; Livy; Seneca / Seneca the Younger; Pliny the Elder; Agrippa / Marcus Agrippa; Livia; Agrippina the Younger; Messalina; Pontius Pilate / Pilate; Catullus; Lucretius; Catiline
+4 Tiberius Gracchus; Gaius Gracchus; Lepidus; Maecenas; Germanicus; Sejanus; Petronius; Lucan; Vitruvius; Sallust; Varro; Plautus; Terence; Ennius; Lucullus; Sertorius; Clodius; Clodia; Fabius Maximus; Camillus; Scipio Aemilianus; Cornelia; Octavia; Julia the Elder; Agrippina the Elder; Seneca the Elder; Poppaea Sabina / Poppaea; Britannicus
+5 Regulus; Gaius Duilius; Aemilius Paullus; Marcellus; Flamininus; Cornelius Nepos; Columella; Persius; Tibullus; Propertius; Phaedrus; Fabius Pictor; Velleius Paterculus; Statius; Hortensius; Atticus; Burrus; Tigellinus; Antonia Minor; Corbulo
+6 Appius Claudius Caecus
+Q Name a philosopher who died before 1950
+1 Socrates; Plato; Aristotle; Confucius; Immanuel Kant / Kant; Friedrich Nietzsche / Nietzsche; Rene Descartes / Descartes; Karl Marx / Marx
+2 Diogenes / Diogenes of Sinope; Lao Tzu / Laozi
+3 Hegel; David Hume / Hume; John Locke / Locke; Thomas Hobbes / Hobbes; Spinoza; Leibniz; Rousseau; Voltaire; Kierkegaard; Schopenhauer; John Stuart Mill; Jeremy Bentham / Bentham; Thomas Aquinas / Aquinas; Augustine of Hippo / Saint Augustine; Machiavelli; Pythagoras; Epicurus; Seneca; Marcus Aurelius; Francis Bacon; Blaise Pascal / Pascal; Thales; Heraclitus; Democritus; Erasmus; Montaigne
+4 George Berkeley / Berkeley; Diderot; Montesquieu; Thoreau; Ralph Waldo Emerson / Emerson; William James; Edmund Husserl / Husserl; Henri Bergson / Bergson; Epictetus; Plotinus; Boethius; Anselm; Peter Abelard / Abelard; William of Ockham / Ockham; Averroes / Ibn Rushd; Avicenna / Ibn Sina; Maimonides; Mencius; Zhuangzi / Chuang Tzu; Parmenides; Zeno of Elea; Protagoras; Anaxagoras; Empedocles; Fichte; Schelling; Auguste Comte / Comte; Friedrich Engels / Engels; Adam Smith; Mary Wollstonecraft; Giordano Bruno
+5 Al-Farabi; Al-Ghazali; Mozi; Xunzi; Han Feizi / Han Fei; Zhu Xi; Wang Yangming; Nagarjuna; Adi Shankara / Shankara; Anaximander; Chrysippus; Zeno of Citium; Simone Weil
+Q Name a saint who died before 1900
+1 St Patrick / Saint Patrick / Patrick; St Peter / Saint Peter / Peter; St Paul / Saint Paul / Paul; St George / Saint George / George; St Francis of Assisi / Saint Francis of Assisi / Francis of Assisi; St Nicholas / Saint Nicholas / Nicholas; St Joan of Arc / Saint Joan of Arc / Joan of Arc; St Andrew / Saint Andrew / Andrew; St David / Saint David / David; St Valentine / Saint Valentine / Valentine
+2 St Thomas Becket / Saint Thomas Becket / Thomas Becket
+3 St Augustine / Saint Augustine / Augustine; St Thomas Aquinas / Saint Thomas Aquinas / Thomas Aquinas; St Benedict / Saint Benedict / Benedict; St Jerome / Saint Jerome / Jerome; St Anthony of Padua / Saint Anthony of Padua / Anthony of Padua; St Teresa of Avila / Saint Teresa of Avila / Teresa of Avila; St Catherine of Siena / Saint Catherine of Siena / Catherine of Siena; St Clare / Saint Clare / Clare; St Ignatius of Loyola / Saint Ignatius of Loyola / Ignatius of Loyola; St Francis Xavier / Saint Francis Xavier / Francis Xavier; St Thomas More / Saint Thomas More / Thomas More; St Bernadette / Saint Bernadette / Bernadette; St Therese of Lisieux / Saint Therese of Lisieux / Therese of Lisieux; St Columba / Saint Columba / Columba; St Bede / Saint Bede / Bede / Venerable Bede; St Stephen / Saint Stephen / Stephen; St Matthew / Saint Matthew / Matthew; St Mark / Saint Mark / Mark; St Luke / Saint Luke / Luke; St John / Saint John / John; St James / Saint James / James; St Mary Magdalene / Saint Mary Magdalene / Mary Magdalene; St Joseph / Saint Joseph / Joseph; St Christopher / Saint Christopher / Christopher; St Cecilia / Saint Cecilia / Cecilia; St Sebastian / Saint Sebastian / Sebastian; St Agnes / Saint Agnes / Agnes; St Lucy / Saint Lucy / Lucy; St Dominic / Saint Dominic / Dominic; St Brigid / Saint Brigid / Brigid; St Anne / Saint Anne / Anne
+4 St Aidan / Saint Aidan / Aidan; St Cuthbert / Saint Cuthbert / Cuthbert; St Boniface / Saint Boniface / Boniface; St Bernard of Clairvaux / Saint Bernard of Clairvaux / Bernard of Clairvaux; St Ambrose / Saint Ambrose / Ambrose; St Lawrence / Saint Lawrence / Lawrence; St Barnabas / Saint Barnabas / Barnabas; St Dunstan / Saint Dunstan / Dunstan; St Swithin / Saint Swithin / Swithin; St Wenceslas / Saint Wenceslas / Wenceslas; St Olaf / Saint Olaf / Olaf; St Hildegard of Bingen / Saint Hildegard of Bingen / Hildegard of Bingen; St Elizabeth of Hungary / Saint Elizabeth of Hungary / Elizabeth of Hungary; St Margaret of Scotland / Saint Margaret of Scotland / Margaret of Scotland; St Edmund / Saint Edmund / Edmund; St Alban / Saint Alban / Alban; St Blaise / Saint Blaise / Blaise; St Martin of Tours / Saint Martin of Tours / Martin of Tours; St Denis / Saint Denis / Denis; St Genevieve / Saint Genevieve / Genevieve; St Anthony the Great / Saint Anthony the Great / Anthony the Great; St John the Baptist / Saint John the Baptist / John the Baptist; St Kevin / Saint Kevin / Kevin
+5 St Bridget of Sweden / Saint Bridget of Sweden / Bridget of Sweden; St Rose of Lima / Saint Rose of Lima / Rose of Lima; St Isidore of Seville / Saint Isidore of Seville / Isidore of Seville; St Wilfrid / Saint Wilfrid / Wilfrid; St Ninian / Saint Ninian / Ninian; St Kentigern / Saint Kentigern / Kentigern / St Mungo / Mungo; St Brendan / Saint Brendan / Brendan; St Vincent de Paul / Saint Vincent de Paul / Vincent de Paul; St John of the Cross / Saint John of the Cross / John of the Cross; St Philip Neri / Saint Philip Neri / Philip Neri
+Q Name a pope who reigned before 1950
+1 Saint Peter / Peter; Gregory the Great / Gregory I; Pius XII; Leo XIII; Alexander VI / Rodrigo Borgia; Julius II; Urban II; Pius IX
+2 Innocent III
+3 Leo the Great / Leo I; Gregory VII / Hildebrand; Boniface VIII; Leo X; Clement VII; Paul III; Pius V; Gregory XIII; Sixtus V; Urban VIII; Pius X; Benedict XV; Pius XI; Sixtus IV; Leo III; Celestine V; Adrian IV / Nicholas Breakspear; Clement V
+4 Nicholas V; Martin V; Pius II; Callixtus III / Calixtus III; Adrian VI; Hadrian I / Adrian I; Linus; Clement I; Sylvester I; Damasus I; Gregory IX; Innocent IV; John XXII; Urban V; Gregory XI; Urban VI; Eugene IV; Paul IV; Benedict XIV; Clement XIV; Pius VI; Pius VII; Gregory XVI; Sylvester II; Leo IX; Alexander III; Innocent VIII; Paul V; Clement VIII; Innocent X; Innocent XI; Alexander VII
+5 Anacletus; Evaristus; Callixtus I / Calixtus I; Fabian; Gelasius I; Martin I; Nicholas I; John XII; Benedict IX; Paschal II; Honorius III; Nicholas III; Clement VI; Julius III; Marcellus II; Leo XI; Clement XI
+6 Formosus; Stephen VI
+Q Name a woman who reigned as queen or empress in her own right before 1950
+1 Elizabeth I; Queen Victoria / Victoria; Cleopatra / Cleopatra VII; Catherine the Great / Catherine II; Mary Queen of Scots / Mary Stuart
+2 Hatshepsut
+3 Mary I / Bloody Mary / Mary Tudor; Queen Anne / Anne; Isabella I of Castile / Isabella of Castile; Maria Theresa; Wu Zetian; Mary II; Wilhelmina; Liliuokalani; Christina of Sweden / Queen Christina; Elizabeth of Russia / Elizabeth Petrovna
+4 Margaret I of Denmark; Tamar of Georgia / Queen Tamar; Anna of Russia / Anna Ioannovna; Catherine I; Ranavalona I; Ranavalona III; Isabella II of Spain; Maria I of Portugal; Maria II of Portugal; Joanna of Castile / Joanna the Mad; Juliana; Suiko / Empress Suiko; Seondeok of Silla / Seondeok; Razia Sultana; Nzinga / Njinga; Zewditu; Irene of Athens; Zoe / Zoe Porphyrogenita; Sobekneferu
+5 Urraca of Leon and Castile / Urraca; Jadwiga of Poland / Jadwiga; Joanna I of Naples; Joanna II of Naples; Melisende of Jerusalem / Melisende; Isabella I of Jerusalem; Sibylla of Jerusalem / Sibylla; Ulrika Eleonora; Theodora; Empress Jito / Jito; Empress Genmei / Genmei; Empress Koken / Koken; Jindeok of Silla / Jindeok; Shajar al-Durr; Himiko; Berenice IV; Artemisia I of Caria / Artemisia; Petronilla of Aragon; Jeanne d'Albret; Twosret / Tausret
+6 Salote Tupou III; Pomare IV
+Q Name a woman scientist, mathematician or doctor who died before 2000
+1 Marie Curie; Ada Lovelace; Rosalind Franklin; Florence Nightingale
+2 Hypatia
+3 Lise Meitner; Irene Joliot-Curie; Dorothy Hodgkin; Barbara McClintock; Grace Hopper; Emmy Noether; Mary Anning; Caroline Herschel; Rachel Carson; Dian Fossey; Margaret Mead; Elizabeth Blackwell; Elizabeth Garrett Anderson; Maria Montessori; Henrietta Leavitt; Chien-Shiung Wu
+4 Sophie Germain; Annie Jump Cannon; Cecilia Payne-Gaposchkin / Cecilia Payne; Maria Mitchell; Maria Goeppert Mayer; Gerty Cori; Gertrude Elion; Virginia Apgar; Mary Somerville; Emilie du Chatelet; Sofia Kovalevskaya; Maria Gaetana Agnesi / Maria Agnesi; Mary Leakey; Kathleen Lonsdale; Inge Lehmann; Nettie Stevens; Helen Taussig; Marie Stopes; Ruth Benedict; Alice Hamilton; Williamina Fleming; Ellen Swallow Richards
+5 Florence Sabin; Alice Ball; Harriet Brooks; Katharine Burr Blodgett; Emily Blackwell; Mary Putnam Jacobi; Mary Edwards Walker / Mary Walker; Dorothy Garrod; Agnes Arber; Margaret Murray; Marie-Anne Lavoisier; Ida Noddack; Hertha Ayrton; Annie Maunder; Mary Cartwright; Olga Taussky-Todd; Julia Robinson; Grace Chisholm Young; Hilde Mangold; Rebecca Lancefield; Maud Menten; Libbie Hyman
+6 Elizabeth Fulhame; Trota of Salerno / Trotula
+Q Name a pirate or privateer who died before 1900
+1 Blackbeard / Edward Teach / Edward Thatch; Captain Kidd / William Kidd; Henry Morgan / Captain Morgan; Francis Drake / Sir Francis Drake; Anne Bonny; Mary Read; Calico Jack / Jack Rackham
+2 Grace O'Malley / Granuaile
+3 Bartholomew Roberts / Black Bart; Hayreddin Barbarossa / Barbarossa; Ching Shih / Zheng Yi Sao; Jean Lafitte; Henry Every / Henry Avery / Long Ben; Stede Bonnet; Charles Vane; Black Sam Bellamy / Samuel Bellamy; Edward Low / Ned Low; William Dampier; Francois l'Olonnais / L'Olonnais; Benjamin Hornigold; Thomas Tew; John Hawkins; Martin Frobisher; Woodes Rogers
+4 Henry Jennings; Howell Davis; Edward England; Olivier Levasseur / La Buse; Klaus Stortebeker / Stortebeker; Eustace the Monk; Turgut Reis / Dragut; Oruc Reis / Aruj; Kemal Reis; Zheng Yi; Cheung Po Tsai; Rachel Wall; Jeanne de Clisson; Laurens de Graaf; Michel de Grammont; Roche Braziliano; Henry Mainwaring; Peter Easton; Jack Ward / John Ward; Simon Danseker; Jan Janszoon / Murat Reis; Thomas Cavendish; Robert Surcouf; Jean Bart; Rene Duguay-Trouin / Duguay-Trouin; Piet Hein; Christopher Myngs; Israel Hands; Paulsgrave Williams; Christopher Condent; George Lowther; Francis Spriggs; Walter Kennedy; Jean Fleury; Francois Le Clerc; Jacques de Sores; Hippolyte Bouchard; Bartholomew Sharp
+5 Lawrence Prince; John Coxon; Edward Mansvelt; Christopher Moody; Richard Worley; Dixie Bull; William Fly; John Bowen; Abraham Blauvelt; Pierre Le Grand; Murakami Takeyoshi
+Q Name a general, admiral or military commander who died before 1900
+1 Napoleon / Napoleon Bonaparte; Hannibal; Julius Caesar / Caesar; Alexander the Great; Duke of Wellington / Wellington / Arthur Wellesley; Horatio Nelson / Nelson / Lord Nelson; Genghis Khan; Robert E Lee; George Washington / Washington; Ulysses S Grant / Grant; Attila / Attila the Hun
+2 Sun Tzu / Sun Zi
+3 Saladin; Stonewall Jackson; William T Sherman / Sherman; Duke of Marlborough / Marlborough / John Churchill; Gustavus Adolphus; Frederick the Great; Mikhail Kutuzov / Kutuzov; Alexander Suvorov / Suvorov; Blucher; Cornwallis; James Wolfe / Wolfe; Montcalm; George Custer / Custer; Scipio Africanus / Scipio; Belisarius; Charles Martel; El Cid; Tamerlane / Timur; Leonidas; Themistocles; Vercingetorix; Arminius; Joan of Arc; Oliver Cromwell / Cromwell; Garibaldi; Simon Bolivar / Bolivar; Shaka / Shaka Zulu; Toussaint Louverture; Tecumseh; Crazy Horse; Pompey; Mark Antony; Spartacus; Yi Sun-sin; Zhuge Liang; Cao Cao; Michiel de Ruyter / De Ruyter; Tadeusz Kosciuszko / Kosciuszko; Lafayette; Andrew Jackson; Michel Ney / Ney; Joachim Murat / Murat
+4 Pyrrhus; Wallenstein; Grand Conde / Conde; Prince Eugene / Eugene of Savoy; Prince Rupert / Rupert of the Rhine; Helmuth von Moltke / Moltke the Elder; Jose de San Martin / San Martin; Antonio Jose de Sucre / Sucre; Santa Anna; George McClellan / McClellan; Babur; Black Prince / Edward the Black Prince; William Wallace; David Farragut / Farragut; John Paul Jones; Charles Gordon / Gordon of Khartoum; Rani Lakshmibai; Boudica / Boudicca
+5 Subutai; Khalid ibn al-Walid; Skanderbeg; John Hunyadi; Zheng He; Muhammad Ahmad / The Mahdi
+Q Name a British prime minister who died before 2000
+1 Winston Churchill / Churchill; William Gladstone / Gladstone; Benjamin Disraeli / Disraeli; Neville Chamberlain / Chamberlain; Clement Attlee / Attlee; Robert Walpole / Walpole; Harold Wilson / Wilson; David Lloyd George / Lloyd George
+2 Duke of Wellington / Wellington
+3 Pitt the Younger / William Pitt the Younger; Pitt the Elder / William Pitt the Elder / Earl of Chatham; Robert Peel / Peel; Lord Palmerston / Palmerston; Lord Melbourne / Melbourne; H H Asquith / Asquith / Herbert Asquith; Stanley Baldwin / Baldwin; Anthony Eden / Eden; Harold Macmillan / Macmillan; Alec Douglas-Home / Douglas-Home; Ramsay MacDonald / MacDonald; Lord Salisbury / Salisbury; Arthur Balfour / Balfour; Lord North / Frederick North
+4 Henry Campbell-Bannerman / Campbell-Bannerman; Bonar Law / Andrew Bonar Law; Earl Grey / Charles Grey; George Canning / Canning; Lord Liverpool / Liverpool; Spencer Perceval / Perceval; Henry Addington / Addington; William Grenville / Lord Grenville; Lord Rockingham / Rockingham; Duke of Newcastle / Thomas Pelham-Holles; Henry Pelham / Pelham; Lord Aberdeen / Aberdeen; Lord John Russell / John Russell; Lord Derby / Earl of Derby; Lord Rosebery / Rosebery
+5 Duke of Portland / Portland; George Grenville; Earl of Bute / Bute; Lord Shelburne / Shelburne; Duke of Grafton / Grafton; Earl of Wilmington / Wilmington / Spencer Compton; Duke of Devonshire / Devonshire; Lord Goderich / Goderich
+Q Name a national leader of the 1900s who died before 2000 (not from the US or UK)
+1 Adolf Hitler / Hitler; Joseph Stalin / Stalin; Benito Mussolini / Mussolini; Vladimir Lenin / Lenin; Mao Zedong / Mao / Mao Tse-tung; Charles de Gaulle / De Gaulle; Francisco Franco / Franco; Jawaharlal Nehru / Nehru
+2 Ataturk / Mustafa Kemal Ataturk
+3 Nikita Khrushchev / Khrushchev; Leonid Brezhnev / Brezhnev; Tito / Josip Broz Tito; Gamal Abdel Nasser / Nasser; Anwar Sadat / Sadat; Indira Gandhi; Golda Meir; David Ben-Gurion / Ben-Gurion; Yitzhak Rabin / Rabin; Menachem Begin; Hirohito; Ho Chi Minh; Pol Pot; Kim Il-sung; Chiang Kai-shek; Sun Yat-sen; Haile Selassie; Juan Peron / Peron; Salvador Allende / Allende; Nicolae Ceausescu / Ceausescu; Konrad Adenauer / Adenauer; Willy Brandt / Brandt; Francois Mitterrand / Mitterrand; Georges Pompidou / Pompidou; Philippe Petain / Petain; Antonio Salazar / Salazar; Muhammad Ali Jinnah / Jinnah; Zhou Enlai; Ayatollah Khomeini / Khomeini; Kwame Nkrumah / Nkrumah; Jomo Kenyatta / Kenyatta; Patrice Lumumba / Lumumba; Mobutu Sese Seko / Mobutu; Ferdinand Marcos / Marcos; Sukarno; Fulgencio Batista / Batista; Nicholas II; Wilhelm II / Kaiser Wilhelm; Franz Joseph; Rajiv Gandhi; Hideki Tojo / Tojo; Yuri Andropov / Andropov; Mackenzie King; Robert Menzies / Menzies; Jan Smuts / Smuts; Eamon de Valera / De Valera
+4 Erich Honecker / Honecker; Mohammad Reza Pahlavi; Ibn Saud; Hussein of Jordan / King Hussein; Zulfikar Ali Bhutto; Julius Nyerere / Nyerere; Paul von Hindenburg / Hindenburg; Emperor Meiji / Meiji; Puyi; Georges Clemenceau / Clemenceau
+5 Lester Pearson; Tomas Masaryk / Masaryk; Jozef Pilsudski / Pilsudski; Miklos Horthy / Horthy; Enver Hoxha / Hoxha; Rafael Trujillo / Trujillo; Papa Doc / Francois Duvalier; Mannerheim; Alexander Kerensky / Kerensky; King Zog / Zog; Ngo Dinh Diem; Syngman Rhee; Paul Kruger / Kruger
+Q Name a leader, knight or ruler who took part in the Crusades (1095 to 1291)
+1 Richard the Lionheart / Richard I; Saladin; Godfrey of Bouillon; Peter the Hermit; Louis IX / Saint Louis; Frederick Barbarossa / Barbarossa
+2 Baldwin IV / Leper King
+3 Baldwin I / Baldwin of Boulogne; Bohemond / Bohemond of Taranto; Tancred; Raymond of Toulouse / Raymond IV; Baibars; Nur ad-Din / Nur al-Din; Zengi; Reynald of Chatillon; Guy of Lusignan; Balian of Ibelin; Sibylla; Conrad of Montferrat; Philip Augustus / Philip II; Frederick II; Enrico Dandolo; Eleanor of Aquitaine; Edward I / Longshanks; Conrad III; Andrew II of Hungary
+4 Boniface of Montferrat; Baldwin of Flanders; Kilij Arslan; Al-Kamil; Hugues de Payens; Adhemar of Le Puy; Hugh of Vermandois; Robert Curthose; Stephen of Blois; Melisende; Raymond of Poitiers; Al-Ashraf Khalil; Shirkuh; Al-Adil; Kerbogha; Usama ibn Munqidh; Gerard de Ridefort; Raymond III of Tripoli; Robert of Flanders; Baldwin II; Fulk of Jerusalem / Fulk; Amalric I / Amalric; Theobald of Champagne; Richard of Cornwall; John of Brienne; Hermann von Salza; Leopold V of Austria / Leopold V; Henry of Champagne; Isabella I of Jerusalem; Humphrey of Toron; Walter the Penniless / Walter Sans Avoir; Alexios I Komnenos; Turanshah; Shajar al-Durr; Qalawun; Baldwin III; Charles of Anjou; Geoffrey of Villehardouin; Jean de Joinville
+5 Joscelin I / Joscelin of Courtenay; Emicho; Raymond of Aguilers; Raynald of Sidon; Al-Afdal; Tughtekin; Ilghazi; Mawdud
+Q Name a queen consort (a king's wife) of England, Scotland or Britain before 1900
+1 Anne Boleyn; Catherine of Aragon; Jane Seymour; Catherine Howard; Anne of Cleves; Catherine Parr; Eleanor of Aquitaine
+2 Lady Macbeth / Gruoch
+3 Elizabeth Woodville; Margaret of Anjou; Elizabeth of York; Anne Neville; Eleanor of Castile; Isabella of France / She-Wolf of France; Philippa of Hainault; Henrietta Maria; Catherine of Braganza; Queen Charlotte / Charlotte of Mecklenburg-Strelitz; Caroline of Brunswick; Queen Adelaide / Adelaide; Matilda of Flanders; Mary of Guise; Margaret Tudor; Anne of Denmark; Mary of Modena; Caroline of Ansbach; Saint Margaret of Scotland / Margaret of Wessex
+4 Matilda of Scotland / Edith of Scotland; Adeliza of Louvain / Adeliza; Matilda of Boulogne; Berengaria of Navarre / Berengaria; Isabella of Angouleme; Eleanor of Provence; Margaret of France; Anne of Bohemia; Isabella of Valois; Joan of Navarre; Catherine of Valois; Emma of Normandy; Edith of Wessex; Madeleine of Valois; Margaret of Denmark; Mary of Guelders; Joan Beaufort; Elizabeth de Burgh; Annabella Drummond; Joan of England; Margaret of England; Joan of the Tower; Ermengarde de Beaumont
+5 Aelfthryth / Elfrida; Ealdgyth; Yolande de Dreux; Euphemia de Ross; Margaret Drummond; Sybilla of Normandy; Ingibiorg Finnsdottir / Ingibiorg
+Q Name a Norse person of the Viking Age (793 to 1066): a raider, settler, explorer or ruler
+1 Erik the Red / Eric the Red; Leif Erikson / Leif Ericson / Leif Eriksson; Ragnar Lodbrok / Ragnar Lothbrok; Harald Hardrada / Harald Hardrade; Cnut the Great / Canute / Knut; Ivar the Boneless; Rollo
+2 Harald Bluetooth
+3 Sweyn Forkbeard; Bjorn Ironside; Erik Bloodaxe / Eric Bloodaxe; Harald Fairhair / Harald Finehair; Olaf Tryggvason; Olaf Haraldsson / Saint Olaf; Gorm the Old; Freydis / Freydis Eiriksdottir; Ubba; Halfdan Ragnarsson; Guthrum; Egil Skallagrimsson; Thorfinn Karlsefni / Karlsefni; Rurik; Oleg of Novgorod / Oleg; Sigurd the Stout; Thorkell the Tall
+4 Gudrid Thorbjarnardottir / Gudrid; Bjarni Herjolfsson; Ingolfur Arnarson / Ingolf; Floki / Hrafna-Floki / Raven-Floki; Naddodd; Gardar Svavarsson; Askold; Dir; Hastein / Hasting; Ketil Flatnose; Aud the Deep-Minded; Thorvald Eiriksson; Grettir / Grettir the Strong; Njal / Njal Thorgeirsson; Gunnar Hamundarson; Olaf the Peacock; Olaf Cuaran; Sitric Silkbeard / Sigtrygg Silkbeard; Brodir; Thorstein Eiriksson; Snorri Thorfinnsson; Erik the Victorious; Olof Skotkonung; Sweyn Estridsson; Magnus the Good; Harthacnut; Harold Harefoot; Haakon the Good; Haakon Sigurdsson / Haakon Jarl; Eric Haakonsson; Thorfinn the Mighty; Rognvald Eysteinsson; Ingvar the Far-Travelled; Halfdan the Black; Godfred; Harald Klak
+5 Torf-Einarr; Horik I; Olaf the White; Ohthere / Ottar; Turgesius / Turgeis; Ivar of Dublin; Ivar of Limerick; Hallgerd; Kjartan Olafsson; Gudrun Osvifsdottir
+Q Name a Native American leader of North America who died before 1950
+1 Sitting Bull; Geronimo; Crazy Horse; Tecumseh; Pontiac; Chief Joseph; Cochise; Red Cloud
+2 Osceola
+3 Powhatan / Wahunsenacawh; Massasoit; Metacomet / King Philip; Black Hawk; Chief Seattle / Seattle / Sealth; Quanah Parker; Spotted Tail; Gall; Red Jacket; Joseph Brant / Thayendanegea; Little Turtle; Blue Jacket; Little Crow; Manuelito; Victorio; Mangas Coloradas; Captain Jack / Kintpuash; Washakie; Ouray; Satanta; Black Kettle; Roman Nose; John Ross; Tenskwatawa / The Prophet; Hiawatha
+4 American Horse; Spotted Elk / Big Foot; Dull Knife / Morning Star; Little Wolf; Wovoka / Jack Wilson; Major Ridge; Opechancanough; Pope / Po'pay; Uncas; Pushmataha; Keokuk; Standing Bear; Plenty Coups; Chief Logan / Logan; Cornplanter; Rain-in-the-Face; Nancy Ward; Alexander McGillivray; William Weatherford / Red Eagle; Billy Bowlegs; Coacoochee / Wildcat; Looking Glass; Two Moons; Samoset; Hendrick Theyanoguin / King Hendrick; Handsome Lake; Stand Watie; Ely Parker
+5 Tamanend; Juh; Nana; Naiche; Ten Bears; Cornstalk; Dragging Canoe; Attakullakulla; Miantonomoh; Tanacharison / Half King; Chief Moses; Kamiakin; Leschi; Chitto Harjo / Crazy Snake; Eskiminzin; Chato
+C Books and Myths
+Q Name a hero, heroine or human ruler in Greek myth (not a god or a monster)
+1 Achilles; Hercules / Heracles; Odysseus / Ulysses; Perseus; Theseus; Jason; Helen of Troy / Helen; Hector; Paris
+2 Bellerophon
+3 Agamemnon; Menelaus; Ajax; Patroclus; Orpheus; Oedipus; Antigone; Medea; Penelope; Telemachus; Icarus; Daedalus; Atalanta; Pandora; Narcissus; Cassandra; Priam; Hecuba; Andromache; Aeneas; Electra; Orestes; Clytemnestra; Iphigenia; Ariadne; Andromeda; Midas; Sisyphus; Tantalus; Minos; Castor; Pollux / Polydeuces
+4 Phaedra; Hippolytus; Danae; Leda; Europa; Io; Cadmus; Pelops; Laocoon; Nestor; Diomedes; Philoctetes; Meleager; Peleus; Arachne; Niobe; Pygmalion; Ganymede; Adonis; Tiresias; Actaeon; Deucalion; Hippolyta; Jocasta
+5 Alcestis; Atreus; Neoptolemus / Pyrrhus; Endymion; Iolaus; Hylas; Hermione; Nausicaa; Troilus; Ixion; Admetus; Philomela
+Q Name a god, hero or other figure of Celtic (Irish, Welsh, British or Gaulish) myth
+1 Cu Chulainn / Cuchulainn / Cuchulain; Finn McCool / Fionn mac Cumhaill / Finn MacCool; Morrigan; Dagda; Lugh / Lugus; Brigid / Brigit
+2 Oisin / Ossian
+3 Diarmuid; Grainne; Deirdre; Medb / Maeve / Queen Maeve; Conchobar / Conchobar mac Nessa; Fergus mac Roich / Fergus; Balor; Nuada; Danu; Niamh; Bran the Blessed; Branwen; Rhiannon; Taliesin; Ceridwen; Cernunnos; Epona; Manannan mac Lir / Manannan; Lir; Aengus / Angus Og; Scathach; Emer; Ferdiad
+4 Pwyll; Pryderi; Manawydan; Math fab Mathonwy / Math; Gwydion; Lleu Llaw Gyffes / Lleu; Blodeuwedd; Arawn; Culhwch; Olwen; Mabon / Maponos; Belenus; Taranis; Toutatis / Teutates; Sucellus; Ogma / Ogmios; Dian Cecht; Goibniu; Etain; Midir; Fionnuala; Aoife; Cathbad; Amergin; Eriu; Bres; Badb; Macha; Cailleach; Arianrhod; Don; Llyr; Gwyn ap Nudd; Andraste
+5 Partholon; Tuan mac Cairill; Crom Cruach; Efnisien; Matholwch; Gwion Bach; Ysbaddaden; Esus; Rosmerta; Sulis; Brigantia; Camulos; Nodens
+Q Name a god, goddess, hero or demon of Hindu myth
+1 Vishnu; Shiva; Brahma; Ganesha / Ganesh; Krishna; Rama; Hanuman; Lakshmi; Kali
+2 Ravana
+3 Saraswati; Parvati; Durga; Indra; Agni; Surya; Varuna; Yama; Kama / Kamadeva; Kartikeya / Murugan / Skanda; Sita; Lakshmana; Arjuna; Bhima; Yudhishthira; Draupadi; Karna; Bhishma; Garuda; Nandi; Radha; Balarama; Narasimha; Kubera; Vayu; Ganga
+4 Nakula; Sahadeva; Drona / Dronacharya; Duryodhana; Kunti; Dhritarashtra; Vyasa; Valmiki; Shesha / Adishesha; Chandra; Rukmini; Vamana; Parashurama; Matsya; Kurma; Varaha; Kalki; Prahlada; Mahishasura; Bharata; Dasharatha; Kaikeyi; Vibhishana; Sugriva; Kumbhakarna; Ayyappa; Jagannath; Rudra; Abhimanyu
+5 Hiranyakashipu; Jatayu; Indrajit / Meghanada; Narada; Ghatotkacha; Kamsa; Bhairava; Mohini; Dhanvantari; Ashvins; Savitri; Shakuntala; Mahabali / Bali
+Q Name a god or goddess of Roman myth or religion
+1 Jupiter; Juno; Mars; Venus; Mercury; Neptune; Minerva; Diana; Apollo; Cupid
+2 Janus
+3 Vulcan; Vesta; Ceres; Bacchus; Pluto; Saturn; Aurora; Fortuna; Faunus; Flora; Proserpina; Sol / Sol Invictus; Luna; Victoria; Bellona; Hercules; Aesculapius; Somnus; Terra / Tellus; Liber; Quirinus; Lares; Penates; Dis Pater / Dis; Orcus
+4 Pomona; Vertumnus; Terminus; Ops; Libera; Egeria; Fides; Spes; Concordia; Pax; Salus; Libertas; Pietas; Virtus; Silvanus; Picus; Mors; Nox; Discordia; Trivia; Castor; Pollux; Cybele / Magna Mater; Lucina; Bona Dea; Juventas; Abundantia; Felicitas; Genius; Fama
+5 Portunus; Volturnus; Juturna; Carmenta; Vejovis / Veiovis; Mater Matuta; Caelus; Salacia; Annona; Aequitas; Clementia; Pudicitia
+Q Name a god, goddess or hero of Aztec, Maya or Inca myth
+1 Quetzalcoatl; Tlaloc; Huitzilopochtli; Kukulkan; Inti; Viracocha / Wiracocha
+2 Tezcatlipoca
+3 Xipe Totec; Chalchiuhtlicue; Coatlicue; Mictlantecuhtli; Xolotl; Tonatiuh; Xochiquetzal; Xochipilli; Coyolxauhqui; Itzamna; Chaac / Chac; Ixchel / Ix Chel; Pachamama; Mama Quilla; Ah Puch; Hunahpu; Xbalanque; Pachacamac
+4 Mictecacihuatl; Tlazolteotl; Centeotl / Cinteotl; Ehecatl; Chantico; Ometeotl; Mixcoatl; Itzpapalotl; Huehueteotl; Xiuhtecuhtli; Mayahuel; Tepeyollotl; Tonantzin; Cihuacoatl; Tlaltecuhtli; Kinich Ahau; Gucumatz / Q'uq'umatz; Tepeu; Huracan / Hurakan; Camazotz; Ixtab; Yum Kaax; Hun Hunahpu; Xmucane; Vucub Caquix / Seven Macaw; Illapa; Mama Cocha; Supay; Mama Ocllo; Kon; Urcuchillay; Ek Chuah
+5 Buluc Chabtan; Ometecuhtli; Omecihuatl; Chicomecoatl; Xilonen; Opochtli; Macuilxochitl; Huehuecoyotl; Nanahuatzin; Tecciztecatl; Metztli; Xquic; Zipacna; Cabrakan; Vucub Hunahpu; Kawiil / Kawil; Catequil; Mama Sara
+6 Tlahuizcalpantecuhtli
+Q Name a god, hero or spirit of Chinese or Japanese myth
+1 Monkey King / Sun Wukong; Amaterasu; Jade Emperor; Susanoo; Pangu / Pan Gu; Guanyin / Kuan Yin / Kannon
+2 Chang'e
+3 Nuwa / Nu Wa; Fuxi / Fu Xi; Hou Yi; Tsukuyomi; Izanagi; Izanami; Raijin; Fujin; Inari; Hachiman; Ebisu; Momotaro; Urashima Taro; Princess Kaguya / Kaguya-hime; Yellow Emperor / Huangdi; Yu the Great; Shennong; Nezha; Erlang Shen; Zhong Kui; Queen Mother of the West / Xiwangmu; Kitchen God / Zao Jun; Caishen; Mazu; Guan Yu / Guan Gong; Yamata no Orochi
+4 Benzaiten; Bishamonten; Daikokuten / Daikoku; Fukurokuju; Hotei; Jurojin; Kagutsuchi; Ninigi; Okuninushi; Kintaro; Issun-boshi; Tamamo-no-Mae; Ryujin; Ame-no-Uzume / Uzume; Yamato Takeru; Shuten-doji; Lei Gong; Lu Dongbin; Zhang Guolao; He Xiangu; Li Tieguai; Zhurong; Ao Guang / Dragon King; Chiyou; Jizo; Tenjin; White Snake / Bai Suzhen
+5 Toyotama-hime; Sarutahiko; Konohanasakuya-hime; Han Xiangzi; Cao Guojiu; Lan Caihe; Zhongli Quan; Gonggong; Kuafu; Jingwei; Houtu; Meng Po; Hoderi; Hoori; Niulang / Cowherd; Zhinu / Weaver Girl
+Q Name a god, goddess, hero or monster of Mesopotamian myth
+1 Gilgamesh; Marduk; Ishtar; Tiamat; Enkidu
+2 Inanna
+3 Enlil; Enki; Ea; Anu / An; Apsu / Abzu; Utnapishtim; Shamash; Utu; Nanna / Sin / Suen; Ereshkigal; Nergal; Tammuz / Dumuzi; Ninhursag; Nabu; Ashur; Adad / Hadad; Ninurta; Humbaba / Huwawa; Pazuzu; Lamashtu; Kingu
+4 Ninlil; Ninsun; Shamhat; Siduri; Urshanabi; Lilitu; Mummu; Kishar; Anshar; Lahmu; Lahamu; Nammu; Gula; Ninkasi; Geshtinanna; Ziusudra; Atrahasis; Adapa; Etana; Erra; Dagan; Nisaba; Ishkur; Ningishzida; Namtar; Neti; Anzu / Imdugud; Mushussu; Lugalbanda; Enmerkar; Bull of Heaven; Zababa; Nusku; Girra; Ningal; Aya; Sarpanit / Zarpanit
+5 Tashmetum; Shala; Kulla; Enbilulu; Enkimdu; Uttu; Nanshe; Ningirsu; Bau; Ninazu; Belet-Seri
+Q Name a person in the Old Testament (the Hebrew Bible)
+1 Adam; Eve; Noah; Moses; Abraham; David / King David; Goliath; Solomon / King Solomon; Cain; Abel; Samson; Daniel; Jonah
+2 Methuselah
+3 Isaac; Jacob; Joseph; Sarah; Esau; Rebecca / Rebekah; Rachel; Leah; Aaron; Miriam; Joshua; Delilah; Ruth; Naomi; Samuel; Saul; Bathsheba; Elijah; Elisha; Jezebel; Isaiah; Jeremiah; Ezekiel; Job; Esther; Lot; Ishmael; Benjamin; Seth; Enoch; Nebuchadnezzar; Absalom; Jonathan; Gideon; Deborah
+4 Hagar; Tamar; Boaz; Hannah; Nathan; Ahab; Hezekiah; Ezra; Hosea; Amos; Caleb; Rahab; Shadrach; Meshach; Abednego; Shem; Nimrod; Mordecai; Haman
+5 Balaam; Melchizedek; Potiphar; Zipporah; Lamech; Tubal-cain; Zerubbabel; Naaman; Vashti; Habakkuk
+Q Name a person in the New Testament
+1 Jesus / Jesus Christ; Mary / Virgin Mary; Joseph; Peter / Simon Peter; Paul / Saul of Tarsus; John the Baptist; Judas Iscariot / Judas; Pontius Pilate / Pilate; Mary Magdalene; Herod / King Herod
+2 Lazarus
+3 Thomas / Doubting Thomas; Matthew; Andrew; James; John; Philip; Bartholomew; Martha; Barnabas; Stephen; Timothy; Nicodemus; Zacchaeus; Joseph of Arimathea; Caiaphas; Barabbas; Salome; Elizabeth; Zechariah / Zacharias; Mark; Luke; Silas; Titus; Matthias; Simon the Zealot; Thaddeus; Jude
+4 Annas; Herodias; Simeon; Anna the prophetess; Lydia; Priscilla; Aquila; Apollos; Onesimus; Philemon; Cornelius; Ananias; Sapphira; Tabitha / Dorcas; Jairus; Bartimaeus; Simon of Cyrene; Gamaliel; Herod Agrippa / Agrippa; Festus; Felix; Mary of Bethany; Caesar Augustus / Augustus; Tiberius; Herod Antipas; Nathanael; Cleopas; Zebedee; Phoebe
+5 Malchus; Eutychus; Rhoda; Quirinius; Lois; Eunice; Simon Magus; Dionysius the Areopagite; Bernice; Drusilla; Archelaus
+Q Name an individual monster, giant or beast of Greek myth (not a type of creature)
+1 Medusa; Minotaur; Cerberus; Hydra / Lernaean Hydra; Pegasus; Polyphemus
+2 Chimera / Chimaera
+3 Scylla; Charybdis; Typhon; Echidna; Sphinx; Nemean Lion; Ladon; Python; Argus / Argus Panoptes; Talos; Geryon; Orthrus / Orthus; Erymanthian Boar; Calydonian Boar; Cretan Bull; Chiron; Stheno; Euryale; Lamia; Antaeus; Nessus; Ceryneian Hind; Arion
+4 Teumessian Fox; Laelaps; Campe / Kampe; Cetus / Ketos; Enceladus; Alcyoneus; Porphyrion; Briareus / Aegaeon; Cottus; Gyges; Brontes; Steropes; Arges; Otus; Ephialtes; Tityos; Pholus; Eurytion; Ophiotaurus; Colchian Dragon; Aello; Celaeno; Ocypete; Podarge; Deino; Pemphredo; Empusa; Mormo; Parthenope; Ligeia; Leucosia; Crommyonian Sow / Phaea; Ismenian Dragon; Delphyne; Mimas; Polybotes
+5 Sybaris; Chrysomallos; Agrius; Clytius; Pallas; Thoon
+Q Name a named sword, spear or other weapon from myth, legend or history
+1 Excalibur / Caliburn; Mjolnir / Mjollnir; Durendal / Durandal; Gungnir; Kusanagi / Kusanagi-no-Tsurugi / Ame-no-Murakumo; Gram / Balmung / Gramr
+2 Joyeuse
+3 Tyrfing; Hrunting; Naegling; Gae Bolg / Gae Bulg / Gae Bolga; Fragarach / Answerer; Caladbolg; Clarent; Carnwennan; Rhongomyniad / Rhongomiant; Curtana / Sword of Mercy; Tizona; Colada; Zulfiqar / Dhu al-Fiqar; Honjo Masamune; Sudarshana Chakra / Sudarshana; Pashupatastra; Gandiva; Ruyi Jingu Bang; Green Dragon Crescent Blade; Sword of Goujian; Spear of Longinus / Holy Lance / Lance of Longinus; Ascalon
+4 Almace; Hauteclere; Courtain / Cortana; Arondight; Galatine; Dyrnwyn; Skofnung; Dainsleif; Laevateinn; Hofud; Mistilteinn; Areadbhar; Gae Dearg; Gae Buidhe; Moralltach; Beagalltach; Claiomh Solais / Sword of Light; Sharur; Totsuka-no-Tsurugi; Kogarasu Maru; Seven-Branched Sword; Taming Sari; Lobera; Szczerbiec; Al-Battar; Vel; Kaumodaki; Nandaka; Pinaka; Sharanga
+5 Angurvadal; Kvernbitr / Quernbiter; Leggbitr / Legbiter; Sword of Attila / Sword of Mars
