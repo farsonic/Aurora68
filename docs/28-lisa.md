@@ -6335,3 +6335,96 @@ in whole seconds, so a frame came once a second and the blink, every fourth fram
 the clock instead, each half second (once a second where the clock is that coarse), and pictures taken 1, 3 and 8
 seconds after opening each differ from the one before by 192 or 384 pixels. Not tried: a real Lisa, whose clock may be
 finer.
+
+## 92. LisaDig, 23 and 24 December 2026
+The owner: "can we make a Krillion style game for the Lisa. Would need to work on standard stock 2MB models but
+have a huge depth of questions and possible answers", with the description of that game pasted in (seven prompts a
+day, a short time for each, an answer scoring by how few name it). Then the theme: "our Krillion game could have us
+sinking into the bowels of Apple and the deeper we go we get glimpses to legacy Apple computers and tech"; "needs a
+Lisa specific name", and "LisaDig". The prompts, the layers and the pictures are LisaDig's own; nothing of the
+other game's prompts, names or look is used.
+
+An online table of scores was asked for ("Can LisaDig also use our TCP Stack if it is available. Might be good to
+have an online leaderboard. Need to store this some place and I dont really want to host anything") and then
+withdrawn ("dont worry about online ranking"): scores stay on the Lisa.
+
+**The game.** Tool 76, "LisaDig" (`tools/lisa/a68dig/a68dig.pas`, the Lisa name A68/DIG.TEXT, `--tool ...,dig`,
+on by default). A prompt asks for one thing of a kind ("Name a bird of prey"), the player types an answer in 30
+seconds, and the answer scores by its layer: iMac 10, Newton 20 (the clever pick many make), Macintosh 40, Lisa 60,
+Apple II 80, Apple I 100. A guess the game does not know is turned down ("Not one we know: ... Try another.") and
+the clock keeps running; an answer ends the question, and the answers of every layer are shown, deepest first.
+The window, 520 by 300, fits a stock Lisa's screen. On its left is a shaft of six bands, one to a layer, in
+colours of their machines (Bondi blue, a slate green, beige, tan, brown and the wood of the Apple I's case). The
+first answer to reach a layer uncovers its machine, drawn small: an iMac, a Newton with its pen, a Macintosh, a
+Lisa, an Apple II with its monitor, an Apple I's bare board. The tunnel goes down as deep as the dig has, with a
+lamp at its end. Today's Dig is seven prompts picked from the date, the same on every Lisa with the same questions,
+and played once a day; a Practice Dig is seven at random, as often as wanted. At the end the dig log lists the
+seven answers and their points, the total and a rank (Topsoil Tourist under 100, up to Garage Legend at 600 or
+more), and the day's result, the best score and the count of digs are kept in `{T76}state`. Dig menu: Today's Dig
+(T), Practice Dig (P), Draw in Colour (K). In black and white the layers are patterns and the machines grey.
+
+**Matching**, the same in the game and in `mkdig.py match`: upper case, a leading "The" dropped, only letters and
+digits kept; an exact match with any of an answer's forms first, then, for forms of six letters or more, one
+letter wrong, missing, added, or two swapped, if only one answer is that near. So "vectrexx" is Vectrex,
+"flat headed cat" is Flat-headed cat, and "cote divoire" is Ivory Coast through its other form.
+
+**How many questions.** The owner: "for LisaDig we need 10,000 questions each with as many answers as possible
+each grouped by obscurity or less common", then "optomise the crap out of this so we can get all our questions and
+answers into stock and on a floppy." and "ok, lets design this to max out a floppy". At 30 to 80 answers a
+question, 10,000 questions are about 6 MB of text: more than any floppy, and more than a stock Lisa's memory. So
+the design is that memory never holds more than one question, and that the file packs as tightly as a 68000 can
+unpack it without building anything.
+
+**The file of questions** (`{T76}bank`, made by `tools/lisa/mkdig.py build` from `tools/lisa/a68dig/questions/*.txt`
+whenever the tool is built, and copied by the desktop with the tool because of its prefix). Each question is its
+own run of Huffman codes, so a question can be read and decoded alone: the game reads the tables once (under 5 KB),
+then for a question one LONGINT of an index (one to every sixteen questions) and one read of at most 2 KB. The
+symbols are the letters in lower case, the other characters, the commonest whole words, and four markers: the end
+of a prompt or an answer, another form of the same answer, the end of a layer (so a layer costs one code, not a
+byte an answer), and a flip of the next letter's case. Capitals follow a rule (a prompt's first letter, an answer
+word's first letter), so they cost nothing unless the flip is needed. There is a table of codes for each symbol
+that can come before (one character of context): after a Q the U costs a bit or two. The decode tables are DEFLATE's
+`puff.c`'s: how many codes of each length, then the symbols in order, which a Lisa uses as they are.
+
+What it gives, on the first 203 questions (14,838 answers, 197,891 bytes of text): 101,373 bytes, every question
+read back and compared by `mkdig.py build` itself. That is 477 bytes a question after 4,622 bytes of tables, and on
+the 340 KB a 400 KB diskette keeps beside the program, about **720 questions** of the same richness (73 answers
+each). For comparison, zlib on each question alone needs 87.5 KB for the same 203 and xz on the whole text 68 KB
+(with no question readable alone). Tried and left: a longer list of words (200 words save 3.5% over none);
+answers sorted with the letters each shares with the one before coded as a count (2%); two characters of context
+(about 15% smaller in principle, but its tables would not fit the 32 KB of globals a Lisa Pascal program has). With
+a ProFile the same file can be megabytes: the game's memory does not grow with it.
+
+**The questions.** Five files of LisaDig's own, written for it: geography, space, science and history; animals,
+plants, the body, food and drink; Apple's history, computing, video games and inventions; film, music, books,
+myths, sport and words; and a few written with the game. 203 questions, 14,838 answers (1,581 in the iMac layer,
+109 Newton, 4,493 Macintosh, 5,244 Lisa, 3,103 Apple II, 308 Apple I). `mkdig.py check` holds them to the rules in
+`questions/README.md`: ASCII, at least 20 answers, at most three in the Apple I layer, no two answers the game would
+take for each other, no prompt twice across the files (three of the first file's were dropped for the world file's
+fuller ones), every shown form short enough to type (five long titles in the culture file were shortened), and no
+question bigger than the game's buffers. A spot check of the Apple, history and astronomy questions found nothing
+wrong.
+
+**Building it.** The first compile stopped at "Size of global data is to large ( > 32K )": the buffers were cut to
+6,000 bytes of decode tables, 2 KB of words, 3 KB of a question's answer text, 300 forms and 250 answers, and
+`mkdig.py` refuses a bank or a question that would not fit them. Then 18,944 bytes of code and 28,298 bytes of
+globals. The icon is a cut through four coloured layers of earth with a Lisa uncovered in one and a shovel going in
+(`icons/a68dig.txt`). `lisa-lpcc.sh`, `lisa-a68tools.sh` and `build-lisa-os.sh` know `dig`; the bank is put on the
+disk beside the tool as the clock's `{T70}zones` is.
+
+**Tried in `lisarun`**, the disk of section 91 rebuilt with LisaDig (12 minutes 57) and the bank of all 203 put on
+it: the icon in colour; the title; a scripted dig: "vectrexx" (Lisa, 60), "Condor" for golf (Apple I, 100), a
+wrong guess turned down, then the time run out and every layer shown; the other four left to time out; the dig log
+and the best score. Changed after looking at the pictures: the score boxes show points, not the layer's number;
+the reveal no longer runs into "Return: on to the next" and skips a layer that has no answers; the log puts the
+answer before the prompt; a guess turned down clears the box; text on the two dark layers is white. With
+`--colour none`: the same game in black, white and patterns (the layers' names on white patches, after the first
+pictures showed them hard to read on grey).
+
+**On a Lisa without Aurora68** (`lisarun --stock`, the 2 MB disk of section 91 rebuilt with LisaDig in 8 minutes):
+the 203 questions found, the window on the 720 by 364 screen, a guess turned down, the time running out after 30
+seconds by Lisa OS's millisecond counter (`Timer`, as LisaTCP uses), the layers revealed; bus errors as without
+LisaDig. One fault found there: the day was counted from 2000 and a year before it taken as 2000, but such a Lisa's
+clock keeps years 1981 to 1995, so every year would have played the same digs. Days are now counted from 1 January
+1901, in the game and in `mkdig.py day` alike. Not tried: a real Lisa, a diskette with LisaDig on it, the Workshop's
+build of it (`lisa-a68tools.sh --tools dig`).

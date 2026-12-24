@@ -1,0 +1,364 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Animals, Plants, The Body, Food and Drink
+# Written for LisaDig on 23 and 24 December 2026, its first fifty of these subjects; the format and the rules are
+# README.md here.
+
+C Animals
+Q Name a mammal that lives in the sea
+1 Whale; Dolphin; Seal; Sea lion; Walrus; Sea otter / Otter; Orca / Killer whale
+2 Manatee
+3 Dugong; Narwhal; Beluga; Porpoise; Humpback whale; Blue whale; Sperm whale; Elephant seal; Fur seal; Grey whale; Leopard seal; Bottlenose dolphin
+4 Minke whale; Fin whale; Right whale; Bowhead whale; Pilot whale; Harp seal; Grey seal; Monk seal; Hooded seal; Weddell seal; Sei whale; Risso's dolphin; Steller sea lion; Polar bear; Beaked whale; False killer whale; Spinner dolphin
+5 Dall's porpoise; Bryde's whale; Ringed seal; Bearded seal; Crabeater seal; Ross seal; Spotted seal; Ribbon seal; Pygmy sperm whale; Dwarf sperm whale; Melon-headed whale; Pygmy killer whale; Hector's dolphin; Commerson's dolphin; Irrawaddy dolphin; Marine otter; Rough-toothed dolphin; Spectacled porpoise; Finless porpoise
+6 Vaquita
+
+Q Name a breed of dog
+1 Labrador / Labrador retriever; Golden retriever; German shepherd / Alsatian; Poodle; Bulldog; Beagle; Chihuahua; Dachshund / Sausage dog; Pug; Rottweiler; Boxer; Husky / Siberian husky
+3 Border collie; Rough collie; Great Dane; Doberman / Dobermann; Greyhound; Jack Russell / Jack Russell terrier; Yorkshire terrier / Yorkie; Shih Tzu; Cocker spaniel; Springer spaniel; St Bernard / Saint Bernard; Pomeranian; Corgi; Schnauzer; Maltese; Whippet; Bloodhound; Dalmatian; Mastiff; Newfoundland; Staffordshire bull terrier / Staffie; Pit bull / American pit bull terrier; French bulldog / Frenchie; Basset hound; Pekingese; Cavalier King Charles spaniel; West Highland terrier / Westie; Scottish terrier / Scottie; Irish setter / Red setter; Bull terrier; Airedale / Airedale terrier; Old English sheepdog; Shetland sheepdog / Sheltie; Afghan hound; Boston terrier
+4 Weimaraner; Shar pei; Basenji; Saluki; Borzoi; Vizsla; Rhodesian ridgeback; Bernese mountain dog; Shiba Inu; Papillon; Keeshond; Leonberger; Bedlington terrier; Kerry blue terrier; Pointer; Bullmastiff; Cane corso; Belgian malinois / Malinois; Brittany; Australian shepherd; Great Pyrenees / Pyrenean mountain dog; Irish wolfhound; Deerhound / Scottish deerhound; Border terrier; Cairn terrier; Norfolk terrier; Pharaoh hound; Dogue de Bordeaux; Akita; Samoyed; Chow chow; Lhasa apso; Bichon frise; Alaskan malamute / Malamute; Portuguese water dog; Tibetan terrier; Chinese crested
+5 Puli; Komondor; Otterhound; Lagotto Romagnolo; Kooikerhondje; Sloughi; Mudi; Thai ridgeback; Bergamasco; Spinone / Italian spinone; Kuvasz; Tibetan mastiff; Affenpinscher; Schipperke; Coton de Tulear; Sealyham terrier; Dandie Dinmont terrier; Glen of Imaal terrier; Plott hound; Bluetick coonhound; Redbone coonhound; Chinook; Toller / Duck tolling retriever; Kai Ken; Jindo; Sussex spaniel; Clumber spaniel; Field spaniel; Boykin spaniel; Bracco Italiano; Hovawart; Beauceron; Briard; Bouvier des Flandres; Azawakh
+6 Norwegian lundehund / Lundehund; Xoloitzcuintli / Xolo / Mexican hairless
+
+Q Name a snake
+1 Cobra; Python; Rattlesnake; Boa constrictor / Boa; Anaconda; Viper; Adder; Grass snake
+3 King cobra; Black mamba; Green mamba; Corn snake; Garter snake; Copperhead; Cottonmouth / Water moccasin; Sea snake; Coral snake; Puff adder; Taipan; Asp; Kingsnake / King snake; Milk snake; Sidewinder; Gaboon viper; Tiger snake; Eastern brown snake / Brown snake; Diamondback / Diamondback rattlesnake; Reticulated python; Burmese python; Ball python / Royal python; Rat snake; Smooth snake
+4 Boomslang; Bushmaster; Fer-de-lance; Krait; Saw-scaled viper; Russell's viper; Death adder; Hognose snake; Green tree python; Emerald tree boa; Rock python / African rock python; Carpet python; Vine snake; Water snake; Racer; Coachwhip; Whip snake; Indigo snake; Pit viper; Blind snake; Egg-eating snake; Flying snake; Twig snake; Mulga snake / King brown; Red-bellied black snake; Bull snake; Gopher snake; Horned viper; Rhinoceros viper; Spitting cobra; Cape cobra
+5 Jararaca; Lancehead; Habu; Mojave rattlesnake; Massasauga; File snake / Wart snake; Keelback; Wolf snake; Kukri snake; Mangrove snake; Shieldtail; Pygmy rattlesnake; Eyelash viper; Malayan pit viper; Brown tree snake; Mussurana; Sand boa; Rubber boa; Rosy boa; Dugite; Thread snake; Worm snake; Rinkhals
+6 Tentacled snake; Bandy-bandy; Sunbeam snake
+
+Q Name an insect
+1 Ant; Bee; Fly; Butterfly; Moth; Beetle; Mosquito; Wasp; Ladybird / Ladybug; Grasshopper; Cockroach; Dragonfly
+3 Cricket; Termite; Flea; Louse / Lice; Earwig; Mayfly; Hornet; Bumblebee; Firefly; Praying mantis / Mantis; Stick insect / Walking stick; Aphid / Greenfly; Locust; Cicada; Gnat; Horsefly; Silverfish; Bedbug; Damselfly; Weevil; Stag beetle; Dung beetle; Scarab; Monarch butterfly / Monarch; Red admiral; Midge; Fruit fly
+4 Lacewing; Caddisfly; Stonefly; Leaf insect; Katydid; Water boatman; Pond skater / Water strider; Thrips; Scale insect; Whitefly; Mealybug; Leafhopper; Froghopper / Spittlebug; Lanternfly; Crane fly; Hoverfly; Sawfly; Ichneumon wasp / Ichneumon; Glow-worm; Firebrat; Booklouse; Mole cricket; Click beetle; Boll weevil; Tsetse fly; Botfly; Bluebottle / Blowfly; Sandfly; Cockchafer / Maybug; Assassin bug; Stink bug / Shield bug; Backswimmer; Antlion; Silkworm / Silk moth; Hawk moth / Hawkmoth; Swallowtail; Cabbage white; Peacock butterfly; Rhinoceros beetle; Tiger beetle; Bark beetle; Bombardier beetle
+5 Bristletail; Alderfly; Owlfly; Treehopper; Thornbug; Snakefly; Scorpionfly; Dobsonfly; Mantisfly; Jewel beetle; Hercules beetle; Goliath beetle; Darkling beetle; Velvet ant; Tarantula hawk; Cuckoo wasp; Fig wasp; Gall wasp; Weta; Jerusalem cricket; Cave cricket; Morpho; Gladiator / Heel-walker; Twisted-wing parasite / Strepsipteran
+6 Webspinner; Ice crawler / Rock crawler; Angel insect / Zorapteran
+
+Q Name a bird of prey
+1 Eagle; Hawk; Falcon; Owl; Vulture; Condor; Kestrel; Buzzard
+3 Peregrine falcon / Peregrine; Bald eagle; Golden eagle; Osprey; Kite; Red kite; Harrier; Sparrowhawk; Goshawk; Barn owl; Snowy owl; Tawny owl; Eagle owl; Merlin; Hobby; Harpy eagle; Red-tailed hawk; White-tailed eagle / Sea eagle; Secretary bird
+4 Gyrfalcon; Caracara; Lammergeier / Bearded vulture; Lanner; Saker; Marsh harrier; Hen harrier; Honey buzzard; Philippine eagle; Fish eagle; Steller's sea eagle; Martial eagle; Crowned eagle; Turkey vulture; Griffon vulture; Egyptian vulture; King vulture; Black vulture; Black kite; Long-eared owl; Short-eared owl; Little owl; Burrowing owl; Great horned owl; Screech owl; Elf owl; Pygmy owl; Scops owl; Harris's hawk; Wedge-tailed eagle
+5 Aplomado falcon; Laughing falcon; Snail kite; Crane hawk; Lappet-faced vulture; Hooded vulture; Palm-nut vulture; Serpent eagle; Hawk-eagle; Booted eagle; Tawny eagle; Verreaux's eagle; Fish owl; Barking owl; Boobook / Morepork; Ural owl; Montagu's harrier; Rough-legged buzzard; Falconet; Pygmy falcon; Forest falcon; Swallow-tailed kite; Brahminy kite; Whistling kite; Black-shouldered kite
+6 Bateleur; Bat hawk
+
+Q Name a breed of domestic cat
+1 Siamese; Persian; Maine Coon; Bengal; Sphynx; Ragdoll; British Shorthair
+3 Abyssinian; Burmese; Russian Blue; Scottish Fold; Birman; Manx; Norwegian Forest cat / Norwegian Forest; Siberian; Exotic Shorthair; Devon Rex; Cornish Rex; Turkish Van; Turkish Angora; Himalayan; Oriental Shorthair / Oriental; American Shorthair; Savannah; Egyptian Mau
+4 Tonkinese; Burmilla; Balinese; Chartreux; Korat; Ocicat; Somali; Bombay; Singapura; Havana Brown / Havana; Selkirk Rex; Japanese Bobtail; Munchkin; LaPerm; American Curl; Snowshoe; Ragamuffin; Toyger; Javanese; Nebelung; Cymric; Pixie-bob; Colorpoint Shorthair
+5 Sokoke; Kurilian Bobtail; Peterbald; Donskoy / Don Sphynx; Chausie; Australian Mist; Serengeti; York Chocolate; Bambino; Minskin; American Wirehair; German Rex; Ukrainian Levkoy; Aegean; Arabian Mau; European Shorthair; Tiffanie; Ojos Azules; Mekong Bobtail; Suphalak
+6 Lykoi; Khao Manee
+
+Q Name an animal native to Australia
+1 Kangaroo; Koala; Wombat; Platypus; Emu; Wallaby; Kookaburra; Echidna; Tasmanian devil
+3 Cassowary; Quokka; Possum; Sugar glider; Bilby; Frilled lizard / Frill-necked lizard; Goanna; Saltwater crocodile; Funnel-web spider; Redback spider; Box jellyfish; Taipan; Cockatoo; Galah; Lyrebird; Budgerigar / Budgie; Black swan; Thorny devil; Blue-tongued lizard / Bluetongue; Bandicoot; Wallaroo; Tree kangaroo; Rosella; Rainbow lorikeet / Lorikeet; Australian magpie / Magpie; Tawny frogmouth; Thylacine / Tasmanian tiger
+4 Numbat; Quoll; Potoroo; Bettong; Pademelon; Dunnart; Antechinus; Honey possum; Cuscus; Queensland lungfish / Lungfish; Barramundi; Murray cod; Gang-gang cockatoo; Corella; Brolga; Jabiru; Bowerbird; Fairywren; Malleefowl; Brush turkey; Perentie; Shingleback; Leadbeater's possum; Greater glider; Flying fox; Ghost bat; Pygmy possum; Dugong; Huntsman spider; Freshwater crocodile; Blue-ringed octopus; Leafy seadragon; Weedy seadragon
+5 Mulgara; Kowari; Ningaui; Planigale; Kultarr; Rufous hare-wallaby; Hopping mouse; Rakali / Water rat; Plains-wanderer; Gouldian finch; Corroboree frog; Water-holding frog; Pig-nosed turtle
+6 Marsupial mole; Night parrot; Gastric-brooding frog
+
+Q Name a kind of shark
+1 Great white shark / Great white / White shark; Hammerhead; Tiger shark; Whale shark; Bull shark; Mako
+3 Basking shark; Nurse shark; Blue shark; Lemon shark; Thresher shark; Blacktip shark / Blacktip; Oceanic whitetip / Whitetip; Reef shark; Greenland shark; Sand tiger shark / Sand tiger; Megalodon; Dogfish; Leopard shark; Zebra shark; Grey reef shark
+4 Megamouth; Goblin shark; Wobbegong; Porbeagle; Angel shark; Cookiecutter shark; Frilled shark; Sixgill shark / Sixgill; Sevengill shark / Sevengill; Silky shark; Catshark; Bamboo shark; Epaulette shark; Horn shark; Port Jackson shark; Salmon shark; Sleeper shark; Tope / School shark; Bonnethead; Sawshark; Swell shark; Spinner shark; Dusky shark; Sandbar shark; Galapagos shark; Bronze whaler / Copper shark
+5 Lantern shark; Smoothhound; Gulper shark; Blind shark; Crocodile shark; Pygmy shark; Ganges shark; Velvet belly; Kitefin shark; Bramble shark; Pyjama shark; Prickly shark
+
+Q Name a freshwater fish
+1 Trout; Salmon; Carp; Pike; Catfish; Goldfish; Bass; Perch; Piranha; Tilapia
+3 Bream; Roach; Tench; Chub; Barbel; Minnow; Grayling; Zander; Walleye; Sturgeon; Guppy; Neon tetra / Tetra; Angelfish; Koi; Bluegill; Muskellunge / Muskie; Arctic char / Char; Eel; Gar; Stickleback; Discus; Oscar; Betta / Siamese fighting fish; Arapaima; Electric eel; Crappie; Sunfish
+4 Rudd; Dace; Gudgeon; Bleak; Ruffe; Bowfin; Paddlefish; Lungfish; Loach; Molly; Platy; Swordtail; Danio / Zebrafish; Cichlid; Rasbora; Gourami; Pleco / Plecostomus; Corydoras; Snakehead; Nile perch; Burbot; Whitefish; Pacu; Tigerfish; Arowana; Knifefish; Killifish; Pumpkinseed; Barb; Ide / Orfe; Sterlet; Bitterling; Bichir
+5 Mahseer; Taimen; Huchen; Pollan; Mooneye; Goldeye; Quillback; Redhorse; Nase; Vimba; Elephantnose fish; Darter; Shiner
+6 Vendace
+
+Q Name a breed of horse or pony
+1 Arabian / Arab; Thoroughbred; Shetland pony / Shetland; Clydesdale; Shire horse / Shire; Mustang; Quarter horse; Appaloosa
+3 Lipizzaner / Lipizzan; Friesian; Andalusian; Welsh pony / Welsh cob; Connemara; Percheron; Suffolk Punch; Morgan; Exmoor pony; Dartmoor pony; New Forest pony; Highland pony; Icelandic horse / Icelandic; Falabella; Haflinger; Paint horse; Tennessee walking horse; Standardbred; Hanoverian; Belgian / Brabant; Brumby; Fell pony
+4 Akhal-Teke; Cleveland Bay; Hackney; Trakehner; Lusitano; Fjord / Norwegian Fjord; Paso Fino; Criollo; Camargue; Knabstrupper; Holsteiner; Oldenburg; Dutch warmblood; Irish draught; Gypsy cob / Gypsy Vanner / Irish cob; Dales pony; American Saddlebred / Saddlebred; Missouri Fox Trotter; Marwari; Waler; Peruvian Paso; Ardennes / Ardennais; Selle Francais; Mongolian horse; Barb; Caspian; Rocky Mountain horse; Chincoteague pony
+5 Eriskay pony; Noriker; Boulonnais; Breton; Comtois; Kladruber; Tersk; Budyonny; Orlov trotter; Kathiawari; Sorraia; Garrano; Mangalarga Marchador; Kabardin; Karabakh; Jutland; Gotland pony; Hucul; Konik; Shagya; Kerry bog pony
+6 Yakut horse
+
+Q Name a wild member of the cat family (living or extinct)
+1 Lion; Tiger; Leopard; Cheetah; Jaguar; Lynx; Puma / Cougar / Mountain lion; Panther
+3 Snow leopard; Ocelot; Bobcat; Clouded leopard; Serval; Caracal; Wildcat / European wildcat; Sabre-toothed cat / Sabre-toothed tiger / Smilodon
+4 Margay; Jaguarundi; Fishing cat; Sand cat; Pallas's cat / Manul; Black-footed cat; Iberian lynx; Canada lynx; African golden cat; Asian golden cat; Leopard cat; Jungle cat; Rusty-spotted cat; Marbled cat
+5 Kodkod / Guigna; Oncilla; Andean mountain cat / Andean cat; Chinese mountain cat; Geoffroy's cat; Pampas cat / Colocolo; Sunda clouded leopard; Cave lion; American lion; Homotherium / Scimitar cat
+6 Flat-headed cat; Bay cat / Borneo bay cat
+
+Q Name a rodent
+1 Mouse; Rat; Squirrel; Hamster; Guinea pig / Cavy; Beaver; Gerbil; Chipmunk; Porcupine
+2 Capybara
+3 Vole; Lemming; Marmot; Groundhog / Woodchuck; Chinchilla; Dormouse; Prairie dog; Gopher; Muskrat; Jerboa; Coypu / Nutria; Naked mole rat / Mole rat; Flying squirrel; Harvest mouse; Wood mouse / Field mouse; Water vole; Ground squirrel
+4 Degu; Agouti; Kangaroo rat; Woodrat / Pack rat; Paca; Mara; Viscacha; Spiny mouse; Deer mouse; Cotton rat; Cane rat; Bamboo rat; Hopping mouse; Jumping mouse; Pocket mouse
+5 Tuco-tuco; Hutia; Springhare; Gundi; Jird; Souslik / Suslik; Zokor; Dassie rat; Bandicoot rat; Birch mouse; Kangaroo mouse; Rakali
+6 Mountain beaver; Pacarana
+
+Q Name a primate (a monkey, ape, lemur or relative)
+1 Chimpanzee / Chimp; Gorilla; Orangutan; Baboon; Lemur; Gibbon; Mandrill
+2 Human / Homo sapiens
+3 Bonobo; Capuchin; Macaque; Marmoset; Tamarin; Howler monkey; Spider monkey; Squirrel monkey; Proboscis monkey; Rhesus monkey; Colobus; Japanese macaque / Snow monkey; Aye-aye; Tarsier; Loris / Slow loris; Bushbaby / Galago; Vervet; Langur
+4 Siamang; Gelada; Drill; Uakari; Saki; Titi monkey / Titi; Night monkey / Owl monkey; Woolly monkey; Muriqui / Woolly spider monkey; Sifaka; Indri; Mangabey; Guenon; Patas monkey; Douc; Snub-nosed monkey; Potto; Mouse lemur; Bamboo lemur; Pygmy marmoset; De Brazza's monkey; Diana monkey
+5 Talapoin; Lutung; Surili; Sportive lemur; Woolly lemur / Avahi; Fork-marked lemur; Dwarf lemur; Lion-tailed macaque; Barbary macaque / Barbary ape; Allen's swamp monkey; Bonnet macaque; Toque macaque; Goeldi's monkey / Goeldi's marmoset; Hoolock gibbon
+6 Kipunji; Angwantibo
+
+C Plants
+Q Name a coniferous tree
+1 Pine; Fir; Spruce; Cedar; Redwood; Cypress
+3 Yew; Larch; Sequoia / Giant sequoia; Juniper; Hemlock; Douglas fir; Monkey puzzle; Scots pine; Leyland cypress / Leylandii; Cedar of Lebanon; Bristlecone pine; Norway spruce; Sitka spruce; Western red cedar; Kauri; Swamp cypress / Bald cypress; Dawn redwood; Norfolk Island pine; Lodgepole pine; Ponderosa pine; Blue spruce
+4 Podocarp; Thuja / Arborvitae; Stone pine / Umbrella pine; Monterey pine; Corsican pine; Noble fir; Nordmann fir; Fraser fir; Balsam fir; Grand fir; Silver fir; Tamarack; Hinoki; Sugi / Japanese cedar / Cryptomeria; Deodar; Atlas cedar; Bunya pine; Monterey cypress; Italian cypress; Pinyon / Pinyon pine; Loblolly pine; Aleppo pine; Maritime pine; Jack pine
+5 Huon pine; Kahikatea; Rimu; Totara; Incense cedar; Lawson cypress / Port Orford cedar; Nootka cypress; Longleaf pine; Sugar pine; Whitebark pine; Chinese fir
+6 Wollemi pine
+
+Q Name a deciduous tree (one that sheds all its leaves each year)
+1 Oak; Maple; Birch; Beech; Ash; Elm; Willow
+2 Larch
+3 Sycamore; Poplar; Sweet chestnut / Chestnut; Horse chestnut; Lime / Linden; Alder; Hazel; Walnut; Cherry; Apple; Hornbeam; Aspen; Rowan / Mountain ash; Hawthorn; Plane / London plane; Hickory; Dogwood; Pear; Plum; Cottonwood; Elder
+4 Ginkgo; Tulip tree; Sweetgum / Liquidambar; Catalpa; Black locust / Robinia; Honey locust; Mulberry; Sassafras; Persimmon; Pecan; Butternut; Buckeye; Whitebeam; Crab apple; Medlar; Quince; Fig; Pawpaw; Service tree / Wild service tree; Blackthorn / Sloe; Spindle; Hackberry; Tupelo / Black gum; Sumac; Laburnum; Redbud / Judas tree; Peach; Apricot; Almond
+5 Bald cypress / Swamp cypress; Kentucky coffee tree; Osage orange; Hop hornbeam; Wingnut; Katsura; Tree of heaven / Ailanthus; Empress tree / Paulownia; Pagoda tree; Persian ironwood / Parrotia; Baobab; Handkerchief tree / Dove tree; Zelkova; Golden rain tree; Silk tree; Cucumber tree
+6 Dawn redwood
+
+Q Name a flower that grows from a bulb or corm
+1 Tulip; Daffodil / Narcissus; Crocus; Hyacinth; Lily; Snowdrop; Bluebell
+3 Gladiolus; Iris; Amaryllis / Hippeastrum; Freesia; Allium; Grape hyacinth / Muscari; Fritillary / Fritillaria; Crown imperial; Snowflake / Leucojum; Crocosmia / Montbretia; Autumn crocus / Colchicum / Meadow saffron; Jonquil
+4 Scilla / Squill; Nerine; Chionodoxa / Glory of the snow; Ixia; Sparaxis; Watsonia; Camassia / Camas; Dog's-tooth violet / Erythronium; Brodiaea; Acidanthera; Lycoris / Spider lily; Crinum; Pineapple lily / Eucomis; Star of Bethlehem / Ornithogalum; Paperwhite
+5 Puschkinia; Triteleia; Babiana; Tritonia; Sternbergia; Rain lily / Zephyranthes; Galtonia / Summer hyacinth; Tigridia / Tiger flower; Cardiocrinum / Giant lily; Scadoxus / Blood lily; Haemanthus; Lachenalia / Cape cowslip; Veltheimia; Moraea; Hesperantha; Cyrtanthus / Fire lily; Brunsvigia; Dierama / Angel's fishing rod; Romulea
+6 Chincherinchee
+
+Q Name a plant that is poisonous to eat
+1 Foxglove; Deadly nightshade / Belladonna; Hemlock / Poison hemlock; Poison ivy; Oleander; Yew
+3 Lily of the valley; Monkshood / Aconite / Wolfsbane; Castor oil plant / Castor bean; Daffodil; Mistletoe; Holly; Rhododendron; Azalea; Laburnum; Ragwort; Hellebore / Christmas rose; Thorn apple / Datura / Jimsonweed; Mandrake; Henbane; Privet; Wisteria; Larkspur / Delphinium; Angel's trumpet / Brugmansia; Lords and ladies / Cuckoo pint
+4 Water hemlock / Cowbane; Tobacco; Rosary pea / Jequirity; Pokeweed; Dieffenbachia / Dumb cane; Woody nightshade / Bittersweet; Hemlock water dropwort; Autumn crocus / Colchicum; Gloriosa lily / Flame lily; Strychnine tree / Nux vomica; Daphne / Mezereon; Lantana; Yellow oleander; Sago palm / Cycad; Buttercup; Bryony; Horse chestnut / Conker; Ivy; Spindle; Cherry laurel; Mountain laurel / Kalmia; Milkweed
+5 White snakeroot; Moonseed; Suicide tree / Cerbera; Corn cockle; Herb Paris; Baneberry / Doll's eyes; Death camas; Box; Locoweed; Carolina jessamine / Gelsemium; Physic nut / Jatropha; Dogbane
+6 Tutu; Manchineel
+
+Q Name a plant in the grass family (cereals count)
+1 Wheat; Rice; Maize / Corn; Barley; Oats; Rye
+2 Bamboo; Sugar cane
+3 Millet; Sorghum; Spelt; Lemongrass; Pampas grass; Couch grass / Quackgrass; Ryegrass; Fescue; Bluegrass / Kentucky bluegrass; Marram grass; Reed / Common reed; Wild rice; Timothy; Bermuda grass; Elephant grass / Napier grass; Triticale
+4 Teff; Emmer; Einkorn; Khorasan / Kamut; Bentgrass / Bent grass; Cocksfoot / Orchard grass; Esparto; Vetiver; Switchgrass; Miscanthus; Zoysia; St Augustine grass; Buffalo grass; Foxtail; Feather grass / Stipa; Barnyard grass; Crabgrass; Wild oat; Brome; Fountain grass; Giant reed / Arundo
+5 Fonio; Spinifex; Big bluestem; Blue grama; Darnel; Yorkshire fog; Sweet vernal grass; Quaking grass; Hare's tail grass; Lyme grass; Sea oats; Canary grass; Rhodes grass; Johnson grass; Cogon grass; Kikuyu grass; Guinea grass; Finger millet / Ragi
+6 Job's tears
+
+Q Name a vegetable whose edible part grows underground
+1 Potato; Carrot; Onion; Garlic; Beetroot / Beet; Radish; Turnip; Parsnip; Sweet potato / Kumara
+3 Swede / Rutabaga; Yam; Cassava / Manioc / Yuca; Celeriac / Celery root; Jerusalem artichoke / Sunchoke; Horseradish; Shallot; Daikon / Mooli; Taro
+4 Salsify; Scorzonera / Black salsify; Jicama / Yam bean; Burdock / Gobo; Lotus root; Water chestnut; Konjac; Arrowroot; Skirret; Chinese artichoke / Crosne; Hamburg parsley / Parsley root; Tiger nut / Chufa; Malanga / Yautia; Eddoe; Ramps
+5 Oca; Ulluco; Yacon; Mashua; Camas; Rampion; Turnip-rooted chervil / Chervil root; Achira; Arracacha; Maca
+6 Pignut / Earthnut
+
+Q Name a climbing plant or vine
+1 Ivy; Grapevine / Grape vine / Grape; Honeysuckle; Clematis; Wisteria; Sweet pea; Jasmine; Passion flower / Passionflower
+3 Morning glory; Bougainvillea; Climbing rose / Rambling rose; Hop / Hops; Virginia creeper; Boston ivy; Kudzu; Bindweed; Runner bean; Climbing hydrangea; Trumpet vine / Trumpet creeper; Nasturtium; Pea; Cucumber; Kiwi / Kiwifruit; Pothos / Devil's ivy; Black-eyed Susan vine / Thunbergia
+4 Bittersweet; Russian vine / Mile-a-minute; Hoya / Wax plant; Mandevilla; Stephanotis; Star jasmine; Chocolate vine / Akebia; Moonflower; Smilax / Greenbrier; Bryony; Bitter melon / Bitter gourd; Gourd; Loofah / Luffa; Creeping fig; Poison ivy
+5 Cup and saucer vine / Cobaea; Cypress vine; Dodder; Rattan; Lablab / Hyacinth bean; Chayote; Yam; Gloriosa / Glory lily; Bleeding heart vine; Flame vine; Coral vine; Snail vine; Rangoon creeper; Bower vine / Pandorea; Hardenbergia; Canary creeper; Schisandra; Spanish flag; Black pepper / Pepper vine
+6 Jade vine; Vanilla
+
+Q Name a herb used in cooking
+1 Basil; Parsley; Mint; Rosemary; Thyme; Sage; Oregano; Coriander / Cilantro; Dill; Chives
+3 Tarragon; Marjoram; Bay leaf / Bay; Lemongrass; Fennel; Chervil; Lemon balm; Sorrel; Lavender; Savory / Summer savory; Curry leaf / Curry leaves; Thai basil; Borage; Garlic chives / Chinese chives; Wild garlic / Ramsons; Fenugreek / Methi
+4 Lovage; Lemon verbena; Shiso / Perilla; Epazote; Hyssop; Angelica; Vietnamese coriander / Rau ram; Makrut lime leaf / Kaffir lime leaf; Pandan; Holy basil / Tulsi
+5 Sweet cicely; Salad burnet / Burnet; Woodruff / Sweet woodruff; Mitsuba; File / Sassafras; Lemon myrtle; Fish mint / Houttuynia; Rice paddy herb / Ngo om
+6 Hoja santa; Papalo
+
+Q Name a cactus or succulent
+1 Aloe vera / Aloe; Prickly pear / Opuntia; Saguaro; Jade plant; Agave; Christmas cactus; Barrel cactus
+3 Echeveria; Houseleek / Hens and chicks / Sempervivum; Sedum / Stonecrop; Snake plant / Mother-in-law's tongue; Living stones / Lithops; Haworthia; Kalanchoe; Peyote; Cholla; Organ pipe cactus; String of pearls
+4 Dragon fruit / Pitaya; Moon cactus; Easter cactus; Bunny ears cactus / Bunny ears; Burro's tail / Donkey's tail; Crown of thorns; Aeonium; Ice plant; Hedgehog cactus; Pincushion cactus / Mammillaria; Old man cactus; Panda plant; Mother of thousands; String of hearts
+5 Bishop's cap; Rat tail cactus; Ghost plant / Graptopetalum; Paddle plant / Flapjack; Elephant bush / Portulacaria; Hoodia; Stapelia; Pencil cactus; Night-blooming cereus / Queen of the night; String of bananas; Pachyphytum / Moonstones; Gasteria; Pachypodium / Madagascar palm; Desert rose / Adenium; Baby toes / Fenestraria; Split rock / Pleiospilos; Mistletoe cactus / Rhipsalis; Cardon; Dudleya
+6 Boojum tree / Boojum
+
+Q Name a plant used to make a drink
+1 Tea; Coffee; Grape; Hop / Hops; Orange; Apple; Lemon
+3 Cocoa / Cacao; Barley; Sugar cane; Agave / Blue agave; Juniper; Rice; Mint / Peppermint; Chamomile; Coconut; Potato; Rye; Wheat; Maize / Corn; Ginger; Elderflower / Elder / Elderberry; Blackcurrant; Cranberry; Pear; Plum; Cherry; Pineapple; Tomato; Lime; Grapefruit
+4 Yerba mate / Mate; Rooibos; Wormwood; Anise / Aniseed; Kola nut / Cola; Guarana; Chicory; Sorghum; Rosehip; Lemongrass; Linden / Lime blossom; Dandelion; Burdock; Sarsaparilla; Sassafras; Hibiscus; Honeybush; Pomegranate; Tamarind; Sloe / Blackthorn; Jasmine
+5 Cinchona; Gentian; Kava; Cashew; Birch; Spruce; Heather; Caraway; Guayusa; Coca; Mahua; Cassava; Millet; Butterfly pea
+6 Yaupon
+
+Q Name a plant whose name is also a girl's first name
+1 Rose; Lily; Daisy; Violet; Poppy; Iris; Jasmine; Holly; Ivy
+3 Heather; Hazel; Willow; Fern; Primrose; Rosemary; Olive; Dahlia; Camellia
+4 Marigold; Myrtle; Laurel; Juniper; Daphne; Erica; Veronica; Viola; Magnolia; Rosa
+5 Melissa; Bryony / Briony; Marguerite; Hyacinth
+
+Q Name a plant whose seeds or fruit are pressed for oil
+1 Olive; Sunflower; Rapeseed / Canola; Coconut; Peanut / Groundnut; Soybean / Soya / Soy; Oil palm / Palm; Sesame
+3 Maize / Corn; Cotton / Cottonseed; Flax / Linseed; Safflower; Avocado; Almond; Walnut; Hemp; Castor oil plant / Castor bean / Castor; Mustard; Grape; Pumpkin; Argan; Jojoba; Hazelnut; Rice / Rice bran; Poppy; Macadamia
+4 Evening primrose; Borage / Starflower; Shea; Tung; Camellia / Tea seed; Jatropha; Neem; Perilla; Babassu; Cocoa / Cacao; Apricot; Chia; Black seed / Nigella / Black cumin
+5 Sea buckthorn; Moringa; Rosehip; Marula; Baobab; Kapok; Niger seed / Noug; Camelina; Tamanu
+6 Meadowfoam
+
+C The Body
+Q Name a bone in the human body
+1 Skull; Femur / Thigh bone; Rib; Tibia / Shin bone; Humerus; Pelvis / Hip bone; Jawbone / Mandible / Jaw; Collarbone / Clavicle; Kneecap / Patella; Vertebra / Vertebrae
+2 Stirrup / Stapes
+3 Fibula; Ulna; Radius; Sternum / Breastbone; Scapula / Shoulder blade; Coccyx / Tailbone; Sacrum; Phalanx / Phalanges; Metacarpal; Metatarsal; Cranium; Hammer / Malleus; Anvil / Incus; Carpal; Tarsal; Cheekbone / Zygomatic bone
+4 Maxilla; Calcaneus / Heel bone; Talus / Ankle bone; Atlas; Axis; Ilium; Ischium; Pubis / Pubic bone; Occipital bone / Occipital; Frontal bone; Parietal bone; Temporal bone; Nasal bone
+5 Hyoid; Sphenoid; Ethmoid; Lacrimal bone; Palatine bone; Scaphoid; Lunate; Triquetrum; Pisiform; Trapezium; Trapezoid; Capitate; Hamate; Navicular; Cuboid; Cuneiform; Sesamoid
+6 Vomer
+
+Q Name an organ of the human body
+1 Heart; Brain; Lungs / Lung; Liver; Kidney / Kidneys; Stomach; Intestines / Intestine / Gut / Bowel
+2 Skin
+3 Pancreas; Spleen; Bladder / Urinary bladder; Gallbladder; Appendix; Thyroid; Small intestine; Large intestine / Colon; Oesophagus / Esophagus / Gullet; Tongue; Eye; Ear; Nose; Uterus / Womb; Ovary / Ovaries; Testicle / Testis / Testes; Prostate; Tonsil / Tonsils; Thymus; Adrenal gland / Adrenal; Pituitary gland / Pituitary; Larynx / Voice box; Trachea / Windpipe; Rectum
+4 Spinal cord; Placenta; Pineal gland; Parathyroid; Duodenum; Pharynx; Lymph node; Fallopian tube; Cervix; Salivary gland; Ureter; Urethra
+5 Epididymis; Seminal vesicle; Caecum / Cecum; Ileum; Jejunum
+6 Mesentery
+
+Q Name a muscle in the human body
+1 Biceps; Triceps; Abs / Abdominals; Quadriceps / Quads; Hamstring / Hamstrings; Calf; Gluteus maximus / Glutes; Pectoralis major / Pecs / Pectorals; Deltoid / Delts
+2 Diaphragm
+3 Gastrocnemius; Soleus; Trapezius / Traps; Latissimus dorsi / Lats; Rectus abdominis; Obliques / External oblique; Sartorius; Masseter
+4 Gluteus medius; Biceps femoris; Rectus femoris; Vastus lateralis; Vastus medialis; Tibialis anterior; Psoas / Iliopsoas; Sternocleidomastoid; Serratus anterior; Rhomboid / Rhomboids; Erector spinae; Transversus abdominis; Piriformis; Intercostals / Intercostal muscles; Pectoralis minor
+5 Iliacus; Temporalis; Orbicularis oculi; Orbicularis oris; Buccinator; Frontalis; Platysma; Zygomaticus; Brachialis; Brachioradialis; Pronator teres; Supinator; Teres major; Teres minor; Infraspinatus; Supraspinatus; Subscapularis; Tensor fasciae latae; Gracilis; Pectineus; Peroneus longus / Fibularis longus; Plantaris; Popliteus; Levator scapulae; Coracobrachialis; Anconeus; Gluteus minimus; Procerus; Mentalis; Adductor longus
+6 Stapedius
+
+Q Name a part of the human eye
+1 Pupil; Iris; Retina; Cornea; Lens; Eyelid; Eyelash
+3 Sclera; Optic nerve; Tear duct; Macula; Fovea; Conjunctiva; Vitreous humour / Vitreous humor / Vitreous; Aqueous humour / Aqueous humor; Rods; Cones; Choroid; Blind spot / Optic disc; Lacrimal gland / Tear gland
+4 Ciliary body; Ciliary muscle; Suspensory ligament / Zonules; Anterior chamber; Posterior chamber; Uvea
+5 Canthus; Meibomian gland; Caruncle; Trabecular meshwork; Schlemm's canal / Canal of Schlemm; Limbus; Punctum; Tenon's capsule; Descemet's membrane; Bruch's membrane
+6 Plica semilunaris
+
+Q Name a part of the human brain
+1 Cerebrum; Cerebellum; Brainstem / Brain stem; Frontal lobe; Cerebral cortex / Cortex; Hippocampus
+3 Amygdala; Hypothalamus; Thalamus; Medulla oblongata / Medulla; Pons; Temporal lobe; Parietal lobe; Occipital lobe; Corpus callosum; Midbrain; Prefrontal cortex
+4 Ventricles; Basal ganglia; Broca's area; Wernicke's area; Motor cortex; Visual cortex; Limbic system; Forebrain; Hindbrain; Olfactory bulb
+5 Diencephalon; Striatum; Caudate nucleus; Putamen; Globus pallidus; Substantia nigra; Cingulate gyrus / Cingulate cortex; Insula; Fornix; Mammillary bodies; Tectum; Tegmentum; Septum pellucidum; Choroid plexus; Somatosensory cortex; Locus coeruleus; Reticular formation; Nucleus accumbens; Subthalamic nucleus; Superior colliculus; Epithalamus; Lateral sulcus / Sylvian fissure; Central sulcus; Entorhinal cortex; Dentate gyrus; Vermis
+6 Claustrum
+
+Q Name a hormone
+1 Insulin; Adrenaline / Epinephrine; Testosterone; Oestrogen / Estrogen; Cortisol; Melatonin; Growth hormone
+3 Progesterone; Oxytocin; Thyroxine / T4; Serotonin; Dopamine; Glucagon; Prolactin; Noradrenaline / Norepinephrine; Vasopressin / Antidiuretic hormone / ADH; Aldosterone; Endorphin / Endorphins; hCG / Human chorionic gonadotropin
+4 Leptin; Ghrelin; Luteinizing hormone / LH; Follicle-stimulating hormone / FSH; Thyroid-stimulating hormone / TSH; Calcitonin; Parathyroid hormone / PTH; Gastrin; Secretin; Cholecystokinin / CCK; Erythropoietin / EPO; Angiotensin; Triiodothyronine / T3; Adrenocorticotropic hormone / ACTH; Somatostatin; Estradiol / Oestradiol
+5 Relaxin; Inhibin; Calcitriol; Atrial natriuretic peptide / ANP; DHEA; Androstenedione; Thyrotropin-releasing hormone / TRH; Adiponectin; GLP-1 / Glucagon-like peptide-1; Motilin; Orexin / Hypocretin; Thymosin; Amylin; Estriol / Oestriol; Estrone / Oestrone
+6 Kisspeptin
+
+Q Name a disease caused by a virus
+1 Flu / Influenza; Common cold / Cold; Measles; Chickenpox; AIDS / HIV; Covid / Covid-19; Mumps; Rabies; Polio
+3 Shingles; Ebola; Smallpox; Rubella / German measles; Hepatitis / Viral hepatitis; Yellow fever; Dengue / Dengue fever; Zika; Herpes / Cold sores; Glandular fever / Mononucleosis / Mono; Warts; SARS; Norovirus; Hand, foot and mouth disease; Monkeypox / Mpox
+4 MERS; Rotavirus; Foot-and-mouth disease; Lassa fever; Marburg / Marburg virus disease; West Nile fever / West Nile virus; Chikungunya; Japanese encephalitis; Hantavirus; RSV / Respiratory syncytial virus; Parvo / Parvovirus; Distemper; Myxomatosis; Cowpox; Viral meningitis
+5 Rift Valley fever; Nipah / Nipah virus; Hendra / Hendra virus; Tick-borne encephalitis; Molluscum contagiosum; Fifth disease / Slapped cheek; Roseola; Rinderpest; Bluetongue; African swine fever; Herpangina; Orf; Colorado tick fever; Ross River fever; Sandfly fever
+6 Tobacco mosaic disease
+
+Q Name a disease caused by bacteria
+1 Tuberculosis / TB / Consumption; Cholera; Tetanus / Lockjaw; Plague / Bubonic plague / Black Death; Leprosy / Hansen's disease; Whooping cough / Pertussis; Salmonella / Salmonellosis; Typhoid / Typhoid fever
+3 Diphtheria; Syphilis; Gonorrhoea / Gonorrhea; Chlamydia; Lyme disease; Anthrax; Scarlet fever / Scarlatina; Botulism; Impetigo; Legionnaires' disease / Legionella; Listeriosis / Listeria; E. coli; MRSA; Strep throat
+4 Bacterial meningitis; Gas gangrene; Typhus; Rocky Mountain spotted fever; Brucellosis; Leptospirosis / Weil's disease; Cat scratch disease / Cat scratch fever; Shigellosis / Bacillary dysentery; Campylobacter; C. diff / Clostridium difficile; Cellulitis; Necrotising fasciitis / Necrotizing fasciitis; Toxic shock syndrome
+5 Q fever; Tularaemia / Tularemia; Trachoma; Yaws; Chancroid; Glanders; Melioidosis; Psittacosis / Parrot fever; Scrub typhus; Trench fever; Ehrlichiosis; Anaplasmosis; Nocardiosis; Actinomycosis; Buruli ulcer; Pinta; Erysipelas; Rat-bite fever
+6 Whipple's disease; Bejel
+
+Q Name a part of the human ear
+1 Eardrum / Tympanic membrane; Earlobe / Lobule; Ear canal; Cochlea; Hammer / Malleus; Anvil / Incus; Stirrup / Stapes
+3 Eustachian tube; Semicircular canals / Semicircular canal; Pinna / Auricle; Inner ear; Middle ear; Outer ear; Ossicles; Auditory nerve / Cochlear nerve; Oval window; Round window
+4 Vestibule; Labyrinth; Helix; Tragus; Organ of Corti; Hair cells
+5 Antihelix; Antitragus; Concha; Utricle; Saccule; Basilar membrane; Endolymph; Perilymph; Ampulla; Scala tympani; Scala vestibuli; Tectorial membrane; Otoliths; Modiolus; Stria vascularis
+6 Helicotrema; Darwin's tubercle
+
+Q Name a gland in the human body
+1 Thyroid; Pituitary; Adrenal; Sweat gland; Salivary gland
+2 Liver
+3 Pancreas; Prostate; Pineal; Thymus; Parathyroid; Tear gland / Lacrimal gland; Mammary gland; Sebaceous gland / Oil gland; Ovary; Testis / Testicle
+4 Parotid gland; Submandibular gland; Sublingual gland; Bartholin's gland; Cowper's gland / Bulbourethral gland; Apocrine gland; Eccrine gland; Meibomian gland; Ceruminous gland; Gastric gland; Seminal vesicle
+5 Skene's gland; Brunner's gland; Zeis gland / Glands of Zeis; Moll's gland / Glands of Moll; Montgomery's glands; Pyloric gland; Crypts of Lieberkuhn; Bowman's glands; Endometrial glands; Littre glands
+6 Von Ebner's glands
+
+Q Name an artery or vein of the human body
+1 Aorta; Jugular / Jugular vein; Carotid / Carotid artery; Vena cava / Superior vena cava / Inferior vena cava; Femoral artery; Pulmonary artery; Coronary artery
+3 Pulmonary vein; Femoral vein; Subclavian artery; Subclavian vein; Brachial artery; Radial artery; Ulnar artery; Iliac artery; Iliac vein; Renal artery; Renal vein; Hepatic artery; Portal vein / Hepatic portal vein; Saphenous vein / Great saphenous vein; Temporal artery
+4 Basilic vein; Cephalic vein; Splenic artery; Splenic vein; Popliteal artery; Axillary artery; Coeliac trunk / Celiac trunk; Brachiocephalic artery / Innominate artery; Vertebral artery; Basilar artery; Facial artery; Hepatic vein; Umbilical vein; Umbilical artery; Tibial artery; Median cubital vein; Azygos vein
+5 Lingual artery; Ophthalmic artery; Dorsalis pedis artery; Testicular artery; Ovarian artery; Middle cerebral artery; Anterior cerebral artery; Left anterior descending / LAD; Internal thoracic artery; Pudendal artery; Gastric artery; Peroneal artery; Superior mesenteric artery; Coronary sinus; Great cardiac vein; Occipital artery; Central retinal artery; Bronchial artery; Intercostal artery
+6 Vein of Galen; Artery of Adamkiewicz
+
+Q Name a type of cell in the human body
+1 Red blood cell / Erythrocyte; White blood cell / Leukocyte / Leucocyte; Neuron / Nerve cell; Sperm / Sperm cell; Egg cell / Egg / Ovum / Oocyte; Stem cell; Skin cell; Muscle cell / Myocyte
+3 Fat cell / Adipocyte; Osteocyte / Bone cell; T cell; B cell; Lymphocyte; Macrophage; Neutrophil; Phagocyte; Osteoblast; Liver cell / Hepatocyte; Epithelial cell; Natural killer cell / NK cell; Plasma cell; Mast cell; Eosinophil; Basophil; Monocyte; Glial cell / Glia
+4 Dendritic cell; Astrocyte; Oligodendrocyte; Schwann cell; Microglia; Purkinje cell; Pyramidal cell; Chondrocyte; Fibroblast; Keratinocyte; Melanocyte; Langerhans cell; Goblet cell; Beta cell; Cardiomyocyte; Photoreceptor; Hair cell; Leydig cell; Sertoli cell
+5 Merkel cell; Paneth cell; Parietal cell; Chief cell; Alpha cell; Enterocyte; Podocyte; Megakaryocyte; Reticulocyte; Pneumocyte; Kupffer cell; Ependymal cell; Granulosa cell; Odontoblast; Ganglion cell; Bipolar cell; Amacrine cell; Juxtaglomerular cell; Mesangial cell; Stellate cell; Club cell / Clara cell; Enterochromaffin cell
+
+C Food and Drink
+Q Name a fruit
+1 Apple; Banana; Orange; Grape; Strawberry; Pear; Mango; Pineapple; Peach; Cherry; Watermelon; Lemon
+2 Tomato
+3 Plum; Apricot; Kiwi / Kiwifruit; Papaya / Pawpaw; Lime; Grapefruit; Raspberry; Blueberry; Blackberry; Melon; Nectarine; Pomegranate; Fig; Date; Coconut; Avocado; Passion fruit; Lychee / Litchi; Guava; Cranberry; Gooseberry; Tangerine / Mandarin; Clementine; Cantaloupe; Honeydew; Blackcurrant; Plantain; Satsuma
+4 Kumquat; Persimmon / Sharon fruit / Kaki; Quince; Damson; Greengage; Mulberry; Elderberry; Boysenberry; Loganberry; Starfruit / Carambola; Dragon fruit / Pitaya; Jackfruit; Durian; Rambutan; Mangosteen; Longan; Physalis / Cape gooseberry; Tamarind; Breadfruit; Ackee; Cherimoya / Custard apple; Soursop / Graviola; Feijoa; Medlar; Loquat; Yuzu; Pomelo; Ugli fruit; Redcurrant; Bilberry; Huckleberry; Lingonberry; Goji berry / Goji; Acai; Prickly pear; Tamarillo / Tree tomato; Kiwano / Horned melon; Cloudberry
+5 Salak / Snake fruit; Pitanga / Surinam cherry; Sapodilla; Jujube; Sea buckthorn; Pepino; Cempedak; Marula; Buddha's hand; Finger lime; Langsat; Bael; Wood apple; Lucuma; Cupuacu; Chokeberry / Aronia; Serviceberry / Saskatoon; Bergamot
+6 Jabuticaba; Miracle fruit / Miracle berry
+
+Q Name a green vegetable
+1 Broccoli / Calabrese; Cabbage; Spinach; Lettuce; Peas / Pea; Green beans / French beans / String beans; Brussels sprouts / Sprouts; Kale; Cucumber; Courgette / Zucchini; Celery; Asparagus
+3 Leek; Pak choi / Bok choy; Rocket / Arugula; Watercress; Okra; Artichoke / Globe artichoke; Chard / Swiss chard; Collard greens / Collards; Spring greens; Edamame; Broad beans / Fava beans; Mangetout / Snow peas; Sugar snap peas / Sugar snaps; Green pepper; Spring onion / Scallion / Green onion; Runner beans
+4 Samphire; Romanesco; Gai lan / Chinese broccoli; Choy sum; Water spinach / Kangkong; Fiddleheads / Fiddlehead fern; Tatsoi; Mizuna; Cavolo nero; Broccolini / Tenderstem; Mustard greens; Turnip greens / Turnip tops; Lamb's lettuce / Corn salad / Mache; Chayote / Christophene; Bitter melon / Bitter gourd / Karela; Sorrel; Pea shoots; Napa cabbage / Chinese cabbage
+5 Nettles / Nettle; Purslane; Dandelion greens; Celtuce; Moringa / Drumstick; Sea kale; Malabar spinach; Callaloo / Amaranth leaves; Nopales / Nopal; Winged bean; Yardlong bean / Snake bean; Ivy gourd / Tindora; Escarole
+6 Good King Henry
+
+Q Name a cheese
+1 Cheddar; Brie; Mozzarella; Parmesan / Parmigiano Reggiano; Feta; Camembert; Gouda; Stilton; Edam; Cottage cheese; Cream cheese
+3 Emmental / Emmentaler / Swiss cheese; Gruyere; Roquefort; Gorgonzola; Halloumi; Ricotta; Mascarpone; Wensleydale; Red Leicester / Leicester; Double Gloucester; Lancashire; Cheshire; Caerphilly; Manchego; Pecorino; Provolone; Paneer; Monterey Jack / Jack; Colby; Danish blue; Burrata; Goat's cheese / Chevre; Raclette; Port Salut
+4 Havarti; Jarlsberg; Comte; Reblochon; Taleggio; Fontina; Asiago; Munster / Muenster; Limburger; Grana Padano; Stinking Bishop; Cornish Yarg / Yarg; Shropshire Blue; Beaufort; Epoisses; Mimolette; Queso fresco; Cotija; Quark; Cambozola
+5 Cantal; Saint-Nectaire; Morbier; Pont-l'Eveque; Livarot; Vacherin / Mont d'Or; Bleu d'Auvergne; Fourme d'Ambert; Brillat-Savarin; Chaource; Neufchatel; Valencay; Crottin / Crottin de Chavignol; Banon; Ossau-Iraty; Tete de Moine; Appenzeller; Sbrinz; Maasdam; Kefalotyri; Kasseri; Manouri; Mizithra / Myzithra; Oaxaca cheese; Idiazabal; Mahon; Cabrales; Tetilla; Brunost / Gjetost; Vasterbotten; Tilsit / Tilsiter; Stracchino; Scamorza; Caciocavallo; Robiola; Akkawi; Bryndza; Oscypek; Swaledale; Dorset Blue Vinny; Sage Derby
+6 Casu marzu
+
+Q Name a type of pasta
+1 Spaghetti; Penne; Lasagne / Lasagna; Macaroni; Fusilli / Spirals; Tagliatelle; Ravioli; Linguine / Linguini; Fettuccine / Fettucine; Farfalle / Bow ties / Bowtie; Tortellini; Rigatoni
+3 Cannelloni; Orzo; Conchiglie / Shells; Vermicelli; Pappardelle; Capellini / Angel hair; Orecchiette; Cavatappi; Rotini; Ziti; Manicotti; Bucatini; Gemelli; Radiatori
+4 Ditalini; Campanelle; Paccheri; Trofie; Strozzapreti; Casarecce; Anelli; Stelline; Mafaldine / Reginette; Agnolotti; Cappelletti; Tagliolini; Spaghettini; Cavatelli; Alphabet pasta / Alfabeto; Pastina; Ruote / Wagon wheels / Rotelle
+5 Fregola; Pici; Garganelli; Bigoli; Lumache; Fideo / Fideos; Tortiglioni; Mezze maniche; Calamarata; Malloreddus; Corzetti / Croxetti; Busiate; Acini di pepe; Gramigna; Mezzalune; Culurgiones; Pansoti; Tortelli
+6 Su filindeu; Lorighittas
+
+Q Name a spice
+1 Black pepper / Pepper; Cinnamon; Paprika; Cumin; Nutmeg; Ginger; Turmeric; Chilli / Chili / Chilli powder; Curry powder; Cloves / Clove
+3 Saffron; Cardamom; Coriander seed; Cayenne / Cayenne pepper; Star anise; Allspice; Mace; Fennel seed; Fenugreek; Mustard seed; Vanilla; Caraway; Sumac; Garam masala; Anise / Aniseed
+4 Five spice / Chinese five spice; Celery seed; Juniper berries / Juniper; Pink peppercorns; Sichuan pepper / Szechuan pepper; Asafoetida / Hing; Ajwain / Carom; Nigella / Kalonji; Poppy seed; Za'atar; Ras el hanout; Galangal; Cassia; Wasabi; Horseradish; Chipotle; White pepper
+5 Berbere; Baharat; Grains of paradise; Long pepper; Cubeb; Mahleb / Mahlab; Annatto / Achiote; Amchur / Mango powder; Kokum; Anardana; Liquorice root / Licorice root; Dill seed; Tonka bean; Sansho; Mastic; Black lime / Loomi; Aleppo pepper
+6 Zedoary
+
+Q Name a cocktail
+1 Martini; Mojito; Margarita; Pina colada; Cosmopolitan; Bloody Mary; Daiquiri; Manhattan; Old fashioned; Long Island iced tea
+3 Mai Tai; Negroni; Caipirinha; Tequila sunrise; White Russian; Black Russian; Screwdriver; Moscow mule; Whisky sour / Whiskey sour; Espresso martini; Aperol spritz / Spritz; Mint julep; Tom Collins; Singapore sling; Sidecar; Gimlet; Bellini; Mimosa; Kir royale; Harvey Wallbanger; Cuba libre; Dark and stormy; Zombie; Pisco sour; Pornstar martini; Irish coffee
+4 Sazerac; Rob Roy; Grasshopper; Brandy Alexander; Bramble; Paloma; Hurricane; Mudslide; Snowball; Sea breeze; Kamikaze; Lemon drop; Appletini; French 75; Gibson; Vesper; Aviation; Gin fizz; Americano; Bloody Caesar / Caesar; Michelada; Hot toddy; Planter's punch; Blue Hawaiian; Fuzzy navel; Godfather; Rusty nail; B-52; Salty dog; Kir; Bay breeze
+5 Last Word; Corpse reviver; Bee's knees; Hanky panky; Clover Club; Ramos gin fizz; Boulevardier; Vieux Carre; Painkiller; Jungle Bird; Scorpion; Stinger; Greyhound; Paper plane; Penicillin; Bronx; Martinez; Jack Rose; Mary Pickford; El Presidente; Blood and sand; Pegu Club; Bijou; Pink lady; White lady; Between the sheets; Tom and Jerry; Sherry cobbler
+6 Death in the afternoon; Monkey gland
+
+Q Name a type of bread
+1 Baguette; Sourdough; Ciabatta; Pitta / Pita; Naan / Nan; Bagel; Brioche; Rye bread / Rye; Wholemeal / Whole wheat; Focaccia; Garlic bread
+3 Tortilla; Chapati; Roti; Paratha; Pumpernickel; Soda bread; Challah; Cornbread; Bloomer; Cob; English muffin; Bap; Brown bread; Granary; Banana bread; Panettone; Pretzel; Matzo / Matzah; White bread; Flatbread
+4 Stollen; Lavash; Puri / Poori; Bhatura; Injera; Bao / Steamed bun; Babka; Kaiser roll; Fougasse; Piadina; Grissini / Breadsticks; Boule; Tiger bread / Dutch crunch; Barm cake; Hot cross bun; Milk bread; Damper; Pide; Arepa; Crispbread / Knackebrod; Malt loaf; Cottage loaf; Tin loaf
+5 Kulcha; Pandoro; Bialy; Pain de mie; Pane carasau; Ficelle; Batard; Stottie / Stottie cake; Bara brith; Pane pugliese; Zopf; Simit; Khachapuri; Pan de muerto; Bolillo; Pandesal / Pan de sal; Pao de queijo / Cheese bread; Sally Lunn; Hardtack; Sangak; Barbari
+6 Anadama bread; Manchet
+
+Q Name a nut that people eat
+1 Peanut / Groundnut / Monkey nut; Almond; Walnut; Cashew; Hazelnut / Filbert / Cobnut; Pistachio; Brazil nut; Pecan; Macadamia; Coconut; Chestnut
+3 Pine nut / Pine kernel / Pignoli; Acorn; Hickory nut / Hickory; Beechnut / Beech nut
+4 Candlenut / Kukui nut; Butternut; Ginkgo nut / Ginkgo; Pili nut / Pili; Bunya nut; Black walnut; Tropical almond / Indian almond
+5 Baru nut; Mongongo; Paradise nut / Sapucaia nut; Heartnut; Ogbono / Dika nut; Sacha inchi; Chinquapin; Torreya nut; Souari nut; Kenari / Java almond; Breadnut / Maya nut; Monkey puzzle nut
+
+Q Name a Japanese food or dish
+1 Sushi; Sashimi; Ramen; Tempura; Miso soup / Miso; Teriyaki; Udon
+3 Soba; Gyoza; Edamame; Wasabi; Tonkatsu / Katsu; Katsu curry / Japanese curry; Yakitori; Bento; Onigiri / Rice ball; Okonomiyaki; Takoyaki; Mochi; Nori; Maki / Maki roll; Teppanyaki
+4 Temaki; Dorayaki; Taiyaki; Natto; Shabu-shabu; Sukiyaki; Donburi; Oyakodon; Katsudon; Gyudon; Tamagoyaki; Unagi; Yakisoba; Karaage; Oden; Dashi; Ponzu; Umeboshi; Dango; Daifuku; Omurice; Somen; Fugu; Ikura; Uni; Wakame; Inari / Inarizushi
+5 Chawanmushi; Agedashi tofu; Nabe; Chankonabe; Furikake; Tsukemono; Takuan; Wagashi; Yokan; Monaka; Senbei; Imagawayaki; Kare pan / Curry bread; Melonpan / Melon pan; Korokke; Nikujaga; Tsukemen; Hiyayakko; Tobiko; Mentaiko; Ochazuke; Kakigori; Anpan; Katsuobushi / Bonito flakes; Kombu / Konbu; Hijiki; Narutomaki; Chikuwa; Kamaboko; Chirashi / Chirashizushi
+6 Funazushi
+
+Q Name a type of sausage
+1 Chorizo; Salami; Frankfurter / Wiener / Hot dog / Frank; Pepperoni; Bratwurst; Cumberland sausage / Cumberland; Chipolata
+3 Black pudding / Blood sausage; Lincolnshire sausage / Lincolnshire; Kielbasa / Polish sausage; Merguez; Andouille; Bockwurst; Knackwurst / Knockwurst; Weisswurst; Bologna / Baloney; Mortadella; Toulouse sausage; Saveloy; Liverwurst / Leberwurst / Braunschweiger; White pudding; Italian sausage
+4 Polony; Boerewors; Cervelat; Summer sausage; Linguica; Boudin / Boudin blanc; Morcilla; Sucuk / Sujuk; Lap cheong / Chinese sausage; Nduja; Saucisson; Mettwurst; Kabanos
+5 Loukaniko; Longganisa; Sai ua; Cotechino; Luganega / Luganica; Fuet; Sobrasada; Botifarra / Butifarra; Chistorra; Morteau sausage; Andouillette; Thuringer / Thuringian sausage; Nurnberger / Nuremberg sausage; Teewurst; Landjager; Krakowska; Kaszanka; Kranjska klobasa / Carniolan sausage; Debrecener; Kulen; Lukanka; Falukorv; Hog's pudding; Glamorgan sausage; Sundae
+6 Drisheen
+
+Q Name a shellfish eaten as food (a crustacean or mollusc)
+1 Prawn; Shrimp; Lobster; Crab; Mussel / Mussels; Oyster; Clam; Scallop
+3 Crayfish / Crawfish; Langoustine / Scampi / Dublin Bay prawn; Cockle; Whelk; Winkle / Periwinkle; Squid / Calamari; Octopus; Cuttlefish; Abalone / Paua / Ormer; Conch; Snail / Escargot; Razor clam; King crab
+4 Spider crab; Spiny lobster / Rock lobster; Blue crab; Dungeness crab; Snow crab; Soft-shell crab; Stone crab; Mud crab; Yabby; Quahog; Geoduck; Limpet; Green-lipped mussel
+5 Velvet crab; Marron; Moreton Bay bug / Bay bug; Slipper lobster; Mantis shrimp; Krill; Goose barnacle / Percebes; Pipi; Blood cockle / Ark clam; Squat lobster / Langostino; Coconut crab
+
+Q Name a variety of apple
+1 Granny Smith; Gala / Royal Gala; Golden Delicious; Red Delicious; Pink Lady / Cripps Pink; Braeburn; Fuji; Honeycrisp
+3 Cox's Orange Pippin / Cox; Bramley / Bramley's Seedling; Jazz; Jonagold; McIntosh; Empire; Egremont Russet / Russet; Discovery; Ambrosia; Envy; Cortland; Rome / Rome Beauty; Jonathan; Pacific Rose; Cosmic Crisp; Spartan; Worcester Pearmain; Northern Spy
+4 Winesap; Newtown Pippin / Albemarle Pippin; Gravenstein; Cameo; Opal; Kanzi; SweeTango; Macoun; Baldwin; Idared; Elstar; Belle de Boskoop / Boskoop; Arkansas Black; Mutsu / Crispin; Zestar; Paula Red; Liberty; Rubens; Stayman / Stayman Winesap; Ginger Gold; Ribston Pippin; Blenheim Orange; James Grieve; Lord Lambourne; Laxton's Superb; Golden Russet; Topaz; Sundowner
+5 Ashmead's Kernel; Esopus Spitzenburg; Roxbury Russet; Calville Blanc; Annurca; Howgate Wonder; Akane; Tsugaru; Sekai Ichi; Pinova; Rubinette; Santana; Wealthy; Haralson; Honeygold; Sansa; Snow apple / Fameuse; Pink Pearl; Ellison's Orange; Beauty of Bath; Devonshire Quarrenden; Api / Lady apple; Grimes Golden; Yellow Transparent; Duchess of Oldenburg; Antonovka; Kidd's Orange Red; Lobo; Melba; Red Astrachan; SnapDragon; Orin
+6 Court Pendu Plat; Pitmaston Pineapple
+
+Q Name a type of cake
+1 Chocolate cake; Sponge cake / Sponge; Carrot cake; Cheesecake; Fruit cake / Fruitcake; Victoria sponge / Victoria sandwich; Cupcake; Red velvet cake / Red velvet; Black Forest gateau / Black Forest cake
+2 Jaffa Cake; Boston cream pie
+3 Angel food cake; Pound cake; Madeira cake; Battenberg; Lemon drizzle cake / Lemon drizzle; Coffee cake; Swiss roll / Jelly roll; Christmas cake; Upside-down cake / Pineapple upside-down cake; Bundt cake; Marble cake; Devil's food cake; Sachertorte / Sacher torte; Fairy cake; Rock cake / Rock bun; Eccles cake; Gingerbread / Ginger cake; Yule log / Buche de Noel
+4 Genoise; Mud cake; Lamington; Tres leches cake / Tres leches; Chiffon cake; Opera cake; Simnel cake; Dundee cake; Baumkuchen; Gugelhupf / Kugelhopf; Rum baba / Baba au rhum; Parkin; Mooncake; Funnel cake; Butterfly cake; Welsh cakes; Ice cream cake
+5 Savarin; Lardy cake; Dobos torte; Linzer torte; Esterhazy torte; Princess cake / Prinsesstarta; Castella / Kasutera; Hummingbird cake; Lady Baltimore cake; Hot milk cake; Torta caprese; Fraisier; Pandan cake; Kek lapis; Medovik / Honey cake; Smith Island cake; Gateau Basque; Seed cake; Tunis cake
+6 Tottenham cake

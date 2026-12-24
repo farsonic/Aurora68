@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig's questions: core.txt, the first, written with the game (24 December 2026). The format is
+# tools/lisa/a68dig/questions/README.md's; tools/lisa/mkdig.py check reads it.
+C Geography
+Q Name a country in Europe
+1 France; Germany; Italy; Spain; United Kingdom / UK / Britain / Great Britain; Ireland; Portugal; Greece
+3 Netherlands / Holland; Belgium; Switzerland; Austria; Sweden; Norway; Denmark; Finland; Poland; Russia; Ukraine; Iceland; Hungary; Czechia / Czech Republic
+4 Romania; Bulgaria; Croatia; Serbia; Slovakia; Slovenia; Estonia; Latvia; Lithuania; Belarus; Luxembourg; Albania; Bosnia and Herzegovina / Bosnia; Monaco; Malta
+5 Moldova; North Macedonia / Macedonia; Montenegro; Kosovo; Andorra; Cyprus
+6 San Marino; Liechtenstein; Vatican City / Holy See / Vatican
+Q Name a state of the United States
+1 California; Texas; Florida; New York; Hawaii; Alaska
+3 Washington; Oregon; Nevada; Arizona; Colorado; Utah; Illinois; Ohio; Michigan; Georgia; Massachusetts; New Jersey; Pennsylvania; Virginia; Tennessee; Louisiana
+4 New Mexico; Idaho; Montana; Wyoming; Kansas; Missouri; Kentucky; Alabama; Mississippi; North Carolina; South Carolina; Minnesota; Wisconsin; Iowa; Oklahoma; Arkansas; Indiana; Maryland; Connecticut; Maine; Vermont
+5 North Dakota; South Dakota; Nebraska; West Virginia; New Hampshire; Rhode Island
+6 Delaware
+C Words
+Q Name a letter of the Greek alphabet
+1 Alpha; Beta; Gamma; Delta; Omega; Pi
+3 Sigma; Theta; Lambda; Epsilon; Mu; Zeta; Eta; Kappa; Rho; Tau; Phi
+4 Iota; Nu; Xi; Omicron; Upsilon; Chi; Psi

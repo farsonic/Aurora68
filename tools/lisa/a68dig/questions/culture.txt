@@ -1,0 +1,371 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Film and TV, Music, Books and Myths, Sport, Words
+# Written for LisaDig on 23 and 24 December 2026, its first fifty of these subjects; the format and the rules are
+# README.md here.
+
+C Film and TV
+Q Name a feature film directed by Alfred Hitchcock
+1 Psycho; The Birds; Vertigo; Rear Window; North by Northwest
+2 Rope
+3 Dial M for Murder; Rebecca; Strangers on a Train; To Catch a Thief; The 39 Steps / The Thirty-Nine Steps; Notorious; Marnie; The Man Who Knew Too Much; Frenzy; Spellbound; Lifeboat; Suspicion
+4 Shadow of a Doubt; The Lady Vanishes; Family Plot; Torn Curtain; Topaz; The Trouble with Harry; I Confess; Saboteur; Foreign Correspondent; Jamaica Inn; Stage Fright; The Wrong Man; Mr. and Mrs. Smith; Under Capricorn; The Paradine Case
+5 The Lodger; Blackmail; Sabotage; Secret Agent; Young and Innocent; Murder!; The Ring; Champagne; Rich and Strange; Number Seventeen; Juno and the Paycock; The Skin Game; Downhill; Easy Virtue; The Farmer's Wife; The Manxman; The Pleasure Garden; Waltzes from Vienna
+6 The Mountain Eagle
+
+Q Name a feature film directed by Steven Spielberg, made before 2020
+1 Jaws; E.T. the Extra-Terrestrial / E.T. / ET; Jurassic Park; Raiders of the Lost Ark; Schindler's List; Saving Private Ryan
+3 Close Encounters / Close Encounters of the Third Kind; Temple of Doom / Indiana Jones and the Temple of Doom; The Last Crusade / Indiana Jones and the Last Crusade; Hook; Minority Report; Catch Me If You Can; War of the Worlds; Lincoln; The Color Purple / The Colour Purple; The Lost World / The Lost World: Jurassic Park; A.I. Artificial Intelligence / AI; Ready Player One; Bridge of Spies; The Terminal; Munich; Kingdom of the Crystal Skull / Kingdom of the Crystal Skull / Crystal Skull; War Horse; Empire of the Sun
+4 The BFG; The Post; Amistad; The Adventures of Tintin / Tintin; 1941
+5 Always; The Sugarland Express
+
+Q Name a James Bond film made before 2020
+1 Goldfinger; Dr. No / Doctor No; Skyfall; Casino Royale; GoldenEye; From Russia with Love; Thunderball; Live and Let Die
+3 You Only Live Twice; The Spy Who Loved Me; Moonraker; For Your Eyes Only; Octopussy; A View to a Kill; The Living Daylights; Licence to Kill; Tomorrow Never Dies; The World Is Not Enough; Die Another Day; Quantum of Solace; Spectre; The Man with the Golden Gun; Diamonds Are Forever
+4 On Her Majestys Secret Service / On Her Majesty's Secret Service / OHMSS
+5 Never Say Never Again
+
+Q Name a Studio Ghibli feature film made before 2020
+1 Spirited Away; My Neighbor Totoro / Totoro; Princess Mononoke; Howl's Moving Castle; Kiki's Delivery Service
+2 Grave of the Fireflies
+3 Ponyo; Castle in the Sky / Laputa; Porco Rosso; The Wind Rises; Arrietty / The Secret World of Arrietty; The Cat Returns; Whisper of the Heart; Tales from Earthsea; Princess Kaguya / The Tale of the Princess Kaguya
+4 Pom Poko; Only Yesterday; From Up on Poppy Hill; When Marnie Was There; My Neighbors the Yamadas
+5 Ocean Waves; The Red Turtle
+
+Q Name a Walt Disney Animation Studios feature made before 2020 (not Pixar)
+1 Snow White / Snow White and the Seven Dwarfs; Cinderella; The Lion King; Aladdin; Frozen; Bambi; The Little Mermaid; Beauty and the Beast; Peter Pan
+3 Pinocchio; Dumbo; Fantasia; Sleeping Beauty; Alice in Wonderland; Lady and the Tramp; 101 Dalmatians / One Hundred and One Dalmatians; The Jungle Book; Robin Hood; The Aristocats; Mulan; Pocahontas; Hercules; Tarzan; Tangled; Moana / Vaiana; Zootopia / Zootropolis; Big Hero 6; Wreck-It Ralph; Lilo and Stitch; The Hunchback of Notre Dame; The Princess and the Frog; Winnie the Pooh / The Many Adventures of Winnie the Pooh
+4 The Sword in the Stone; The Fox and the Hound; The Rescuers; The Emperor's New Groove; Atlantis / Atlantis: The Lost Empire; Treasure Planet; Brother Bear; Bolt; Chicken Little; Meet the Robinsons; The Great Mouse Detective; Oliver and Company; The Black Cauldron; Fantasia 2000; Ralph Breaks the Internet; The Rescuers Down Under; Home on the Range; Dinosaur
+5 The Three Caballeros; Saludos Amigos; Make Mine Music; Melody Time; Fun and Fancy Free; Ichabod and Mr. Toad / The Adventures of Ichabod and Mr. Toad
+
+Q Name a character in the TV cartoon The Simpsons
+1 Homer / Homer Simpson; Marge / Marge Simpson; Bart / Bart Simpson; Lisa / Lisa Simpson; Maggie / Maggie Simpson; Mr. Burns / Montgomery Burns; Ned Flanders / Flanders; Moe / Moe Szyslak; Krusty the Clown / Krusty; Apu
+2 Sideshow Bob
+3 Smithers / Waylon Smithers; Milhouse; Chief Wiggum; Ralph Wiggum / Ralph; Nelson Muntz / Nelson; Principal Skinner / Skinner; Barney Gumble / Barney; Grampa Simpson / Grandpa / Abe Simpson; Patty; Selma; Lenny; Carl; Otto; Groundskeeper Willie / Willie; Edna Krabappel / Mrs. Krabappel; Comic Book Guy; Dr. Hibbert; Itchy; Scratchy; Santa's Little Helper; Snowball; Martin Prince; Kent Brockman; Troy McClure; Lionel Hutz; Mayor Quimby / Quimby; Fat Tony; Reverend Lovejoy / Lovejoy; Professor Frink / Frink; Hans Moleman; Dr. Nick; Rod Flanders; Todd Flanders; Maude Flanders
+4 Jimbo Jones / Jimbo; Kearney; Dolph; Cletus; Disco Stu; Bumblebee Man; Gil; Sideshow Mel; Rainier Wolfcastle; Lunchlady Doris; Superintendent Chalmers / Chalmers; Agnes Skinner; Jasper; Squeaky-Voiced Teen; Wendell; Uter; Lou; Eddie; Sea Captain / Captain McCallister; Kang; Kodos; Herman; Snake; Luann Van Houten; Kirk Van Houten; Mona Simpson; Herb Powell; Duffman; Crazy Cat Lady; Manjula; Artie Ziff
+5 Ling Bouvier; Jacqueline Bouvier; Lurleen Lumpkin; Blinky; Spider-Pig / Plopper; Jebediah Springfield; Poochie; Lyle Lanley; Dewey Largo / Mr. Largo; Arnie Pye; Cookie Kwan
+6 Frank Grimes / Grimey; Hank Scorpio; Bleeding Gums Murphy
+
+Q Name a character from a Star Wars film made before 2020
+1 Luke Skywalker / Luke; Darth Vader / Vader / Anakin Skywalker / Anakin; Han Solo / Han; Princess Leia / Leia; Yoda; Chewbacca / Chewie; Obi-Wan Kenobi / Obi-Wan / Kenobi; R2-D2; C-3PO
+3 Lando Calrissian / Lando; Boba Fett; Jabba the Hutt / Jabba; Emperor Palpatine / Palpatine / Darth Sidious; Darth Maul; Count Dooku / Dooku; Qui-Gon Jinn / Qui-Gon; Padme Amidala / Padme / Amidala; Mace Windu; Jar Jar Binks / Jar Jar; General Grievous / Grievous; Rey; Finn; Poe Dameron; Kylo Ren; BB-8; Grand Moff Tarkin / Tarkin; Jango Fett; Wedge Antilles / Wedge; Admiral Ackbar / Ackbar; Greedo; Wicket; Snoke / Supreme Leader Snoke; Jyn Erso; K-2SO; Rose Tico
+4 Watto; Sebulba; Bail Organa; Mon Mothma; Owen Lars / Uncle Owen; Beru Lars / Aunt Beru; Nien Nunb; Biggs Darklighter; Captain Phasma / Phasma; General Hux / Hux; Maz Kanata; Cassian Andor; Orson Krennic / Krennic; Saw Gerrera; Shmi Skywalker; Bossk; IG-88; Salacious Crumb; Lobot; Nute Gunray; Zam Wesell; Plo Koon; Ki-Adi-Mundi; Aayla Secura; Kit Fisto; Amilyn Holdo / Holdo; Qi'ra; Tobias Beckett; Admiral Piett; Bib Fortuna; Boss Nass; Chirrut Imwe
+5 Dengar; Zuckuss; Max Rebo; Sy Snootles; Ponda Baba; Dr. Evazan; General Veers; Admiral Ozzel; Moff Jerjerrod; Crix Madine; Jan Dodonna; Luminara Unduli; Shaak Ti; Tion Medon; Poggle the Lesser; Mas Amedda; Baze Malbus; Bodhi Rook; Unkar Plutt; Lor San Tekka; Enfys Nest; Dryden Vos; L3-37
+6 Porkins; Figrin D'an; Garindan
+
+Q Name a film released before 2020 that won the Oscar for Best Picture
+1 Titanic; The Godfather; Gone with the Wind; Casablanca; Forrest Gump; Gladiator; Schindler's List; Rocky; Braveheart; Ben-Hur
+3 The Sound of Music; Lawrence of Arabia; West Side Story; The Return of the King / The Return of the King / Return of the King; The Silence of the Lambs; The Godfather Part II; Amadeus; Cuckoo's Nest / One Flew Over the Cuckoo's Nest; Slumdog Millionaire; The Departed; No Country for Old Men; Million Dollar Baby; A Beautiful Mind; Chicago; Shakespeare in Love; American Beauty; The King's Speech; Rain Man; Platoon; Dances with Wolves; Unforgiven; The English Patient; Annie Hall; The Deer Hunter; Gandhi; Out of Africa; Moonlight; Parasite; Argo; Birdman; 12 Years a Slave / Twelve Years a Slave; The Hurt Locker; My Fair Lady
+4 The Sting; Driving Miss Daisy; Kramer vs. Kramer / Kramer versus Kramer; The Shape of Water; Green Book; Spotlight; The Artist; Crash; Chariots of Fire; The French Connection; Patton; Midnight Cowboy; In the Heat of the Night; The Apartment; All About Eve; On the Waterfront; The Bridge on the River Kwai; It Happened One Night; From Here to Eternity; An American in Paris; Oliver!; Terms of Endearment; Ordinary People; The Last Emperor; Rebecca; All Quiet on the Western Front; Gigi; Marty; Tom Jones; A Man for All Seasons; The Best Years of Our Lives; Around the World in 80 Days / Around the World in Eighty Days; Mrs. Miniver; Wings; Hamlet
+5 The Broadway Melody; Grand Hotel; Mutiny on the Bounty; The Great Ziegfeld; The Life of Emile Zola; You Can't Take It with You; How Green Was My Valley; Going My Way; The Lost Weekend; Gentleman's Agreement; All the King's Men; The Greatest Show on Earth
+6 Cavalcade; Cimarron
+
+Q Name a character from The Muppet Show or the Muppet films
+1 Kermit the Frog / Kermit; Miss Piggy / Piggy; Fozzie Bear / Fozzie; Gonzo / The Great Gonzo; Animal
+2 Swedish Chef
+3 Statler; Waldorf; Rowlf / Rowlf the Dog; Beaker; Dr. Bunsen Honeydew / Bunsen Honeydew / Bunsen; Scooter; Rizzo the Rat / Rizzo; Sam Eagle / Sam the Eagle; Dr. Teeth; Pepe the King Prawn / Pepe; Camilla the Chicken / Camilla; Robin the Frog / Robin
+4 Floyd Pepper / Floyd; Janice; Zoot; Crazy Harry; Sweetums; Link Hogthrob; Dr. Strangepork / Julius Strangepork; Walter; Mahna Mahna; Bobo the Bear / Bobo; The Newsman / Newsman; Beauregard; Lew Zealand; Bean Bunny; Clifford
+5 Hilda; Thog; Lips; Wayne; Wanda; George the Janitor; Doglion; Foo-Foo; Mildred Huxtetter / Mildred; Constantine; Gorgon Heap; The Snowths / Snowths
+6 Marvin Suggs; Uncle Deadly
+
+Q Name a Looney Tunes cartoon character
+1 Bugs Bunny / Bugs; Daffy Duck / Daffy; Porky Pig / Porky; Tweety / Tweety Bird; Sylvester / Sylvester the Cat; Road Runner; Wile E. Coyote / Coyote; Elmer Fudd / Elmer; Tasmanian Devil / Taz; Yosemite Sam
+3 Speedy Gonzales / Speedy; Pepe Le Pew; Foghorn Leghorn; Marvin the Martian; Granny; Lola Bunny / Lola; Michigan J. Frog; Gossamer; Hector the Bulldog / Hector; Pete Puma; Ralph Wolf; Sam Sheepdog
+4 Henery Hawk; Barnyard Dawg; Claude Cat; Penelope Pussycat / Penelope; Miss Prissy; Beaky Buzzard; Charlie Dog; Hubie; Bertie; K-9; Witch Hazel; Petunia Pig; Sylvester Junior / Sylvester Jr.; Slowpoke Rodriguez; Marc Antony; Pussyfoot; The Crusher; Rocky; Mugsy
+5 Sniffles; Gabby Goat; Melissa Duck; Cool Cat; Merlin the Magic Mouse; Nasty Canasta; Blacque Jacque Shellacque
+6 Cecil Turtle; Hippety Hopper
+
+Q Name a character from a Hanna-Barbera cartoon
+1 Scooby-Doo / Scooby; Fred Flintstone; Yogi Bear / Yogi; Shaggy; Barney Rubble; George Jetson; Top Cat; Huckleberry Hound; Wilma Flintstone; Boo-Boo
+3 Velma; Daphne; Fred Jones; Scrappy-Doo; Betty Rubble; Pebbles; Bamm-Bamm; Dino; Jane Jetson; Judy Jetson; Elroy Jetson; Astro; Rosie the Robot; Mr. Spacely; Quick Draw McGraw; Snagglepuss; Hong Kong Phooey; Dick Dastardly; Muttley; Penelope Pitstop; Captain Caveman; Ranger Smith; Jonny Quest; Space Ghost; Magilla Gorilla; Secret Squirrel; Benny the Ball; Officer Dibble; The Great Gazoo / Gazoo
+4 Jabberjaw; Atom Ant; Wally Gator; Augie Doggie; Doggie Daddy; Peter Potamus; Hadji; Cindy Bear; Mr. Jinks; Pixie; Dixie; Baba Looey; Grape Ape; Dynomutt; Blue Falcon; Mr. Slate; Peter Perfect; Lippy the Lion; Hardy Har Har; Yakky Doodle; Speed Buggy
+5 Snooper; Blabber; Hokey Wolf; Ricochet Rabbit; Mightor; Shazzan; Frankenstein Jr.; Inch High; Mumbly; Hair Bear; Morocco Mole; Breezly; Sneezly
+6 Squiddly Diddly; Touche Turtle
+
+C Music
+Q Name a musical instrument that has strings
+1 Guitar; Violin / Fiddle; Piano; Cello / Violoncello; Harp; Banjo; Bass guitar / Electric bass; Ukulele / Uke
+2 Sitar
+3 Viola; Double bass / Contrabass / Upright bass; Mandolin; Lute; Harpsichord; Zither; Lyre; Balalaika; Dulcimer; Bouzouki; Koto
+4 Hurdy-gurdy; Oud; Clavichord; Shamisen; Erhu; Psaltery; Cittern; Viola da gamba / Viol; Theorbo; Autoharp; Pedal steel guitar / Steel guitar; Charango; Bandura; Kora; Cimbalom; Kantele; Pipa; Guzheng; Veena / Vina; Sarod; Tanpura / Tambura; Santoor / Santur; Rebec; Mandola; Cavaquinho; Dobro / Resonator guitar
+5 Hardanger fiddle; Sarangi; Esraj; Dilruba; Saz / Baglama; Kamancheh; Rubab; Gayageum / Kayagum; Dombra; Biwa; Sanxian; Morin khuur / Horsehead fiddle; Gusli; Vihuela; Ektara; Berimbau; Valiha; Baryton; Arpeggione; Viola d'amore; Washtub bass; Diddley bow; Cuatro; Bandurria; Archlute; Haegeum
+6 Crwth; Nyckelharpa; Tromba marina
+
+Q Name a percussion instrument
+1 Drum / Drums; Cymbal / Cymbals; Tambourine; Triangle; Xylophone; Bongos / Bongo; Maracas / Maraca; Cowbell
+2 Glockenspiel
+3 Timpani / Kettledrum / Kettle drum; Gong; Castanets; Marimba; Vibraphone / Vibes; Snare drum; Bass drum; Conga / Congas; Tabla; Bodhran; Djembe; Steel drum / Steelpan / Steel pan; Tubular bells / Chimes; Woodblock / Wood block; Claves; Hi-hat; Cajon; Washboard; Spoons; Tom-tom; Cabasa; Guiro; Handbells / Handbell
+4 Agogo; Timbales; Rainstick; Tam-tam; Whip / Slapstick; Ratchet; Anvil; Temple blocks; Sleigh bells; Shaker; Finger cymbals; Frame drum; Taiko; Darbuka / Doumbek / Goblet drum; Talking drum; Handpan / Hang; Wind chimes; Balafon; Slit drum / Log drum; Dhol; Bell tree
+5 Tabor; Crotales; Flexatone; Vibraslap; Cuica; Surdo; Udu; Caxixi; Shekere; Ghatam; Kanjira; Mridangam; Riq; Daf; Bendir; Pandeiro; Kulintang; Thunder sheet; Tingsha; Mark tree; Bones; Guira
+6 Sistrum; Angklung; Lithophone
+
+Q Name a woodwind instrument
+1 Flute; Clarinet; Saxophone / Sax; Oboe; Recorder; Bassoon; Piccolo
+2 Bagpipes / Bagpipe
+3 Cor anglais / English horn; Bass clarinet; Contrabassoon / Double bassoon; Fife; Panpipes / Pan flute / Pan pipes; Ocarina; Alto saxophone / Alto sax; Tenor saxophone / Tenor sax; Soprano saxophone / Soprano sax; Baritone saxophone / Baritone sax; Tin whistle / Penny whistle; Shawm; Crumhorn
+4 Bass flute; Alto flute; Basset horn; Oboe d'amore; Shakuhachi; Bansuri; Duduk; Uilleann pipes; Contrabass clarinet; Flageolet; Dulcian; Chalumeau; Gemshorn; Sarrusophone; Heckelphone
+5 Zurna; Ney; Kaval; Tarogato; Suona; Shehnai; Fujara; Quena; Xiao; Dizi; Hichiriki; Piri; Bombarde; Aulos; Zampogna; Gaita
+6 Rackett; Launeddas
+
+Q Name a brass instrument
+1 Trumpet; Trombone; Tuba; French horn / Horn; Cornet
+2 Flugelhorn
+3 Sousaphone; Euphonium; Bugle; Baritone horn / Baritone; Tenor horn / Alto horn; Mellophone; Bass trombone; Piccolo trumpet
+4 Wagner tuba; Sackbut; Ophicleide; Saxhorn; Helicon; Bass trumpet; Natural horn; Post horn; Valve trombone; Cimbasso; Alto trombone; Contrabass trombone; Natural trumpet; Keyed bugle; Herald trumpet / Fanfare trumpet; Pocket trumpet; Hunting horn
+5 Buccin; Lituus; Cornu; Vienna horn; Mellophonium; Bombardon; Saxotromba; Coach horn
+6 Carnyx; Lur
+
+Q Name a genre or style of music
+1 Rock; Pop; Jazz; Blues; Country; Classical; Hip hop / Hip-hop / Rap; Reggae; Heavy metal / Metal; Punk / Punk rock; Soul; Rock and roll / Rock n roll
+3 Disco; Folk; Gospel; Funk; Techno; House; R&B / Rhythm and blues / RnB; Opera; Grunge; Ska; Salsa; Bluegrass; Swing; Calypso; Trance; Indie; Emo; Reggaeton; Flamenco; Tango; Samba; Bossa nova; Ragtime; Big band; Barbershop; Doo-wop; Drum and bass; Dubstep; Ambient; New wave; Glam rock; Psychedelic rock; Progressive rock / Prog rock / Prog; Britpop; Death metal; Rockabilly; Dancehall; Motown; Easy listening; Polka; Gregorian chant / Plainchant; Bebop; Synth-pop / Synthpop; Mariachi; Merengue
+4 Zydeco; Cajun; Dub; Industrial; Krautrock; Shoegaze; Post-rock; Skiffle; Northern soul; Acid house; Trip hop; Jungle; Grime; Bhangra; Afrobeat; Fado; Klezmer; Chanson; Cumbia; Bachata; Mambo; Soca; Rocksteady; Garage rock; Post-punk; Nu metal; Grindcore; Thrash metal; Black metal; Honky-tonk; Western swing; Boogie-woogie; Dixieland; Free jazz; Smooth jazz; Gypsy jazz / Jazz manouche; Madrigal; Qawwali; Highlife; K-pop; J-pop; Rai; Exotica; Chiptune; Go-go; New jack swing; Neo soul; Psychobilly; Math rock; Hard bop; Lovers rock; Crunk; G-funk
+5 Soukous; Juju; Mbalax; Schlager; Enka; Cantopop; Tejano; Norteno; Ranchera; Mento; Kwaito; Mbaqanga; Chimurenga; Benga; Taarab; Gnawa; Gagaku; Ghazal; Filmi; Hi-NRG; Merseybeat; Miami bass; Philly soul; Stride
+6 Isicathamiya; Rebetiko; Musique concrete
+
+Q Name a composer who was born before 1800
+1 Mozart / Wolfgang Amadeus Mozart; Bach / J. S. Bach / Johann Sebastian Bach; Beethoven / Ludwig van Beethoven; Handel / George Frideric Handel; Vivaldi / Antonio Vivaldi; Haydn / Joseph Haydn
+2 Schubert / Franz Schubert
+3 Purcell / Henry Purcell; Monteverdi; Telemann; Pachelbel; Scarlatti; Rossini; Gluck; Corelli; Lully; Rameau; Couperin; Albinoni; Salieri; Paganini; Byrd / William Byrd; Tallis / Thomas Tallis; Palestrina
+4 Hildegard of Bingen / Hildegard; Boccherini; Clementi; Weber / Carl Maria von Weber; Donizetti; Buxtehude; Charpentier; Tartini; Pergolesi; Cherubini; Meyerbeer; Czerny; Hummel; Dowland / John Dowland; Gibbons / Orlando Gibbons; Josquin des Prez / Josquin; Gesualdo; Allegri; Arne / Thomas Arne; Sweelinck; Schutz / Heinrich Schutz; Stamitz; C. P. E. Bach / Carl Philipp Emanuel Bach; John Field; Spohr; Gabrieli; Leopold Mozart; Michael Haydn; Lassus / Orlande de Lassus; Tomas Luis de Victoria
+5 Machaut / Guillaume de Machaut; Leonin; Dufay / Guillaume Dufay; Ockeghem; Dunstable; Frescobaldi; Biber; Froberger; Zelenka; Quantz; Hasse; Locatelli; Geminiani; Gossec; Gretry; Mehul; Spontini; Paisiello; Cimarosa; Dussek; Vanhal; Pleyel; Viotti; Fernando Sor; Giuliani; Kuhlau; Tomkins; Weelkes; Morley / Thomas Morley; Obrecht; Binchois; Marin Marais; Campra; Stradella; Cavalli; Carissimi; Caccini; Jacopo Peri; Boyce / William Boyce; John Blow; Dittersdorf
+6 Perotin; Barbara Strozzi; Chevalier de Saint-Georges / Saint-Georges / Joseph Bologne
+
+Q Name a song recorded and released by the Beatles
+1 Yesterday; Hey Jude; Let It Be; Help!; Yellow Submarine; All You Need Is Love; Twist and Shout; She Loves You; I Want to Hold Your Hand; Come Together; Here Comes the Sun
+3 Eleanor Rigby; Penny Lane; Strawberry Fields Forever; A Hard Day's Night; Can't Buy Me Love; Love Me Do; Something; Get Back; Ticket to Ride; Day Tripper; We Can Work It Out; Paperback Writer; Lucy in the Sky with Diamonds; With a Little Help / With a Little Help from My Friends; Sgt. Pepper's / Sgt. Pepper's Lonely Hearts Club Band; Ob-La-Di, Ob-La-Da; Blackbird; Michelle; Norwegian Wood; In My Life; Back in the U.S.S.R.; Revolution; Hello, Goodbye; Lady Madonna; The Long and Winding Road; Nowhere Man; Eight Days a Week; Helter Skelter; While My Guitar Gently Weeps; Octopus's Garden; A Day in the Life; I Am the Walrus; Please Please Me; From Me to You; Magical Mystery Tour; When I'm Sixty-Four / When I'm 64; Drive My Car; I Saw Her Standing There; Don't Let Me Down; Across the Universe; Taxman; All My Loving
+4 The Fool on the Hill; The Ballad of John and Yoko; Got to Get You into My Life; Here, There and Everywhere; Good Day Sunshine; I Feel Fine; Rain; Hey Bulldog; Dear Prudence; Golden Slumbers; Maxwell's Silver Hammer; Oh! Darling; Because; Tomorrow Never Knows; Girl; And I Love Her; If I Fell; Getting Better; Lovely Rita; She's Leaving Home; Rocky Raccoon; Glass Onion; Julia; Birthday; Piggies; Mother Nature's Son; Two of Us; I've Got a Feeling; Free as a Bird; Real Love; Till There Was You; P.S. I Love You; Do You Want to Know a Secret; I Should Have Known Better; Things We Said Today; Baby, You're a Rich Man; I'm Only Sleeping; For No One; Fixing a Hole; Happiness Is a Warm Gun; Sexy Sadie; Martha My Dear; I've Just Seen a Face; You Never Give Me Your Money
+5 Blue Jay Way; Flying; Your Mother Should Know; Doctor Robert; And Your Bird Can Sing; She Said She Said; Love You To; Within You Without You; Good Morning Good Morning; Savoy Truffle; Cry Baby Cry; Don't Pass Me By; Honey Pie; Sun King; Mean Mr. Mustard; Polythene Pam; Dig a Pony; One After 909; I Me Mine; For You Blue; Old Brown Shoe; It's All Too Much; Only a Northern Song; All Together Now; Think for Yourself; You Won't See Me; I'm Looking Through You; Misery; There's a Place; This Boy; I'll Be Back; No Reply; I'm a Loser; Baby's in Black; She's a Woman; Yes It Is; I'm Down; Another Girl; Act Naturally; Roll Over Beethoven
+6 Her Majesty; The Inner Light
+
+Q Name a song recorded by Elvis Presley
+1 Hound Dog; Jailhouse Rock; Love Me Tender; Blue Suede Shoes; Heartbreak Hotel; Suspicious Minds; All Shook Up; Can't Help Falling in Love; Return to Sender; In the Ghetto
+3 Don't Be Cruel; Are You Lonesome Tonight?; It's Now or Never; A Little Less Conversation; Burning Love; Always on My Mind; Teddy Bear / (Let Me Be Your) Teddy Bear; Viva Las Vegas; Devil in Disguise / (You're the) Devil in Disguise; Blue Christmas; Wooden Heart; That's All Right / That's All Right Mama; Good Luck Charm; Way Down; Kentucky Rain; An American Trilogy; Crying in the Chapel; Surrender; The Wonder of You; His Latest Flame; Blue Hawaii; Love Me; Too Much; One Night; King Creole; Trouble; Mystery Train; Stuck on You; A Fool Such as I; Hard Headed Woman; Little Sister; My Way; Unchained Melody; Bridge over Troubled Water; Moody Blue; If I Can Dream; Guitar Man; Loving You; Peace in the Valley / (There'll Be) Peace in the Valley; How Great Thou Art; Fever
+4 Rock-A-Hula Baby; Bossa Nova Baby; Baby Let's Play House; Good Rockin' Tonight; Blue Moon of Kentucky; I Got Stung; Wear My Ring Around Your Neck; Don't; I Need Your Love Tonight; She's Not You; Such a Night; Kissin' Cousins; Separate Ways; Steamroller Blues; Promised Land; Polk Salad Annie; Memories; Lawdy Miss Clawdy; Tutti Frutti; Shake, Rattle and Roll; Money Honey; I Got a Woman; Blue Moon; Treat Me Nice; Mean Woman Blues; G.I. Blues; Hurt; A Big Hunk o' Love / Big Hunk o' Love; Suspicion; Follow That Dream; Puppet on a String; Santa Claus Is Back in Town; Here Comes Santa Claus
+5 Rubberneckin'; Clean Up Your Own Backyard; Edge of Reality; Pledging My Love; Ain't That Loving You Baby; Old Shep; Do the Clam; Clambake
+6 Milkcow Blues Boogie
+
+Q Name a stage musical that opened before 2010
+1 Cats; Les Miserables / Les Mis; The Phantom of the Opera / Phantom; Grease; West Side Story; The Lion King; Mamma Mia!; Chicago; Wicked; The Sound of Music; Oliver!; Annie
+3 Evita; Cabaret; Rent; Hairspray; Fiddler on the Roof; My Fair Lady; Oklahoma!; Jesus Christ Superstar; Joseph / Joseph / Technicolor Dreamcoat; Miss Saigon; The King and I; South Pacific; Guys and Dolls; Mary Poppins; Billy Elliot / Billy Elliot the Musical; The Producers; Spamalot / Monty Python's Spamalot; Avenue Q; Jersey Boys; A Chorus Line; Sweeney Todd; Hello, Dolly!; Starlight Express; Blood Brothers; Little Shop of Horrors; The Rocky Horror Show / Rocky Horror; Godspell; Beauty and the Beast; Dreamgirls; We Will Rock You; Hair; Carousel; Into the Woods; Kiss Me, Kate; Annie Get Your Gun; Show Boat; Sunset Boulevard
+4 Funny Girl; Camelot; Gypsy; Pippin; Company; Follies; A Little Night Music; Sunday in the Park with George; La Cage aux Folles; Man of La Mancha; Sweet Charity; The Music Man; Bye Bye Birdie; How to Succeed / How to Succeed in Business; A Funny Thing Happened / A Funny Thing Happened / Funny Thing Happened; 42nd Street / Forty-Second Street; Chess; Aspects of Love; Me and My Girl; Anything Goes; Brigadoon; Spring Awakening; In the Heights; Legally Blonde; Shrek the Musical; Ragtime; Jekyll and Hyde / Jekyll & Hyde; Urinetown; Hedwig and the Angry Inch / Hedwig; Thoroughly Modern Millie; The Full Monty; Next to Normal; The Pajama Game; Damn Yankees; Kismet; Paint Your Wagon; Mame; 1776; Assassins; Half a Sixpence; Whistle Down the Wind
+5 Pacific Overtures; Merrily We Roll Along; Promises, Promises; Finian's Rainbow; On the Town; Wonderful Town; Bells Are Ringing; Li'l Abner; Flower Drum Song; Zorba; Applause; The Boy Friend; Five Guys Named Moe; Bombay Dreams; Parade; The Fantasticks; City of Angels; Nine; Grand Hotel
+6 Salad Days; Fiorello!; Return to the Forbidden Planet
+
+Q Name an Italian word or phrase used as a direction in written music
+1 Piano; Forte; Allegro; Crescendo; Adagio; Andante; Staccato; Legato; Fortissimo; Pianissimo
+3 Presto; Largo; Lento; Moderato; Diminuendo; Mezzo forte; Mezzo piano; Sforzando; Accelerando; Ritardando; Rallentando; Rubato / Tempo rubato; Vivace; Allegretto; Dolce; Cantabile; Fermata; Coda; Da capo; Dal segno; Fine; Pizzicato; Arco; Tremolo; Glissando; Vibrato; A tempo; Con brio; Sostenuto; Tutti; Prestissimo; Decrescendo; Grave; Molto
+4 Andantino; Larghetto; Espressivo; Marcato; Tenuto; Portamento; Maestoso; Agitato; Animato; Grazioso; Giocoso; Scherzando; Morendo; Stringendo; Allargando; Meno mosso; Piu mosso; Poco a poco; Assai; Sempre; Subito; Simile; Attacca; Divisi; Col legno; Con sordino; Una corda; Ottava / 8va; Sotto voce; Mezza voce; Tempo primo; Ma non troppo; Con moto; Con fuoco; Leggiero; Pesante; Tranquillo; Appassionato; Ritenuto; Fortepiano; Vivacissimo; Fortississimo; Pianississimo; Rinforzando
+5 Calando; Sul ponticello; Sul tasto; Senza sordino; Tre corde; Loco; Doppio movimento; Lacrimoso; Lamentoso; Misterioso; Furioso; Affettuoso; Brillante
+6 Perdendosi; L'istesso tempo; Volti subito
+
+C Books and Myths
+Q Name a god or goddess of Greek mythology
+1 Zeus; Hera; Poseidon; Athena / Athene; Aphrodite; Apollo; Hades; Ares; Hermes
+3 Artemis; Demeter; Dionysus; Hephaestus; Hestia; Persephone; Eros; Nike; Gaia / Gaea; Cronus / Kronos; Pan; Nemesis; Helios; Selene; Eos; Hecate; Uranus / Ouranos; Rhea; Hypnos; Thanatos; Morpheus; Iris; Asclepius; Hebe; Tyche; Nyx; Atlas; Prometheus; Oceanus; Triton
+4 Themis; Mnemosyne; Hyperion; Tethys; Leto; Metis; Eris; Harmonia; Boreas; Zephyrus; Aeolus; Nereus; Proteus; Amphitrite; Priapus; Chaos; Erebus; Tartarus; Hygieia / Hygeia; Eileithyia; Calliope; Clio; Terpsichore; Clotho; Lachesis; Atropos; Phobos; Deimos; Hymen / Hymenaeus; Plutus; Kratos / Cratos; Pontus; Aether; Hemera; Ananke; Thalia; Erato; Euterpe; Melpomene; Urania; Polyhymnia; Styx
+5 Coeus; Crius; Iapetus; Theia; Phoebe; Dione; Enyo; Notus; Eurus; Asteria; Astraeus; Pallas; Perses; Pheme; Peitho; Bia; Zelus; Hesperus; Thalassa; Moros; Aristaeus; Palaemon; Leucothea; Panacea; Euphrosyne; Aglaea
+6 Momus; Geras
+
+Q Name a god, goddess, giant or creature of Norse mythology
+1 Thor; Odin / Woden / Wotan; Loki; Freya / Freyja; Frigg / Frigga
+3 Baldur / Balder / Baldr; Heimdall / Heimdallr; Tyr; Frey / Freyr; Hel; Sif; Fenrir / Fenris / Fenris Wolf; Jormungandr / Midgard Serpent / World Serpent; Sleipnir; Ymir; Bragi; Idun / Idunn / Iduna; Njord / Njordr; Surtr / Surt; Huginn / Hugin; Muninn / Munin; Mimir
+4 Vidar / Vidarr; Vali; Hodur / Hod / Hodr; Skadi; Aegir; Ran; Forseti; Ullr / Ull; Hermod / Hermodr; Nidhogg / Nidhoggr; Thrym; Geri; Freki; Hati; Skoll; Garmr / Garm; Audhumla; Angrboda; Sigyn; Magni; Modi; Kvasir; Fafnir; Andvari; Brynhildr / Brunhild / Brynhild; Gerd / Gerdr; Utgard-Loki; Thiazi / Thjazi; Hrungnir; Hymir; Nanna; Mani; Sol / Sunna; Tanngrisnir; Tanngnjostr
+5 Buri; Bor; Bestla; Vili; Ve; Narfi; Thrud; Suttungr / Suttung; Gunnlod; Skirnir; Lofn; Sjofn; Eir; Gna; Fulla; Saga; Snotra; Jord / Jorth; Dagr / Dag; Nott; Heidrun; Hraesvelgr; Svadilfari; Brokkr; Sindri / Eitri; Skrymir; Baugi; Byggvir
+6 Ratatoskr; Gullinbursti; Eikthyrnir
+
+Q Name a god or goddess of ancient Egypt
+1 Ra / Re; Osiris; Isis; Anubis; Horus; Set / Seth
+3 Thoth; Bastet / Bast; Ptah; Amun / Amon / Amen / Amun-Ra; Hathor; Sekhmet; Sobek; Nut; Geb; Nephthys; Atum; Khepri; Maat; Aten; Bes; Apep / Apophis; Khnum; Mut; Khonsu; Shu; Tefnut
+4 Taweret; Hapi; Min; Montu; Neith; Wadjet; Nekhbet; Serket / Selket; Heka; Imhotep; Nun; Seshat; Wepwawet; Anuket; Satet; Meretseger; Renenutet; Aker; Sopdet; Tatenen; Duamutef; Imsety; Qebehsenuef; Heh; Hu; Sia
+5 Ihy; Reshep; Anat; Babi; Pakhet; Menhit; Sopdu; Iah; Mafdet; Mehet-Weret; Kek; Amaunet; Naunet; Hauhet; Kauket; Andjety; Werethekau
+6 Shezmu; Nehebkau; Kebechet
+
+Q Name a character who appears in a play by William Shakespeare
+1 Hamlet; Romeo; Juliet; Macbeth; Lady Macbeth; Othello; King Lear / Lear; Puck / Robin Goodfellow; Iago
+2 Shylock
+3 Ophelia; Desdemona; Prospero; Falstaff / Sir John Falstaff; Mercutio; Tybalt; Polonius; Horatio; Laertes; Gertrude; Claudius; Banquo; Macduff; Oberon; Titania; Bottom / Nick Bottom; Cordelia; Goneril; Regan; Portia; Brutus; Julius Caesar / Caesar; Mark Antony / Antony / Marc Antony; Cleopatra; Cassius; Caliban; Ariel; Miranda; Viola; Malvolio; Olivia; Beatrice; Benedick; Petruchio; Katherina / Katharina / Kate; Rosalind; Friar Laurence / Friar Lawrence; Lysander; Demetrius; Hermia; Helena; Richard III; Henry V / Prince Hal / Hal
+4 Titus Andronicus / Titus; Tamora; Aaron; Lavinia; Coriolanus; Volumnia; Timon; Pericles; Marina; Leontes; Hermione; Perdita; Autolycus; Paulina; Bassanio; Jessica; Lorenzo; Nerissa; Dogberry; Don John; Don Pedro; Claudio; Hero; Touchstone; Jaques; Orlando; Celia; Feste; Sir Toby Belch / Toby Belch; Sir Andrew Aguecheek / Aguecheek; Orsino; Bianca; Lucentio; Christopher Sly; Hotspur / Harry Percy; Bardolph; Pistol; Mistress Quickly; Glendower / Owen Glendower; Cardinal Wolsey / Wolsey; Bolingbroke; John of Gaunt; Edmund; Edgar; Gloucester; Rosencrantz; Guildenstern; Fortinbras; Osric; Duncan; Malcolm; Fleance; Emilia; Cassio; Roderigo; Brabantio; Enobarbus; Calpurnia; Casca; Stephano; Trinculo; Ferdinand; Theseus; Hippolyta; Peter Quince / Quince; Troilus; Cressida; Benvolio; Angelo; Isabella; Cymbeline; Imogen / Innogen
+5 Iachimo; Cloten; Posthumus; Antigonus; Launcelot Gobbo; Grumio; Baptista; Nym; Doll Tearsheet; Justice Shallow / Shallow; Fluellen; Joan la Pucelle; Lady Anne; Clarence; Oswald; Donalbain; Lady Macduff; Siward; Lodovico; Octavius; Lepidus; Charmian; Iras; Gonzalo; Snout; Snug; Starveling; Egeus; Peaseblossom; Mustardseed; Pandarus; Thersites; Agamemnon; Capulet; Escalus; Lucio; Bertram; Parolles; Berowne; Costard; Holofernes; Proteus; Valentine; Silvia; Launce; Dromio; Antipholus; Adriana; Egeon; Slender; Dr. Caius; Poins; Constance; Faulconbridge; Thaisa
+6 Crab; Mamillius
+
+Q Name a play by William Shakespeare
+# Henry IV, Henry VI and Richard II are left out as separate answers: one typo from Henry V and
+# Richard III, they score through those answers.
+1 Romeo and Juliet; Hamlet; Macbeth; Othello; King Lear; A Midsummer Night's Dream
+3 The Tempest; Julius Caesar; The Merchant of Venice; Much Ado About Nothing; Twelfth Night; The Taming of the Shrew; As You Like It; Antony and Cleopatra; Richard III; Henry V; The Merry Wives of Windsor; The Winter's Tale
+4 Titus Andronicus; Coriolanus; Measure for Measure; All's Well That Ends Well; The Comedy of Errors; Love's Labour's Lost / Love's Labor's Lost; The Two Gentlemen of Verona; Cymbeline; Pericles / Pericles, Prince of Tyre; Troilus and Cressida; Timon of Athens; King John; Henry VIII
+5 The Two Noble Kinsmen
+6 Edward III
+
+Q Name a novel by Agatha Christie
+1 Murder on the Orient Express; Death on the Nile; And Then There Were None; The Murder of Roger Ackroyd / Roger Ackroyd; The ABC Murders
+3 Evil Under the Sun; Mysterious Affair at Styles / The Mysterious Affair at Styles; The Murder at the Vicarage; A Murder Is Announced; The Body in the Library; 4.50 from Paddington / What Mrs McGillicuddy Saw; Appointment with Death; Five Little Pigs; Crooked House; The Mirror Crack'd / The Mirror Crack'd from Side to Side; Endless Night; Curtain; The Pale Horse; Peril at End House; Murder in Mesopotamia; Cards on the Table; Sleeping Murder
+4 Nemesis; A Pocket Full of Rye; They Do It with Mirrors; Hallowe'en Party; Lord Edgware Dies / Thirteen at Dinner; Dumb Witness; Hercule Poirot's Christmas; Sad Cypress; One, Two, Buckle My Shoe; Mrs McGinty's Dead; After the Funeral; Hickory Dickory Dock; Dead Man's Folly; Cat Among the Pigeons; The Clocks; Third Girl; Elephants Can Remember; The Big Four; The Mystery of the Blue Train; Death in the Clouds; Taken at the Flood; The Hollow; Ordeal by Innocence; At Bertram's Hotel; A Caribbean Mystery; The Moving Finger; Towards Zero; Sparkling Cyanide; The Secret Adversary; Why Didn't They Ask Evans?; Murder Is Easy; The Sittaford Mystery; The Murder on the Links; The Seven Dials Mystery; The Secret of Chimneys; The Man in the Brown Suit
+5 N or M?; Destination Unknown; Passenger to Frankfurt; By the Pricking of My Thumbs
+6 Death Comes as the End; Postern of Fate
+
+Q Name a character in the Harry Potter books
+1 Harry Potter / Harry; Hermione Granger / Hermione; Ron Weasley / Ron; Albus Dumbledore / Dumbledore; Lord Voldemort / Voldemort / Tom Riddle; Rubeus Hagrid / Hagrid; Severus Snape / Snape; Draco Malfoy / Draco
+2 Dobby
+3 Sirius Black / Sirius; Ginny Weasley / Ginny; Neville Longbottom / Neville; Luna Lovegood / Luna; Minerva McGonagall / McGonagall / Professor McGonagall; Fred Weasley; George Weasley; Percy Weasley; Molly Weasley; Arthur Weasley; Bill Weasley; Charlie Weasley; Lucius Malfoy; Bellatrix Lestrange / Bellatrix; Remus Lupin / Lupin; Peter Pettigrew / Wormtail; Cedric Diggory; Cho Chang; Dudley Dursley / Dudley; Vernon Dursley / Uncle Vernon; Petunia Dursley / Aunt Petunia; Hedwig; Crookshanks; Scabbers; Fawkes; Buckbeak; Dolores Umbridge / Umbridge; Gilderoy Lockhart / Lockhart; Professor Quirrell / Quirrell; Mad-Eye Moody / Alastor Moody; Nymphadora Tonks / Tonks; Argus Filch / Filch; Kreacher; Nearly Headless Nick; Moaning Myrtle; Peeves; Sybill Trelawney / Trelawney; Lily Potter; James Potter; Fluffy; Aragog; Gellert Grindelwald / Grindelwald; Nagini; Cornelius Fudge; Horace Slughorn / Slughorn; Viktor Krum; Fleur Delacour; Kingsley Shacklebolt; Mrs Norris; Pomona Sprout / Professor Sprout; Filius Flitwick / Professor Flitwick; Rita Skeeter; Ollivander
+4 Winky; Griphook; Grawp; Firenze; Dean Thomas; Seamus Finnigan; Lavender Brown; Parvati Patil; Padma Patil; Oliver Wood; Vincent Crabbe / Crabbe; Gregory Goyle / Goyle; Pansy Parkinson; Colin Creevey; Madam Pomfrey; Madam Hooch; Barty Crouch; Igor Karkaroff; Madame Maxime; Aberforth Dumbledore / Aberforth; Mundungus Fletcher; Fenrir Greyback; Narcissa Malfoy; Teddy Lupin; Rufus Scrimgeour; Professor Binns; Bloody Baron; Fat Friar; Grey Lady; Sir Cadogan; Errol; Pigwidgeon; Stan Shunpike; Madam Rosmerta; Aunt Marge / Marge Dursley; Xenophilius Lovegood; Arabella Figg / Mrs Figg; Lee Jordan; Ludo Bagman
+5 Ernie Macmillan; Hannah Abbott; Justin Finch-Fletchley; Katie Bell; Angelina Johnson; Alicia Spinnet; Marcus Flint; Romilda Vane; Cormac McLaggen; Bathilda Bagshot; Ariana Dumbledore; Dedalus Diggle; Elphias Doge; Antonin Dolohov; Rodolphus Lestrange; Andromeda Tonks; Pius Thicknesse; Amelia Bones; Charity Burbage; Gregorovitch; Mafalda Hopkirk; Florean Fortescue; Merope Gaunt; Morfin Gaunt; Hepzibah Smith; Marietta Edgecombe; Frank Bryce; Bertha Jorkins
+6 Hokey; Ernie Prang
+
+Q Name a character in Tolkien's The Hobbit or The Lord of the Rings
+1 Frodo / Frodo Baggins; Gandalf; Bilbo / Bilbo Baggins; Gollum / Smeagol; Aragorn / Strider; Sam / Samwise Gamgee / Samwise; Legolas; Gimli; Sauron
+3 Saruman; Boromir; Faramir; Merry / Meriadoc Brandybuck; Pippin / Peregrin Took; Arwen; Elrond; Galadriel; Eowyn; Eomer; Theoden; Treebeard; Tom Bombadil; Smaug; Thorin / Thorin Oakenshield; Denethor; Wormtongue / Grima; Shelob; Witch-king / Witch-king of Angmar; Radagast; Bard / Bard the Bowman; Balin; Beorn; Celeborn; Isildur; The Balrog / Balrog / Durin's Bane; Kili; Fili; Thranduil / Elvenking
+4 Dwalin; Bombur; Bofur; Bifur; Oin; Gloin; Ori; Nori; Dori; Goldberry; Rosie Cotton; Haldir; Glorfindel; Elendil; Gil-galad; Barliman Butterbur; Lobelia Sackville-Baggins / Lobelia; Farmer Maggot; Shadowfax; Bill the Pony; Ugluk; Grishnakh; Shagrat; Gorbag; Bolg; Azog; Great Goblin; Mouth of Sauron; Dain Ironfoot / Dain; Gwaihir; Thrain; Thror; Old Man Willow; Elladan; Elrohir; Imrahil; Theodred; Quickbeam / Bregalad; Deagol; Fatty Bolger / Fredegar Bolger; Gaffer Gamgee / Hamfast Gamgee
+5 Beregond; Bergil; Erkenbrand; Gamling; Hama; Halbarad; Roac; Master of Lake-town; Bert; William; Gildor; Bill Ferny; Ted Sandyman; Lotho; Ioreth; Watcher in the Water; Gothmog; Forlong; Angbor; Elfhelm; Grimbold; Mablung; Damrod; Will Whitfoot; Robin Smallburrow; Farmer Cotton; Harry Goatleaf
+6 Ghan-buri-Ghan; Bullroarer Took
+
+Q Name a kind of creature from myth or folklore (a type, not one named individual)
+1 Dragon; Unicorn; Mermaid; Vampire; Werewolf; Fairy; Troll; Ghost; Giant; Elf / Elves
+2 Phoenix
+3 Griffin / Gryphon / Griffon; Centaur; Cyclops; Sphinx; Kraken; Leprechaun; Goblin; Gnome; Dwarf; Ogre; Banshee; Siren; Harpy; Satyr; Faun; Nymph; Yeti; Bigfoot / Sasquatch; Basilisk; Kelpie; Selkie; Pixie; Sprite; Imp; Hobgoblin; Brownie; Gremlin; Golem; Zombie; Ghoul; Wraith; Wendigo; Genie / Djinn / Jinn; Sea serpent; Merman; Poltergeist
+4 Roc; Cockatrice; Manticore; Wyvern; Hippogriff; Thunderbird; Bunyip; Chupacabra; Will-o'-the-wisp; Doppelganger; Changeling; Succubus; Incubus; Gorgon; Valkyrie; Dryad; Naiad; Nereid; Lamia; Hellhound; Boggart; Bogeyman / Boogeyman; Pooka / Puca; Kappa; Kitsune; Oni; Tengu; Kirin / Qilin; Naga; Rakshasa; Peri; Ifrit / Efreet; Hippocampus; Amphisbaena; Lamassu; Draugr; Huldra; Nixie / Nix; Lindworm; Sylph; Undine; Firebird; Yokai
+5 Barghest; Leshy; Rusalka; Domovoi; Kikimora; Yuki-onna; Vetala; Yaksha; Makara; Marid; Tikbalang; Aswang; Manananggal; Duende; Nuckelavee; Each-uisge; Redcap; Tommyknocker / Knocker; Pukwudgie; Jackalope; Yowie; Taniwha; Tokoloshe / Tikoloshe; Encantado; Curupira; Nisse / Tomte; Fossegrim; Catoblepas; Nue; Jorogumo; Rokurokubi; Nurikabe; Baku; Shisa; Jiangshi; Huli jing; Pixiu; Hamadryad; Oread
+6 Blemmyes; Mokele-mbembe
+
+Q Name a character in a novel or story by Charles Dickens
+1 Ebenezer Scrooge / Scrooge; Oliver Twist / Oliver; Tiny Tim; Fagin; The Artful Dodger / Artful Dodger / Dodger; David Copperfield; Pip; Miss Havisham
+2 Uriah Heep
+3 Bob Cratchit; Jacob Marley / Marley; Bill Sikes / Sikes; Nancy; Mr. Bumble / Bumble; Mr. Micawber / Micawber / Wilkins Micawber; Estella; Abel Magwitch / Magwitch; Joe Gargery; Mr. Pickwick / Samuel Pickwick / Pickwick; Sam Weller; Little Nell; Sydney Carton; Charles Darnay; Madame Defarge; Nicholas Nickleby; Wackford Squeers / Squeers; Smike; Little Dorrit / Amy Dorrit; Thomas Gradgrind / Mr. Gradgrind; Betsey Trotwood; Esther Summerson; Lady Dedlock; Inspector Bucket / Mr. Bucket; Martin Chuzzlewit; Pecksniff / Seth Pecksniff; Sarah Gamp / Mrs Gamp; Edwin Drood; Barnaby Rudge; Daniel Quilp / Quilp; Fezziwig; Mr. Brownlow; Mr. Murdstone / Murdstone; Mr. Jaggers / Jaggers; Steerforth; Dora Spenlow
+4 Paul Dombey; Noah Claypole; Mr. Peggotty / Daniel Peggotty; Agnes Wickfield; Barkis; Mr. Dick; Wemmick; Herbert Pocket; Pumblechook; Biddy; Orlick; Lucie Manette; Dr. Manette; Jerry Cruncher; Miss Pross; Ralph Nickleby; Newman Noggs; Vincent Crummles; Tulkinghorn; Krook; Harold Skimpole; John Jarndyce / Jarndyce; Ada Clare; Mr. Guppy; Miss Flite; Bradley Headstone; Lizzie Hexam; Silas Wegg; Noddy Boffin / Mr. Boffin; Bella Wilfer; Arthur Clennam; Mr. Merdle; Flora Finching; Josiah Bounderby / Bounderby; Sissy Jupe; Mrs. Sparsit; John Jasper; Rosa Bud; Dolly Varden; Grip; Dick Swiveller; Sampson Brass; Alfred Jingle / Mr. Jingle; Mr. Winkle; Mr. Snodgrass; Mr. Tupman; Mrs. Bardell; Tony Weller; Tom Pinch; Mark Tapley; Jonas Chuzzlewit; Florence Dombey; Captain Cuttle; Mr. Toots; Traddles / Tommy Traddles; Mr. Creakle; Rosa Dartle; Littimer; Charley Bates; Monks; Mr. Grimwig; Rose Maylie; Mr. Sowerberry; Mrs. Corney; Mr. Wopsle; Compeyson
+5 Mr. Turveydrop; Mrs. Pardiggle; Mrs. Jellyby; Mr. Snagsby; Mr. Chadband; Hortense; Smallweed; Eugene Wrayburn; Gaffer Hexam; Mr. Podsnap; Jenny Wren; Rogue Riderhood; Mr. Venus; William Dorrit; Tite Barnacle; Mr. Pancks; Stephen Blackpool; Mr. Sleary; Bitzer; James Harthouse; Mr. Grewgious; Neville Landless; Durdles; Simon Tappertit; Gabriel Varden; Kit Nubbles; Sally Brass; The Marchioness; Serjeant Buzfuz; Major Bagstock; James Carker / Carker; Susan Nipper; Mrs. Pipchin; Dr. Blimber; Jack Bunsby; Sol Gills; Polly Toodle; Mrs. Gummidge; Little Em'ly; Ham Peggotty; Mr. Spenlow; Miss Mowcher; Mr. Mell; Toby Crackit; Startop; Clara Barley; Bentley Drummle
+6 Bull's-eye; The Aged P / Aged Parent
+
+C Sport
+Q Name a sport or discipline that has been part of the Summer Olympic Games
+1 Athletics / Track and field; Swimming; Gymnastics; Boxing; Football / Soccer; Basketball; Tennis; Cycling; Rowing; Diving
+3 Archery; Badminton; Fencing; Hockey / Field hockey; Handball; Judo; Sailing / Yachting; Shooting; Table tennis / Ping pong; Taekwondo; Triathlon; Volleyball; Beach volleyball; Water polo; Weightlifting; Wrestling; Equestrian; Golf; Rugby / Rugby sevens / Rugby union; Canoeing / Canoe / Kayaking; Modern pentathlon; Artistic swimming / Synchronised swimming; Trampoline; Baseball; Softball; Rhythmic gymnastics; BMX; Mountain biking; Show jumping; Dressage; Eventing
+4 Skateboarding; Surfing; Sport climbing / Climbing; Karate; Breaking / Breakdancing; Polo; Cricket; Tug of war; Lacrosse; Croquet; Figure skating; Ice hockey
+5 Jeu de paume / Real tennis; Basque pelota / Pelota; Motorboating / Powerboating
+6 Roque; Rackets
+
+Q Name a sport, discipline or event of the Winter Olympic Games
+1 Skiing / Alpine skiing; Ice hockey; Figure skating; Snowboarding / Snowboard; Bobsleigh / Bobsled; Speed skating; Curling
+3 Luge; Skeleton; Ski jumping; Biathlon; Cross-country skiing; Nordic combined; Freestyle skiing; Short track / Short track speed skating; Moguls; Slalom; Giant slalom; Downhill; Super-G; Halfpipe; Aerials; Ice dancing / Ice dance; Pairs skating; Slopestyle; Ski cross; Snowboard cross; Big air
+4 Alpine combined; Parallel giant slalom; Team pursuit; Mass start; Team sprint; Two-man bob; Four-man bob; Monobob; Ski mountaineering
+6 Military patrol
+
+Q Name a martial art or combat sport
+1 Karate; Judo; Boxing; Kung fu; Taekwondo / Tae kwon do; Wrestling; Jiu-jitsu / Ju-jitsu / Jujutsu / Brazilian jiu-jitsu; Sumo / Sumo wrestling; Fencing; Kickboxing
+3 Aikido; Kendo; Muay Thai / Thai boxing; Tai chi / Tai chi chuan; Krav Maga; Mixed martial arts / MMA; Capoeira; Wing Chun; Hapkido; Savate; Sambo; Jeet Kune Do; Ninjutsu; Silat / Pencak silat; Eskrima / Arnis / Kali; Wushu; Greco-Roman wrestling
+4 Kyudo; Iaido; Kenjutsu; Hung Gar; Baguazhang; Xingyiquan; Sanda / Sanshou; Lethwei; Bokator; Kalaripayattu; Gatka; Silambam; Bartitsu; Glima; Schwingen; Kenpo / Kempo; Shorinji Kempo; Systema; Pankration; Vale tudo; Tang Soo Do; Vovinam; Choy Li Fut
+5 Kudo; Bojutsu; Jukendo; Naginatajutsu; Taekkyon; Ssireum; Kurash; Pehlwani / Kushti; Oil wrestling / Yagli gures; Catch wrestling; Muay Boran; Krabi krabong; Hwa Rang Do; Kuk Sool Won; Shuai jiao; Dambe; Laamb; Canne de combat; Jogo do pau
+6 Shin-kicking
+
+Q Name a sport played with a ball
+1 Football / Soccer; Basketball; Tennis; Golf; Cricket; Baseball; Rugby; Volleyball; American football; Field hockey / Hockey; Table tennis / Ping pong; Bowling / Ten-pin bowling
+3 Handball / Team handball; Netball; Water polo; Polo; Squash; Lacrosse; Softball; Snooker; Pool; Billiards; Croquet; Dodgeball; Racquetball; Bowls / Lawn bowls; Rounders; Beach volleyball; Gaelic football; Hurling; Australian rules football / Aussie rules; Canadian football; Rugby league; Rugby union; Futsal; Kickball; Pickleball; Petanque / Boules; Bocce; Padel
+4 Korfball; Sepak takraw; Jai alai; Basque pelota / Pelota; Shinty; Camogie; Bandy; Floorball; Goalball; Boccia; Fives; Rackets; Real tennis; Skittles; Roller hockey; Canoe polo; Paddle tennis; Footgolf; Tchoukball; Quadball / Quidditch
+5 Stoolball; Cycle ball; Footvolley; Teqball; Bossaball; Underwater rugby; Bike polo; Horseball; Pato; Chinlone; Cuju; Calcio storico; Lapta; Pesapallo
+6 Elephant polo; Bat and trap
+
+Q Name a chess opening or defence
+1 Sicilian Defence / Sicilian; Queen's Gambit; King's Gambit; Ruy Lopez / Spanish Opening / Spanish Game; French Defence / French; Italian Game / Italian / Giuoco Piano
+3 Caro-Kann Defence / Caro-Kann; English Opening / English; King's Indian Defence / King's Indian; Nimzo-Indian Defence / Nimzo-Indian; Queen's Indian Defence / Queen's Indian; Dutch Defence / Dutch; Scandinavian Defence / Scandinavian / Centre Counter; Pirc Defence / Pirc; Alekhine's Defence / Alekhine; London System; Slav Defence / Slav; Grunfeld Defence / Grunfeld; Benoni Defence / Benoni; Scotch Game / Scotch; Petrov's Defence / Petroff Defence / Russian Game; Vienna Game; Evans Gambit; Two Knights Defence; Four Knights Game; Philidor Defence; Catalan Opening / Catalan; Reti Opening / Reti; Queen's Gambit Declined; Queen's Gambit Accepted; Najdorf / Najdorf Variation; Dragon / Dragon Variation; Fried Liver Attack
+4 Semi-Slav; Modern Defence; Bird's Opening; King's Indian Attack; Budapest Gambit; Benko Gambit / Volga Gambit; Albin Countergambit; Danish Gambit; Smith-Morra Gambit / Morra Gambit; Latvian Gambit; Elephant Gambit; Englund Gambit; Blackmar-Diemer Gambit; Stonewall Attack; Colle System; Torre Attack; Trompowsky Attack / Trompowsky; Larsen's Opening / Nimzo-Larsen Attack; Grob's Attack / Grob; Marshall Attack; Berlin Defence; Bishop's Opening; Centre Game; Ponziani Opening; Tarrasch Defence; Bogo-Indian Defence; Old Indian Defence; Chigorin Defence; Hippopotamus Defence; Scheveningen; Sveshnikov
+5 Max Lange Attack; Owen's Defence; St. George Defence; Schliemann Gambit / Jaenisch Gambit; Traxler Counterattack / Wilkes-Barre; Hungarian Defence; Nimzowitsch Defence; Zukertort Opening; Sokolsky Opening / Polish Opening / Orangutan; Anderssen's Opening; From's Gambit; Staunton Gambit; Muzio Gambit; Jerome Gambit
+6 Bongcloud Attack; Halloween Gambit
+
+Q Name a sport done in, on or under water
+1 Swimming; Diving; Surfing; Water polo; Rowing; Sailing / Yachting; Water skiing / Waterskiing; Kayaking; Canoeing; Windsurfing / Sailboarding
+2 Synchronised swimming / Artistic swimming
+3 Scuba diving; Bodyboarding / Boogie boarding; Kitesurfing / Kiteboarding; Wakeboarding; Jet skiing / Jet ski racing; Rafting / White-water rafting; Paddleboarding / Stand-up paddleboarding / SUP; Dragon boat racing; Powerboat racing / Powerboating; Freediving; Open water swimming / Marathon swimming; Cliff diving; Angling / Fishing; Spearfishing; Canoe polo / Kayak polo; Underwater hockey / Octopush
+4 Underwater rugby; Kneeboarding; Skimboarding; Finswimming; Bodysurfing; Barefoot skiing; Wakesurfing; Outrigger canoeing / Va'a; Lifesaving / Surf lifesaving; Sculling; Ice swimming / Winter swimming; Canoe slalom; Canoe sprint; Hydroplane racing
+6 Gig racing; Underwater orienteering
+
+Q Name a word with a special meaning in golf
+1 Birdie; Eagle; Bogey; Par; Hole in one / Ace; Tee; Green; Fairway; Bunker / Sand trap; Putt / Putter / Putting; Caddie / Caddy; Fore
+2 Albatross / Double eagle; Mulligan
+3 Handicap; Drive / Driver; Iron; Wedge; Chip; Slice; Hook; Rough; Divot; Links; Dogleg; Gimme; Pitch; Wood; Lie; Flagstick / Pin; Hazard; Water hazard; Double bogey; Triple bogey; Front nine; Back nine; Stroke play; Match play; Four-ball / Fourball; Foursomes; Fade; Draw; Shank; Yips; Lay up / Layup; Up and down; Sand wedge; Hybrid; Fringe / Apron; Backswing; Follow-through; Out of bounds / OB; Sweet spot; Loft; Tee time; Nineteenth hole / 19th hole; Driving range; Putting green
+4 Approach; Duff; Pitching wedge; Lob wedge; Address; Stance; Stroke index; Scratch / Scratch golfer; Hosel; Stableford; Skins / Skins game; Scramble / Texas scramble; Greensome; Best ball / Better ball; Honour / Honor; Casual water; Ground under repair; Rub of the green; Plugged lie / Fried egg; Lip out; Yardage; Carry; Flop shot; Bump and run; Pitch mark; Ball marker; Teeing ground / Tee box
+5 Snowman; Sandy; Borrow; Mashie; Niblick; Spoon; Brassie; Cleek; Baffy; Stymie; Gutty / Gutta-percha
+6 Condor; Featherie
+
+Q Name a city that hosted the Summer or Winter Olympic Games before 2020
+1 London; Paris; Los Angeles / LA; Beijing / Peking; Sydney; Athens; Rio de Janeiro / Rio; Tokyo; Moscow; Barcelona; Atlanta
+3 Berlin; Rome; Seoul; Montreal; Munich; Mexico City; Amsterdam; Stockholm; Helsinki; Melbourne; St. Louis / Saint Louis; Vancouver; Salt Lake City; Sochi; Calgary; Lillehammer; Nagano; Lake Placid; Turin / Torino; Sarajevo; Pyeongchang
+4 Antwerp; Innsbruck; Sapporo; Grenoble; Albertville; Oslo
+5 St. Moritz / Saint Moritz; Squaw Valley; Cortina d'Ampezzo / Cortina; Chamonix; Garmisch-Partenkirchen / Garmisch
+
+Q Name an event in track and field athletics
+# Distances are written as 100m, 200m and so on: "100 metres" and "200 metres" are one typo apart.
+1 100m; Marathon; High jump; Long jump; Javelin / Javelin throw; Shot put; Discus / Discus throw; Pole vault; Triple jump; Hurdles; Relay
+3 200m; 400m; 800m; 1500m; 5000m; 10,000m; Mile; Hammer throw / Hammer; Decathlon; Heptathlon; Steeplechase; Race walk / Race walking / Racewalking; Cross country / Cross-country running; Half marathon; Pentathlon
+4 60m; 3000m; Ultramarathon; Mountain running; Fell running; Trail running; Weight throw; Medley relay; Road running
+5 Standing long jump; Standing high jump; Standing triple jump; Octathlon; Club throw
+
+Q Name a form of motor sport
+1 Formula One / F1; NASCAR; Rallying / Rally / Rally driving; Motocross; Drag racing; Karting / Go-karting / Kart racing; Motorcycle racing / MotoGP
+3 IndyCar / Indy car racing; Speedway / Motorcycle speedway; Touring car racing / Touring cars; Stock car racing / Stock cars; Endurance racing; Superbike racing / Superbikes; Formula E; Rallycross; Supercross; Monster trucks / Monster truck racing; Demolition derby; Drifting; Banger racing; Truck racing; Powerboat racing; Sports car racing; Hill climb / Hillclimbing; Motorcycle trials / Trials; Enduro; Sidecar racing
+4 Autocross; Rally raid; Sprint car racing; Midget car racing; Off-road racing; Ice racing; Grasstrack; Time attack; Gymkhana; Quad racing / ATV racing; Snowmobile racing; Tractor pulling; Land speed racing; Formula Ford; Freestyle motocross / FMX; Dirt track racing; Ice speedway
+5 Autograss; Figure 8 racing / Figure eight racing; Long track
+6 Lawn mower racing; Hovercraft racing
+
+C Words
+Q Name a word ending in -ology
+1 Biology; Psychology; Geology; Zoology; Theology; Technology; Archaeology / Archeology; Astrology; Sociology; Ecology; Mythology; Anthropology
+2 Apology; Anthology
+3 Chronology; Terminology; Methodology; Ideology; Etymology; Entomology; Criminology; Cardiology; Dermatology; Neurology; Pathology; Radiology; Oncology; Physiology; Ornithology; Meteorology; Seismology; Toxicology; Numerology; Cosmology; Gynaecology / Gynecology; Pharmacology; Microbiology; Morphology; Phrenology; Graphology; Egyptology; Musicology; Immunology; Virology; Urology; Tautology
+4 Ichthyology; Herpetology; Haematology / Hematology; Endocrinology; Nephrology; Ophthalmology; Rheumatology; Gerontology; Volcanology / Vulcanology; Palaeontology / Paleontology; Speleology; Limnology; Glaciology; Petrology; Epidemiology; Bacteriology; Embryology; Phonology; Philology; Lexicology; Eschatology; Demonology; Epistemology; Teleology; Deontology; Phenomenology; Horology; Dendrology; Mycology; Primatology; Audiology; Anaesthesiology / Anesthesiology; Gastroenterology; Climatology; Hydrology; Cytology; Histology; Serology; Ethnology; Doxology; Topology; Oenology; Campanology; Futurology; Cryptozoology; Sinology; Kremlinology; Osteology; Proctology; Trichology; Odontology; Christology; Astrobiology
+5 Psephology; Vexillology; Arachnology; Malacology; Conchology; Bryology; Helminthology; Thanatology; Soteriology; Axiology; Semiology; Selenology; Angelology; Hymnology
+6 Myrmecology; Pomology
+
+Q Name a word ending in -ship
+1 Friendship; Relationship; Leadership; Championship; Scholarship; Membership; Ownership; Partnership; Citizenship; Spaceship; Battleship
+2 Worship
+3 Hardship; Township; Sponsorship; Dictatorship; Apprenticeship; Censorship; Internship; Fellowship; Kinship; Courtship; Craftsmanship; Sportsmanship; Showmanship; Workmanship; Penmanship; Horsemanship; Seamanship; Statesmanship; Brinkmanship; Gamesmanship; Marksmanship; Authorship; Stewardship; Guardianship; Chairmanship; Lordship; Ladyship; Flagship; Airship; Starship; Steamship; Mothership; Companionship; Dealership; Viewership; Mentorship; Directorship
+4 Comradeship; Governorship; Professorship; Editorship; Receivership; Trusteeship; Premiership; Lectureship; Musicianship; Airmanship; Salesmanship; Swordsmanship; Discipleship; Ambassadorship; Generalship; Consulship; Clerkship; Studentship; Tutorship; Longship; Gunship; Troopship; Lightship; Headship; One-upmanship / Oneupmanship
+5 Sonship; Wardenship
+6 Sizarship
+
+Q Name a word ending in -cracy or -archy
+1 Democracy; Monarchy; Anarchy; Bureaucracy; Aristocracy; Hierarchy; Patriarchy
+3 Autocracy; Theocracy; Meritocracy; Plutocracy; Technocracy; Oligarchy; Kleptocracy; Gerontocracy
+4 Mobocracy; Ochlocracy; Timocracy; Stratocracy; Thalassocracy; Adhocracy; Squirearchy; Heptarchy; Tetrarchy; Diarchy / Dyarchy; Triarchy; Polyarchy; Autarchy
+5 Gynocracy; Hierocracy; Pantisocracy; Ethnarchy; Gynarchy; Androcracy; Pentarchy; Nomarchy; Eparchy; Thearchy
+6 Kakistocracy
+
+Q Name a word that reads the same backwards (a palindrome)
+1 Level; Radar; Kayak; Civic; Madam; Refer; Noon; Mum; Mom; Dad; Wow; Eye
+2 Tenet
+3 Rotor; Deed; Peep; Stats; Solos; Sagas; Sexes; Minim; Redder; Rotator; Pop; Nun; Ewe; Gig; Tot; Toot; Bob; Pip; Pup; Did; Gag; Poop; Pep; Boob; Bib; Dud; Nan; Tat; Sis; Aha; Huh; Sees; Kook; Pap
+4 Shahs; Stets; Eke; Ere; Oho; Naan; Yay; Tut; Hah; Aga
+5 Reviver; Deified; Repaper; Dewed
+6 Rotavator
+
+Q Name a word that spells a different word when written backwards
+1 Stressed; Desserts; Live; Evil; Star; Rats; God; Dog; Stop; Pots; Was; Saw
+3 Won; Now; Top; Pot; Tip; Pit; Ten; Net; Part; Trap; Spot; Tops; Drawer; Reward; Pool; Loop; Keep; Peek; Room; Moor; Doom; Mood; Gum; Mug; Rat; Tar; War; Raw; Deer; Reed; Time; Emit; Nap; Pan; Pin; Nip; Tub; But; Bus; Sub; Not; Ton; Pat; Tap; Lap; Pal; Mad; Dam; Bag; Gab
+4 Lived; Devil; Strap; Parts; Spat; Taps; Spool; Loops; Bats; Stab; Leek; Keel; Flow; Wolf; Plug; Gulp; Nuts; Stun; Tips; Spit; Guns; Snug; Draw; Ward; Straw; Warts; Tide; Edit; Diva; Avid; Liar; Rail; Gnat; Tang; Flog; Golf; Brag; Garb; Ergo; Ogre
+5 Diaper; Repaid; Regal; Lager; Denim; Mined; Decaf; Faced; Smart; Trams; Remit; Timer; Lever; Revel; Rebut; Tuber; Sleep; Peels; Knits; Stink; Redraw; Warder; Recaps; Spacer; Reined; Denier; Leper; Repel; Lamina
+6 Deliver; Reviled; Animal
+
+Q Name a word ending in -itis
+1 Arthritis; Tonsillitis; Appendicitis; Bronchitis; Meningitis; Hepatitis; Dermatitis; Conjunctivitis; Laryngitis; Sinusitis; Gingivitis
+3 Gastritis; Colitis; Cystitis; Encephalitis; Nephritis; Pancreatitis; Tendinitis / Tendonitis; Bursitis; Mastitis; Otitis; Pharyngitis; Rhinitis; Pericarditis; Myocarditis; Endocarditis; Vasculitis; Diverticulitis; Osteomyelitis; Peritonitis; Phlebitis; Prostatitis; Cellulitis; Gastroenteritis; Laminitis; Fasciitis / Plantar fasciitis; Mastoiditis; Epiglottitis; Spondylitis / Ankylosing spondylitis; Oesophagitis / Esophagitis
+4 Pneumonitis; Uveitis; Vaginitis; Keratitis; Blepharitis; Iritis; Myositis; Neuritis; Retinitis; Enteritis; Carditis; Tracheitis; Synovitis; Ileitis; Cholecystitis; Glossitis; Stomatitis; Urethritis; Orchitis; Epididymitis; Salpingitis; Thyroiditis; Osteitis; Folliculitis; Pyelonephritis; Encephalomyelitis; Lymphadenitis; Balanitis; Duodenitis; Proctitis; Cervicitis; Endometritis; Mucositis; Periodontitis; Pulpitis; Scleritis; Labyrinthitis; Costochondritis; Capsulitis; Epicondylitis; Sacroiliitis; Hidradenitis
+5 Vulvitis; Episcleritis; Lymphangitis; Sialadenitis; Polymyositis; Dermatomyositis; Pleuritis; Panniculitis; Tenosynovitis; Bronchiolitis; Aortitis; Endophthalmitis; Omphalitis; Thrombophlebitis
+6 Senioritis
+
+Q Name a word ending in -ectomy
+1 Appendectomy / Appendicectomy; Tonsillectomy; Vasectomy; Mastectomy; Hysterectomy; Lumpectomy
+3 Gastrectomy; Colectomy; Nephrectomy; Splenectomy; Thyroidectomy; Cholecystectomy; Prostatectomy; Adenoidectomy; Laryngectomy; Lobectomy; Oophorectomy; Orchidectomy / Orchiectomy; Haemorrhoidectomy / Hemorrhoidectomy; Pneumonectomy; Discectomy / Diskectomy; Laminectomy
+4 Mastoidectomy; Vitrectomy; Polypectomy; Myomectomy; Pancreatectomy; Hepatectomy; Glossectomy; Keratectomy; Iridectomy; Gingivectomy; Cystectomy; Ureterectomy; Salpingectomy; Adrenalectomy; Parathyroidectomy; Sympathectomy; Craniectomy; Embolectomy; Thrombectomy; Endarterectomy; Ovariectomy; Oesophagectomy / Esophagectomy; Meniscectomy; Synovectomy; Thymectomy; Lymphadenectomy; Proctectomy; Vulvectomy; Trabeculectomy; Hemicolectomy; Lipectomy; Frenectomy
+5 Uvulectomy; Hypophysectomy; Pericardiectomy; Ostectomy; Neurectomy; Fasciectomy; Bunionectomy; Patellectomy; Sclerectomy; Pylorectomy; Corpectomy; Labyrinthectomy; Stapedectomy; Sequestrectomy
+
+Q Name a word ending in -phile
+1 Bibliophile; Audiophile; Anglophile; Francophile; Cinephile
+3 Oenophile; Technophile; Logophile; Russophile; Germanophile; Europhile; Japanophile; Sinophile
+4 Thermophile; Extremophile; Acidophile; Halophile; Ailurophile; Discophile; Neophile; Videophile; Slavophile; Hispanophile; Italophile
+5 Psychrophile; Mesophile; Alkaliphile; Hemophile / Haemophile; Indophile; Turcophile / Turkophile
+6 Arctophile
+
+Q Name a noun whose plural is spelled the same as its singular
+1 Sheep; Deer; Fish; Moose; Species; Series; Aircraft; Salmon; Offspring
+3 Spacecraft; Hovercraft; Watercraft; Trout; Cod; Swine; Bison; Shrimp; Means; Headquarters; Corps; Chassis; Crossroads; Barracks; Gallows; Reindeer; Haddock; Halibut; Grouse; Yen; Cannon; Craft; Samurai; Mackerel
+4 Innings; Carp; Plaice; Baht; Rand; Won; Apparatus; Hertz; Bourgeois; Chamois; Rendezvous; Faux pas; Precis; Patois; Mews; Gross; Bellows; Quid; Stone; Works; Bream
+5 Siemens; Hundredweight; Lux; Kip; Whiting
+6 Congeries

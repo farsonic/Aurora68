@@ -97,9 +97,10 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the network's settings
 #                   and state, docs/28-lisa.md), Aurora68 Terminal (telnet, ping and lookup; 16 December
 #                   2026) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net, term, share, colour and tree builds those (colour: Aurora68
+#                   A list of info, mand, clock, net, term, share, colour, tree and dig builds those (colour: Aurora68
 #                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026; tree: Christmas
-#                   Tree, all 256 colours and its lights by the palette, from 23 December 2026)
+#                   Tree, all 256 colours and its lights by the palette, from 23 December 2026; dig: LisaDig, the
+#                   game of rarer answers, with its questions, from 24 December 2026)
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -296,11 +297,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,term,share,colour,tree ;;
+on) owntool=info,mand,clock,net,term,share,colour,tree,dig ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|term|share|colour|tree) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour and tree" ;; esac
+        case "$word" in info|mand|clock|net|term|share|colour|tree|dig) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree and dig" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -692,8 +693,8 @@ fi
 a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
-        "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t"/icons/* \
-        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t/mkdig.py" "$t"/icons/* \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -705,7 +706,7 @@ if [ "$owntool" != off ]; then
         if [ "$compiler" = lpcc ]; then
             # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
             wanted=
-            for tool in info mand clock net term share colour tree; do
+            for tool in info mand clock net term share colour tree dig; do
                 case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
             done
             # shellcheck disable=SC2086 # $wanted holds the tools' words
@@ -772,7 +773,7 @@ a68first=
 if [ -n "$a68tools" ]; then
     list=$(while IFS="$(printf '\t')" read -r number object name; do
         printf '%s %s %s %s|' "$number" "$name" "$([ -e "${object%.obj}.icon" ] && echo icon)" \
-            "$([ -e "${object%.obj}.zones" ] && echo zones)"
+            "$([ -e "${object%.obj}.zones" ] && echo zones)$([ -e "${object%.obj}.bank" ] && echo bank)"
     done < "$a68tools")
     if [ ! -f "$out/a68first/list.txt" ] || [ "$(cat "$out/a68first/list.txt")" != "$list" ]; then
         mkdir -p "$out/a68first"
@@ -780,7 +781,7 @@ if [ -n "$a68tools" ]; then
         while IFS="$(printf '\t')" read -r number object name; do
             base=$(basename "${object%.obj}")
             cp "$object" "$out/a68first/$base.obj"
-            for ext in icon zones; do
+            for ext in icon zones bank; do
                 rm -f "${out:?}/a68first/$base.$ext"
                 [ ! -e "${object%.obj}.$ext" ] || cp "${object%.obj}.$ext" "$out/a68first/$base.$ext"
             done
@@ -795,8 +796,10 @@ if [ -n "$a68tools" ]; then
         [ ! -e "${object%.obj}.icon" ] || icon="{T$number}ICON=${object%.obj}.icon"
         zones=
         [ ! -e "${object%.obj}.zones" ] || zones="{T$number}zones=${object%.obj}.zones"
+        bank=
+        [ ! -e "${object%.obj}.bank" ] || bank="{T$number}bank=${object%.obj}.bank"
         $py "$top/tools/lisa/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42" \
-            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} >> "$out/put.log"
+            "{T$number}obj=$object" ${icon:+"$icon"} ${zones:+"$zones"} ${bank:+"$bank"} >> "$out/put.log"
         $py "$top/tools/lisa/lisadesk.py" "$out/lisa-profile.step2.dc42" "$out/lisa-profile.dc42" \
             --tool "$number" "$name" >> "$out/put.log"
         rm -f "$out/lisa-profile.step1.dc42" "$out/lisa-profile.step2.dc42"
@@ -997,6 +1000,7 @@ if [ -n "$a68tools" ]; then
         set -- "$@" "{T$number}obj=$object"
         [ ! -e "${object%.obj}.icon" ] || set -- "$@" "{T$number}ICON=${object%.obj}.icon"
         [ ! -e "${object%.obj}.zones" ] || set -- "$@" "{T$number}zones=${object%.obj}.zones"
+        [ ! -e "${object%.obj}.bank" ] || set -- "$@" "{T$number}bank=${object%.obj}.bank"
     done < "$a68tools"
     mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
     $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --replace "$@" >> "$out/put.log"

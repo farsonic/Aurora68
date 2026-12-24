@@ -1,0 +1,398 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Apple History, Computing, Video Games, Inventions
+# Written for LisaDig on 23 and 24 December 2026, its first fifty of these subjects; the format and the rules are
+# README.md here.
+
+C Apple History
+Q Name an Apple computer or computer line sold before 2010
+1 Apple II; Macintosh / Mac; iMac; MacBook; Apple I / Apple 1
+2 Lisa / Apple Lisa
+3 MacBook Pro; MacBook Air; iBook; PowerBook; Mac mini; Mac Pro; Power Macintosh / Power Mac; eMac; Macintosh Plus / Mac Plus; Macintosh 128K; Macintosh SE; Macintosh Classic; Apple IIe; Apple IIc; Apple IIgs; Apple III; Macintosh Portable; Macintosh II; Power Mac G4 Cube / G4 Cube
+4 Performa; Quadra; Centris; Macintosh LC; PowerBook Duo; Xserve; Macintosh XL; Lisa 2; Apple II Plus; Macintosh 512K / Fat Mac; Macintosh SE 30 / SE 30; Twentieth Anniversary Mac / Twentieth Anniversary Macintosh; Color Classic; Macintosh IIci; Macintosh IIfx; Power Mac G5; Power Mac G3; PowerBook G4; iMac G3
+5 Apple III Plus; Macintosh Classic II; Macintosh IIcx; Macintosh IIx; Macintosh IIsi; Apple IIc Plus; Macintosh 512Ke; Workgroup Server; PowerBook 100; Macintosh IIvx; Macintosh IIvi; Power Macintosh 6100; Power Macintosh 8100; Macintosh LC II
+6 Apple Network Server; Macintosh TV
+
+Q Name an application Apple made for the Mac before 2010
+1 iTunes; Safari; iMovie; iPhoto; GarageBand; Final Cut Pro; Keynote; Pages; Numbers; MacPaint
+2 HyperCard
+3 MacWrite; Logic Pro / Logic; Mail / Apple Mail; iCal; iChat; Preview; QuickTime Player; TextEdit; Photo Booth; Aperture; iDVD; iWeb; AppleWorks; Xcode; Address Book; Terminal; Disk Utility; Time Machine; Calculator; Chess; Dashboard; Stickies; Front Row; Boot Camp Assistant / Boot Camp; Automator; Sherlock; DVD Player
+4 MacDraw; MacProject; Motion; Soundtrack Pro; DVD Studio Pro; Final Cut Express; SimpleText; TeachText; ResEdit; Script Editor; Interface Builder; Apple Remote Desktop / Remote Desktop; iSync; Grapher; MacTerminal; Font Book; Image Capture; Dictionary; Shake; Logic Express; Compressor; Keychain Access; Console; Activity Monitor; Apple System Profiler / System Profiler
+5 MPW / Macintosh Programmer's Workshop; Color; Cinema Tools; MainStage; At Ease; Apple File Exchange; Disk Copy; Drive Setup; Apple Video Player; AppleCD Audio Player; Network Browser; Graphing Calculator
+6 Font DA Mover; HD SC Setup
+
+Q Name an Apple hardware product sold before 2010 that is not a computer
+1 iPod; iPhone; Apple TV; iPod nano; iPod shuffle; iPod touch
+2 Newton MessagePad / Newton / MessagePad
+3 iPod mini; iPod classic; AirPort Extreme; AirPort Express; AirPort / AirPort Base Station; Time Capsule; Cinema Display / Apple Cinema Display; Mighty Mouse; iSight; Apple Remote; LaserWriter; ImageWriter; StyleWriter; Apple Studio Display / Studio Display; Magic Mouse; QuickTake; iPod Hi-Fi; Disk II; Apple Wireless Keyboard / Wireless Keyboard; iPod photo
+4 Apple Pro Mouse; Apple Pro Keyboard; Apple Extended Keyboard; AppleDesign Keyboard; Apple Adjustable Keyboard; Apple Pro Speakers; ADB Mouse / Apple Desktop Bus Mouse; Personal LaserWriter; Portrait Display / Apple Portrait Display; Hard Disk 20 / HD20; ProFile; AppleCD / AppleCD SC; Apple Scanner / OneScanner; Apple USB Mouse / Hockey puck mouse; Apple Keyboard II; Silentype / Apple Silentype; Apple Dot Matrix Printer; UniDisk; iPod Radio Remote; Apple 3.5 Drive
+5 Apple Letter Quality Printer; Apple Graphics Tablet; PowerCD / Apple PowerCD; AudioVision 14 Display / AudioVision; AppleVision / AppleVision Display; Apple Joystick; GeoPort Telecom Adapter
+6 FileWare / Twiggy; Apple Cassette Interface; iPod Socks
+
+Q Name a person who worked for Apple before the year 2000
+1 Steve Jobs; Steve Wozniak / Woz; Tim Cook; Jony Ive / Jonathan Ive; John Sculley
+2 Ronald Wayne / Ron Wayne
+3 Mike Markkula / Armas Markkula; Gil Amelio; Michael Spindler; Jef Raskin; Andy Hertzfeld; Bill Atkinson; Susan Kare; Guy Kawasaki; Jean-Louis Gassee; Michael Scott / Mike Scott; Phil Schiller; Avie Tevanian; Jon Rubinstein; Daniel Kottke
+4 Burrell Smith; Bud Tribble; Joanna Hoffman; Bruce Horn; Larry Tesler; Steve Capps; Rod Holt; Chris Espinosa; Bill Fernandez; Randy Wigginton; Alan Kay; Don Norman; Trip Hawkins; John Couch; Scott Forstall; Bertrand Serlet; Ellen Hancock; Donna Dubinsky; Jerry Manock
+5 Bruce Tognazzini / Tog; Wayne Rosing; Rich Page; Bob Belleville; Steve Sakoman; Del Yocam; Fred Anderson; Steve Perlman
+6 Jim Reekes; Caroline Rose; Larry Kenyon
+
+Q Name a technology, format or protocol Apple created before 2010
+1 FireWire; QuickTime; AppleTalk
+2 TrueType
+3 AppleScript; LocalTalk; QuickDraw; HyperTalk; Apple Desktop Bus / ADB; AIFF; HFS / Hierarchical File System; HFS Plus / Mac OS Extended; Bonjour / Rendezvous; WebKit; Cocoa; Carbon; Aqua; Quartz; Spotlight; Time Machine; ColorSync; AppleShare; Apple Filing Protocol / AFP; Apple Lossless / ALAC; FairPlay; ProDOS; Apple DOS; Darwin
+4 QuickDraw 3D; QuickDraw GX; QuickTime VR; OpenDoc; PlainTalk; Core Animation; Core Image; Core Audio; Grand Central Dispatch; OpenCL; Macintosh File System / MFS; PICT; Integer BASIC; SANE / Standard Apple Numerics Environment; Object Pascal; MacApp; GeoPort; Resource fork; Expose; Newton OS; NewtonScript
+5 Apple Events / AppleEvents; Publish and Subscribe; Balloon Help; Open Transport; Apple Guide; Apple Data Detectors; Macintosh Toolbox / Toolbox; Core Data; Xgrid; launchd
+6 Sweet16 / Sweet 16; Dylan; MacinTalk
+
+Q Name a control panel from the classic Mac OS
+1 Sound; Mouse; Keyboard; Monitors; Date & Time / Date and Time; General Controls / General; Memory; Startup Disk
+2 Extensions Manager
+3 Appearance; Energy Saver; AppleTalk; TCP-IP; Monitors & Sound / Monitors and Sound; Apple Menu Options; Control Strip; Launcher; Sharing Setup; File Sharing; Users & Groups / Users and Groups; Map; Views; Labels; Color; Numbers; Text; Easy Access; QuickTime Settings; Modem; Speech; Trackpad; Location Manager; Remote Access; Software Update; Multiple Users
+4 Desktop Patterns; Desktop Pictures; WindowShade; CloseView / Close View; Brightness; PowerBook; PowerBook Setup; File Sharing Monitor; Mac OS Easy Open / Macintosh Easy Open; PC Exchange; File Exchange; Infrared
+5 Network; Cache Switch; Portable; ColorSync System Profile
+6 DialAssist; Auto Remounter
+
+Q Name a font that shipped with the classic Mac OS
+1 Chicago; Geneva; New York; Helvetica; Times; Courier
+2 San Francisco
+3 Monaco; Palatino; Symbol; Venice; London; Athens; Toronto; Cairo; Los Angeles; Charcoal; Apple Chancery; Hoefler Text; Skia
+4 Capitals; Gadget; Sand; Techno; Textile
+5 Osaka
+
+Q Name a command in a menu of the classic Mac OS Finder
+1 Open; Print; Close Window / Close; Get Info; Empty Trash; Shut Down; Restart; New Folder; Copy; Paste; Cut; Undo
+2 Put Away
+3 Duplicate; Make Alias; Find; Select All; Clear; Eject / Eject Disk; Page Setup; Print Window; Show Clipboard; Clean Up; Erase Disk; Sleep; About This Macintosh / About This Computer; Hide Finder; Show All; Hide Others; Sharing; Preferences; Find Again
+4 Show Balloons; Show Original; Move To Trash; By Icon; By Small Icon; By Name; By Kind; By Date; By Size; By Label; View Options; Arrange; Add to Favorites; Encrypt
+5 About the Finder
+6 Set Startup; Print Directory
+
+C Computing
+Q Name a programming language created before 2000
+1 C; C Plus Plus / CPP; Java; Python; BASIC; Fortran; COBOL; Pascal; JavaScript; Perl
+2 Logo
+3 Lisp; Ada; Smalltalk; Prolog; ALGOL; PHP; Ruby; Haskell; Visual Basic; Delphi; Objective-C; SQL; APL; Forth; Simula; Erlang; Scheme; Lua; MATLAB; R; Awk; Tcl; PostScript; Modula-2; ML
+4 PL-I / PL1; HyperTalk; AppleScript; Eiffel; BCPL; B; Common Lisp; SNOBOL; Rexx; Occam; Self; OCaml / Caml; ActionScript; VBScript; ColdFusion / CFML; Lingo; JOVIAL; MUMPS; RPG; Oberon; CLU; Miranda; Dylan; Mesa; COMAL; ALGOL 68; FLOW-MATIC / FLOWMATIC
+5 Short Code; Autocode; JOSS; FOCAL; Hope; Clean; Mercury; Euphoria; Rebol; J; Icon; Sather; IPL / Information Processing Language; CPL; Inform
+6 ZIL / Zork Implementation Language; Plankalkul
+
+Q Name a computer operating system
+1 Windows / Microsoft Windows; macOS / Mac OS X / OS X / Mac OS; Linux; Unix; MS-DOS / DOS; Android; iOS
+2 BeOS
+3 Chrome OS; OS-2; AmigaOS; CP-M; Solaris; FreeBSD; NeXTSTEP; Symbian; Palm OS; Windows Mobile; BlackBerry OS; ProDOS; Apple DOS; OpenVMS / VMS; z-OS; Minix; QNX; AIX; HP-UX; IRIX; webOS; RISC OS; GEOS; TOS / Atari TOS; Haiku; Plan 9; OpenBSD; NetBSD; Multics; Windows CE; Xenix; A-UX
+4 SunOS; MVS; OS-360; Pick; OS-9; MorphOS; AROS; DR-DOS; PC DOS; FreeDOS; Coherent; ReactOS; Inferno; Tizen; Sailfish OS; KaiOS; MeeGo; Maemo; Fuchsia; Darwin; Lisa OS / Lisa Office System; Tru64; VxWorks; NetWare / Novell NetWare; GNU Hurd / Hurd; BSD; Ultrix; OS-400
+5 TOPS-10; TOPS-20; RSX-11; RT-11; TENEX; ITS / Incompatible Timesharing System; Amoeba; Contiki; FreeRTOS; MenuetOS; KolibriOS; Xinu
+6 CTSS; Genera
+
+Q Name a Linux distribution
+1 Ubuntu; Debian; Red Hat Linux / Red Hat / RHEL / Red Hat Enterprise Linux; Fedora; Linux Mint / Mint; Arch Linux / Arch; CentOS
+2 Kali Linux / Kali
+3 openSUSE / SUSE / SUSE Linux; Gentoo; Slackware; Manjaro; elementary OS; Mandriva / Mandrake / Mandrake Linux; Knoppix; Puppy Linux; Raspberry Pi OS / Raspbian; Kubuntu; Xubuntu; Lubuntu; Pop!_OS / Pop OS; Zorin OS; Alpine Linux; Rocky Linux; SteamOS
+4 Damn Small Linux; Void Linux; NixOS; Yellow Dog Linux; Turbolinux; Caldera OpenLinux; Corel Linux; Xandros; Linspire / Lindows; Mageia; PCLinuxOS; Sabayon; AlmaLinux; Oracle Linux; Scientific Linux; Edubuntu; Ubuntu Studio; Deepin; Solus; MX Linux; Tails; Amazon Linux; Clear Linux; Bodhi Linux; Peppermint OS; Trisquel; gNewSense; Endless OS; Devuan; EndeavourOS
+5 Red Flag Linux; GoboLinux; Slax; Tiny Core Linux; antiX; Artix Linux; CrunchBang; Elive; Conectiva; MEPIS / SimplyMEPIS; Vector Linux; Zenwalk
+6 Yggdrasil Linux / Yggdrasil; Softlanding Linux System / SLS; MCC Interim Linux
+
+Q Name a home or personal computer sold in the 1980s
+1 Commodore 64 / C64; IBM PC; Apple II; Macintosh / Mac; ZX Spectrum / Spectrum; Amiga / Commodore Amiga; Atari ST; BBC Micro
+2 Lisa / Apple Lisa
+3 VIC-20 / Commodore VIC-20; Amstrad CPC; MSX; TRS-80; Commodore PET / PET; Atari 800; TI-99 4A; ZX81; Acorn Electron; Commodore 128 / C128; TRS-80 Color Computer / Tandy Color Computer / CoCo; IBM PCjr / PCjr; Compaq Portable; Osborne 1; Apple IIgs; Apple III; Commodore 16; NeXT Computer / NeXT Cube; Acorn Archimedes / Archimedes; Atari 400; Atari XE; Amstrad PCW; Dragon 32; Oric-1 / Oric; Sinclair QL; IBM PC AT / PC AT; IBM PC XT / PC XT
+4 Commodore Plus 4 / Plus 4; Coleco Adam; Mattel Aquarius; Timex Sinclair 1000; Jupiter Ace; Camputers Lynx; Tandy 1000; Kaypro II / Kaypro; Sharp X68000; NEC PC-8801 / PC-88; NEC PC-9801 / PC-98; Fujitsu FM-7; FM Towns; Apricot; Enterprise 64; Tatung Einstein; Memotech MTX; Spectravideo; Sord M5; Thomson MO5; Thomson TO7; Xerox Star; SAM Coupe; Dragon 64; Sharp MZ-700; TRS-80 Model 100 / Tandy Model 100; Epson HX-20; GRiD Compass; Compaq Deskpro; IBM PS-2; Amstrad PC1512; Olivetti M24
+5 Robotron KC 85 / KC 85; Elektronika BK; Agat; ZX80 / Sinclair ZX80; Oric Atmos; VTech Laser 200 / Laser 200; Acorn Atom; Commodore SX-64; Victor 9000 / Sirius 1; DEC Rainbow 100 / Rainbow 100; HP-150; Sanyo MBC-550; Atari Portfolio; Pravetz 82 / Pravetz
+6 Galaksija; Cambridge Z88 / Z88
+
+Q Name a company that made personal computers in the 1980s
+1 Apple; IBM; Commodore; Atari; Compaq; Sinclair / Sinclair Research
+3 Acorn / Acorn Computers; Amstrad; Tandy / Radio Shack; Texas Instruments / TI; Dell / PC's Limited; Hewlett-Packard / HP; Toshiba; NEC; Epson; Sharp; Sony; Osborne / Osborne Computer; Kaypro; Zenith / Zenith Data Systems; Digital Equipment Corporation / DEC; Xerox; NeXT; Gateway / Gateway 2000; Fujitsu; Olivetti; Wang / Wang Laboratories; Coleco; Mattel
+4 Dragon Data; Oric Products / Tangerine; Apricot / ACT; Research Machines / RM; Packard Bell; AST Research / AST; Tandon; Leading Edge; Eagle Computer; Columbia Data Products; Franklin / Franklin Computer; Sanyo; Philips; Thomson; Timex; Memotech; Camputers; GRiD Systems / GRiD; Morrow / Morrow Designs; Heathkit / Heath; Cromemco; North Star Computers / North Star; Vector Graphic; Tatung; Spectravideo; Sord; Canon; Yamaha; Casio; Panasonic; Hitachi; Enterprise Computers
+5 Robotron; Elektronika; Northgate; Mitsubishi
+6 Videoton; Jupiter Cantab
+
+Q Name a file format for still images
+1 JPEG / JPG; PNG; GIF; BMP / Bitmap
+3 TIFF / TIF; PSD / Photoshop Document; SVG; WebP; HEIC / HEIF; ICO; EPS; RAW / Camera Raw; TGA / Targa
+4 PCX; PICT; PPM; PBM; PGM; XBM; XPM; JPEG 2000 / JP2; DNG; AVIF; OpenEXR / EXR; DDS; JPEG XL / JXL; WMF; EMF; ICNS; XCF; CR2; NEF; WBMP; Photo CD / PCD; ILBM / IFF
+5 FITS; DICOM; Radiance HDR / RGBE / HDR; Sun Raster; PNM; DIB; CUR; CorelDRAW / CDR; Adobe Illustrator / AI; QOI; JNG; ORF; ARW; BPG; XWD
+6 MacPaint / PNTG; Sixel; DEGAS
+
+Q Name a file format for audio
+1 MP3; WAV / WAVE; AAC; FLAC
+2 MIDI
+3 Ogg Vorbis / Vorbis / OGG; WMA / Windows Media Audio; AIFF; ALAC / Apple Lossless; M4A; Opus; AU / Sun Audio; RealAudio / RA; AC3 / Dolby Digital; MP2
+4 AMR; APE / Monkey's Audio; WavPack; MOD; XM; S3M; IT / Impulse Tracker; DTS; ATRAC; Speex; VOC / Creative Voice; CAF / Core Audio Format; MKA; Shorten / SHN; Musepack / MPC; DSD / DSF
+5 SID; NSF; VGM; TTA / True Audio; GSM; MED / OctaMED; MQA; AIFC / AIFF-C
+6 8SVX; SPC
+
+Q Name a microprocessor or CPU family
+1 Pentium; Intel Core / Core i7 / Core i5 / Core i3; Ryzen; ARM; x86
+2 6502 / MOS 6502
+3 Z80 / Zilog Z80; 68000 / Motorola 68000 / 68k; PowerPC; Athlon; Celeron; Xeon; 8086; 80386 / 386 / i386; 80486 / 486 / i486; 80286 / 286; 8080; 8088; Itanium; SPARC; MIPS; Alpha / DEC Alpha; Opteron; Atom; Snapdragon; 4004 / Intel 4004; Cell / Cell Broadband Engine; Apple M1 / M1
+4 6800; 6809; 8008; 68020; 68030; 68040; 68060; 65816; 65C02; 80186; NEC V20 / V20; PA-RISC; Duron; Phenom; Cyrix 6x86 / 6x86; AMD K6 / K6; Crusoe; Emotion Engine; Exynos; Tegra; StrongARM; XScale; DragonBall; ColdFire; 88000 / 88k; RISC-V; Z8000; TMS9900; Transputer; RCA 1802 / 1802 / COSMAC; 8051; POWER / IBM POWER; SuperH
+5 i860; i960; Z8; NS32016 / 32016; Am29000 / 29k; Fairchild Clipper; Fairchild F8 / F8; Signetics 2650 / 2650; Gekko; Xenon; Elbrus; Loongson
+6 AT&T Hobbit / Hobbit; Hitachi 6309 / 6309
+
+Q Name a web browser
+1 Chrome / Google Chrome; Firefox / Mozilla Firefox; Safari; Internet Explorer / IE; Edge / Microsoft Edge; Opera
+2 Netscape Navigator / Netscape
+3 Mosaic / NCSA Mosaic; Lynx; Brave; Vivaldi; Konqueror; Camino; SeaMonkey; Mozilla Suite / Mozilla Application Suite; Tor Browser; Samsung Internet; UC Browser; Maxthon
+4 iCab; OmniWeb; Epiphany / GNOME Web; Galeon; K-Meleon; Flock; Midori; Pale Moon; Waterfox; Dolphin Browser; Puffin; Links; w3m; ELinks; Amaya; Shiira; Arc; Sleipnir; Lunascape; Dillo; NetSurf; IBrowse; AWeb; HotJava; Amazon Silk / Silk; Yandex Browser
+5 WorldWideWeb / Nexus; ViolaWWW; Cello; MidasWWW; Line Mode Browser; Arena; Classilla; Voyager; Avant Browser; qutebrowser; Falkon / QupZilla; Cyberdog
+6 Erwise; MacWWW
+
+Q Name a winner of the Turing Award
+1 Tim Berners-Lee; Donald Knuth; Dennis Ritchie; Ken Thompson; Geoffrey Hinton; Vint Cerf / Vinton Cerf
+3 Edsger Dijkstra / Dijkstra; Alan Kay; John McCarthy; Marvin Minsky; Niklaus Wirth; Tony Hoare / C. A. R. Hoare; Yann LeCun; Yoshua Bengio; Douglas Engelbart; Bob Kahn / Robert Kahn; Ron Rivest; Adi Shamir; Leonard Adleman; Whitfield Diffie; Martin Hellman; John Backus; Barbara Liskov; Bob Metcalfe / Robert Metcalfe; Ed Catmull; Leslie Lamport; Ivan Sutherland; Fred Brooks / Frederick Brooks; Herbert Simon; Judea Pearl; David Patterson; John Hennessy
+4 Maurice Wilkes; Richard Hamming; Edgar Codd / E. F. Codd; Stephen Cook; Richard Karp; Robert Tarjan; John Hopcroft; Butler Lampson; Chuck Thacker / Charles Thacker; Jim Gray; Michael Stonebraker; Allen Newell; Peter Naur; Frances Allen / Fran Allen; Shafi Goldwasser; Silvio Micali; Leslie Valiant; Robin Milner; Alfred Aho; Jeffrey Ullman; Jack Dongarra; Pat Hanrahan; Avi Wigderson; Richard Sutton; Andrew Barto
+5 Michael Rabin; Dana Scott; Kenneth Iverson; Andrew Yao; William Kahan; Fernando Corbato; Ole-Johan Dahl; Kristen Nygaard; Raj Reddy; Edward Feigenbaum; Manuel Blum; Robert Floyd; Charles Bachman; John Cocke; Juris Hartmanis; Richard Stearns; Edmund Clarke; Amir Pnueli; Allen Emerson / E. Allen Emerson; Joseph Sifakis
+6 Alan Perlis; James Wilkinson / J. H. Wilkinson
+
+Q Name a computer virus, worm or other piece of malware
+1 ILOVEYOU / Love Bug; WannaCry; Stuxnet; Melissa; Conficker; Morris Worm
+2 Elk Cloner
+3 Code Red; Nimda; SQL Slammer / Slammer; Blaster / MSBlast; Sasser; MyDoom; NotPetya; Petya; CryptoLocker; Brain; Creeper; Michelangelo; Jerusalem; CIH / Chernobyl; Zeus / Zbot; Mirai; Storm Worm; Klez; Emotet; Samy worm / Samy
+4 Stoned; Sobig; Bagle; Netsky; Welchia / Nachi; Duqu; Flame; Locky; Ryuk; Concept; nVIR; WDEF; MDEF; Scores; Cascade; Tequila; Ping-Pong; Vienna; Lehigh; Form; Yankee Doodle; Leap / Oompa Loompa; Flashback; Santy; Back Orifice; SubSeven; Sircam; Shamoon; Regin; Dridex; TrickBot; Koobface
+5 Wabbit / Rabbit; Triton / Trisis; BlackEnergy; CryptoWall; Reveton; Agobot; Frodo; Whale; Dark Avenger; Ghostball; ZMist; SevenDust; AutoStart; INIT 29; Byte Bandit
+6 ANIMAL; SCA virus / SCA
+
+Q Name a text editor or programming IDE
+1 Notepad; vi; Vim; Emacs; Visual Studio Code / VS Code; Visual Studio; Xcode; Sublime Text
+2 BBEdit
+3 nano; TextEdit; Eclipse; IntelliJ IDEA / IntelliJ; Atom; NetBeans; TextMate; TextWrangler; gedit; Kate; ed; pico; UltraEdit; Dreamweaver; Android Studio; PyCharm; Brackets; Code::Blocks; Turbo Pascal; Geany; jEdit; Coda; SimpleText; Neovim
+4 Brief; JOE / Joe's Own Editor; EDLIN; TECO; MPW / Macintosh Programmer's Workshop; THINK C; THINK Pascal; CodeWarrior / Metrowerks CodeWarrior; Turbo C; QBasic; Komodo / Komodo Edit; SlickEdit; Epsilon; Multi-Edit; micro; mg; Kakoune; Helix; Zed; Leafpad; Mousepad; Pluma; KWrite; Xedit; Acme; sam; XEmacs; Nova; WebStorm; Lazarus; KDevelop; Qt Creator; MonoDevelop; Rider; CLion; RStudio; Spyder; IDLE; BlueJ; MS-DOS Editor / EDIT
+5 GoldED; QEdit; KEDIT; PFE / Programmer's File Editor; Anjuta; Thonny; Light Table; vile; Elvis; nvi; Jove; Zile; MicroEMACS; Notepad2
+6 Gosling Emacs; CygnusEd
+
+Q Name a computer storage medium
+1 Floppy disk / Floppy / Diskette; Hard disk / Hard drive / HDD; CD-ROM / CD; DVD; USB flash drive / USB stick / Flash drive / Thumb drive; SSD / Solid-state drive; SD card / Secure Digital
+2 Punched card / Punch card
+3 Magnetic tape / Tape; Zip disk / Zip drive; Blu-ray / Blu-ray Disc; Cassette tape / Compact Cassette / Datasette; Paper tape / Punched tape; microSD; CompactFlash / CF card; Memory Stick; Jaz disk / Jaz; SuperDisk / LS-120; Magneto-optical disc / MO disk; SmartMedia; xD-Picture Card / xD card; MultiMediaCard / MMC
+4 SyQuest; Bernoulli disk / Bernoulli Box; DAT / Digital Audio Tape / DDS; LTO / Linear Tape-Open; DLT / Digital Linear Tape; QIC / Quarter-inch cartridge; Travan; Microdrive / IBM Microdrive; Drum memory / Magnetic drum; Bubble memory; CD-R; DVD-RAM; HD DVD; UMD
+5 ZX Microdrive; Clik! / PocketZip; Ditto; PD / Phase-change Dual; Floptical; Quick Disk; CFexpress; XQD; M-Disc; Nine-track tape / 9-track tape
+6 Stringy Floppy / Exatron Stringy Floppy; FileWare / Twiggy
+
+Q Name a database system
+1 Oracle; MySQL; SQL Server / Microsoft SQL Server; Access / Microsoft Access; PostgreSQL / Postgres
+2 FileMaker / FileMaker Pro
+3 SQLite; MongoDB; DB2 / IBM Db2; Redis; Cassandra; dBase; FoxPro / Visual FoxPro; Paradox; Sybase; Informix; MariaDB; DynamoDB; Teradata; Elasticsearch; Neo4j; CouchDB; HBase; Firebird; Ingres; SAP HANA / HANA
+4 InterBase; Bigtable; Couchbase; Riak; Berkeley DB; IMS / IBM IMS; Pick; Progress / OpenEdge; 4th Dimension / 4D; Btrieve; Lotus Notes / Domino; CockroachDB; Snowflake; BigQuery; Cosmos DB; Realm; H2; Apache Derby / Derby; HSQLDB; Vertica; Greenplum; Netezza; ClickHouse; InfluxDB; TimescaleDB; RethinkDB; Firestore
+5 Adabas; R:Base; Lotus Approach / Approach; Q&A; DataEase; Omnis; Model 204; IDMS; Panorama; Helix
+6 System R; Superbase
+
+Q Name a networking protocol
+1 TCP / Transmission Control Protocol; IP / Internet Protocol; HTTP; HTTPS; FTP
+2 AppleTalk
+3 UDP; DNS; DHCP; SMTP; POP3 / POP; IMAP; SSH; Telnet; SSL; TLS; Ethernet; Wi-Fi / 802.11 / WiFi; Bluetooth; ICMP; ARP; BGP; SMB / CIFS; NFS; IRC; SIP; PPP; SNMP; NTP; LDAP; Token Ring; BitTorrent; IPX; NetBEUI; Gopher; NNTP
+4 OSPF; RIP; AFP / Apple Filing Protocol; XMPP / Jabber; RTP; RTSP; SLIP; L2TP; PPTP; IPsec; Kerberos; RADIUS; TFTP; BOOTP; mDNS / Multicast DNS; Finger; WHOIS; X.25; Frame Relay; ATM / Asynchronous Transfer Mode; LocalTalk; MQTT; WebSocket; QUIC; SCTP; IGMP; XMODEM; ZMODEM; NetBIOS; RDP / Remote Desktop Protocol; RFB / VNC; SOAP; WebDAV; SFTP; SCP; rsync; Zigbee
+5 IS-IS; HDLC; UUCP; Kermit; YMODEM; DECnet; SNA / Systems Network Architecture; CoAP; EIGRP; Gnutella; DDP / Datagram Delivery Protocol; XNS / Xerox Network Systems; NCP / Network Control Program
+6 PUP / PARC Universal Packet; NBP / Name Binding Protocol
+
+Q Name a computer built or first working before 1960
+1 ENIAC; Colossus; UNIVAC I / UNIVAC
+2 Atanasoff-Berry Computer / ABC
+3 EDSAC; EDVAC; Manchester Baby / SSEM; Harvard Mark I / ASCC; Zuse Z3 / Z3; Zuse Z1 / Z1; Ferranti Mark 1; Manchester Mark 1; LEO I / LEO / Lyons Electronic Office; Whirlwind; IBM 701; IBM 650; IBM 704; Pilot ACE; IAS machine
+4 Zuse Z4 / Z4; SEAC; SWAC; ILLIAC / ILLIAC I; JOHNNIAC; MANIAC / MANIAC I; BINAC; SAGE / AN-FSQ-7; TX-0; Harvard Mark II; IBM 305 RAMAC / RAMAC; TRADIC; LGP-30; IBM 709
+5 ORDVAC; MESM; BESM; EDSAC 2; UNIVAC 1103; ERA 1101 / ERA Atlas; NORC; Harwell CADET; Bendix G-15; BESK; DASK; ERMETH; SILLIAC; WEIZAC; Zuse Z22 / Z22; IBM 702; IBM 705; Strela; DEUCE
+6 CSIRAC; Harwell Dekatron / WITCH
+
+C Video Games
+Q Name a video game console released before 2020
+1 PlayStation / PS1 / PSX; Nintendo Entertainment System / NES / Famicom; Xbox; Wii; Super Nintendo / SNES / Super Famicom; Nintendo 64 / N64; Game Boy; PlayStation 2 / PS2; PlayStation 3 / PS3; PlayStation 4 / PS4; Xbox 360; Sega Mega Drive / Mega Drive / Sega Genesis / Genesis; Nintendo Switch / Switch; Atari 2600
+2 Dreamcast / Sega Dreamcast
+3 GameCube; Game Boy Advance / GBA; Game Boy Color / GBC; Nintendo DS / DS; Nintendo 3DS / 3DS; Wii U; PlayStation Portable / PSP; PlayStation Vita / PS Vita; Sega Saturn / Saturn; Master System / Sega Master System; Game Gear / Sega Game Gear; Atari Lynx; Atari Jaguar; Neo Geo; TurboGrafx-16 / PC Engine; ColecoVision; Intellivision; Magnavox Odyssey / Odyssey; Virtual Boy; Atari 5200; Atari 7800; 3DO; Xbox One; Sega CD / Mega-CD; Sega 32X / 32X
+4 Vectrex; Philips CD-i / CD-i; Neo Geo Pocket; WonderSwan; N-Gage / Nokia N-Gage; Nintendo DSi / DSi; Nintendo 2DS / 2DS; Channel F / Fairchild Channel F; Bally Astrocade / Astrocade; Amiga CD32 / CD32; Pippin / Apple Pippin / Bandai Pippin; Ouya; Sega Nomad / Nomad; Game.com / Tiger Game.com; 64DD / Nintendo 64DD; PC-FX; Neo Geo CD; Atari XEGS; Sega SG-1000 / SG-1000; Magnavox Odyssey 2 / Videopac; Gizmondo
+5 GP32; Pokemon Mini; Sega Pico; Arcadia 2001 / Emerson Arcadia 2001; Interton VC 4000; Coleco Telstar / Telstar; Epoch Cassette Vision / Cassette Vision; Super Cassette Vision; Color TV-Game / Nintendo Color TV-Game; Watara Supervision / Supervision; Tapwave Zodiac; RCA Studio II; Mattel HyperScan / HyperScan; Tiger R-Zone / R-Zone
+6 Casio PV-1000; Bandai Playdia / Playdia
+
+Q Name a character from the Super Mario games
+1 Mario; Luigi; Princess Peach / Peach; Bowser; Yoshi; Toad; Donkey Kong; Wario; Princess Daisy / Daisy
+2 Rosalina
+3 Waluigi; Bowser Jr.; Koopa Troopa; Goomba; Boo; Lakitu; Shy Guy; Birdo; Toadette; Kamek; Dry Bones; Chain Chomp; Bob-omb; Bullet Bill; Piranha Plant; King Boo; Hammer Bro / Hammer Brother; Pauline; Diddy Kong; Cheep Cheep; Thwomp; Blooper; Professor E. Gadd / E. Gadd
+4 Petey Piranha; Wiggler; Pokey; Monty Mole; Buzzy Beetle; Spiny; Toadsworth; Cappy; Captain Toad; Nabbit; Baby Mario; Baby Luigi; Baby Peach; Larry Koopa; Morton Koopa Jr. / Morton Koopa; Wendy O. Koopa / Wendy Koopa; Iggy Koopa; Roy Koopa; Lemmy Koopa; Ludwig von Koopa; Magikoopa; Dry Bowser; Fawful; Geno; Mallow; Luma; Boom Boom; Chargin' Chuck; Sledge Bro; Fuzzy; Banzai Bill; Paragoomba; Koopa Paratroopa / Paratroopa; King Bob-omb; Whomp
+5 Wart; Mouser; Tryclyde; Fryguy; Clawgrip; Ninji; Count Bleck; Cackletta; Smithy; Lubba; Polari; Pianta; Noki; Pom Pom; Kammy Koopa; Goombella; Vivian; Bombette; Kooper; Prince Peasley; Shadow Mario; Eyerok; Klepto; Ukiki
+6 Tatanga; Mips
+
+Q Name a Pokemon from the original 151
+1 Pikachu; Charizard; Charmander; Squirtle; Bulbasaur; Mewtwo; Mew; Jigglypuff; Eevee; Snorlax; Meowth; Psyduck
+2 Magikarp; Ditto
+3 Gyarados; Gengar; Dragonite; Blastoise; Venusaur; Raichu; Pidgey; Rattata; Caterpie; Weedle; Onix; Geodude; Machamp; Alakazam; Abra; Vulpix; Ninetales; Growlithe; Arcanine; Lapras; Articuno; Zapdos; Moltres; Vaporeon; Jolteon; Flareon; Slowpoke; Clefairy; Zubat; Oddish; Poliwag; Cubone; Magnemite; Koffing; Ekans; Arbok; Sandshrew; Nidoran; Butterfree; Pidgeot; Haunter; Gastly; Hitmonlee; Hitmonchan; Scyther; Jynx; Electabuzz; Magmar; Chansey; Kangaskhan; Aerodactyl; Omanyte; Kabuto; Porygon; Charmeleon; Wartortle; Ivysaur; Mr. Mime; Diglett; Voltorb; Ponyta
+4 Metapod; Kakuna; Beedrill; Pidgeotto; Raticate; Spearow; Fearow; Sandslash; Nidorina; Nidoqueen; Nidorino; Nidoking; Clefable; Wigglytuff; Golbat; Gloom; Vileplume; Dugtrio; Persian; Mankey; Primeape; Poliwrath; Kadabra; Machop; Machoke; Bellsprout; Victreebel; Tentacool; Tentacruel; Golem; Rapidash; Slowbro; Magneton; Seel; Dewgong; Grimer; Muk; Shellder; Cloyster; Hypno; Krabby; Electrode; Exeggutor; Marowak; Weezing; Rhyhorn; Rhydon; Horsea; Goldeen; Staryu; Starmie; Pinsir; Tauros; Omastar; Kabutops; Dratini; Dragonair
+5 Paras; Parasect; Venonat; Venomoth; Golduck; Poliwhirl; Weepinbell; Graveler; Doduo; Dodrio; Drowzee; Kingler; Exeggcute; Lickitung; Seadra; Seaking
+6 Farfetch'd; Tangela
+
+Q Name a video game first released in arcades before 1990
+1 Pac-Man; Space Invaders; Pong; Donkey Kong; Asteroids; Galaga; Frogger; Centipede; Ms. Pac-Man
+2 Dragon's Lair
+3 Galaxian; Missile Command; Defender; Dig Dug; Q*bert; Tempest; Battlezone; Berzerk; Tron; Spy Hunter; Paperboy; Gauntlet; Street Fighter; Double Dragon; OutRun / Out Run; Pole Position; Xevious; 1942; Commando; Ghosts 'n Goblins; Bubble Bobble; Rampage; Marble Madness; Arkanoid; Breakout; Joust; Robotron 2084 / Robotron; Moon Patrol; Punch-Out!!; Golden Axe; Altered Beast; Final Fight; R-Type; Gradius; Contra; Zaxxon; Shinobi
+4 BurgerTime / Burger Time; Scramble; Gyruss; Sea Wolf; Gun Fight; Night Driver; Star Wars; Kung-Fu Master; Elevator Action; Phoenix; Pengo; Popeye; Crazy Climber; Bosconian; Rally-X; Time Pilot; Track & Field; Hang-On; Space Harrier; Rastan; Rygar; Sinistar; Qix; Lady Bug; Mappy; Tapper; Ikari Warriors; Bomb Jack; Cabal; Mr. Do!; Toobin'; Chase H.Q.; Operation Wolf; Bad Dudes; Rolling Thunder; Wonder Boy; After Burner; Super Sprint; Splatterhouse
+5 Major Havoc; Venture; Carnival; Warlords; Red Baron; Food Fight; Pooyan; Journey; Discs of Tron; Stargate; Sky Kid; Arch Rivals; NARC; Kangaroo; Jungle King / Jungle Hunt; Wizard of Wor; Gorf; Tutankham; Amidar; Mouse Trap; Frenzy; Star Castle; Armor Attack; Tail Gunner; Speed Race; Head On; Blockade; Space Wars
+6 Computer Space; Gee Bee
+
+Q Name a game released for the Apple II
+1 The Oregon Trail / Oregon Trail; Prince of Persia; Carmen Sandiego / Where in the World Is Carmen Sandiego; Zork
+2 Karateka
+3 Lode Runner; Choplifter; Ultima; Wizardry; Castle Wolfenstein; King's Quest; Pac-Man; Frogger; Donkey Kong; Tetris; Space Quest; The Bard's Tale / Bard's Tale; Might and Magic; Number Munchers; Lemonade Stand; Flight Simulator; Summer Games; Impossible Mission; Elite; Archon; Mystery House
+4 Pool of Radiance; Seven Cities of Gold; Hard Hat Mack; Pinball Construction Set; Music Construction Set; Robot Odyssey; Rocky's Boots; Wings of Fury; Airheart; Captain Goodnight; Sneakers; Aztec; Raster Blaster; Dino Eggs; Serpentine; Sargon II / Sargon; Temple of Apshai; Beyond Castle Wolfenstein; Spy Hunter; Moon Patrol; Dig Dug; Taipan; Little Brick Out; Spare Change; Reader Rabbit; Math Blaster; Word Munchers; Hitchhiker's Guide / The Hitchhiker's Guide to the Galaxy; Planetfall
+5 Deathlord; Akalabeth; Mask of the Sun; Transylvania; Snooper Troops; Gumball; Star Blazer; Drol; A.E.; Apple Panic; Bolo; Swashbuckler; Sabotage; Jawbreaker; Crossfire; Threshold; Space Eggs; Cannonball Blitz; Gertrude's Secrets; Enchanter; Wishbringer; Deadline; Suspended
+6 Bilestoad; Odyssey / Odyssey: The Compleat Apventure
+
+Q Name a game released for the Macintosh before 2000
+1 Myst; Marathon; SimCity; Tetris; The Oregon Trail / Oregon Trail; Lemmings
+2 Dark Castle
+3 Prince of Persia; Civilization; Doom; Wolfenstein 3D; Quake; Duke Nukem 3D; StarCraft; Diablo; Warcraft II; SimCity 2000; Riven; Myth / Myth: The Fallen Lords; Monkey Island / The Secret of Monkey Island; Shadowgate; Zork; Flight Simulator / Microsoft Flight Simulator; Glider; Bugdom; Nanosaur; Carmen Sandiego / Where in the World Is Carmen Sandiego; Crystal Quest; Spectre; Unreal; Descent; Dark Forces / Star Wars: Dark Forces; Civilization II; Maelstrom; Escape Velocity; Bolo
+4 Beyond Dark Castle; Glider PRO; Uninvited; Deja Vu; Loom; Fate of Atlantis / Indiana Jones and the Fate of Atlantis; SimAnt; SimEarth; SimTower; Railroad Tycoon; Spaceward Ho!; Hellcats over the Pacific / Hellcats; Balance of Power; The Fool's Errand / Fool's Errand; Ares; Apeiron; Cosmic Osmo; The Manhole / Manhole; Rebel Assault; Pathways into Darkness; Lode Runner; Wizardry
+5 Enchanted Scepters; Scarab of Ra; Power Pete; Sargon III; Strategic Conquest; StuntCopter; Super Maze Wars; Pararena; Glypha
+6 Through the Looking Glass; Airborne!
+
+Q Name a game from the NES or Famicom
+1 Super Mario Bros.; The Legend of Zelda; Duck Hunt; Tetris; Metroid; Mega Man; Punch-Out!! / Mike Tyson's Punch-Out!!; Castlevania; Contra
+2 Kid Icarus
+3 Excitebike; Final Fantasy; Dragon Quest / Dragon Warrior; Ninja Gaiden; Double Dragon; Kirby's Adventure; Zelda II / Zelda II: The Adventure of Link / The Adventure of Link; Super Mario Bros. 2; Super Mario Bros. 3; DuckTales; Bubble Bobble; Ice Climber; Balloon Fight; Battletoads; Teenage Mutant Ninja Turtles / TMNT; Dr. Mario; Paperboy; Tecmo Bowl; Pac-Man; Donkey Kong; Galaga; Gradius; Metal Gear; Ghosts 'n Goblins; Bomberman; Adventure Island
+4 Blaster Master; Bionic Commando; River City Ransom; Faxanadu; StarTropics; Crystalis; Little Nemo: The Dream Master / Little Nemo; Kung Fu; Gyromite; Wrecking Crew; Hogan's Alley; Rad Racer; Gauntlet; Maniac Mansion; Shadowgate; Solomon's Key; Clu Clu Land; Mach Rider; Urban Champion; 1942; Xevious; Rygar; Life Force; Snake's Revenge; Ikari Warriors; Jackal; Rush'n Attack; Skate or Die; R.C. Pro-Am; Cobra Triangle; Snake Rattle 'n' Roll; Chip 'n Dale Rescue Rangers; Ice Hockey; Pro Wrestling; Mother; Darkwing Duck; Tiny Toon Adventures; Wizards & Warriors; Adventures of Lolo; Wario's Woods
+5 Mighty Final Fight; Little Samson; Sweet Home; Panic Restaurant; Monster Party; Clash at Demonhead; Kabuki Quantum Fighter; Power Blade; Shatterhand; Journey to Silius; Bucky O'Hare; TaleSpin; Ironsword; Deadly Towers; Hydlide; The Guardian Legend; Faria; Ufouria; Kickle Cubicle
+6 Gimmick!; Joy Mech Fight; Stack-Up
+
+Q Name a fighting game or fighting game series released before 2020
+1 Street Fighter; Mortal Kombat; Tekken; Super Smash Bros. / Smash Bros.; Soulcalibur / Soul Calibur
+3 Virtua Fighter; The King of Fighters / KOF; Dead or Alive; Guilty Gear; BlazBlue; Killer Instinct; Darkstalkers; Marvel vs. Capcom; Fatal Fury; Samurai Shodown; Primal Rage; Bloody Roar; Injustice; Dragon Ball FighterZ; Battle Arena Toshinden / Toshinden; ClayFighter / Clay Fighter; Power Stone; Art of Fighting; Karate Champ; Yie Ar Kung-Fu; Skullgirls; Soul Edge
+4 International Karate; IK+; World Heroes; Eternal Champions; Rival Schools; Fighting Vipers; Bushido Blade; Tobal No. 1 / Tobal; The Last Blade / Last Blade; Melty Blood; Arcana Heart; Way of the Exploding Fist; Pit-Fighter; Body Blows; Rise of the Robots; WeaponLord; Cyberbots; Star Gladiator; Fighters Megamix; Ehrgeiz; Fighter's History; Waku Waku 7; JoJo's Bizarre Adventure; War Gods; Time Killers; Mace: The Dark Age; Divekick; Psychic Force; Street Fighter EX; Pocket Fighter / Super Gem Fighter; Marvel Super Heroes; X-Men: Children of the Atom; Brawlhalla; Rivals of Aether; Under Night In-Birth; Persona 4 Arena; Pokken Tournament; Tatsunoko vs. Capcom; Capcom vs. SNK; Fighter's Destiny; Barbarian
+5 Kizuna Encounter; Savage Reign; Galaxy Fight; Kaiser Knuckle; Groove on Fight; Plasma Sword; Brutal: Paws of Fury; Doomsday Warrior; Kasumi Ninja; Bio F.R.E.A.K.S.; Budokan: The Martial Spirit / Budokan; Urban Champion; Rumble Fish
+6 Heavyweight Champ; Warrior
+
+Q Name a character from the Street Fighter games
+1 Ryu; Ken; Chun-Li; Guile; Blanka; Zangief; Dhalsim; M. Bison / Bison
+2 Akuma / Gouki
+3 E. Honda / Edmond Honda; Vega; Balrog; Sagat; Cammy; Fei Long; Dee Jay; T. Hawk; Dan / Dan Hibiki; Sakura; Rose; Guy; Charlie Nash / Charlie / Nash; Juri; Gouken; Seth; Abel; C. Viper / Crimson Viper; Rufus; El Fuerte; Ibuki; Makoto; Dudley; Alex
+4 Yun; Yang; Elena; Necro; Oro; Urien; Gill; Q; Twelve; Remy; Hugo; Sean; Karin; R. Mika / Rainbow Mika; Rashid; Laura; Necalli; F.A.N.G / FANG; Ed; Kolin; Menat; Zeku; Abigail; Birdie; Adon; Gen; Sodom; Rolento; Cody; Poison; Falke; G
+5 Hakan; Decapre; Oni; Evil Ryu; Eagle; Joe; Mike; Maki; Ingrid; Juni; Juli
+6 Retsu; Geki; Lee
+
+Q Name a sports video game or series (not motor racing)
+1 FIFA; Madden NFL / Madden; NBA 2K; Wii Sports; Tony Hawk's Pro Skater / Tony Hawk; Pro Evolution Soccer / PES / Winning Eleven; NBA Jam
+3 Tecmo Bowl; Sensible Soccer; Kick Off; Track & Field; Mario Golf; Mario Tennis; Virtua Tennis; Top Spin; Football Manager; Championship Manager; NHL; MLB The Show; SSX; 1080 Snowboarding / 1080; Wii Fit; Rocket League; NBA Live; NFL Blitz; Everybody's Golf / Hot Shots Golf; Punch-Out!!; Summer Games; California Games; Skate or Die; Fight Night; Tiger Woods PGA Tour; Mario & Sonic / Mario & Sonic at the Olympic Games
+4 Winter Games; Blades of Steel; Cool Boarders; International Soccer; Microprose Soccer; Match Day; Virtua Striker; Sega Bass Fishing; Backyard Baseball; R.B.I. Baseball / RBI Baseball; Baseball Stars; Bases Loaded; Arch Rivals; Windjammers; Hyper Sports; Daley Thompson's Decathlon; Speedball; Mutant League Football; NBA Street; FIFA Street; Actua Soccer; Links; Leader Board / Leaderboard; NFL 2K; Mario Strikers; Ready 2 Rumble Boxing; Knockout Kings; Skate; Steep; Kinect Sports
+5 Super Sidekicks; Striker; Sega Worldwide Soccer; NHL Hitz; NBA Hangtime; Dave Mirra Freestyle BMX; Mat Hoffman's Pro BMX; Amped; International Track & Field; Decathlon; Video Olympics; Emlyn Hughes Soccer / Emlyn Hughes International Soccer
+6 Tennis for Two; Fishing Derby
+
+Q Name a racing video game or series released before 2020
+1 Mario Kart; Gran Turismo; Need for Speed; Forza / Forza Motorsport; Pole Position; OutRun / Out Run
+2 F-Zero
+3 Ridge Racer; Daytona USA; Sega Rally / Sega Rally Championship; Burnout; Wipeout; Crash Team Racing / CTR; Diddy Kong Racing; Micro Machines; Super Sprint; Rad Racer; Excitebike; Road Rash; Colin McRae Rally; Dirt / DiRT; Project Gotham Racing / PGR; Midnight Club; Cruis'n USA; San Francisco Rush; Hydro Thunder; Test Drive; Virtua Racing; Hang-On; Wave Race; Star Wars Episode I: Racer / Episode I Racer; Sonic R; TrackMania; Motorstorm; Destruction Derby; Carmageddon; Initial D Arcade Stage / Initial D; Chase H.Q.
+4 Rock n' Roll Racing; Super Off Road / Ironman Super Off Road; Lotus Esprit Turbo Challenge / Lotus Turbo Challenge; Stunt Car Racer; Hard Drivin'; Night Driver; Pitstop; Enduro; Turbo; Top Gear; Screamer; Extreme-G; Jet Moto; Blur; Moto Racer; Power Drift; Super Monaco GP; Wangan Midnight; Formula One Grand Prix; iRacing; Assetto Corsa; Project CARS; KartRider; ModNation Racers; Sonic & Sega All-Stars Racing; Team Sonic Racing; Beetle Adventure Racing; Driveclub; Pure; Motocross Madness; MX vs. ATV; Excite Truck; Re-Volt; R.C. Pro-Am; RoadBlasters; MotoGP
+5 Indianapolis 500 / Indianapolis 500: The Simulation; Grand Prix Legends; rFactor; Scud Race; Sega GT; Auto Modellista; Rage Racer; Excitebots; Skitchin'; Speed Race; Indy 500; Monaco GP; Vroom; Continental Circus; Buggy Boy
+6 Gran Trak 10
+
+Q Name a first-person shooter released before 2010
+1 Doom; Halo; Call of Duty; Counter-Strike; Half-Life; Quake; Wolfenstein 3D; GoldenEye 007 / GoldenEye
+2 Marathon
+3 Unreal; Unreal Tournament; Duke Nukem 3D; Battlefield 1942 / Battlefield; Medal of Honor; Far Cry; Crysis; BioShock; Heretic; Hexen; Blood; Shadow Warrior; Rise of the Triad; Star Wars: Dark Forces / Dark Forces; Descent; Turok; Perfect Dark; TimeSplitters; Rainbow Six / Tom Clancy's Rainbow Six; Team Fortress 2 / Team Fortress; Left 4 Dead; F.E.A.R.; Killzone; Serious Sam; Return to Castle Wolfenstein; Quake III Arena / Quake 3; Borderlands; S.T.A.L.K.E.R. / STALKER
+4 Jedi Knight / Dark Forces II; Tribes / Starsiege: Tribes; No One Lives Forever / NOLF; Soldier of Fortune; Painkiller; Resistance: Fall of Man / Resistance; Strife; Chex Quest; Alien vs Predator / Aliens versus Predator; Killing Floor; Black; Red Faction; Operation Flashpoint; America's Army; Delta Force; SiN; Kingpin; Daikatana; Prey; Call of Juarez; PowerSlave / Exhumed; Outlaws; Redneck Rampage; Faceball 2000
+5 MIDI Maze; Catacomb 3-D / Catacomb 3D; Ken's Labyrinth; Corridor 7; Witchaven; Blake Stone; Terminator: Future Shock; Hovertank 3D; TimeShift; Haze
+6 Maze War; Spasim; Pathways into Darkness
+
+Q Name a role-playing video game or RPG series released before 2020
+1 Final Fantasy; Pokemon; The Elder Scrolls / Elder Scrolls / Skyrim; Fallout; The Witcher / Witcher; Dragon Quest / Dragon Warrior; Mass Effect; Diablo; World of Warcraft / WoW; Kingdom Hearts; Dark Souls
+2 EarthBound / Mother
+3 Ultima; Wizardry; Might and Magic; Baldur's Gate; Chrono Trigger; Persona; Shin Megami Tensei / Megami Tensei; Phantasy Star; Star Ocean; Suikoden; Breath of Fire; Secret of Mana / Mana / Seiken Densetsu; Xenoblade Chronicles / Xenoblade; Fire Emblem; Dragon Age; Neverwinter Nights; Planescape: Torment; Icewind Dale; Paper Mario; Golden Sun; Demon's Souls; Bloodborne; Fable; Knights of the Old Republic / KOTOR; Deus Ex; Monster Hunter; EverQuest; RuneScape; Undertale
+4 Lufia; The Bard's Tale / Bard's Tale; Eye of the Beholder; Dungeon Master; Rogue; NetHack; Wasteland; Shining Force; Valkyrie Profile; Grandia; Wild Arms; Lunar; Ys; The Legend of Heroes; Disgaea; Xenogears; Xenosaga; Chrono Cross; Etrian Odyssey; Mario & Luigi; Gothic; Arcanum; Jade Empire; Lands of Lore; Ultima Underworld; Pool of Radiance; Illusion of Gaia; Vagrant Story; Parasite Eve; The Legend of Dragoon; Ogre Battle; Valkyria Chronicles; Skies of Arcadia; Dark Cloud; Lost Odyssey; Blue Dragon; The World Ends with You; Bravely Default; Octopath Traveler; Ni no Kuni; Dragon's Dogma; Divinity: Original Sin / Divinity; Pillars of Eternity; Darkest Dungeon; Torchlight; Titan Quest; Dungeon Siege; Kingdoms of Amalur
+5 Betrayal at Krondor; Darklands; Phantasie; Questron; Temple of Apshai; Akalabeth; Moria; Hack; Angband; ADOM; Alundra; Terranigma; Soul Blazer; Front Mission; Tactics Ogre; Jade Cocoon; Shadow Hearts; Panzer Dragoon Saga; Rogue Galaxy; Radiant Historia; Anachronox; Arx Fatalis; Sacred; Hydlide; Dragon Slayer; Xanadu
+6 dnd; pedit5; Dungeons of Daggorath
+
+Q Name a video game developer or publisher founded before 2000
+1 Nintendo; Sega; Electronic Arts / EA; Activision; Atari; Ubisoft; Capcom; Konami; Sony Computer Entertainment / Sony; Blizzard / Blizzard Entertainment; Rockstar Games / Rockstar; Valve; Bethesda / Bethesda Softworks
+2 Bungie
+3 Namco; Taito; Square; Enix; Bandai; Midway; Sierra / Sierra On-Line / On-Line Systems; Infocom; LucasArts / Lucasfilm Games; id Software; Epic Games / Epic MegaGames; Rare; Naughty Dog; Insomniac Games / Insomniac; BioWare; Maxis; Westwood Studios / Westwood; Interplay; MicroProse; Origin Systems / Origin; Broderbund; Bullfrog; Psygnosis; Codemasters; Eidos; Core Design; Ocean Software / Ocean; Team17; SNK; Hudson Soft; Koei; Tecmo; Game Freak; HAL Laboratory; Intelligent Systems; DMA Design; Gearbox Software / Gearbox; Sucker Punch; Cyan / Cyan Worlds; THQ; Acclaim; Data East; Irem; FromSoftware; Atlus; Infogrames
+4 Epyx / Automated Simulations; Spectrum HoloByte; Accolade; Mindscape; Cinemaware; Sir-Tech; SSI / Strategic Simulations; Nihon Falcom / Falcom; Treasure; Ultimate Play the Game; Imagine Software; Gremlin Graphics / Gremlin Interactive; Sensible Software; U.S. Gold / US Gold; Elite Systems; Hewson Consultants / Hewson; Mastertronic; Domark; Looking Glass Studios; Ambrosia Software; Sirius Software; Gottlieb; Cinematronics; Stern Electronics / Stern; Exidy; Williams Electronics / Williams; Coleco; Magnetic Scrolls; Level 9; Firebird; Thalamus; Rainbird; Remedy Entertainment / Remedy; Croteam; Apogee / 3D Realms; Raven Software; Ion Storm; Shiny Entertainment; Blue Byte; Ensemble Studios; Firaxis; Relic Entertainment / Relic; Black Isle Studios / Black Isle; Monolith Productions; Retro Studios; Polyphony Digital; Compile; Technos Japan; Jaleco; Sunsoft; Natsume; Cave; Dynamix; MECC; The Learning Company; The Bitmap Brothers / Bitmap Brothers; Reflections; Argonaut Games / Argonaut Software; Rebellion
+5 Troika Games; Human Entertainment; Working Designs; Vic Tokai; Toaplan; Sculptured Software; Access Software; Delphine Software; Cryo Interactive; Coktel Vision; Silmarils; Llamasoft; Software Projects; Durell; Quicksilva; Bug-Byte; Synapse Software; Adventure International
+6 Muse Software; Datamost
+
+Q Name a character from a video game Sega published
+1 Sonic / Sonic the Hedgehog; Tails / Miles Prower; Knuckles / Knuckles the Echidna; Dr. Robotnik / Robotnik / Dr. Eggman / Eggman
+2 Alex Kidd
+3 Amy Rose / Amy; Shadow / Shadow the Hedgehog; Metal Sonic; Rouge / Rouge the Bat; Big the Cat; Cream / Cream the Rabbit; Silver / Silver the Hedgehog; Blaze / Blaze the Cat; Chao; Espio / Espio the Chameleon; Vector / Vector the Crocodile; Charmy / Charmy Bee; Ecco / Ecco the Dolphin; NiGHTS; Ulala; Akira Yuki; Kazuma Kiryu / Kiryu; Ryo Hazuki; ToeJam; Earl; AiAi
+4 Opa-Opa; Ristar; Vectorman; Joe Musashi; Axel Stone; Blaze Fielding; Ax Battler; Tyris Flare; Gilius Thunderhead; Sarah Bryant; Jacky Bryant; Pai Chan; Lau Chan; Wolf Hawkfield; Goro Majima / Majima; Beat; Amigo; E-102 Gamma / Gamma; Chaos; Fang the Sniper / Fang / Nack; Mighty the Armadillo / Mighty; Tikal; E-123 Omega / Omega; Alis Landale / Alis; Jet the Hawk
+5 Ray the Flying Squirrel; Bean the Dynamite; Zavok; Wave the Swallow; Storm the Albatross; Black Doom; Mephiles; Eggman Nega; Marine the Raccoon; Sticks the Badger / Sticks; Shenhua; Lan Di; Rolf; Chaz Ashley / Chaz; Billy Hatcher; Infinite; Orbot; Cubot; MeeMee; GonGon; Gum
+6 Segata Sanshiro; Bark the Polar Bear
+
+C Inventions
+Q Name an invention from the 19th century (1801 to 1900)
+1 Telephone; Light bulb / Incandescent light bulb / Lightbulb; Car / Automobile / Motor car; Photography / Photograph; Phonograph; Bicycle; Telegraph / Electric telegraph; Steam locomotive / Locomotive
+3 Dynamite; Typewriter; Sewing machine; Morse code; Revolver; Internal combustion engine; Diesel engine; Stethoscope; Braille; Escalator; Motorcycle; Machine gun / Maxim gun; Gatling gun; Electric motor; Postage stamp; Barbed wire; Pneumatic tyre / Pneumatic tire; Gramophone; Microphone; Dishwasher; Lawn mower; Saxophone; Safety pin; Jeans / Blue jeans; Ferris wheel; Aspirin; Motion picture camera / Cinematograph / Kinetoscope
+4 Bessemer process; Vulcanized rubber / Vulcanization; Portland cement; Friction match / Match; Hypodermic syringe; Pasteurization; Steam turbine; Bunsen burner; Stirling engine; Jacquard loom; Cash register; Traffic light; Airship / Dirigible; Torpedo; Linoleum; Celluloid; Fax machine / Facsimile; Dynamo / Electric generator; Safety elevator; Roll film / Photographic film; Macadam; Tin can; Rubber band; Kaleidoscope; Daguerreotype; Metronome; Mechanical reaper / Reaper; Steel plough / Steel plow; Vacuum flask / Thermos; Electromagnet
+5 Arc lamp; Electric iron; Zoetrope; Accordion; Concertina; Tuba; Combine harvester; Cathode ray tube; Galvanometer; Fuel cell; Lead-acid battery; Jukebox; Tesla coil; Induction motor; Transformer
+6 Christmas cracker; Stereoscope
+
+Q Name an invention from the 20th century (1901 to 2000)
+1 Airplane / Aeroplane; Television / TV; Electronic computer / Computer; Internet; Mobile phone / Cell phone / Cellphone; Microwave oven / Microwave; Video game; World Wide Web / The Web
+2 Velcro
+3 Transistor; Laser; Helicopter; Jet engine; Credit card; Barcode / Bar code; ATM / Cash machine; Compact disc / CD; Walkman; Floppy disk; Integrated circuit / Microchip; Microprocessor; Post-it Note / Post-it; Rubik's Cube; Frisbee; Nylon; Teflon; Bakelite; Radar; Nuclear reactor; Atomic bomb / Nuclear bomb; Air conditioning / Air conditioner; Pacemaker; MRI scanner / MRI; Email; GPS; Wi-Fi; DVD; MP3; Polaroid camera / Instant camera; Photocopier / Xerography; Computer mouse / Mouse; Hard disk drive / Hard drive; Silicon solar cell; Taser; VCR / Video recorder; Kevlar; Stainless steel; Hovercraft; LED / Light-emitting diode
+4 Bread slicer / Sliced bread; Parking meter; Cat's eye; Crossword; Bubble wrap; Lava lamp; Etch A Sketch; Slinky; Lego; Skateboard; Smoke detector; Pop-up toaster; Electric guitar; LCD / Liquid crystal display; Inkjet printer; Laser printer; Optical fibre / Optical fiber / Fibre optics; Superglue / Cyanoacrylate; Cellophane; Bluetooth; USB; Tank; Space shuttle; Artificial satellite / Satellite; Cassette tape / Compact Cassette
+5 Snowboard; Jet ski; Charge-coupled device / CCD; QR code; Insulin pump; Artificial heart; Cochlear implant; Disposable nappy / Disposable diaper; Aerosol can / Spray can; Theremin; Sonar; Geiger counter; Electron microscope; Neon sign / Neon lamp; Videotape; Pager; Electronic spreadsheet / Spreadsheet program
+6 Wind-up radio; Liquid-fuel rocket
+
+Q Name an electric appliance found in a kitchen
+1 Toaster; Microwave / Microwave oven; Refrigerator / Fridge; Dishwasher; Kettle / Electric kettle; Blender; Oven / Electric oven; Freezer
+3 Food processor; Stand mixer / Mixer; Hand mixer / Electric whisk; Coffee maker / Coffee machine; Slow cooker / Crock-Pot; Rice cooker; Air fryer; Deep fryer / Deep fat fryer; Espresso machine; Juicer; Toaster oven; Bread maker / Bread machine; Waffle iron / Waffle maker; Sandwich toaster / Sandwich maker / Panini press; Stove / Cooker / Range / Hob; Pressure cooker / Electric pressure cooker / Instant Pot; Ice cream maker; Popcorn maker / Popcorn machine; Garbage disposal / Waste disposal unit; Extractor fan / Range hood / Cooker hood; Electric can opener / Can opener
+4 Egg cooker / Egg boiler; Yogurt maker; Sous vide cooker / Immersion circulator; Food dehydrator / Dehydrator; Hot plate; Induction hob / Induction cooktop; Wine cooler / Wine fridge; Ice maker / Ice machine; Milk frother; Electric griddle / Griddle; Rotisserie; Warming drawer; Trash compactor; Steam oven; Pizza oven; Crepe maker; Electric grill / Contact grill; Electric carving knife / Electric knife; Kitchen scale; Food steamer / Steamer; Soup maker; Coffee grinder
+5 Bottle warmer; Chocolate fountain; Electric fondue pot / Fondue pot; Electric wok; Doughnut maker; Candyfloss machine / Cotton candy machine; Water dispenser; Electric smoker / Smoker; Plate warmer; Hot water dispenser; Pasta maker; Citrus juicer / Citrus press
+6 Samovar
+
+Q Name an electric or electronic musical instrument
+1 Electric guitar; Synthesizer / Synth; Keyboard / Electronic keyboard; Bass guitar / Electric bass
+2 Theremin
+3 Electric piano; Hammond organ / Hammond; Drum machine; Keytar; Electronic drums / Electronic drum kit; Moog synthesizer / Moog; Sampler; Vocoder; Mellotron; Rhodes / Fender Rhodes; Electric violin; Wurlitzer electric piano / Wurlitzer; Stylophone; Clavinet; Minimoog; Electric organ; Digital piano
+4 Ondes Martenot; Trautonium; Telharmonium; Chamberlin; Optigan; Omnichord; Fairlight CMI / Fairlight; Synclavier; Roland TB-303 / TB-303; Roland TR-808 / TR-808; ARP 2600; Buchla synthesizer / Buchla; EWI / Electronic wind instrument; Electric cello; Electric upright bass; Electric sitar; Pedal steel guitar; Vox Continental; Farfisa organ / Farfisa; Yamaha DX7 / DX7; Korg MS-20 / MS-20; Prophet-5; Guitar synthesizer
+5 Eigenharp; Electric mandolin; Electric ukulele; Novachord / Hammond Novachord; Ondioline; Clavioline; Digital accordion / V-Accordion; Laser harp; Reactable; Tenori-on; Pianet; Electone
+6 Rhythmicon; Croix Sonore
+
+Q Name a type of vehicle that carries people
+1 Car; Bus; Train; Airplane / Aeroplane / Plane; Bicycle / Bike; Motorcycle / Motorbike; Boat; Ship; Taxi; Helicopter
+2 Hovercraft
+3 Tram / Streetcar / Trolley; Subway train / Metro / Underground; Scooter; Hot air balloon; Airship / Blimp / Zeppelin; Submarine; Monorail; Rickshaw; Cable car; Gondola; Canoe; Kayak; Yacht; Ferry; Glider; Spacecraft / Spaceship; Segway; Skateboard; Van; Minibus; Limousine; Ambulance; Jet ski; Snowmobile; Sled / Sleigh / Sledge; Golf cart; Go-kart; Quad bike / ATV; Tuk-tuk / Auto rickshaw; Moped; Trolleybus; Unicycle; Tricycle; Raft; Rowing boat / Rowboat; Sailboat / Sailing boat; Catamaran; Pickup truck / Pickup; SUV; Motorhome / RV / Camper van
+4 Fire engine / Fire truck; Tractor; Tank; Hydrofoil; Paddle steamer; Ocean liner / Liner; Punt; Jetpack; Hang glider; Paraglider; Penny-farthing; Tandem; Funicular; Maglev; Bullet train / Shinkansen; Stagecoach; Carriage; Chariot; Wagon; Toboggan; Bobsleigh / Bobsled; Seaplane / Floatplane; Lunar rover / Moon buggy; Pedalo / Pedal boat; Dinghy
+5 Narrowboat; Velomobile; Hansom cab; Sedan chair; Palanquin; Airboat; Autogyro / Gyrocopter; Junk; Dhow; Felucca; Sampan; Coracle; Trireme; Longship; Galleon; Caravel; Velocipede; Handcar
+6 Ekranoplan; Umiak
+
+Q Name a person famous as an inventor
+1 Thomas Edison / Edison; Alexander Graham Bell / Graham Bell; Nikola Tesla / Tesla; Leonardo da Vinci / Da Vinci; Benjamin Franklin; Orville Wright / Wright brothers; Wilbur Wright; James Watt
+2 Hedy Lamarr
+3 Guglielmo Marconi / Marconi; Johannes Gutenberg / Gutenberg; Alfred Nobel; Samuel Morse; Eli Whitney; Karl Benz; Gottlieb Daimler; Rudolf Diesel; George Stephenson; John Logie Baird; Tim Berners-Lee; Charles Babbage; Louis Braille; George Eastman; Igor Sikorsky; Frank Whittle; James Dyson; Trevor Baylis; Louis Daguerre; Joseph Swan; Samuel Colt; Elisha Otis; Isaac Singer; Michael Faraday; Alessandro Volta; Richard Arkwright; James Hargreaves; Philo Farnsworth; Archimedes
+4 Richard Trevithick; Nicephore Niepce; Henry Fox Talbot / William Fox Talbot; Elias Howe; Hiram Maxim; Richard Gatling; John Browning; Mikhail Kalashnikov; Robert Watson-Watt; Garrett Morgan; Stephanie Kwolek; John Harrison; Jethro Tull; Humphry Davy; Werner von Siemens; Charles Goodyear; John Boyd Dunlop; Joseph Marie Jacquard; Blaise Pascal; Gottfried Leibniz; Edwin Land; Willis Carrier; Jack Kilby; Robert Noyce; Douglas Engelbart; Laszlo Biro; George de Mestral; Leo Fender; Robert Moog; Leon Theremin; Erno Rubik; Dean Kamen; Otto Lilienthal; Konrad Zuse
+5 Josephine Cochrane; Mary Anderson; Percy Spencer; Gideon Sundback; Elijah McCoy; Granville Woods; Lewis Latimer; Chester Carlson; Laurens Hammond; Elmer Sperry; Charles Kettering; John Kay; Samuel Crompton; Edmund Cartwright; Karl Drais; Hans von Ohain; Christopher Cockerell; Percy Shaw; Thomas Newcomen; Wilhelm Maybach; Nikolaus Otto; Lee de Forest; John Ambrose Fleming; Zhang Heng; Martin Cooper
+6 Al-Jazari; Bi Sheng; Hero of Alexandria
+
+Q Name a hand tool that is not powered
+1 Hammer; Screwdriver; Saw; Wrench / Spanner; Pliers; Chisel; Axe / Ax; Shovel; Spade
+3 File; Plane / Hand plane; Awl; Hatchet; Mallet; Crowbar / Pry bar / Wrecking bar; Spirit level / Level; Tape measure / Measuring tape; Clamp; Vice / Vise; Trowel; Pickaxe / Pick; Hoe; Rake; Scythe; Sickle; Hacksaw; Allen key / Hex key; Sledgehammer; Pitchfork; Utility knife / Stanley knife / Box cutter; Wire cutters; Socket wrench / Ratchet; Monkey wrench; Pipe wrench; Hand drill; Brace / Brace and bit; Tin snips; Secateurs / Pruning shears / Pruners; Shears; Putty knife; Scraper; Rasp; Try square / Square; Caulking gun; Bolt cutters; Claw hammer
+4 Adze; Spokeshave; Bradawl; Gimlet; Auger; Coping saw; Tenon saw; Bow saw; Fretsaw; Plumb bob / Plumb line; Chalk line; Centre punch / Center punch; Nail set; Wire stripper; Crimper / Crimping tool; Pipe cutter; Mattock; Billhook; Drawknife; Machete; Glass cutter; Torque wrench; Locking pliers / Mole grips / Vise-Grip; Needle-nose pliers; Sliding bevel / Bevel; Marking gauge; Countersink; Tap and die; Staple gun; Ball-peen hammer; Dibber / Dibble; Loppers; Hedge shears
+5 Froe; Pop rivet gun / Rivet gun; Grease gun; Plasterer's float / Float; Hawk; Club hammer; Cat's paw
+6 Scorp; Twybil
+
+Q Name a writing or drawing instrument
+1 Pencil; Pen; Ballpoint pen / Biro / Ballpoint; Crayon; Marker / Felt-tip pen / Felt tip; Chalk; Highlighter; Paintbrush / Brush
+2 Quill / Quill pen
+3 Fountain pen; Charcoal; Pastel / Oil pastel; Coloured pencil / Colored pencil / Pencil crayon; Mechanical pencil / Propelling pencil; Gel pen; Rollerball / Rollerball pen; Stylus; Dip pen; Whiteboard marker / Dry-erase marker; Fineliner; Airbrush; Grease pencil / China marker / Chinagraph pencil; Brush pen; Technical pen / Rapidograph
+4 Light pen; Reed pen; Conte crayon / Conte stick; Graphite stick; Slate pencil; Digital pen / Smart pen; Paint marker; Watercolour pencil / Watercolor pencil; Carpenter's pencil; Compass / Pair of compasses; Erasable pen
+5 Ruling pen; Sanguine / Red chalk
+6 Silverpoint / Metalpoint; Pantograph
+
+Q Name a medical device or instrument
+1 Stethoscope; Thermometer; Syringe / Hypodermic needle; Scalpel; X-ray machine / X-ray; Wheelchair; Defibrillator; Pacemaker
+3 MRI scanner / MRI; CT scanner / CAT scanner; Ultrasound / Ultrasound scanner; Ventilator; Iron lung; Dialysis machine; Insulin pump; Hearing aid; Cochlear implant; Crutches; Prosthetic limb / Prosthesis; Sphygmomanometer / Blood pressure monitor / Blood pressure cuff; Otoscope; Endoscope; Forceps; Catheter; Stent; Inhaler; Nebuliser / Nebulizer; Pulse oximeter; ECG machine / Electrocardiograph / EKG; Glucose meter / Glucometer; Incubator; Stretcher; Tourniquet; Splint; Oxygen mask; Walking frame / Walker / Zimmer frame; Heart-lung machine
+4 Ophthalmoscope; Laryngoscope; Speculum; Retractor; Trocar; Cannula; CPAP machine / CPAP; PET scanner; Lithotripter; Tongue depressor; Reflex hammer; Bone saw; Artificial heart; EEG machine / Electroencephalograph; Dental drill; Spirometer; Colonoscope; Bronchoscope; Hemostat / Haemostat; Curette; Lancet; Infusion pump; Holter monitor; Insulin pen; EpiPen / Adrenaline auto-injector
+5 Gastroscope; Proctoscope; Arthroscope; Cystoscope; Sigmoidoscope; Gamma knife; Surgical robot; Capsule endoscope / Pill camera; Electrocautery / Cautery; Trephine / Trepan; Tracheostomy tube; Bag valve mask / Ambu bag; Gamma camera; Tonometer; Audiometer; Dermatoscope; Goniometer
+6 Pinard horn / Pinard stethoscope; Phoropter
+
+Q Name a man-made material that does not occur in nature
+1 Plastic; Nylon; Steel; Concrete; Polyester
+2 Bakelite
+3 Kevlar; Teflon / PTFE; PVC / Polyvinyl chloride / Vinyl; Polystyrene / Styrofoam; Polyethylene / Polythene; Polypropylene; Acrylic / Perspex / Plexiglas / Plexiglass / Lucite; Lycra / Spandex / Elastane; Neoprene; Rayon / Viscose; Cellophane; Celluloid; Gore-Tex; Carbon fibre / Carbon fiber; Fibreglass / Fiberglass; Stainless steel; Bronze; Brass; Pewter; Porcelain; Brick; Paper; Portland cement / Cement; Linoleum; Silicone; Polyurethane; Epoxy / Epoxy resin; Superglue / Cyanoacrylate; Melamine; Formica; Mylar / BoPET; PET / Polyethylene terephthalate
+4 Kapton; Nomex; Corian; Plasticine; Silly Putty; Duralumin; Invar; Nichrome; Solder; Gunmetal; Aerogel; Nitrocellulose / Guncotton; Vulcanized rubber; Tarmac / Tarmacadam; Polycarbonate; ABS; Cellulose acetate / Acetate; Faux leather / Leatherette / Pleather; Polymer clay / Fimo; Play-Doh; Pyrex / Borosilicate glass; Gorilla Glass; Tungsten carbide; Cast iron; Sterling silver; White gold
+5 Ebonite / Vulcanite; Delrin / Acetal; PEEK; Vectran; Dyneema; Zylon; Cermet; Rose gold; Babbitt metal; Mu-metal; Alnico; Inconel; Monel; Bell metal; Britannia metal; Nitinol; Constantan; Zerodur
+6 Galalith; Parkesine
+
+Q Name an instrument or device used for measuring
+1 Ruler; Thermometer; Tape measure / Measuring tape; Scales / Weighing scale / Scale; Clock; Speedometer; Barometer; Stopwatch
+2 Sextant
+3 Odometer; Altimeter; Ammeter; Voltmeter; Multimeter; Hygrometer; Anemometer; Seismometer / Seismograph; Pedometer; Tachometer / Rev counter; Hydrometer; Galvanometer; Spectrometer; Light meter / Exposure meter / Lux meter; Geiger counter; Compass; Calipers / Caliper / Vernier caliper; Micrometer; Protractor; Theodolite; Spirit level; Sphygmomanometer / Blood pressure monitor; Oscilloscope; Breathalyser / Breathalyzer; Sundial; Hourglass; Rain gauge / Udometer; pH meter; Radar gun / Speed gun; Measuring jug / Measuring cup; Chronometer; Yardstick / Metre stick / Meter stick
+4 Gas meter; Electricity meter; Water meter; Taximeter; Sound level meter / Decibel meter; Dosimeter; Manometer; Ohmmeter; Calorimeter; Accelerometer; Magnetometer; Clinometer / Inclinometer; Thermocouple; Wattmeter; Spirometer; Dynamometer; Pyrometer; Astrolabe; Feeler gauge; Depth gauge; Tyre pressure gauge / Tire pressure gauge; Fuel gauge; Trundle wheel / Measuring wheel; Rangefinder / Laser rangefinder; Measuring spoon; Beam balance / Balance; Spring balance / Newton meter
+5 Densitometer; Viscometer; Refractometer; Polarimeter; Interferometer; Actinometer; Psychrometer; Planimeter; Barograph; Bolometer; Ergometer; Durometer; Gravimeter; Hypsometer; Sonometer; Lactometer; Quadrant
+6 Opisometer / Map measurer; Chip log; Cross-staff / Jacob's staff

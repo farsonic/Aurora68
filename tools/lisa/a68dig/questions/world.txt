@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: MPL-2.0
+# LisaDig questions: Geography, Space, Science, History
+# Written for LisaDig on 23 and 24 December 2026, its first fifty of these subjects; the format and the rules are
+# README.md here.
+C Geography
+Q Name a country in Africa
+1 Egypt; Nigeria; South Africa; Kenya; Morocco; Ethiopia; Ghana; Algeria
+2 Madagascar
+3 Tanzania; Uganda; Zimbabwe; Libya; Tunisia; Sudan; Somalia; Senegal; Cameroon; Angola; Zambia; Mozambique; Namibia; Botswana; Rwanda; Mali; Ivory Coast / Cote d'Ivoire; Republic of the Congo / Congo; DR Congo / Democratic Republic of Congo / DRC / Zaire
+4 Niger; Chad; Malawi; Burundi; Eritrea; Gabon; Guinea; Liberia; Sierra Leone; Mauritania; Benin; Togo; Burkina Faso; Lesotho; Eswatini / Swaziland; Mauritius; South Sudan; Central African Republic / CAR
+5 Djibouti; Equatorial Guinea; Guinea-Bissau; Cape Verde / Cabo Verde; Comoros; Seychelles; Sao Tome and Principe
+Q Name a country in Asia
+1 China; India; Japan; South Korea; Thailand; Vietnam; Indonesia; Pakistan; Philippines
+2 Bhutan
+3 Malaysia; Singapore; North Korea; Iran; Iraq; Saudi Arabia; Israel; Afghanistan; Nepal; Bangladesh; Sri Lanka; Myanmar / Burma; Cambodia; Mongolia; Turkey / Turkiye; Syria; Jordan; Lebanon; United Arab Emirates / UAE; Kazakhstan; Qatar; Kuwait; Yemen; Laos; Oman
+4 Uzbekistan; Kyrgyzstan; Tajikistan; Turkmenistan; Bahrain; Maldives; Georgia; Armenia; Azerbaijan
+5 Brunei; East Timor / Timor-Leste
+Q Name a capital city in Europe
+1 London; Paris; Berlin; Rome; Madrid; Moscow; Dublin; Amsterdam
+2 Reykjavik
+3 Lisbon; Vienna; Brussels; Athens; Prague; Warsaw; Budapest; Stockholm; Oslo; Copenhagen; Helsinki; Bern; Kyiv / Kiev; Bucharest; Belgrade
+4 Sofia; Zagreb; Ljubljana; Bratislava; Tallinn; Riga; Vilnius; Minsk; Luxembourg; Monaco; Valletta; Tirana; Sarajevo; Skopje; Podgorica; Chisinau; Edinburgh; Cardiff; Andorra la Vella
+5 Vaduz; San Marino; Belfast; Vatican City
+6 Torshavn
+Q Name a river in Europe
+1 Thames; Danube; Rhine; Seine; Volga; Tiber
+3 Loire; Rhone; Elbe; Po; Shannon; Severn; Tagus / Tejo / Tajo; Ebro; Dnieper; Don; Vistula; Oder; Mersey; Tyne; Trent; Douro / Duero; Garonne; Meuse / Maas; Clyde; Liffey; Arno
+4 Moselle / Mosel; Main; Neckar; Dniester; Guadalquivir; Scheldt / Schelde; Inn; Drava; Sava; Tisza; Neva; Somme; Marne; Saone; Dordogne; Tay; Spey; Ouse; Avon; Tweed; Wye; Isar; Weser; Kama; Oka; Prut; Adige; Daugava / Western Dvina; Neman / Nemunas
+5 Guadiana; Minho / Mino; Mures; Olt; Siret; Vltava / Moldau; Ems; Lahn; Tees; Wear; Boyne; Ruhr; Aare; Ticino; Piave; Narva; Desna; Pripyat; Pechora; Northern Dvina; Glomma; Torne
+Q Name a landlocked country
+1 Switzerland; Austria; Nepal; Mongolia; Afghanistan; Bolivia; Hungary
+2 Liechtenstein; Vatican City / Vatican / Holy See
+3 Paraguay; Czech Republic / Czechia; Slovakia; Luxembourg; Ethiopia; Uganda; Zambia; Zimbabwe; Belarus; Kazakhstan; Bhutan; Laos; Serbia; Andorra; San Marino; Mali; Chad; Niger
+4 Botswana; Rwanda; Burundi; Malawi; Lesotho; Burkina Faso; Moldova; North Macedonia / Macedonia; Kyrgyzstan; Tajikistan; Uzbekistan; Turkmenistan; Armenia; Azerbaijan; South Sudan; Central African Republic / CAR; Eswatini / Swaziland
+Q Name a US state capital
+1 Sacramento; Austin; Boston; Atlanta; Denver; Honolulu; Phoenix; Nashville
+3 Albany; Tallahassee; Springfield; Columbus; Indianapolis; Salt Lake City; Richmond; Raleigh; Annapolis; Harrisburg; Juneau; Santa Fe; Carson City; Olympia; Baton Rouge; Oklahoma City; Little Rock; Providence; Hartford; Trenton; Madison; Boise; Des Moines
+4 Concord; Lansing; Saint Paul / St Paul; Columbia; Montgomery; Jackson; Charleston; Lincoln; Topeka; Cheyenne; Helena; Bismarck; Salem; Frankfort; Jefferson City; Dover; Augusta; Montpelier
+5 Pierre
+Q Name a mountain range
+1 Himalayas; Alps; Andes; Rocky Mountains / Rockies; Appalachian Mountains / Appalachians; Pyrenees; Ural Mountains / Urals
+3 Atlas Mountains / Atlas; Carpathians / Carpathian Mountains; Caucasus; Sierra Nevada; Cascade Range / Cascades; Karakoram; Hindu Kush; Apennines; Dolomites; Great Dividing Range; Drakensberg; Cairngorms; Brooks Range; Alaska Range; Adirondacks / Adirondack Mountains; Blue Ridge Mountains; Great Smoky Mountains / Smokies; Balkan Mountains; Tian Shan; Altai Mountains / Altai; Pamir Mountains / Pamirs
+4 Zagros Mountains / Zagros; Alborz / Elburz; Taurus Mountains; Sierra Madre; Coast Mountains; Olympic Mountains; Wasatch Range; Teton Range / Tetons; Bighorn Mountains; Catskills / Catskill Mountains; White Mountains; Green Mountains; Vosges; Jura Mountains / Jura; Harz; Sudetes; Tatra Mountains / Tatras; Dinaric Alps; Rhodope Mountains; Rwenzori / Ruwenzori; Kunlun Mountains; Western Ghats; Aravalli Range; Snowy Mountains; MacDonnell Ranges; Southern Alps; Transantarctic Mountains; Scandinavian Mountains; Cantabrian Mountains; Sierra Morena; Flinders Ranges
+5 Ellsworth Mountains; Tibesti Mountains / Tibesti; Hoggar / Ahaggar; Annamite Range / Truong Son; Sikhote-Alin; Verkhoyansk Range; Kopet Dag; Hajar Mountains; Owen Stanley Range; Serra do Mar; Sierra Maestra; Qinling Mountains; Vindhya Range
+6 Gamburtsev Mountains
+Q Name a desert
+1 Sahara; Gobi; Kalahari; Mojave; Atacama; Arabian Desert
+2 Antarctic Desert / Antarctica
+3 Sonoran; Namib; Great Victoria Desert; Simpson Desert; Thar / Great Indian Desert; Taklamakan / Taklimakan; Chihuahuan; Great Basin Desert; Negev; Patagonian Desert; Painted Desert; Gibson Desert; Great Sandy Desert; Tanami Desert; Libyan Desert; Nubian Desert; Syrian Desert; Karakum / Kara Kum; Kyzylkum / Kyzyl Kum; Rub al Khali / Empty Quarter
+4 Sinai Desert; Judaean Desert; Danakil Desert / Danakil; Dasht-e Kavir / Great Salt Desert; Dasht-e Lut / Lut Desert; Registan Desert; Cholistan Desert; Ordos Desert; Badain Jaran Desert; Tengger Desert; Strzelecki Desert; Sturt Stony Desert; Little Sandy Desert; Colorado Desert; Black Rock Desert; Red Desert; Sechura Desert; Monte Desert; Tabernas Desert; Nefud / An Nafud; Tenere
+5 Bayuda Desert; Thal Desert; Kharan Desert; Tirari Desert; Pedirka Desert; Alvord Desert; Guajira Desert / La Guajira
+Q Name a volcano
+1 Mount Vesuvius / Vesuvius; Mount Etna / Etna; Mount Fuji / Fuji; Krakatoa / Krakatau; Mount St Helens / St Helens; Kilauea; Mauna Loa
+2 Eyjafjallajokull
+3 Stromboli; Mount Pinatubo / Pinatubo; Mount Pelee / Pelee; Mount Tambora / Tambora; Kilimanjaro; Popocatepetl; Cotopaxi; Mauna Kea; Mount Rainier / Rainier; Hekla; Mount Erebus / Erebus; Yellowstone; Surtsey; Mount Ararat / Ararat; Paricutin; Nyiragongo; Vulcano; Santorini / Thera; Mount Hood; Mount Shasta / Shasta; Mount Teide / Teide; Mayon / Mount Mayon; Merapi / Mount Merapi
+4 Chimborazo; Ojos del Salado; Mount Kenya; Mount Elbrus / Elbrus; Damavand / Mount Damavand; Mount Cameroon; Katla; Laki; Grimsvotn; Ruapehu / Mount Ruapehu; Taranaki / Mount Egmont; Tongariro; Ngauruhoe; Whakaari / White Island; Taupo; Lassen Peak; Mount Baker; Soufriere Hills; Nevado del Ruiz; Arenal; Villarrica; Unzen / Mount Unzen; Sakurajima; Mount Aso / Aso; Galeras; Novarupta; Katmai / Mount Katmai; Klyuchevskaya Sopka; Agung / Mount Agung; Kelud / Kelut; Bromo / Mount Bromo; Sinabung; Taal; Piton de la Fournaise; Erta Ale; Campi Flegrei / Phlegraean Fields
+5 Mount Mazama / Mazama; Tarawera / Mount Tarawera; Kick 'em Jenny; Ijen / Kawah Ijen; Volcan de Fuego / Fuego; Tungurahua; Sangay; Llullaillaco; Licancabur; Mount Terror; Askja; Krafla; Eldfell; Ol Doinyo Lengai; Monte Nuovo
+6 Olympus Mons; Arthur's Seat
+Q Name a lake in North America
+1 Lake Superior / Superior; Lake Michigan; Lake Huron / Huron; Lake Erie / Erie; Lake Ontario; Lake Tahoe / Tahoe; Great Salt Lake
+3 Crater Lake; Lake Champlain / Champlain; Great Bear Lake; Great Slave Lake; Lake Winnipeg; Lake Mead; Lake Okeechobee / Okeechobee; Lake Powell; Lake Nicaragua; Lake George; Lake Placid; Lake Louise; Lake of the Woods; Lake Pontchartrain; Flathead Lake; Lake Chapala; Yellowstone Lake; Lake Itasca; Lake Winnebago
+4 Seneca Lake; Cayuga Lake; Lake Athabasca; Reindeer Lake; Lake Manitoba; Lake Winnipegosis; Lake Nipigon; Lake Nipissing; Lake Simcoe; Lake St Clair / Lake Saint Clair; Lake Mistassini; Lake Oahe; Lake Sakakawea; Lake Lanier; Lake Havasu; Mono Lake; Pyramid Lake; Utah Lake; Bear Lake; Lake Pend Oreille; Lake Coeur d'Alene; Lake Chelan; Moosehead Lake; Lake Winnipesaukee; Lake Managua; Lake Atitlan; Lake Minnetonka; Mille Lacs Lake / Mille Lacs; Salton Sea; Okanagan Lake; Kootenay Lake; Nettilling Lake
+5 Lake Peten Itza; Lake Cuitzeo; Lake Patzcuaro; Lake Izabal; Lake Enriquillo; Gatun Lake / Lake Gatun; Lake Yojoa; Lake Hazen; Amadjuak Lake; Iliamna Lake / Lake Iliamna; Becharof Lake; Lake Clark; Kluane Lake; Atlin Lake; Walker Lake; Upper Klamath Lake; Lake Ouachita; Dubawnt Lake
+Q Name a body of water with the word Sea in its name
+1 Mediterranean Sea / Mediterranean; Red Sea; Black Sea; Dead Sea; Caribbean Sea / Caribbean; North Sea; Caspian Sea / Caspian
+2 Sargasso Sea / Sargasso
+3 Baltic Sea / Baltic; Arabian Sea; Adriatic Sea / Adriatic; Aegean Sea / Aegean; Irish Sea; South China Sea; East China Sea; Sea of Japan; Bering Sea; Aral Sea; Tasman Sea; Coral Sea; Ionian Sea; Tyrrhenian Sea; Norwegian Sea; Barents Sea; Sea of Galilee; Yellow Sea; Celtic Sea; Labrador Sea; Weddell Sea; Ross Sea; Sea of Okhotsk; Salton Sea
+4 Ligurian Sea; Balearic Sea; Alboran Sea; Sea of Marmara / Marmara; Sea of Azov / Azov; Kara Sea; Laptev Sea; East Siberian Sea; Chukchi Sea; Beaufort Sea; Greenland Sea; Wadden Sea; Philippine Sea; Java Sea; Banda Sea; Celebes Sea / Sulawesi Sea; Sulu Sea; Timor Sea; Arafura Sea; Andaman Sea; Bismarck Sea; Solomon Sea; Scotia Sea; Bellingshausen Sea; Amundsen Sea; Sea of Crete; White Sea; Levantine Sea; Sea of the Hebrides
+5 Sibuyan Sea; Molucca Sea; Flores Sea; Halmahera Sea; Savu Sea; Bali Sea; Koro Sea; Davis Sea; Lazarev Sea; Riiser-Larsen Sea; Pechora Sea; Myrtoan Sea; Thracian Sea; Icarian Sea; Wandel Sea; Lincoln Sea; Seto Inland Sea / Inland Sea; Bohai Sea; Visayan Sea; Camotes Sea; Bohol Sea / Mindanao Sea; Sea of Chiloe
+Q Name a city in India
+1 Mumbai / Bombay; Delhi / New Delhi; Kolkata / Calcutta; Chennai / Madras; Bangalore / Bengaluru; Hyderabad; Agra; Jaipur
+3 Pune / Poona; Ahmedabad; Varanasi / Benares; Lucknow; Amritsar; Kanpur; Mysore / Mysuru; Udaipur; Jodhpur; Shimla / Simla; Darjeeling; Chandigarh; Kochi / Cochin; Bhopal; Surat; Nagpur; Patna; Indore; Srinagar; Thiruvananthapuram / Trivandrum; Madurai; Panaji / Panjim
+4 Visakhapatnam / Vizag; Coimbatore; Vadodara / Baroda; Ludhiana; Nashik; Rajkot; Guwahati; Bhubaneswar; Ranchi; Dehradun; Prayagraj / Allahabad; Gwalior; Jabalpur; Puducherry / Pondicherry; Vijayawada; Aurangabad; Meerut; Jammu; Shillong; Imphal; Gangtok; Haridwar; Rishikesh; Jaisalmer; Bikaner; Ajmer; Kozhikode / Calicut; Tiruchirappalli / Trichy; Leh; Ooty / Udhagamandalam
+5 Itanagar; Aizawl; Kohima; Agartala; Silchar; Bhagalpur; Gaya; Tirupati; Thanjavur / Tanjore; Kanchipuram; Warangal; Hubli; Belagavi / Belgaum; Kolhapur; Solapur; Jamshedpur; Dhanbad; Bareilly; Moradabad; Aligarh; Mathura; Ujjain; Bhilai; Cuttack; Puri; Kollam / Quilon; Thrissur
+Q Name a city or town in Australia
+1 Sydney; Melbourne; Brisbane; Perth; Adelaide; Canberra; Darwin; Hobart
+3 Gold Coast; Cairns; Alice Springs; Newcastle; Wollongong; Townsville; Geelong; Launceston; Ballarat; Bendigo; Fremantle; Byron Bay; Broome; Coober Pedy; Wagga Wagga
+4 Toowoomba; Mackay; Rockhampton; Kalgoorlie; Bundaberg; Mildura; Albury; Dubbo; Tamworth; Bathurst; Orange; Katherine; Port Douglas; Mount Isa; Shepparton; Warrnambool; Devonport; Burnie; Port Augusta; Whyalla; Port Lincoln; Mount Gambier; Geraldton; Bunbury; Albany; Esperance; Hervey Bay; Gladstone; Lismore; Coffs Harbour; Port Macquarie; Goulburn; Armidale; Broken Hill; Tennant Creek; Port Hedland; Karratha; Wodonga; Echuca
+5 Gympie; Bowen; Longreach; Charleville; Winton; Cooktown; Weipa; Exmouth; Kununurra; Ceduna; Murray Bridge; Victor Harbor; Strahan; Nhulunbuy; Andamooka; Roxby Downs; Cobar; Bourke; Lightning Ridge; Griffith; Moree
+Q Name an island in the Mediterranean Sea
+1 Sicily; Sardinia; Corsica; Crete; Cyprus; Malta; Majorca / Mallorca; Ibiza
+3 Rhodes; Corfu; Capri; Menorca / Minorca; Elba; Santorini / Thera; Mykonos; Lesbos / Lesvos; Gozo; Ischia; Kos; Naxos; Paros; Ithaca; Zakynthos / Zante; Kefalonia / Cephalonia; Formentera; Djerba
+4 Euboea / Evia; Chios; Samos; Lampedusa; Pantelleria; Stromboli; Lipari; Vulcano; Salina; Comino; Hydra; Aegina; Patmos; Milos; Delos; Spetses; Skiathos; Skopelos; Thasos; Lemnos / Limnos; Karpathos; Andros; Tinos; Syros; Ios; Lefkada; Paxos / Paxi; Hvar; Brac; Korcula; Krk; Cres; Mljet; Vis; Ustica; Favignana; Giglio; Procida; Porquerolles; Cabrera
+5 Gavdos; Kythira; Kastellorizo / Megisti; Symi; Ikaria; Amorgos; Folegandros; Sifnos; Serifos; Kalymnos; Leros; Astypalaia; Antiparos; Linosa; Marettimo; Montecristo; Pianosa; Gorgona; Capraia; Asinara; Gokceada / Imbros; Bozcaada / Tenedos; Samothrace; Alonissos; Lastovo; Rab; Pag; Losinj
+Q Name a strait
+1 Strait of Gibraltar / Gibraltar; Bering Strait / Bering; Strait of Magellan / Magellan; Bosphorus / Bosporus; Strait of Hormuz / Hormuz; Strait of Dover / Dover Strait
+3 Dardanelles / Hellespont; Strait of Malacca / Malacca; Bass Strait; Cook Strait; Torres Strait; Strait of Messina / Messina; Davis Strait; Hudson Strait; Strait of Juan de Fuca; Taiwan Strait / Formosa Strait; Bab-el-Mandeb; Palk Strait; Straits of Florida / Florida Straits; Strait of Otranto / Otranto; Korea Strait; Strait of Bonifacio / Bonifacio; Kerch Strait; Menai Strait
+4 Sunda Strait; Lombok Strait; Makassar Strait; Singapore Strait; Strait of Belle Isle; Cabot Strait; Denmark Strait; Fram Strait; Nares Strait; Strait of Georgia; Strait of Sicily; Tsugaru Strait; Tatar Strait; La Perouse Strait / Soya Strait; Foveaux Strait; Johor Strait; Oresund / The Sound; Great Belt; Little Belt; Skagerrak; Kattegat; Strait of Canso; Northumberland Strait; Straits of Mackinac; Kanmon Strait / Shimonoseki Strait; Straits of Tiran / Tiran; Tsushima Strait
+5 Golden Gate; Le Maire Strait; Dampier Strait; Vitiaz Strait; San Bernardino Strait; Surigao Strait; Luzon Strait; Hainan Strait / Qiongzhou Strait; Karimata Strait; Bali Strait; Alas Strait; Ombai Strait; Kara Strait; Vilkitsky Strait; Long Strait; Carquinez Strait
+C Space
+Q Name a moon of a planet in our solar system
+1 The Moon / Luna; Titan; Europa; Io; Ganymede; Callisto; Phobos; Deimos
+2 Enceladus
+3 Triton; Mimas; Titania; Oberon; Miranda; Ariel; Umbriel; Rhea; Iapetus; Dione; Tethys; Hyperion; Phoebe; Nereid; Amalthea
+4 Proteus; Janus; Epimetheus; Pandora; Prometheus; Atlas; Pan; Puck; Himalia; Thebe; Metis; Helene; Calypso; Cordelia; Ophelia; Juliet; Portia; Sycorax; Caliban
+5 Elara; Adrastea; Larissa; Galatea; Despina; Thalassa; Naiad; Sinope; Pasiphae; Carme; Ananke; Leda; Telesto; Bianca; Cressida; Desdemona; Rosalind; Belinda; Prospero; Setebos; Stephano; Trinculo; Halimede; Psamathe; Neso; Daphnis; Methone; Pallene; Polydeuces; Mab; Cupid; Perdita; Margaret; Themisto
+6 Hippocamp; Valetudo
+Q Name a constellation (one of the 88 official ones)
+1 Orion; Ursa Major / Great Bear; Ursa Minor / Little Bear; Cassiopeia; Leo; Scorpius / Scorpio; Taurus; Gemini; Pisces; Aries
+2 Ophiuchus
+3 Cancer; Virgo; Libra; Sagittarius; Capricornus / Capricorn; Aquarius; Andromeda; Perseus; Pegasus; Cygnus; Lyra; Aquila; Draco; Hercules; Crux / Southern Cross; Canis Major; Canis Minor; Centaurus; Hydra; Phoenix; Bootes; Cepheus; Auriga; Corona Borealis
+4 Lepus; Columba; Delphinus; Sagitta; Vulpecula; Lacerta; Triangulum; Monoceros; Corvus; Crater; Carina; Vela; Puppis; Eridanus; Cetus; Lupus; Ara; Corona Australis; Piscis Austrinus; Grus; Tucana; Pavo; Indus; Musca; Serpens; Scutum; Canes Venatici; Coma Berenices; Lynx; Camelopardalis; Leo Minor; Fornax; Sculptor
+5 Antlia; Pyxis; Sextans; Caelum; Horologium; Reticulum; Dorado; Pictor; Volans; Chamaeleon; Apus; Octans; Hydrus; Telescopium; Microscopium; Norma; Circinus; Triangulum Australe; Equuleus
+6 Mensa
+Q Name a star with a proper name (not the Sun)
+1 Sirius / Dog Star; Polaris / North Star / Pole Star; Betelgeuse; Rigel; Vega; Alpha Centauri / Rigil Kentaurus; Proxima Centauri / Proxima
+3 Aldebaran; Antares; Arcturus; Capella; Altair; Deneb; Spica; Canopus; Procyon; Regulus; Pollux; Castor; Bellatrix; Fomalhaut; Achernar; Algol; Mira; Alnitak; Alnilam; Mintaka; Mizar; Alcor
+4 Saiph; Hadar; Acrux; Mimosa; Shaula; Dubhe; Merak; Alioth; Alkaid; Phecda; Megrez; Denebola; Thuban; Alcyone; Electra; Maia; Merope; Taygeta; Pleione; Albireo; Alphard; Alpheratz; Mirach; Almach; Hamal; Schedar; Caph; Kochab; Rasalhague; Barnard's Star; Wezen; Adhara; Mirzam; Elnath; Markab; Scheat; Enif; Sadr
+5 Zubenelgenubi; Zubeneschamali; Vindemiatrix; Sabik; Nunki; Kaus Australis; Eltanin; Menkalinan; Alhena; Rasalgethi; Sadalmelik; Diphda; Ankaa; Peacock; Avior; Miaplacidus; Suhail; Naos; Alderamin; Sheliak; Sulafat; Algieba; Zosma; Cor Caroli; Izar; Alphecca / Gemma; Tarazed; Arneb; Aludra
+Q Name a robotic probe or probe series sent beyond Earth orbit before 2000
+1 Voyager; Pioneer; Viking; Galileo; Cassini / Cassini-Huygens; Mars Pathfinder / Pathfinder
+2 Huygens
+3 Sojourner; Mariner; Luna; Venera; Magellan; Giotto; Ulysses; Lunokhod; Surveyor; Ranger; Lunar Prospector; Mars Global Surveyor; Mars Climate Orbiter; Mars Polar Lander; NEAR Shoemaker / NEAR; Stardust; Deep Space 1; Clementine; SOHO; Lunar Orbiter; Pioneer Venus
+4 Vega; Phobos; Zond; Helios; Mars Observer; Nozomi; ISEE-3 / ICE
+5 Mars 3; Hiten; Sakigake; Suisei; ACE / Advanced Composition Explorer
+Q Name a named crater, sea or other feature on the Moon
+1 Sea of Tranquility / Mare Tranquillitatis; Tycho; Copernicus; Ocean of Storms / Oceanus Procellarum; Sea of Serenity / Mare Serenitatis; Sea of Crises / Mare Crisium
+2 Shackleton
+3 Kepler; Aristarchus; Plato; Clavius; Grimaldi; Sea of Rains / Mare Imbrium; Sea of Nectar / Mare Nectaris; Sea of Clouds / Mare Nubium; Sea of Fertility / Mare Fecunditatis; Sea of Moisture / Mare Humorum; Sea of Vapours / Mare Vaporum; Moscow Sea / Mare Moscoviense; Bay of Rainbows / Sinus Iridum; Hadley Rille; Montes Apenninus / Lunar Apennines; Ptolemaeus; Archimedes; Eratosthenes; Theophilus; Langrenus; Petavius; Alphonsus; Arzachel
+4 Sea of Cold / Mare Frigoris; Eastern Sea / Mare Orientale; Mare Marginis; Mare Smythii; Southern Sea / Mare Australe; Lake of Dreams / Lacus Somniorum; Bay of Dew / Sinus Roris; Central Bay / Sinus Medii; Sea of Islands / Mare Insularum; Mare Cognitum; Sea of Waves / Mare Undarum; Wargentin; Schickard; Bailly; Gassendi; Posidonius; Hipparchus; Albategnius; Fra Mauro; Taurus-Littrow; Descartes; Plinius; Proclus; Stevinus; Maginus; Schiller; Tsiolkovsky; Korolev; Hertzsprung; South Pole-Aitken Basin; Lunar Alps / Montes Alpes; Alpine Valley / Vallis Alpes; Straight Wall / Rupes Recta; Mons Pico; Mons Piton
+5 Daedalus; Mendeleev; Gagarin; Jules Verne; Von Karman; Mare Ingenii; Lacus Mortis; Sinus Aestuum; Peary; Cabeus; Hermite; Schroter's Valley / Vallis Schroteri; Linne
+6 Reiner Gamma
+Q Name a named comet
+1 Halley's Comet / Halley; Hale-Bopp; Shoemaker-Levy 9 / Shoemaker-Levy; Hyakutake
+2 Churyumov-Gerasimenko / 67P
+3 Encke; Swift-Tuttle; Tempel-Tuttle; Kohoutek; Tempel 1; Wild 2; Ikeya-Seki; Comet West / West; McNaught; ISON; NEOWISE; Lovejoy; Holmes; Borrelly; Hartley 2; Donati
+4 Biela; Giacobini-Zinner; Grigg-Skjellerup; Schwassmann-Wachmann; Arend-Roland; Bennett; Tebbutt; Lexell; Pons-Winnecke; Pons-Brooks; Brorsen; Faye; d'Arrest; Crommelin; Machholz; Siding Spring; PanSTARRS; Kirch / Great Comet of 1680; Mrkos; Wirtanen; Tsuchinshan-ATLAS
+5 Westphal; Olbers; Stephan-Oterma; Tuttle-Giacobini-Kresak; Honda-Mrkos-Pajdusakova; Comas Sola; Kopff; Gehrels
+6 Borisov
+Q Name a telescope that has operated in space
+1 Hubble / Hubble Space Telescope; James Webb / Webb / JWST; Kepler
+2 Spitzer
+3 Chandra; Compton Gamma Ray Observatory / Compton; Herschel; Planck; Gaia; TESS; Hipparcos; COBE; WMAP; Fermi; Swift; Euclid; WISE / NEOWISE; XMM-Newton; IRAS; ROSAT; CoRoT
+4 Einstein Observatory / HEAO-2; IUE / International Ultraviolet Explorer; GALEX; NuSTAR; INTEGRAL; RXTE / Rossi X-ray Timing Explorer; BeppoSAX; ISO / Infrared Space Observatory; SOHO; SDO / Solar Dynamics Observatory; Hinode; Yohkoh; TRACE; CHEOPS; XRISM; IXPE; eROSITA; ASCA; AstroSat; FUSE
+5 Uhuru; Granat; Ginga; Tenma; Hakucho; Astron; SWAS; Odin; MOST; Hitomi; Spektr-R / RadioAstron; Copernicus / OAO-3; EUVE; Akari; Suzaku
+Q Name an astronaut or cosmonaut who flew in space and died before 2020
+1 Yuri Gagarin / Gagarin; Neil Armstrong / Armstrong; John Glenn / Glenn; Alan Shepard / Shepard; Sally Ride; Gus Grissom / Grissom
+2 Alexei Leonov / Leonov
+3 Gene Cernan / Cernan; Pete Conrad; Alan Bean; John Young; Edgar Mitchell; Jim Irwin / James Irwin; Jack Swigert / Swigert; Ed White / Edward White; Wally Schirra / Schirra; Gordon Cooper; Scott Carpenter; Deke Slayton / Slayton; Gherman Titov / Titov; Vladimir Komarov / Komarov; Judith Resnik / Resnik; Dick Scobee / Scobee; Ronald McNair / McNair; Ellison Onizuka / Onizuka; Kalpana Chawla / Chawla; Ilan Ramon; Rick Husband
+4 Dick Gordon / Richard Gordon; Stuart Roosa / Roosa; Ron Evans / Ronald Evans; Donn Eisele / Eisele; Owen Garriott / Garriott; Paul Weitz; Bill Pogue / William Pogue; Laurel Clark; David Brown; Michael Anderson; Willie McCool / William McCool; Pavel Popovich / Popovich; Andriyan Nikolayev / Nikolayev; Valery Bykovsky / Bykovsky; Pavel Belyayev / Belyayev; Georgy Dobrovolsky; Vladislav Volkov; Viktor Patsayev / Patsayev; Konstantin Feoktistov
+5 Boris Yegorov / Yegorov; Georgy Beregovoy / Beregovoi; Georgy Shonin / Shonin; Yevgeny Khrunov / Khrunov; Sigmund Jahn
+6 Joe Walker / Joseph Walker
+Q Name a named feature on the planet Mars
+1 Olympus Mons; Valles Marineris; Gale Crater / Gale; Jezero Crater / Jezero
+2 Cydonia / Face on Mars
+3 Tharsis; Hellas Planitia / Hellas; Utopia Planitia; Chryse Planitia; Elysium Planitia; Mount Sharp / Aeolis Mons; Gusev Crater / Gusev; Meridiani Planum; Arsia Mons; Pavonis Mons; Ascraeus Mons; Noctis Labyrinthus; Syrtis Major; Argyre Planitia / Argyre; Victoria Crater; Endeavour Crater; Schiaparelli Crater; Planum Boreum; Planum Australe
+4 Alba Mons / Alba Patera; Acidalia Planitia; Arcadia Planitia; Amazonis Planitia; Isidis Planitia; Eagle Crater; Holden Crater; Eberswalde Crater; Kasei Valles; Ares Vallis; Mawrth Vallis; Nili Fossae; Hesperia Planum; Arabia Terra; Vastitas Borealis; Hecates Tholus; Huygens Crater; Lyot Crater; Tyrrhena Terra; Terra Sabaea; Promethei Terra; Candor Chasma; Ophir Chasma; Coprates Chasma; Medusae Fossae; Columbia Hills; Home Plate; Lunae Planum; Solis Planum; Tempe Terra; Ceraunius Tholus; Apollinaris Mons; Elysium Mons
+5 Aram Chaos; Sinai Planum; Syria Planum; Daedalia Planum; Nirgal Vallis; Ma'adim Vallis; Dao Vallis; Tithonium Chasma; Hebes Chasma; Melas Chasma; Echus Chasma; Terra Cimmeria; Terra Sirenum; Noachis Terra; Xanthe Terra; Margaritifer Terra
+6 Korolev Crater
+Q Name a dwarf planet, asteroid or Kuiper belt object
+1 Pluto; Ceres; Vesta; Eris
+2 Bennu
+3 Haumea; Makemake; Pallas; Juno; Eros; Ida; Itokawa; Ryugu; Apophis; Psyche; Sedna; Quaoar; Hygiea; Arrokoth / Ultima Thule; Didymos; Gaspra; Mathilde; Lutetia
+4 Orcus; Gonggong; Varuna; Ixion; Chiron; Pholus; Toutatis; Icarus; Hermes; Apollo; Amor; Hektor; Patroclus; Eugenia; Kleopatra; Steins; Annefrank; Braille; Phaethon; Dinkinesh; Eurybates; Polymele; Leucus; Orus; Hebe; Iris; Flora; Astraea; Interamnia; Davida
+5 Aten; Geographos; Castalia; Sylvia; Antiope; Kalliope; Salacia; Varda; Huya; Ganymed; Kamo'oalewa
+6 Cruithne; Albion
+C Science
+Q Name a chemical element
+1 Oxygen; Hydrogen; Carbon; Gold; Iron; Silver; Helium; Nitrogen; Copper
+3 Sodium; Potassium; Calcium; Lead; Mercury; Uranium; Plutonium; Zinc; Aluminium / Aluminum; Tin; Neon; Chlorine; Sulfur / Sulphur; Magnesium; Platinum; Nickel; Lithium; Titanium; Argon; Iodine; Phosphorus; Fluorine; Silicon; Radium; Cobalt; Chromium; Tungsten / Wolfram; Arsenic; Radon; Krypton; Xenon; Bromine; Boron
+4 Barium; Beryllium; Cadmium; Caesium / Cesium; Manganese; Vanadium; Selenium; Strontium; Bismuth; Antimony; Gallium; Germanium; Indium; Iridium; Osmium; Palladium; Rhodium; Molybdenum; Zirconium; Polonium; Thorium; Francium; Rubidium; Tantalum; Niobium; Scandium; Yttrium; Neodymium; Europium; Americium; Einsteinium; Nobelium; Curium; Thallium; Tellurium; Astatine; Hafnium; Technetium; Promethium; Ruthenium; Rhenium; Lanthanum; Gadolinium; Actinium; Mendelevium; Fermium; Californium; Berkelium; Neptunium; Protactinium; Oganesson; Tennessine; Copernicium; Lawrencium; Rutherfordium; Seaborgium; Bohrium; Meitnerium
+5 Praseodymium; Samarium; Terbium; Dysprosium; Holmium; Thulium; Ytterbium; Lutetium; Dubnium; Hassium; Darmstadtium; Roentgenium; Nihonium; Flerovium; Moscovium; Livermorium
+Q Name a mineral
+1 Quartz; Diamond; Talc; Gypsum; Feldspar; Mica; Calcite
+2 Pyrite / Fool's Gold
+3 Halite / Rock Salt; Graphite; Fluorite / Fluorspar; Hematite / Haematite; Magnetite; Galena; Malachite; Azurite; Olivine; Garnet; Topaz; Corundum; Apatite; Orthoclase; Dolomite; Beryl; Tourmaline; Cinnabar; Turquoise; Kaolinite; Hornblende; Augite; Zircon; Sphalerite; Chalcopyrite; Muscovite; Biotite
+4 Rutile; Ilmenite; Cassiterite; Chromite; Bornite; Cuprite; Siderite; Rhodochrosite; Baryte / Barite; Celestine / Celestite; Anhydrite; Aragonite; Kyanite; Andalusite; Staurolite; Epidote; Plagioclase; Albite; Labradorite; Microcline; Nepheline; Sodalite; Wollastonite; Spodumene; Lepidolite; Wolframite; Scheelite; Molybdenite; Stibnite; Realgar; Orpiment; Marcasite; Covellite; Cerussite; Wulfenite; Vanadinite; Uraninite / Pitchblende; Borax; Sylvite; Cryolite; Chrysocolla; Dioptase; Rhodonite; Jadeite; Spinel; Chrysoberyl
+5 Benitoite; Painite; Taaffeite; Grandidierite; Musgravite; Moissanite; Lonsdaleite; Stishovite; Coesite; Ringwoodite; Carnotite; Ulexite
+6 Bridgmanite
+Q Name a type of rock
+1 Granite; Marble; Limestone; Sandstone; Basalt; Slate; Chalk; Obsidian
+2 Pumice
+3 Shale; Quartzite; Gneiss; Schist; Flint; Coal; Conglomerate; Breccia; Gabbro; Andesite; Rhyolite; Tuff; Mudstone; Siltstone; Travertine; Tufa; Chert; Diorite; Peridotite; Scoria; Soapstone; Ironstone; Claystone; Dolostone
+4 Phyllite; Hornfels; Eclogite; Amphibolite; Granulite; Migmatite; Mylonite; Greenschist; Blueschist; Komatiite; Dacite; Trachyte; Phonolite; Kimberlite; Pegmatite; Syenite; Dunite; Anorthosite; Dolerite / Diabase; Porphyry; Ignimbrite; Greywacke / Graywacke; Arkose; Marl; Oolite; Lignite; Granodiorite; Serpentinite; Coquina
+5 Tonalite; Charnockite; Carbonatite; Lherzolite; Harzburgite; Pyroxenite; Troctolite; Picrite; Skarn; Greisen; Lamprophyre; Diatomite; Novaculite; Tillite; Turbidite
+6 Suevite
+Q Name a unit of measurement named after a person
+1 Watt; Volt; Newton; Kelvin; Degree Celsius / Celsius; Degree Fahrenheit / Fahrenheit; Joule; Ampere / Amp
+2 Decibel
+3 Ohm; Hertz; Pascal; Coulomb; Farad; Henry; Tesla; Weber; Siemens; Becquerel; Gray; Sievert; Curie; Angstrom; Gauss; Roentgen; Bel; Degree Rankine / Rankine; Maxwell
+4 Oersted; Gilbert; Debye; Poise; Stokes; Rutherford; Dalton; Darcy; Jansky; Torr; Degree Reaumur / Reaumur
+5 Kayser; Rayleigh; Langley; Eotvos; Fermi; Svedberg; Lambert; Biot; Franklin; Dobson unit / Dobson; Einstein; Centimorgan / Morgan
+6 Sverdrup; Gal
+Q Name a type of cloud
+1 Cumulus; Cirrus; Stratus; Cumulonimbus
+2 Mammatus
+3 Nimbostratus; Altostratus; Altocumulus; Cirrostratus; Cirrocumulus; Stratocumulus; Lenticular; Noctilucent; Contrail; Shelf cloud / Arcus; Roll cloud / Volutus; Wall cloud / Murus; Funnel cloud / Tuba; Anvil cloud / Incus; Pyrocumulus / Flammagenitus
+4 Nacreous / Polar stratospheric cloud; Pileus; Fluctus / Kelvin-Helmholtz cloud; Asperitas; Castellanus; Fractus; Fibratus; Uncinus; Spissatus; Floccus; Humilis; Mediocris; Congestus; Calvus; Capillatus; Velum; Pannus; Fallstreak hole / Cavum / Hole punch cloud; Banner cloud; Undulatus; Radiatus
+5 Nebulosus; Duplicatus; Translucidus; Opacus; Perlucidus; Intortus; Vertebratus; Lacunosus; Cauda / Tail cloud; Silvagenitus; Homogenitus
+6 Cataractagenitus; Morning Glory cloud
+Q Name a subatomic particle or class of subatomic particles
+1 Electron; Proton; Neutron; Quark; Neutrino; Positron
+2 Higgs boson / Higgs
+3 Muon; Gluon; W boson / Z boson; Pion; Kaon; Tau / Tauon; Antiproton; Antineutron; Fermion; Hadron; Lepton; Meson; Baryon; Nucleon; Alpha particle; Beta particle
+4 Up quark; Down quark; Strange quark; Charm quark; Top quark; Bottom quark; Electron neutrino; Muon neutrino; Tau neutrino; Antimuon; Antineutrino; Antiquark; Hyperon; Lambda baryon / Lambda; Sigma baryon / Sigma; Xi baryon / Xi / Cascade; Omega baryon / Omega; Delta baryon / Delta; Eta meson / Eta; Rho meson / Rho; Deuteron
+5 J-psi meson / J-psi; Upsilon meson / Upsilon; Phi meson; Tetraquark
+6 Pentaquark
+Q Name a physicist who died before the year 2000
+1 Albert Einstein / Einstein; Isaac Newton / Newton; Galileo Galilei / Galileo; Marie Curie; Niels Bohr / Bohr; Nikola Tesla / Tesla; Max Planck / Planck
+2 Richard Feynman / Feynman
+3 Pierre Curie; Werner Heisenberg / Heisenberg; Erwin Schrodinger / Schrodinger; Enrico Fermi / Fermi; Ernest Rutherford / Rutherford; Michael Faraday / Faraday; James Clerk Maxwell / Maxwell; Paul Dirac / Dirac; Robert Oppenheimer / Oppenheimer; Wolfgang Pauli / Pauli; Lord Kelvin / William Thomson; Blaise Pascal / Pascal; Christiaan Huygens / Huygens; Robert Hooke / Hooke; Alessandro Volta / Volta; Andre-Marie Ampere / Ampere; Georg Ohm / Ohm; Heinrich Hertz / Hertz; Wilhelm Rontgen / Roentgen; J J Thomson; Lise Meitner / Meitner; Max Born; Louis de Broglie / de Broglie; Andrei Sakharov / Sakharov; Ludwig Boltzmann / Boltzmann; James Chadwick / Chadwick; Subrahmanyan Chandrasekhar
+4 Robert Boyle / Boyle; Arthur Compton / Compton; Christian Doppler / Doppler; Gustav Kirchhoff / Kirchhoff; Hendrik Lorentz / Lorentz; Albert Michelson / Michelson; Robert Millikan / Millikan; Ernest Walton; John Cockcroft / Cockcroft; Hans Geiger / Geiger; Leo Szilard / Szilard; Eugene Wigner / Wigner; John Bardeen / Bardeen; William Shockley / Shockley; Walter Brattain / Brattain; Lev Landau / Landau; Pyotr Kapitsa / Kapitza; Igor Kurchatov / Kurchatov; Satyendra Nath Bose / S N Bose; C V Raman / Raman; Hideki Yukawa / Yukawa; Joseph Henry; Charles de Coulomb / Coulomb; Thomas Young; Augustin Fresnel / Fresnel; Evangelista Torricelli; Hans Christian Orsted / Oersted; Henri Becquerel / Becquerel; Pieter Zeeman / Zeeman; Arthur Eddington / Eddington; Luis Alvarez; Ernest Lawrence; Chien-Shiung Wu; Irene Joliot-Curie; Frederic Joliot-Curie; Amedeo Avogadro / Avogadro; James Prescott Joule / Joule; Daniel Fahrenheit / Fahrenheit; Sadi Carnot / Carnot; Ernst Mach / Mach; George Gamow / Gamow; Lord Rayleigh
+5 Daniel Bernoulli; Paul Ehrenfest / Ehrenfest; Arnold Sommerfeld / Sommerfeld; Max von Laue / von Laue; Wilhelm Wien; Philipp Lenard / Lenard; Emilio Segre / Segre; Robert Van de Graaff; Maria Goeppert Mayer; Rudolf Clausius / Clausius; Dennis Gabor / Gabor; Abdus Salam; Homi Bhabha / Bhabha
+6 Laura Bassi; Emilie du Chatelet
+Q Name an acid
+1 Sulfuric acid / Sulphuric acid; Hydrochloric acid / Muriatic acid; Citric acid; Acetic acid; Lactic acid; Ascorbic acid / Vitamin C
+2 Hydrofluoric acid
+3 Formic acid; Carbonic acid; Phosphoric acid; Boric acid; Oxalic acid; Tartaric acid; Malic acid; Uric acid; Folic acid; Salicylic acid; Acetylsalicylic acid / Aspirin; Benzoic acid; Butyric acid; Stearic acid; Oleic acid; Palmitic acid; Hydrocyanic acid / Prussic acid; Hyaluronic acid; Glutamic acid; Aspartic acid; Amino acid; Fatty acid; Deoxyribonucleic acid / DNA; Ribonucleic acid / RNA; Nucleic acid
+4 Perchloric acid; Hydrobromic acid; Hydroiodic acid; Nitrous acid; Sulfurous acid; Chromic acid; Hypochlorous acid; Chloric acid; Sorbic acid; Succinic acid; Fumaric acid; Lauric acid; Linoleic acid; Propionic acid / Propanoic acid; Glycolic acid; Gallic acid; Tannic acid; Picric acid; Retinoic acid; Pantothenic acid; Nicotinic acid / Niacin; Lipoic acid; Valproic acid; Silicic acid; Arsenic acid
+5 Fluoroantimonic acid; Triflic acid; Selenic acid; Abscisic acid; Gibberellic acid; Arachidonic acid; Mandelic acid; Cinnamic acid; Phthalic acid; Adipic acid; Myristic acid; Caproic acid; Valeric acid
+Q Name a gemstone
+1 Diamond; Ruby; Emerald; Sapphire; Pearl; Opal; Amethyst; Topaz
+3 Garnet; Jade; Turquoise; Aquamarine; Peridot; Onyx; Agate; Amber; Jasper; Lapis lazuli / Lapis; Moonstone; Tourmaline; Citrine; Zircon; Tanzanite; Alexandrite; Coral; Jet; Bloodstone / Heliotrope; Tiger's eye; Malachite
+4 Spinel; Morganite; Kunzite; Chrysoberyl; Carnelian; Chalcedony; Chrysoprase; Rose quartz; Smoky quartz; Rhodolite; Tsavorite; Demantoid; Iolite / Cordierite; Labradorite; Sunstone; Rhodochrosite; Sodalite; Amazonite; Spessartine; Almandine; Pyrope; Heliodor; Kyanite; Sardonyx; Ametrine; Rubellite; Star sapphire; Fire opal; Black opal; Obsidian; Zoisite; Andalusite; Sphene / Titanite; Apatite
+5 Benitoite; Taaffeite; Grandidierite; Jeremejevite; Poudretteite; Musgravite; Red beryl / Bixbite; Padparadscha; Paraiba tourmaline; Larimar; Ammolite; Charoite; Sugilite; Moldavite; Danburite; Hiddenite; Scapolite; Euclase; Sinhalite; Kornerupine; Hauyne
+6 Painite
+Q Name a metal alloy
+1 Steel; Bronze; Brass; Pewter; Stainless steel; Solder; Sterling silver
+2 Electrum
+3 Cast iron; White gold; Rose gold; Nichrome; Alnico; Duralumin; Invar; Gunmetal; Bell metal; Babbitt metal / Babbitt; Nitinol; Amalgam; Nickel silver / German silver; Cupronickel; Mild steel; Phosphor bronze; Aluminium bronze / Aluminum bronze
+4 Constantan; Manganin; Mu-metal / Mumetal; Permalloy; Monel; Inconel; Hastelloy; Stellite; Kovar; Zamak; Britannia metal; Type metal; Pinchbeck; Speculum metal; Wood's metal; Field's metal; Rose's metal; Ferrochrome; Ferromanganese; Tool steel; High-speed steel; Maraging steel; Muntz metal; Beryllium copper; Nordic gold; Weathering steel / Corten; Zircaloy; Magnox; Chromoly; Galinstan; Wootz steel; Electrical steel / Silicon steel; Billon
+5 Tumbaga; Shibuichi; Tombac; NaK / Sodium-potassium alloy; Elinvar; Hepatizon; Panchaloha
+6 Shakudo; Corinthian bronze
+Q Name a unit of the geologic time scale (eon, era, period, epoch or age)
+1 Jurassic; Cretaceous; Triassic; Cambrian; Holocene; Pleistocene; Precambrian
+3 Permian; Devonian; Silurian; Ordovician; Carboniferous; Paleozoic / Palaeozoic; Mesozoic; Cenozoic / Cainozoic; Tertiary; Quaternary; Neogene; Eocene; Miocene; Pliocene; Oligocene; Paleocene / Palaeocene; Archean / Archaean; Proterozoic; Hadean; Phanerozoic
+4 Mississippian; Pennsylvanian; Ediacaran; Cryogenian; Tonian; Neoproterozoic; Mesoproterozoic; Paleoproterozoic; Maastrichtian; Campanian; Cenomanian; Albian; Tithonian; Kimmeridgian; Oxfordian; Toarcian; Rhaetian; Norian; Carnian; Ladinian; Changhsingian; Capitanian; Messinian; Zanclean; Gelasian; Calabrian; Chibanian; Meghalayan; Danian; Ypresian; Lutetian; Priabonian; Rupelian; Chattian; Aquitanian; Tortonian; Hirnantian; Frasnian; Famennian; Tournaisian; Visean
+5 Stenian; Ectasian; Calymmian; Statherian; Orosirian; Rhyacian; Siderian; Neoarchean; Hettangian; Sinemurian; Pliensbachian; Aalenian; Bajocian; Bathonian; Callovian; Berriasian; Valanginian; Hauterivian; Barremian; Aptian; Turonian; Coniacian; Santonian; Induan; Olenekian; Anisian; Kungurian; Artinskian; Sakmarian; Asselian; Gzhelian; Kasimovian; Moscovian; Bashkirian; Serpukhovian; Lochkovian; Pragian; Emsian; Eifelian; Givetian; Tremadocian; Floian; Dapingian; Darriwilian; Sandbian; Katian; Fortunian; Drumian; Guzhangian; Paibian; Jiangshanian; Rhuddanian; Aeronian; Telychian; Sheinwoodian; Homerian; Gorstian; Ludfordian; Burdigalian; Langhian; Serravallian; Piacenzian; Bartonian; Thanetian; Selandian; Greenlandian; Northgrippian; Wuchiapingian; Wordian; Roadian
+Q Name a piece of laboratory equipment or glassware
+1 Test tube; Beaker; Bunsen burner; Microscope; Pipette / Pipet; Flask; Thermometer
+3 Conical flask / Erlenmeyer flask; Round-bottom flask; Volumetric flask; Burette / Buret; Funnel; Petri dish; Measuring cylinder / Graduated cylinder; Tongs; Tripod; Wire gauze / Gauze; Retort stand / Clamp stand; Watch glass; Crucible; Evaporating dish / Evaporating basin; Mortar and pestle; Spatula; Safety goggles / Goggles; Centrifuge; Fume hood / Fume cupboard; Balance / Scales; Stirring rod / Glass rod; Test tube rack; Wash bottle; Dropper; Condenser; Separating funnel / Separatory funnel; Desiccator; Hot plate; Magnetic stirrer; Spectrometer; pH meter; Filter paper
+4 Buchner funnel; Buchner flask / Filter flask; Liebig condenser; Glove box; Autoclave; Incubator; Bell jar; Retort; Dewar flask / Dewar; Rotary evaporator / Rotavap; Spirit lamp / Alcohol burner; Pipeclay triangle / Clay triangle; Boiling tube; Ignition tube; Florence flask; Gas syringe; Hydrometer; Calorimeter / Bomb calorimeter; Spectrophotometer; Chromatography column; Gas jar; Stopper / Bung; Cuvette; Microtiter plate / Microplate; Inoculating loop; Microscope slide / Glass slide; Cover slip / Coverslip; Dropping funnel
+5 Kjeldahl flask; Pycnometer; Eudiometer; Thiele tube; Dean-Stark apparatus; Schlenk line; Soxhlet extractor; Deflagrating spoon; Hemocytometer / Haemocytometer; Thistle funnel; Meker burner
+6 Kipp's apparatus
+C History
+Q Name a civilisation or people that flourished before AD 500
+1 Ancient Egypt / Egyptians; Ancient Greece / Greeks; Ancient Rome / Romans; Maya / Mayans; Persians / Persia; Babylonians / Babylon; Sumerians / Sumer
+2 Indus Valley Civilisation / Harappan / Indus Valley
+3 Assyrians / Assyria; Phoenicians; Carthaginians / Carthage; Hittites; Minoans; Mycenaeans; Etruscans; Celts; Olmecs; Akkadians / Akkad; Huns; Goths; Scythians; Ancient China; Israelites / Hebrews; Kushites / Nubians / Kush; Philistines; Gauls
+4 Parthians; Medes; Lydians; Elamites / Elam; Canaanites; Zapotecs; Teotihuacan; Moche; Nazca / Nasca; Chavin; Aksumites / Aksum / Axum; Picts; Thracians; Dacians; Illyrians; Sabaeans / Sheba; Nabataeans; Sarmatians; Vandals; Visigoths; Ostrogoths; Xiongnu; Maurya Empire / Mauryans; Kushan Empire / Kushans; Gupta Empire / Guptas; Sasanians / Sassanids; Seleucids; Hyksos; Amorites; Phrygians
+5 Garamantes; Hurrians; Mitanni; Kassites; Urartians / Urartu; Nok culture / Nok; Paracas; Hopewell; Adena; Yayoi; Jomon; Samnites; Celtiberians; Arameans; Moabites; Sea Peoples; Dilmun; Funan; Yuezhi; Numidians
+6 Sanxingdui; Tartessos / Tartessians
+Q Name a Roman emperor who reigned before AD 476
+1 Augustus / Octavian; Nero; Caligula; Constantine / Constantine the Great; Hadrian; Marcus Aurelius; Claudius; Tiberius
+2 Commodus
+3 Trajan; Vespasian; Titus; Domitian; Caracalla; Diocletian; Septimius Severus; Antoninus Pius; Galba; Otho; Vitellius; Nerva; Lucius Verus; Elagabalus / Heliogabalus; Theodosius the Great / Theodosius; Romulus Augustulus; Julian / Julian the Apostate; Valerian; Aurelian; Severus Alexander / Alexander Severus
+4 Pertinax; Didius Julianus; Macrinus; Maximinus Thrax; Gordian; Philip the Arab; Decius; Gallienus; Claudius Gothicus; Probus; Carus; Carinus; Numerian; Maximian; Galerius; Constantius Chlorus; Constantius II; Licinius; Maxentius; Constantine II; Constans; Jovian; Valentinian; Valens; Gratian; Honorius; Arcadius; Geta
+5 Valentinian III; Majorian; Anthemius; Avitus; Petronius Maximus; Libius Severus; Olybrius; Glycerius; Julius Nepos; Aemilian; Trebonianus Gallus; Hostilian; Pupienus; Balbinus; Tacitus; Florianus; Quintillus; Severus II; Maximinus Daia; Vetranio; Diadumenian
+Q Name a battle fought before 1900
+1 Battle of Hastings / Hastings; Waterloo; Gettysburg; Trafalgar; Thermopylae; Agincourt; Little Bighorn / Custer's Last Stand
+2 Marathon
+3 Bannockburn; Culloden; Bosworth / Bosworth Field; Austerlitz; Salamis; Actium; Cannae; Zama; Alesia; Tours; Crecy; Poitiers; Lepanto; Blenheim; Saratoga; Yorktown; Bunker Hill; Lexington and Concord; Antietam; Bull Run / Manassas; Shiloh; Vicksburg; The Alamo / Alamo; Borodino; Leipzig / Battle of the Nations; Balaclava; Isandlwana; Rorke's Drift; Stamford Bridge; Naseby; Marston Moor; Flodden; Stirling Bridge; Battle of the Boyne / Boyne; Plassey; Plains of Abraham; Gaugamela; Hattin; Battle of the Nile / Aboukir Bay; Sedan
+4 San Jacinto; Jena; Trenton; Issus; Kosovo; Mohacs; Grunwald; Ulm; Wagram; Marengo; Fredericksburg; Chancellorsville; Chickamauga; New Orleans; Breitenfeld; Lutzen; Rocroi; Fontenoy; Rossbach; Leuthen; Poltava; Siege of Vienna / Vienna; Manzikert; Yarmouk; Sekigahara; Red Cliffs / Chibi; Plataea; Pharsalus; Philippi; Teutoburg Forest; Adrianople; Milvian Bridge; Lake Trasimene / Trasimene; Hydaspes; Towton; Tewkesbury; Edgehill; Prestonpans; Brandywine; Cowpens; Inkerman; Solferino; Koniggratz / Sadowa; Gravelotte; Omdurman; Adwa; Ulundi; Ayacucho; Boyaca; Assaye
+5 Ain Jalut; Talas; Panipat; Nagashino; Leuctra; Chaeronea; Pydna; Cynoscephalae; Catalaunian Plains; Lewes; Evesham; Sedgemoor; Killiecrankie; Otterburn; Clontarf; Kinsale; Gravelines; Guilford Courthouse; Tippecanoe; Horseshoe Bend; Chapultepec; Majuba Hill; Maiwand; Tel el-Kebir; Carabobo; Maipu; Buxar; Kunersdorf; Navarino; White Mountain
+Q Name a war that began before 1900
+1 Hundred Years' War; American Civil War / US Civil War; Trojan War; Napoleonic Wars; Wars of the Roses; American Revolutionary War / American War of Independence; The Crusades / Crusades
+2 Peloponnesian War
+3 Punic Wars; Thirty Years' War; Seven Years' War; Crimean War; War of 1812; Boer War / Anglo-Boer War; Spanish-American War; Mexican-American War; Franco-Prussian War; English Civil War; Opium Wars; Greco-Persian Wars / Persian Wars; Gallic Wars; War of the Spanish Succession; War of the Austrian Succession; French and Indian War; Anglo-Zulu War / Zulu War; Wars of Scottish Independence; Indian Rebellion of 1857 / Indian Mutiny; Boxer Rebellion
+4 Eighty Years' War / Dutch Revolt; Great Northern War; Taiping Rebellion; First Sino-Japanese War; Russo-Turkish War; War of the Triple Alliance / Paraguayan War; War of the Pacific; Anglo-Dutch War; Nine Years' War; Italian Wars; French Wars of Religion; First Anglo-Afghan War; Anglo-Sikh War; Anglo-Mysore War; Samnite Wars; Macedonian Wars; Mithridatic Wars; First Jewish-Roman War; Third Servile War / Spartacus Revolt; Boshin War; Hussite Wars; Black Hawk War; Seminole Wars; King Philip's War; Barbary Wars; Great Sioux War; Texas Revolution; Wars of the Three Kingdoms; Austro-Prussian War / Seven Weeks' War; Greek War of Independence; Haitian Revolution; First Boer War
+5 Social War; Gempei War; Onin War; Imjin War; Satsuma Rebellion; Livonian War; Bishops' Wars; First Barons' War; Pequot War; Queen Anne's War; King William's War; Quasi-War; Creek War; Nez Perce War; Red Cloud's War; Modoc War; Aroostook War; Toledo War; Second Schleswig War; War of Jenkins' Ear; Pig War
+6 Pastry War; Anglo-Zanzibar War; War of the Bucket / War of the Oaken Bucket
+Q Name a king or queen of England, Scotland or Britain who reigned before 1900
+1 Henry VIII; Elizabeth I; Queen Victoria / Victoria; William the Conqueror; Richard III; Mary Queen of Scots; Richard the Lionheart / Richard I; King John / John; Alfred the Great / Alfred
+2 Canute / Cnut / Knut
+3 Henry V; Henry II; Charles I; James I / James VI; Edward I / Longshanks; Edward III; Edward the Confessor; Mary I / Bloody Mary; Queen Anne / Anne; George III; William of Orange / William III; Robert the Bruce / Robert I; Macbeth; Harold Godwinson / Harold II; Ethelred the Unready / Aethelred; King Stephen / Stephen; George I
+4 William IV; William Rufus; Athelstan / Aethelstan; Edmund Ironside; Harold Harefoot; Harthacnut; Edward the Martyr; Edgar the Peaceful; Edward the Elder; Duncan I; Malcolm Canmore / Malcolm III; Kenneth MacAlpin / Kenneth I; David I; William the Lion; Alexander III; John Balliol
+5 Eadred; Eadwig / Edwy; Edmund I / Edmund the Magnificent; Sweyn Forkbeard; Donald III / Donald Ban; Malcolm IV / Malcolm the Maiden; Alexander I
+6 Lulach
+Q Name a US president who died before the year 2000
+1 George Washington / Washington; Abraham Lincoln / Lincoln; Thomas Jefferson / Jefferson; John F Kennedy / JFK / Kennedy; Franklin D Roosevelt / FDR; Theodore Roosevelt / Teddy Roosevelt; Richard Nixon / Nixon
+3 John Adams; Ulysses S Grant / Grant; Andrew Jackson / Jackson; Harry S Truman / Truman; Dwight D Eisenhower / Eisenhower / Ike; Woodrow Wilson / Wilson; James Madison / Madison; James Monroe / Monroe; Lyndon B Johnson / LBJ; Herbert Hoover / Hoover; John Quincy Adams; William McKinley / McKinley; Calvin Coolidge / Coolidge; William Howard Taft / Taft; James K Polk / Polk
+4 Martin Van Buren / Van Buren; William Henry Harrison; John Tyler; Zachary Taylor; Millard Fillmore / Fillmore; Franklin Pierce / Pierce; James Buchanan / Buchanan; Andrew Johnson; Rutherford B Hayes / Hayes; James A Garfield / Garfield; Chester A Arthur / Arthur; Grover Cleveland / Cleveland; Benjamin Harrison; Warren G Harding / Harding
+Q Name a pharaoh of ancient Egypt
+1 Tutankhamun / Tutankhamen / King Tut; Ramesses II / Ramses II / Ramesses the Great; Cleopatra / Cleopatra VII; Khufu / Cheops; Akhenaten / Amenhotep IV; Hatshepsut
+2 Djoser / Zoser
+3 Thutmose III / Tuthmosis III; Amenhotep III; Khafre / Chephren; Menkaure / Mycerinus; Sneferu / Snefru; Narmer / Menes; Seti I; Horemheb; Ay; Ptolemy I Soter / Ptolemy I
+4 Smenkhkare; Merneptah; Pepi II; Senusret III / Sesostris III; Amenemhat III; Mentuhotep II; Ahmose I / Ahmose; Taharqa; Psamtik I / Psammetichus I; Necho II; Nectanebo II; Djedefre; Unas; Teti; Userkaf; Sahure; Thutmose I / Tuthmosis I; Sobekneferu; Twosret / Tausret; Kamose; Piye / Piankhi; Shoshenq I / Shishak
+5 Khasekhemwy; Den; Djet; Hor-Aha / Aha; Qa'a; Neferirkare; Shepseskaf; Nyuserre; Senusret I; Shabaka; Siptah; Seqenenre Tao; Apepi
+6 Caesarion; Alexander the Great
+Q Name an empire from history
+1 Roman Empire / Roman; British Empire / British; Ottoman Empire / Ottoman; Mongol Empire / Mongol; Persian Empire / Persian; Byzantine Empire / Byzantine; Aztec Empire / Aztec; Inca Empire / Inca
+2 Holy Roman Empire / Holy Roman
+3 Austro-Hungarian Empire / Austria-Hungary; Russian Empire; Mughal Empire / Mughal; Mali Empire; Songhai Empire; Ghana Empire; Ethiopian Empire / Abyssinia; Empire of Japan / Japanese Empire; German Empire; French Empire / Napoleonic Empire; Spanish Empire; Portuguese Empire; Carolingian Empire; Achaemenid Empire; Assyrian Empire; Babylonian Empire; Macedonian Empire; Khmer Empire; Qing Empire; Han Empire; Maurya Empire; Gupta Empire; Akkadian Empire; Hittite Empire; Carthaginian Empire
+4 Seleucid Empire; Parthian Empire; Sasanian Empire / Sassanid Empire; Kushan Empire; Majapahit; Srivijaya; Timurid Empire; Safavid Empire; Seljuk Empire; Vijayanagara Empire; Maratha Empire; Sikh Empire; Durrani Empire; Benin Empire; Oyo Empire; Kanem-Bornu Empire; Ashanti Empire / Asante Empire; Aksumite Empire; Hunnic Empire; Latin Empire; Empire of Trebizond; Bulgarian Empire; Serbian Empire; Empire of Brazil; Mexican Empire; Angevin Empire; Chola Empire; Tibetan Empire; Median Empire; Egyptian Empire; Ghaznavid Empire; Khwarazmian Empire; Wari Empire; Korean Empire; Gallic Empire; Palmyrene Empire; Empire of Nicaea / Nicaean Empire
+5 Athenian Empire; North Sea Empire; Pala Empire; Rashtrakuta Empire; Jolof Empire / Wolof Empire; Toucouleur Empire; Wassoulou Empire; Lunda Empire; Luba Empire; Mutapa / Monomotapa; Hoysala Empire
+6 Central African Empire
+Q Name an explorer who died before 1900
+1 Christopher Columbus / Columbus; Marco Polo; Ferdinand Magellan / Magellan; Vasco da Gama / da Gama; James Cook / Captain Cook; Leif Erikson / Leif Ericson; Amerigo Vespucci / Vespucci; Hernan Cortes / Cortes
+2 Zheng He
+3 Francis Drake / Drake; Walter Raleigh / Raleigh; Henry Hudson / Hudson; John Cabot / Cabot; Jacques Cartier / Cartier; Bartolomeu Dias / Bartholomew Diaz; David Livingstone / Livingstone; Meriwether Lewis; William Clark; Francisco Pizarro / Pizarro; Ibn Battuta; Samuel de Champlain / Champlain; Hernando de Soto / de Soto; Ponce de Leon; Abel Tasman / Tasman; Vitus Bering / Bering; John Franklin; Erik the Red; Richard Francis Burton; John Hanning Speke / Speke; Mungo Park; Vasco Nunez de Balboa / Balboa; Francisco de Coronado / Coronado
+4 Francisco de Orellana / Orellana; Zebulon Pike; Robert O'Hara Burke; William John Wills; Alexander von Humboldt / Humboldt; Louis de Bougainville / Bougainville; La Perouse / Laperouse; Matthew Flinders / Flinders; Martin Frobisher / Frobisher; William Baffin / Baffin; Willem Barentsz / Barents; Pedro Alvares Cabral / Cabral; Giovanni da Verrazzano; Juan Sebastian Elcano / Elcano; Charles Sturt; John McDouall Stuart; George Vancouver; Alexander Mackenzie; Simon Fraser; Samuel Hearne; Jedediah Smith; John C Fremont / Fremont; Samuel Baker; Jules Dumont d'Urville; James Clark Ross; Fabian von Bellingshausen; Louis Jolliet / Joliet; Jacques Marquette; La Salle; Ludwig Leichhardt; Nikolai Przhevalsky
+5 Pytheas; Hanno the Navigator; Xuanzang; Ibn Fadlan; Bjarni Herjolfsson; Thorfinn Karlsefni; Hamilton Hume; David Thompson; Heinrich Barth; Rene Caillie; Richard Lander; Hugh Clapperton; Elisha Kent Kane; Charles Wilkes; Semyon Dezhnev; Yerofey Khabarov; Diogo Cao; Etienne Brule
+6 Jeanne Baret; Ida Pfeiffer
+Q Name a treaty or peace agreement signed before 1950
+1 Treaty of Versailles / Versailles; Treaty of Paris; Peace of Westphalia / Westphalia; Treaty of Tordesillas / Tordesillas; Treaty of Waitangi / Waitangi; Louisiana Purchase
+2 Molotov-Ribbentrop Pact / Nazi-Soviet Pact
+3 Treaty of Utrecht / Utrecht; Treaty of Ghent / Ghent; Guadalupe Hidalgo; Brest-Litovsk; Treaty of Trianon / Trianon; Treaty of Saint-Germain; Treaty of Sevres / Sevres; Treaty of Lausanne / Lausanne; Locarno Treaties / Locarno; Treaty of Nanking / Treaty of Nanjing; Treaty of Union; Treaty of Amiens / Amiens; Treaties of Tilsit / Tilsit; Treaty of Fontainebleau; Kellogg-Briand Pact; Munich Agreement; Treaty of Rapallo / Rapallo; Treaty of Verdun; North Atlantic Treaty; Anglo-Irish Treaty; Treaty of Portsmouth; Treaty of Kanagawa; Jay Treaty; Oregon Treaty; Gadsden Purchase; Treaty of Fort Laramie
+4 Treaty of Nerchinsk; Treaty of Shimonoseki; Treaty of Brussels; Treaty of Troyes; Treaty of Bretigny; Edinburgh-Northampton Treaty; Treaty of Berlin; Treaty of Frankfurt; Treaty of Prague; Treaty of San Stefano; Treaty of Adrianople; Treaty of Kucuk Kaynarca; Treaty of Karlowitz; Treaty of Passarowitz; Treaty of Nystad; Treaty of Aix-la-Chapelle; Treaty of Hubertusburg; Treaty of Campo Formio; Treaty of Luneville; Treaty of Pressburg; Treaty of Kiel; Treaty of Greenville; Pinckney's Treaty; Adams-Onis Treaty; Webster-Ashburton Treaty; Rush-Bagot Agreement; Treaty of Tientsin; Treaty of Aigun; Treaty of Neuilly; Treaty of Riga; Treaty of Tartu; Treaty of Limerick; Treaty of Breda; Treaty of Nijmegen; Treaty of Ryswick; Treaty of Rastatt; Peace of the Pyrenees; Treaty of Roskilde; Treaty of Wedmore; Treaty of Zaragoza; Peace of Augsburg
+5 Treaty of Mersen; Treaty of Alcacovas; Peace of Nicias; Peace of Callias; Peace of Antalcidas / King's Peace; Treaty of Apamea; Treaty of Cateau-Cambresis; Treaty of Oliva; Treaty of Wanghia; Burlingame Treaty; Medicine Lodge Treaty
+6 Treaty of Kadesh; Treaty of Windsor
+Q Name a city or town that already existed before AD 1
+1 Rome; Athens; Jerusalem; Babylon; Troy; Carthage; Alexandria; Sparta; Pompeii
+3 Thebes; Memphis; Ur; Nineveh; Persepolis; Damascus; Jericho; Byzantium / Constantinople / Istanbul; Corinth; Mycenae; Knossos; Ephesus; Pergamon / Pergamum; Antioch; Tyre; Sidon; Byblos; Uruk; Susa; Samarkand; Mohenjo-daro; Harappa; Petra; Syracuse; Herculaneum; Bethlehem; Marseille / Massilia; Naples / Neapolis; Delphi; Miletus
+4 Nippur; Lagash; Eridu; Mari; Ugarit; Hattusa; Ecbatana / Hamadan; Pasargadae; Balkh / Bactra; Taxila; Pataliputra; Varanasi / Benares; Xi'an / Chang'an; Luoyang; Anyang; Palmyra; Cadiz / Gades; Milan / Mediolanum; Lyon / Lugdunum; Paris / Lutetia; Verona; Ravenna; Capua; Ostia; Taranto / Tarentum; Agrigento / Akragas; Thessaloniki / Salonica; Halicarnassus / Bodrum; Sardis; Smyrna / Izmir; Argos; Megara; Amarna / Akhetaten; Heliopolis; Abydos; Aswan / Syene; Meroe; Utica; Leptis Magna; Cyrene; Hebron; Gaza; Ashkelon; Megiddo; Samaria; Jaffa / Joppa; Aleppo; Ctesiphon; Nimrud; Ashur / Assur; Kish; Merv; Bukhara; Ujjain; Anuradhapura; Erbil / Arbela
+5 Ebla; Larsa; Isin; Sippar; Nuzi; Dur-Sharrukin / Khorsabad; Napata; Gordion; Seleucia; Emesa / Homs; Trier / Augusta Treverorum; Monte Alban
+6 Caral
+Q Name a royal or imperial dynasty or house that ruled before 1900
+1 Tudor / Tudors; Stuart / Stuarts; Plantagenet; Habsburg / Hapsburg; Bourbon; Romanov; Ming; Ptolemaic / Ptolemies
+3 Tang; Han; Qing / Manchu; Yuan; Song; Zhou; Shang; Qin; Valois; Capetian; Carolingian; Merovingian; Hanover / Hanoverian; York; Lancaster; Wessex; Normandy / Normans; Angevin; Hohenzollern; Savoy; Braganza; Orange-Nassau / Orange; Ottoman / Osmanli; Mughal; Julio-Claudian; Flavian; Achaemenid; Bonaparte; Saxe-Coburg and Gotha / Saxe-Coburg
+4 Sui; Jin; Liao; Wittelsbach; Wettin; Oldenburg; Vasa; Jagiellonian; Piast; Rurik / Rurikid; Arpad; Premyslid; Luxembourg; Trastamara; Seleucid; Sasanian / Sassanid; Arsacid; Umayyad; Abbasid; Fatimid; Ayyubid; Safavid; Qajar; Timurid; Maurya; Gupta; Chola; Joseon / Yi; Goryeo; Nguyen; Chakri; Konbaung; Solomonic; Bagrationi / Bagratid; Komnenos / Comnenus; Palaiologos / Palaeologus; Severan; Nerva-Antonine / Antonine; Constantinian; Theodosian; Hasmonean; Herodian; Dunkeld; Hohenstaufen / Staufer; Salian; Ottonian; Welf / Guelph; Bernadotte; Glucksburg; Orleans; Macedonian dynasty; Yamato
+5 Isaurian; Justinian; Bruce; Alpin; Knytlinga; Yngling; Hauteville; Ly; Tran; Hafsid; Almohad; Almoravid; Marinid; Saadi; Alaouite; Ghaznavid; Seljuk; Kushan
+6 Pandyan
+Q Name a real, named ship launched before 1950
+1 Titanic / RMS Titanic; Mayflower; Santa Maria; HMS Victory / Victory; Bismarck; Lusitania; Mary Rose
+3 Endeavour / HMS Endeavour; HMS Beagle / Beagle; Cutty Sark; Golden Hind; Pinta; Nina; Mary Celeste; USS Constitution / Old Ironsides; HMS Bounty / Bounty; Vasa / Wasa; Endurance; Fram; HMS Dreadnought / Dreadnought; Yamato; USS Arizona; RMS Queen Mary / Queen Mary; Britannic; Olympic; Admiral Graf Spee / Graf Spee; Tirpitz; HMS Hood; USS Monitor; SS Great Britain; Great Eastern / SS Great Eastern; Carpathia; La Amistad / Amistad; USS Missouri; USS Maine; USS Indianapolis; Battleship Potemkin / Potemkin
+4 Bluenose; Flying Cloud; RRS Discovery / Discovery; Terra Nova; Nimrod; HMS Erebus / Erebus; HMS Terror / Terror; Batavia; Half Moon / Halve Maen; Queen Anne's Revenge; Matthew; Victoria; Sea Venture; HMS Resolution / Resolution; HMS Bellerophon / Bellerophon; HMS Temeraire / Temeraire; Cruiser Aurora / Aurora; Mikasa; USS Enterprise; USS Lexington; Akagi; Musashi; Scharnhorst; HMS Prince of Wales; HMS Ark Royal / Ark Royal; Wilhelm Gustloff; Normandie; Mauretania; Empress of Ireland; HMS Warrior; CSS Virginia / Merrimack; H L Hunley / Hunley; Thermopylae
+5 General Belgrano; Calypso; Sultana; Clermont / North River Steamboat; SS Savannah; Gokstad ship; Oseberg ship; Sutton Hoo ship; Kaga; Gneisenau
+6 Khufu ship / Solar barque; Turtle

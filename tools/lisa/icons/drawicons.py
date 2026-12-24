@@ -191,10 +191,33 @@ def tree():
     return im
 
 
+def dig():
+    """24 December 2026, LisaDig: layers of earth in a cut, a Lisa uncovered in one, a shovel going in"""
+    im, d = canvas()
+    d.rectangle([0, 0, 47, 31], outline=BLACK)
+    d.line([1, 5, 46, 5], fill=GREEN)
+    for y, ink in ((8, ORANGE), (14, BROWN), (20, RED), (26, NAVY)):
+        for x in range(1, 47):
+            if (x + y) % 2 == 0:
+                d.point((x, y), fill=ink)
+                d.point((x, y + 2), fill=ink)
+            else:
+                d.point((x, y + 1), fill=ink)
+    d.rectangle([5, 15, 23, 25], fill=WHITE, outline=BLACK)  # a Lisa, uncovered
+    d.rectangle([7, 17, 14, 23], fill=BLACK)
+    d.line([17, 19, 21, 19], fill=BLACK)
+    d.line([30, 1, 38, 17], fill=BROWN)                       # the shovel's handle, then its blade
+    d.line([31, 1, 39, 17], fill=BROWN)
+    d.line([28, 1, 33, 1], fill=BLACK)
+    d.polygon([(36, 17), (42, 15), (45, 22), (40, 26)], fill=BLACK)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
          ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
-         ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree))
+         ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree),
+         ('a68dig', 76, 'LisaDig', dig))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
