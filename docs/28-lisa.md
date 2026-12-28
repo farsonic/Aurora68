@@ -6715,3 +6715,97 @@ Not checked: a real Pi's HDMI and jack (QEMU has neither), the tool on the kerne
 the Office System and open a tool in reasonable time), and a sound longer than the Pi's two-megabyte buffer on
 the kernel (on lisarun the card's room never runs out). Later, perhaps: the Lisa's own speaker (the VIA's shift
 register) into the same mixer, so that Lisa OS's beeps play on HDMI too.
+
+## 96. Aurora68 Radio: internet radio on the Lisa, 28 December 2026
+
+The owner asked: "Can we port our Mac Audio player to the lisa with internet radio".
+
+**One tool more, not a larger Sound.** Aurora68 Play on the Macintosh plays files and radio in one program. On the
+Lisa the radio became a tool of its own, Aurora68 Radio (tool 79, `tools/lisa/a68radio`), beside Aurora68 Sound
+(section 95), for three reasons: Sound keeps working on a Lisa with no network; the radio needs LisaTCP and the
+buffers of an HTTP client, which together with Sound's would pass the 32 KB of globals a Lisa Pascal program may
+have; and the owner chose one job to a tool when the Network tool was split from the Terminal (section 71). The
+card and its call are section 95's, unchanged: a stream is a START with the length 0, which the kernel's side has
+always taken as a stream without an end (the Macintosh's radio sends the same), so the kernel needed no change.
+
+**What was ported.** Aurora68 Play's radio (`mac/piplay/radio.c`, `play/core/icy.c`, `play/core/stations.c`) was
+rewritten in Lisa Pascal, as its behaviour, not its text:
+
+- the request: HTTP/1.0 with `Icy-MetaData: 1`, a `Host` line with the port when it is not 80, and the answer
+  taken whether its first line says `HTTP/1.x` or Shoutcast 1's `ICY 200 OK`;
+- the headers Play reads: `icy-metaint`, `icy-br`, `icy-name`, `Location`, `Content-Type` and
+  `Transfer-Encoding` (a chunked answer is refused with a message, as Play refuses it);
+- redirections (301, 302, 303, 307, 308; at most three), and playlists: a `.pls` or `.m3u` answer is read to its
+  end and its first `http://` stream played;
+- the metadata: every `icy-metaint` bytes a length byte and that many 16-byte blocks, of which `StreamTitle='...';`
+  is shown. The title is UTF-8 when it is valid UTF-8 and Latin-1 when not, as Play decides, and goes to the Lisa's
+  characters, which for these are the Macintosh's: the table of Latin-1 to Mac Roman is Play's own (icy.c), held
+  as two strings of hexadecimal;
+- the buffering: the card is started paused and let go once it has about three seconds of the stream (by the
+  card's bit rate, else `icy-br`, else 128 kbit/s), or after twenty seconds whatever it has. A station that goes
+  quiet for ten seconds, or closes, is lost: if it had played, the tool asks again after 1, 2, 4 and up to 30
+  seconds, as Play does; if not, it says why. Thirty seconds to connect;
+- the stations: Play's 40 built-in stations in 11 groups. `tools/lisa/mkstations.py make OUT` reads them out of
+  `play/core/stations.c` and writes them as the file `{T79}stations`, a line to a station (3,823 bytes, and the
+  same list, byte for byte, as a small C program printing `stations_builtin[]` gives). `make OUT --from FILE` takes
+  a list of one's own in Play's form (`[Group]` lines, `Name = http://...` lines, `#` comments; UTF-8, made into
+  the Lisa's characters), up to 128 stations in 24 groups and 6 KB; `check FILE` prints what the tool will show.
+
+https is not there: LisaTCP's providers have no TLS (the SECURE operation answers neNoCap), so a secure address,
+a redirection to one, or a playlist of only secure streams is refused with words saying the tool plays http://
+only. Most stations in Play's list are plain http.
+
+**The tool** (`a68radio.pas`, 31 KB of code in two segments of 20.7 and 8.3 KB, 28 KB of globals with a heap of
+2,000 bytes). The window lists the stations of one group; the Stations menu has the groups, with a check against
+the one shown, and the digits 1 to 9 choose them too. Under the list two lines say what plays (the station, its
+bit rate, IPv4 or IPv6, how much the card holds) and the song's title, then a bar, blue where colour is on: the
+buffering's progress, then how much the card holds out of 30 seconds. The Radio menu: Play, Pause, Stop, Next
+Station, Previous Station, Open Address..., Louder, Softer (also Return or P, the space bar, the full stop, N, B,
++ and -; a click on a station plays it). Open Address... takes a typed address on the status line, `http://`
+put in front when it is left out. The network is started when a station is first played and stopped with Stop,
+when the window is closed or put aside, and at the tool's end. Only one tool can have the network at a time (the
+provider's rule, section 67): while the Terminal or Lagoon has it, the radio says "another tool has the network:
+put it away first".
+
+**The build.** The radio is among the tools built by default (`--tool` has the word `radio`). `--stations FILE`
+(with `--home`, `DIR/stations.txt` when it is there) puts one's own list on the disk instead of Play's, after the
+sounds. As with Sound, a new tool changes the list put on before the applications are copied (section 74), so the
+first build after this one copies the applications again.
+
+**The test station.** `tools/lisa/a68radio/radiotest.py MP3 ADDRESS PORT LOG` plays an MP3 again and again at a
+steady rate (128 kbit/s by default) and answers as stations do: `/stream` (Icecast, metadata every 8,192 bytes,
+titles in UTF-8, one of them "The Testers - Don't Stop" for the apostrophe in Shoutcast's quoting), `/icy` (`ICY
+200 OK`, no content type, a Latin-1 title), `/moved` (302 to `/stream`), `/list.pls` (a playlist naming `/icy`),
+`/drop` (cut off after 40 KB the first time, whole the second), and the failures `/missing` (404), `/page`
+(text/html), `/circle` (a redirection to itself) and `/secure` (to https). Each connection's audio, as sent and
+without the metadata, goes to LOG.N, to be compared with what the card was given; `radiotest.py list ADDRESS PORT`
+writes the matching station list.
+
+**What the tests found** (lisarun, the full build of section 92 at 1920 by 720 with the radio in tool 77's place
+for the run, the sound card in slot 3 with `--sound-dump`, the network card with `lisanet.py --dhcp`, and the
+station at 10.68.76.1, no name server):
+
+- The first run played nothing from the first group: "Could not reach 10.68.76.1: no way to the station". The
+  tool connected the moment the network started, before the card's DHCP had an address; the failures, tried a
+  minute later, all reached the station. The tool now waits up to 20 seconds for a link and an address
+  (`NetInfo`, as the Clock does before its time from the network) and says "Waiting for the network's address..."
+  meanwhile.
+- Two failure messages ran past the window's edge; the window is now 700 pixels wide and the words shorter.
+- The second run: all seven streams played, and each stream's bytes at the card are the very bytes the station
+  sent, metadata taken out: `/stream` (315,392 bytes), `/icy` (163,840), `/moved` (106,496, one request each for
+  `/moved` and `/stream`), the playlist (110,592, then `/icy`), `/drop` (315,392 = the 40,960 before the cut and
+  274,432 after it, asked for again after one second, the card never stopped), a typed address (110,592) and the
+  list's ungrouped station (90,112). The card was let go at 49,152 bytes each time, three seconds at 128 kbit/s
+  rounded up to the tool's 4 KB reads. The titles read "Aurora68 Test Radio — Café Olé", "The Testers - Don't
+  Stop" and "Grüße aus München" (Latin-1); pause and resume reached the card as PAUSE and RESUME; the window
+  showed Shoutcast's stream without a bit rate, as it sent none. The failures said "The station answered 404 Not
+  Found.", "The station sends text/html, not an MP3 stream.", the three redirections ("from address to address
+  more than three times"; four requests in the station's log: the first and three more), the secure one, and for
+  a port with nobody listening "the station refused the connection". Shutting the Lisa down with the radio
+  playing turned it off as usual.
+- "0.0 s in hand" throughout: lisarun's card takes everything at once and reports nothing held. On the Pi it is
+  what core 1 has not played yet.
+
+Not checked: station names (lisanet.py has no name server; `NetConnName` is the call the Terminal uses, which
+looks names up on the Pi), real stations on the internet, IPv6, and the kernel's side of a stream on a Pi (QEMU
+cannot start the Office System in reasonable time; the stream path is the Macintosh radio's own, section 95).

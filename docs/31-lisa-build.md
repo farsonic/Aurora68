@@ -152,7 +152,8 @@ What happens, in order, all on the computer and with no Lisa needed:
    new kernel and drivers replace Apple's on it.
 4. **The Clock** is built from source (for the real years), then **Aurora68's tools** (the Aurora68 tool,
    Mandelbrot, Aurora68 Clock, Aurora68 Network, Aurora68 Terminal, Lagoon, Aurora68 Colour, Christmas
-   Tree, LisaDig with its questions, Aurora68 Pictures, Aurora68 Sound), in Lisa Pascal on the same Workshop.
+   Tree, LisaDig with its questions, Aurora68 Pictures, Aurora68 Sound, Aurora68 Radio), in Lisa Pascal on
+   the same Workshop.
    Your pictures (`--pictures`, or a `pictures` folder in `--home`) are made into Lisa pictures, and your sounds
    (`--sounds`, or a `sounds` folder in `--home`) into sounds for the Lisa's sound card, and put on last.
 5. **The applications** in `software` are copied onto the new ProFile by the Office System itself, as their
@@ -181,6 +182,7 @@ The main options (`build-lisa-os.sh --help` has them all):
 | `--tool off` or a list | leave out some or all of Aurora68's tools | none |
 | `--pictures DIR` | pictures for Aurora68 Pictures: JPEG (not progressive), PNG, PPM; `~/lisa/pictures` by default | none |
 | `--sounds DIR` | sounds for Aurora68 Sound: MP3, FLAC, Ogg Vorbis, WAV, AIFF (not .m4a); `~/lisa/sounds` by default | `lisa.sound=3` (the card's slot; it is there without the word), `mac.audio=hdmi` or `jack` |
+| `--stations FILE` | stations for Aurora68 Radio, `[Group]` and `Name = http://...` lines (`tools/lisa/mkstations.py check FILE` shows them); `~/lisa/stations.txt` by default, else Aurora68 Play's 40 | as `--sounds` (the radio needs the network too, section 6) |
 | `--vsrom FILE` | build as your own Lisa (its serial number), for a disk for a real Lisa | none |
 
 **Building again** after `git pull`: the same command with the same `--out` (or `--home`) does only the

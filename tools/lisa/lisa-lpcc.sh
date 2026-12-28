@@ -21,9 +21,10 @@
 #   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj,
 #                  a68tree.obj, a68dig.obj (and a68dig.bank, its questions), a68pic.obj (and a68pic.pic1, a picture
 #                  of every colour made by mkpic.py sample), a68snd.obj (and a68snd.snd1, a chime made by mksnd.py
-#                  sample), and lpcc/ with
+#                  sample), a68radio.obj (and a68radio.stations, the station list made by mkstations.py), and lpcc/ with
 #                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
-#   the tools      all eleven when none is named (snd, Aurora68 Sound, tools/lisa/a68snd, and pic, Aurora68
+#   the tools      all twelve when none is named (radio, Aurora68 Radio, tools/lisa/a68radio, also from 28 December
+#                  2026; snd, Aurora68 Sound, tools/lisa/a68snd, and pic, Aurora68
 #                  Pictures, tools/lisa/a68pic, both from 28 December 2026;
 #                  dig, LisaDig, tools/lisa/a68dig, from 24 December 2026; tree, Christmas Tree, tools/lisa/a68tree, from 23 December 2026;
 #                  term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
@@ -51,7 +52,7 @@ while [ $# -gt 0 ]; do
     --libs) libs=$2; shift 2 ;;
     --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|mand|clock|net|term|share|colour|tree|dig|pic|snd) tools="$tools $1"; shift ;;
+    info|mand|clock|net|term|share|colour|tree|dig|pic|snd|radio) tools="$tools $1"; shift ;;
     *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
@@ -60,7 +61,7 @@ if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [
     sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info mand clock net term share colour tree dig pic snd"
+[ -n "$tools" ] || tools="info mand clock net term share colour tree dig pic snd radio"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -195,6 +196,7 @@ toolkey() {             # the tool's word: a checksum of all it is made from
     files="$t/a68$dir/* $t/a68info/a68call.asm $0 $t/pascheck.py $t/lisaicon.py $t/icons/* $t/mkzones.py"
     case $1 in
     clock|net|term) files="$files $t/lisatcp/*" ;;
+    radio) files="$files $t/lisatcp/* $t/mkstations.py $t/../../play/core/stations.c" ;;
     dig) files="$files $t/a68dig/questions/* $t/mkdig.py" ;;
     pic) files="$files $t/mkpic.py" ;;
     snd) files="$files $t/mksnd.py" ;;
@@ -224,7 +226,7 @@ done
 
 source_file "$t/a68info/a68call.asm" CALL
 assemble CALL
-case " $stale " in *" clock "*|*" net "*|*" term "*)
+case " $stale " in *" clock "*|*" net "*|*" term "*|*" radio "*)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
     source_file "$t/lisatcp/lisatcp.pas" LTCP
     assemble LTCA
@@ -286,6 +288,7 @@ for tool in $stale; do
     dig)   source_file "$t/a68dig/a68dig.pas" DIG; compile DIG; link a68dig.obj DIG CALL ;;
     pic)   source_file "$t/a68pic/a68pic.pas" PIC; compile PIC; link a68pic.obj PIC CALL ;;
     snd)   source_file "$t/a68snd/a68snd.pas" SND; compile SND; link a68snd.obj SND CALL ;;
+    radio) source_file "$t/a68radio/a68radio.pas" RAD; compile RAD; link a68radio.obj RAD CALL LTCP LTCA ;;
     esac
 done
 # each tool's icon beside its object (15 December 2026), and its line in tools.txt: the tool's number and its name
@@ -304,6 +307,7 @@ for tool in $tools; do
     dig) n=a68dig number=76 name='LisaDig' ;;
     pic) n=a68pic number=77 name='Aurora68 Pictures' ;;
     snd) n=a68snd number=78 name='Aurora68 Sound' ;;
+    radio) n=a68radio number=79 name='Aurora68 Radio' ;;
     *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
@@ -325,6 +329,11 @@ for tool in $tools; do
     # the owner's are given (build-lisa-os.sh --sounds)
     if [ "$n" = a68snd ] && [ -e "$out/$n.obj" ] && { [ ! -s "$out/$n.snd1" ] || [ "$out/$n.obj" -nt "$out/$n.snd1" ]; }; then
         $py "$t/mksnd.py" sample "$out/$n.snd1" > /dev/null || { echo "lisa-lpcc: the sample sound was not made" >&2; exit 1; }
+    fi
+    # the same day: the radio's stations, Aurora68 Play's built-in list (tools/lisa/mkstations.py), put on the disk
+    # as {T79}stations unless build-lisa-os.sh --stations gives a list of the owner's
+    if [ "$n" = a68radio ] && [ -e "$out/$n.obj" ]; then
+        $py "$t/mkstations.py" make "$out/$n.stations" > /dev/null || { echo "lisa-lpcc: the station list was not made" >&2; exit 1; }
     fi
     printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
 done

@@ -247,12 +247,30 @@ def sound():
     return im
 
 
+def radio():
+    """28 December 2026, Aurora68 Radio: a wireless set of the 1930s, its cabinet in brown, the cloth of its
+    loudspeaker in orange, a dial in yellow with a red needle, two black knobs, and blue waves over its aerial"""
+    im, d = canvas()
+    d.rounded_rectangle([4, 10, 43, 30], radius=5, fill=BROWN, outline=BLACK)
+    d.rectangle([8, 14, 23, 26], fill=ORANGE, outline=BLACK)  # the loudspeaker's cloth, and its bars
+    for x in (12, 16, 20):
+        d.line([x, 15, x, 25], fill=BROWN)
+    d.rectangle([27, 14, 39, 20], fill=YELLOW, outline=BLACK)   # the dial and its needle
+    d.line([33, 15, 35, 19], fill=RED)
+    d.ellipse([27, 23, 31, 27], fill=BLACK)                     # the knobs
+    d.ellipse([35, 23, 39, 27], fill=BLACK)
+    d.line([36, 10, 40, 6], fill=BLACK)                         # the aerial and what it hears
+    for r in (3, 5):
+        d.arc([40 - r, 6 - r, 40 + r, 6 + r], 190, 350, fill=BLUE)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
          ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
          ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree),
          ('a68dig', 76, 'LisaDig', dig), ('a68pic', 77, 'Aurora68 Pictures', pictures),
-         ('a68snd', 78, 'Aurora68 Sound', sound))
+         ('a68snd', 78, 'Aurora68 Sound', sound), ('a68radio', 79, 'Aurora68 Radio', radio))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))

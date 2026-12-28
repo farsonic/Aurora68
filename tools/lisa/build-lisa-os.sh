@@ -97,12 +97,13 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the network's settings
 #                   and state, docs/28-lisa.md), Aurora68 Terminal (telnet, ping and lookup; 16 December
 #                   2026) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net, term, share, colour, tree, dig, pic and snd builds those (colour: Aurora68
+#                   A list of info, mand, clock, net, term, share, colour, tree, dig, pic, snd and radio builds those (colour: Aurora68
 #                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026; tree: Christmas
 #                   Tree, all 256 colours and its lights by the palette, from 23 December 2026; dig: LisaDig, the
 #                   game of rarer answers, with its questions, from 24 December 2026; pic: Aurora68 Pictures, the
 #                   pictures of --pictures in 256 colours, from 28 December 2026; snd: Aurora68 Sound, the sounds of
-#                   --sounds through the Pi's sound card, the same day)
+#                   --sounds through the Pi's sound card, the same day; radio: Aurora68 Radio, internet radio through
+#                   the network and the sound card, with --stations' list, the same day)
 #   --pictures DIR  pictures for Aurora68 Pictures: each JPEG (baseline), PNG, PPM or PGM file in DIR, in the
 #                   order of their names, made into a Lisa picture by tools/lisa/mkpic.py and put on the disk as
 #                   {T77}pic1, {T77}pic2 and on (28 December 2026). With --home, DIR/pictures when it is there.
@@ -111,6 +112,10 @@
 #                   their names, prepared by tools/lisa/mksnd.py and put on the disk as {T78}snd1, {T78}snd2 and on
 #                   (28 December 2026). With --home, DIR/sounds when it is there. Without any, a chime of our own
 #                   that mksnd.py makes. off puts none on
+#   --stations FILE stations for Aurora68 Radio: a text file of [Group] lines and Name = http://address lines
+#                   (tools/lisa/mkstations.py check FILE shows what the Lisa makes of it), put on the disk as
+#                   {T79}stations (28 December 2026). With --home, DIR/stations.txt when it is there. Without one,
+#                   Aurora68 Play's own 40 stations
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -168,7 +173,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen= pictures= sounds=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen= pictures= sounds= stations=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -200,6 +205,7 @@ while [ $# -gt 0 ]; do
     --home) home=$2; shift 2 ;;
     --pictures) pictures=$2; shift 2 ;;
     --sounds) sounds=$2; shift 2 ;;
+    --stations) stations=$2; shift 2 ;;
     --native-net) nativenet=$2; shift 2 ;;
     --no-open-check) noopen=1; shift ;;
     --compiler) compiler=$2; shift 2 ;;
@@ -219,6 +225,7 @@ if [ -n "$home" ]; then
     [ -n "$out" ] || out=$home/out
     [ -n "$pictures" ] || [ ! -d "$home/pictures" ] || pictures=$home/pictures
     [ -n "$sounds" ] || [ ! -d "$home/sounds" ] || sounds=$home/sounds
+    [ -n "$stations" ] || [ ! -f "$home/stations.txt" ] || stations=$home/stations.txt
     [ -n "$nativenet" ] || [ ! -f "$home/LisaTCP.n68" ] || nativenet=$home/LisaTCP.n68
     if [ -z "$software" ]; then
         software=$home/software
@@ -311,11 +318,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,term,share,colour,tree,dig,pic,snd ;;
+on) owntool=info,mand,clock,net,term,share,colour,tree,dig,pic,snd,radio ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|term|share|colour|tree|dig|pic|snd) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree, dig, pic and snd" ;; esac
+        case "$word" in info|mand|clock|net|term|share|colour|tree|dig|pic|snd|radio) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree, dig, pic, snd and radio" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -708,7 +715,7 @@ a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t/mkdig.py" "$t"/icons/* \
-        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t"/a68pic/* "$t/mkpic.py" "$t"/a68snd/* "$t/mksnd.py" "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t"/a68pic/* "$t/mkpic.py" "$t"/a68snd/* "$t/mksnd.py" "$t"/a68radio/* "$t/mkstations.py" "$top/play/core/stations.c" "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -720,7 +727,7 @@ if [ "$owntool" != off ]; then
         if [ "$compiler" = lpcc ]; then
             # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
             wanted=
-            for tool in info mand clock net term share colour tree dig pic snd; do
+            for tool in info mand clock net term share colour tree dig pic snd radio; do
                 case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
             done
             # shellcheck disable=SC2086 # $wanted holds the tools' words
@@ -1114,6 +1121,37 @@ if [ -n "$sndobj" ] && [ "$sounds" != off ]; then
             mv "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42"
             echo "build-lisa-os: the sounds did not fit on the disk (a larger --disk holds more): none put on" >&2
         fi
+    fi
+fi
+
+# ---- Aurora68 Radio's stations (28 December 2026), put on with --put as the pictures and sounds are: --stations'
+#      list, or Aurora68 Play's own (play/core/stations.c), made by tools/lisa/mkstations.py
+radobj=
+[ -z "$a68tools" ] || radobj=$(awk -F '\t' '$1 == 79 {print $2}' "$a68tools")
+if [ -n "$radobj" ]; then
+    made=no
+    if [ -n "$stations" ]; then
+        if $py "$t/mkstations.py" make "$out/stations" --from "$stations" > "$out/stations.log" 2>&1; then
+            made=yes
+        else
+            echo "build-lisa-os: $stations: $(tail -1 "$out/stations.log"); Aurora68 Play's stations instead" >&2
+        fi
+    fi
+    if [ "$made" = no ] && $py "$t/mkstations.py" make "$out/stations" > "$out/stations.log" 2>&1; then
+        made=yes
+    fi
+    if [ "$made" = yes ]; then
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        if $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --put \
+                "{T79}stations=$out/stations" >> "$out/put.log" 2>&1; then
+            echo "build-lisa-os: $(tail -1 "$out/stations.log" | sed 's/^mkstations: [^,]*, //') for Aurora68 Radio"
+            rm -f "$out/lisa-profile.step1.dc42"
+        else
+            mv "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42"
+            echo "build-lisa-os: the stations did not go on the disk (a larger --disk holds more)" >&2
+        fi
+    else
+        echo "build-lisa-os: no stations for Aurora68 Radio: $(tail -1 "$out/stations.log")" >&2
     fi
 fi
 

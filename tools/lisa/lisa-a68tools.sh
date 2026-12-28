@@ -28,6 +28,8 @@
 #                           colour comes with it as {T77}pic1 (tools/lisa/a68pic; 28 December 2026)
 #   snd     Aurora68 Sound  sounds through Aurora68's sound card, made on the PC by tools/lisa/mksnd.py; a chime of
 #                           our own comes with it as {T78}snd1 (tools/lisa/a68snd; 28 December 2026)
+#   radio   Aurora68 Radio  internet radio through LisaTCP and the sound card, with Aurora68 Play's stations as
+#                           {T79}stations (tools/lisa/a68radio, tools/lisa/mkstations.py; 28 December 2026)
 #
 # Backstory (14 December 2026): the owner, with the Office System starting on a Pi 3 from the ProFile the
 # one-command build makes, asked for a Lisa application showing the CPU and the memory and setting the CPU's
@@ -39,7 +41,7 @@
 # it would any program written on a Lisa.
 #
 #   tools/lisa/lisa-a68tools.sh --roms DIR --build FILE --pm FILE --out DIR [--office FILE --installed FILE]
-#                               [--tools info,mand,clock,net,term,share,colour,tree,dig,pic,snd] [--cpu 68020|68030] [--ram N] [--speed N]
+#                               [--tools info,mand,clock,net,term,share,colour,tree,dig,pic,snd,radio] [--cpu 68020|68030] [--ram N] [--speed N]
 #
 # --build is the ProFile a kernel build left (os-profile.dc42 from tools/lisa/lisa-osbuild.sh: the Workshop,
 # the release's exec files and the interface of the privileged system calls) and --pm the parameter memory
@@ -125,7 +127,7 @@ if { [ -n "$office" ] && [ -z "$installed" ]; } || { [ -z "$office" ] && [ -n "$
     echo "lisa-a68tools: --office FILE and --installed FILE go together" >&2
     exit 2
 fi
-want_info= want_mand= want_clock= want_net= want_term= want_share= want_colour= want_tree= want_dig= want_pic= want_snd=
+want_info= want_mand= want_clock= want_net= want_term= want_share= want_colour= want_tree= want_dig= want_pic= want_snd= want_radio=
 for word in $(echo "$tools" | tr ',' ' '); do
     case "$word" in
     info) want_info=1 ;;
@@ -139,10 +141,11 @@ for word in $(echo "$tools" | tr ',' ' '); do
     dig) want_dig=1 ;;
     pic) want_pic=1 ;;
     snd) want_snd=1 ;;
-    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, term, share, colour, tree, dig, pic and snd" >&2; exit 2 ;;
+    radio) want_radio=1 ;;
+    *) echo "lisa-a68tools: --tools is a list of info, mand, clock, net, term, share, colour, tree, dig, pic, snd and radio" >&2; exit 2 ;;
     esac
 done
-if [ -z "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree$want_dig$want_pic$want_snd" ]; then
+if [ -z "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree$want_dig$want_pic$want_snd$want_radio" ]; then
     echo "lisa-a68tools: --tools names no tool" >&2
     exit 2
 fi
@@ -183,7 +186,7 @@ sh "$top/tools/lisa/build.sh" --if-old "$top/build/lisa" > /dev/null
 py="python3 -I"
 t=$top/tools/lisa
 mkdir -p "$out/shots" "$out/arm" "$out/text"
-for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68term.obj a68share.obj a68color.obj a68tree.obj a68dig.obj a68pic.obj a68snd.obj tools.txt list.txt; do
+for f in a68info.obj a68mand.obj a68clock.obj a68net.obj a68term.obj a68share.obj a68color.obj a68tree.obj a68dig.obj a68pic.obj a68snd.obj a68radio.obj tools.txt list.txt; do
     rm -f "$out/$f"
 done
 
@@ -307,7 +310,7 @@ link() {                # the program, then what it is linked with; the result i
     echo "busy 300"
     echo "idle 5 900"
 } > "$script"
-if [ -n "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree$want_dig$want_pic$want_snd" ]; then
+if [ -n "$want_info$want_mand$want_clock$want_net$want_term$want_share$want_colour$want_tree$want_dig$want_pic$want_snd$want_radio" ]; then
     source_file "$t/a68info/a68call.asm" CALL
     assemble CALL
 fi
@@ -325,7 +328,7 @@ if [ -n "$want_mand" ]; then
     compile MAND
     link MAND CALL MROW MARM
 fi
-if [ -n "$want_clock$want_net$want_term" ]; then
+if [ -n "$want_clock$want_net$want_term$want_radio" ]; then
     # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the network tool
     # uses it, and the clock for its time from the network (15 December 2026)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
@@ -381,6 +384,11 @@ if [ -n "$want_snd" ]; then
     compile SND
     link SND CALL
 fi
+if [ -n "$want_radio" ]; then
+    source_file "$t/a68radio/a68radio.pas" RAD
+    compile RAD
+    link RAD CALL LTCP LTCA
+fi
 {
     echo "log Quit, Yes, Power_off"
     echo "type Q"
@@ -434,6 +442,10 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
     if [ "$2" = a68snd.obj ]; then
         $py "$t/mksnd.py" sample "$out/a68snd.snd1" > /dev/null || exit 1
     fi
+    # the same day: Aurora68 Radio's stations, Aurora68 Play's own list (tools/lisa/mkstations.py), as {T79}stations
+    if [ "$2" = a68radio.obj ]; then
+        $py "$t/mkstations.py" make "$out/a68radio.stations" > /dev/null || exit 1
+    fi
     printf '%s\t%s\t%s\n' "$3" "$out/$2" "$4" >> "$out/tools.txt"
     echo "lisa-a68tools: $out/$2 ($(wc -c < "$out/$2" | tr -d ' ') bytes): tool $3, $4"
 }
@@ -448,6 +460,7 @@ fetch() {               # the Lisa's name, the object, the tool's number, its na
 [ -z "$want_dig" ] || fetch DIG a68dig.obj 76 'LisaDig'
 [ -z "$want_pic" ] || fetch PIC a68pic.obj 77 'Aurora68 Pictures'
 [ -z "$want_snd" ] || fetch SND a68snd.obj 78 'Aurora68 Sound'
+[ -z "$want_radio" ] || fetch RAD a68radio.obj 79 'Aurora68 Radio'
 rm -f "$out/a68tools-profile.dc42" "$out/a68tools-pm.bin" "$out/list.txt"
 
 # 4. onto a copy of an Office System ProFile: each program under its tool's number, and the desktop's entry
@@ -464,8 +477,10 @@ if [ -n "$office" ]; then
         [ ! -e "${object%.obj}.pic1" ] || pic="{T$number}pic1=${object%.obj}.pic1"
         snd=
         [ ! -e "${object%.obj}.snd1" ] || snd="{T$number}snd1=${object%.obj}.snd1"
+        sta=
+        [ ! -e "${object%.obj}.stations" ] || sta="{T$number}stations=${object%.obj}.stations"
         $py "$t/lisaput.py" "$out/a68tools-step.dc42" "$out/a68tools-step2.dc42" "{T$number}obj=$object" \
-            ${icon:+"$icon"} ${zones:+"$zones"} ${bank:+"$bank"} ${pic:+"$pic"} ${snd:+"$snd"} | tail -1
+            ${icon:+"$icon"} ${zones:+"$zones"} ${bank:+"$bank"} ${pic:+"$pic"} ${snd:+"$snd"} ${sta:+"$sta"} | tail -1
         $py "$t/lisadesk.py" "$out/a68tools-step2.dc42" "$out/a68tools-step.dc42" --tool "$number" "$name"
     done < "$out/tools.txt"
     mv "$out/a68tools-step.dc42" "$installed"
