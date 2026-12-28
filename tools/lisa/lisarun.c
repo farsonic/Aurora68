@@ -785,6 +785,111 @@ static int hostZone(struct LisaMachine *m)
     return (int)(local.tm_gmtoff / 60);
 }
 
+/* 28 December 2026: the sound card (lisa_board.h, LISA_CALL_SOUND, docs/28 section 95) with --sound SLOT. lisarun
+ * plays nothing: with --sound-dump BASE it writes each stream's bytes, as the card was given them, to BASE.N (N from
+ * 1) and a line for each operation to BASE.log, so that a test can compare what a Lisa program sent with the file it
+ * read. A stream plays as soon as it is given: its time is worked out from its PCM bytes, and it ends at END. */
+static struct {
+    const char *base;
+    FILE *bytes, *log;
+    unsigned streams;
+    struct LisaSound s;
+    uint32_t got;
+    int state, ended;
+} snd;
+
+static void soundLog(const char *what, const struct LisaSound *s)
+{
+    if (snd.log != 0) {
+        fprintf(snd.log, "%s format %u channels %u rate %u bits %u flags %u length %u volume %u,%u title \"%s\" "
+                "bytes %u\n", what, s->format, s->channels, (unsigned)s->rate, s->bits, s->flags,
+                (unsigned)s->data_bytes, s->vol_left, s->vol_right, s->title, (unsigned)snd.got);
+        fflush(snd.log);
+    }
+}
+
+static int hostSound(struct LisaMachine *m, int op, struct LisaSound *s, const uint8_t *data, uint32_t n)
+{
+    uint32_t frame;
+    char name[512];
+
+    (void)m;
+    switch (op) {
+    case LISA_SOUND_START:
+        if (snd.bytes != 0) {
+            fclose(snd.bytes);
+            snd.bytes = 0;
+        }
+        snd.s = *s;
+        snd.got = 0;
+        snd.ended = 0;
+        snd.state = LISA_SOUND_S_PLAYING;
+        snd.streams++;
+        if (snd.base != 0) {
+            snprintf(name, sizeof(name), "%s.%u", snd.base, snd.streams);
+            snd.bytes = fopen(name, "wb");
+        }
+        soundLog("start", s);
+        fprintf(stderr, "lisarun: sound: stream %u, format %u, \"%s\"\n", snd.streams, s->format, s->title);
+        return 1;
+    case LISA_SOUND_WRITE:
+        if (snd.state != LISA_SOUND_S_PLAYING && snd.state != LISA_SOUND_S_PAUSED) {
+            s->taken = 0;
+            return 1;
+        }
+        if (snd.bytes != 0 && n != 0 && fwrite(data, 1, n, snd.bytes) != n) {
+            return 0;
+        }
+        snd.got += n;
+        s->taken = n;
+        return 1;
+    case LISA_SOUND_END:
+        snd.ended = 1;
+        snd.state = LISA_SOUND_S_ENDED;
+        if (snd.bytes != 0) {
+            fflush(snd.bytes);
+        }
+        soundLog("end", &snd.s);
+        return 1;
+    case LISA_SOUND_STOP:
+        snd.state = LISA_SOUND_S_IDLE;
+        soundLog("stop", &snd.s);
+        return 1;
+    case LISA_SOUND_PAUSE:
+        if (snd.state == LISA_SOUND_S_PLAYING) {
+            snd.state = LISA_SOUND_S_PAUSED;
+        }
+        soundLog("pause", &snd.s);
+        return 1;
+    case LISA_SOUND_RESUME:
+        if (snd.state == LISA_SOUND_S_PAUSED) {
+            snd.state = LISA_SOUND_S_PLAYING;
+        }
+        soundLog("resume", &snd.s);
+        return 1;
+    case LISA_SOUND_VOLUME:
+        snd.s.vol_left = s->vol_left;
+        snd.s.vol_right = s->vol_right;
+        soundLog("volume", &snd.s);
+        return 1;
+    case LISA_SOUND_STATUS:
+        s->state = (uint16_t)snd.state;
+        s->room = snd.state == LISA_SOUND_S_PLAYING || snd.state == LISA_SOUND_S_PAUSED ? 65536 : 0;
+        s->out_kind = snd.base != 0 ? LISA_SOUND_OUT_FILE : LISA_SOUND_OUT_NONE;
+        s->out_rate = 48000;
+        s->s_rate = snd.s.rate;
+        s->s_channels = snd.s.channels;
+        frame = (uint32_t)snd.s.channels * ((snd.s.bits + 7u) / 8u);
+        if (snd.s.format == LISA_SOUND_PCM && frame != 0 && snd.s.rate != 0) {
+            s->pos_ms = (uint32_t)((uint64_t)(snd.got / frame) * 1000u / snd.s.rate);
+            s->length_ms = (uint32_t)((uint64_t)(snd.s.data_bytes / frame) * 1000u / snd.s.rate);
+        }
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 int main(int argc, char **argv)
 {
     static struct KeyPress keys[16];
@@ -831,6 +936,7 @@ int main(int argc, char **argv)
     int colour_mode = 1;                /* --colour: 1 on, 2 switched off, 0 no plane */
     unsigned desk_w = 0, desk_h = 0;
     int desk_tall = 0;
+    int sound_slot = 0;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--hi") && i + 1 < argc) {
@@ -974,6 +1080,14 @@ int main(int argc, char **argv)
             net_base = argv[++i];
         } else if (!strcmp(argv[i], "--serial-b") && i + 1 < argc) {
             serial_b = argv[++i];
+        } else if (!strcmp(argv[i], "--sound") && i + 1 < argc) {
+            sound_slot = atoi(argv[++i]);
+            if (sound_slot < 1 || sound_slot > 3) {
+                fprintf(stderr, "lisarun: --sound takes the slot the sound card is in, 1, 2 or 3\n");
+                return 2;
+            }
+        } else if (!strcmp(argv[i], "--sound-dump") && i + 1 < argc) {
+            snd.base = argv[++i];
         } else if (!strcmp(argv[i], "--serial-baud") && i + 1 < argc) {
             serial_baud = (unsigned)atoi(argv[++i]);
         } else {
@@ -990,6 +1104,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "       [--native] [--card COMMAND] [--net BASE] [--serial-b pty|DEVICE] [--serial-baud N]\n");
         fprintf(stderr, "       [--speed X] [--ram-speed X|max] [--disk-speed X|max] [--drive-400k]\n");
         fprintf(stderr, "       [--stock] [--colour on|off|none] [--desktop WxH[,tall]]\n");
+        fprintf(stderr, "       [--sound 1|2|3] [--sound-dump BASE]\n");
         return 2;
     }
     for (i = 0; i < 8192; i++) {
@@ -1194,6 +1309,17 @@ int main(int argc, char **argv)
     m.host_kind = LISA_HOST_PC;
     if (date != 0 && !strcmp(date, "now")) {
         m.zone = hostZone;          /* the clock is the host's local time, so the host's zone is the Lisa's */
+    }
+    if (sound_slot != 0) {
+        char name[512];
+
+        m.sound_slot = (uint8_t)sound_slot;
+        m.sound = hostSound;
+        if (snd.base != 0) {
+            snprintf(name, sizeof(name), "%s.log", snd.base);
+            snd.log = fopen(name, "w");
+        }
+        fprintf(stderr, "lisarun: a sound card in slot %d (type $%04X)\n", sound_slot, LISA_SOUND_ID);
     }
     m.host_name = "lisarun on a PC";
     m.host_version = "lisarun";

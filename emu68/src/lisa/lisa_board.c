@@ -320,10 +320,26 @@ static void ioBusTime(struct LisaMachine *m, uint32_t address)
     }
 }
 
+// the slot of a slot address ($0000-$BFFF of the I/O space, $4000 a slot) has a card in it
+static int slotFilled(const struct LisaMachine *m, uint32_t a)
+{
+    return m->sound_slot != 0 && !m->stock && ((a & 0xffff) >> 14) + 1 == m->sound_slot;
+}
+
 static uint8_t ioRead8(struct LisaMachine *m, uint32_t a)
 {
     a &= 0xffff;
     if (a < 0xc000) {
+        // the sound card's slot: its type in the odd bytes at +1 and +3, as Lisa OS reads it (docs/28 section 95)
+        if (slotFilled(m, a)) {
+            if ((a & 0x3fff) == 1) {
+                return (uint8_t)(LISA_SOUND_ID >> 8);
+            }
+            if ((a & 0x3fff) == 3) {
+                return (uint8_t)LISA_SOUND_ID;
+            }
+            return 0;
+        }
         return 0xff;
     }
     if (a < 0xc800) {
@@ -538,6 +554,11 @@ static uint32_t access(uint32_t logical, int size, int write, uint32_t value)
         }
     case LISA_TO_IO:
         ioBusTime(m, out);
+        // an empty expansion slot answers with a bus error, as Lisa OS's search for cards expects (docs/28 section 95)
+        if ((out & 0xffff) < 0xc000 && !slotFilled(m, out)) {
+            busError(m, logical, !write);
+            return 0;
+        }
         if (write) {
             if (size == 1) {
                 ioWrite8(m, out, (uint8_t)value);
@@ -747,6 +768,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return m->colour_offered && !m->colour_off;
     case LISA_CALL_COLOUR_PIXELS:
         return m->colour_offered;
+    case LISA_CALL_SOUND:
+        return m->sound != 0 ? m->sound_slot : 0;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -3563,6 +3586,99 @@ static int colourPixels(struct LisaMachine *m, uint32_t value, uint32_t block)
     return 1;
 }
 
+// level 15: the sound card (lisa_board.h, LISA_CALL_SOUND; docs/28 section 95)
+static void soundBe16(uint8_t *b, uint32_t v)
+{
+    b[0] = (uint8_t)(v >> 8);
+    b[1] = (uint8_t)v;
+}
+
+static void soundBe32(uint8_t *b, uint32_t v)
+{
+    soundBe16(b, v >> 16);
+    soundBe16(b + 2, v);
+}
+
+static void soundReset(struct LisaMachine *m)
+{
+    struct LisaSound st;
+
+    if (m->sound != 0 && m->sound_on) {
+        memset(&st, 0, sizeof(st));
+        m->sound(m, LISA_SOUND_STOP, &st, 0, 0);
+    }
+    m->sound_on = 0;
+}
+
+static int soundCall(struct LisaMachine *m, uint32_t op, uint32_t block)
+{
+    uint8_t b[LISA_SOUND_BLOCK];
+    struct LisaSound st;
+    uint32_t n = 0;
+    int k;
+
+    m->sound_calls++;
+    if (m->sound == 0 || m->sound_slot == 0 || op < LISA_SOUND_STATUS || op > LISA_SOUND_VOLUME
+        || !lisaGuestCopy(m, block & 0xffffffu, b, sizeof(b), 0)) {
+        return 0;
+    }
+    memset(&st, 0, sizeof(st));
+    st.format = colourBe16(b + 8);
+    st.channels = colourBe16(b + 10);
+    st.rate = colourBe32(b + 12);
+    st.bits = colourBe16(b + 16);
+    st.flags = colourBe16(b + 18);
+    st.data_bytes = colourBe32(b + 20);
+    st.vol_left = colourBe16(b + 24);
+    st.vol_right = colourBe16(b + 26);
+    k = b[28] < sizeof(st.title) ? b[28] : (int)sizeof(st.title) - 1;
+    memcpy(st.title, b + 29, (size_t)k);
+    st.title[k] = 0;
+    if (op == LISA_SOUND_WRITE) {
+        n = colourBe32(b + 4);
+        if (n > LISA_SOUND_CHUNK) {
+            n = LISA_SOUND_CHUNK;
+        }
+        if (n != 0 && !lisaGuestCopy(m, colourBe32(b) & 0xffffffu, m->snd_buf, n, 0)) {
+            return 0;
+        }
+    }
+    if (!m->sound(m, (int)op, &st, m->snd_buf, n)) {
+        return 0;
+    }
+    if (op == LISA_SOUND_START) {
+        m->sound_on = 1;
+    } else if (op == LISA_SOUND_STOP) {
+        m->sound_on = 0;
+    }
+    if (op == LISA_SOUND_WRITE) {
+        if (st.taken > n) {
+            st.taken = n;
+        }
+        m->sound_bytes += st.taken;
+        soundBe32(b + 4, st.taken);
+        return lisaGuestCopy(m, (block & 0xffffffu) + 4, b + 4, 4, 1);
+    }
+    if (op == LISA_SOUND_STATUS) {
+        memset(b, 0, sizeof(b));
+        soundBe16(b, st.state);
+        soundBe16(b + 2, st.error);
+        soundBe32(b + 4, st.pos_ms);
+        soundBe32(b + 8, st.length_ms);
+        soundBe32(b + 12, st.s_rate);
+        soundBe16(b + 16, st.s_channels);
+        soundBe16(b + 18, st.bitrate);
+        soundBe32(b + 20, st.room);
+        soundBe32(b + 24, st.buffered);
+        soundBe16(b + 28, st.out_kind);
+        soundBe32(b + 32, st.out_rate);
+        soundBe32(b + 36, st.underruns);
+        soundBe16(b + 40, m->sound_slot);
+        return lisaGuestCopy(m, block & 0xffffffu, b, sizeof(b), 1);
+    }
+    return 1;
+}
+
 int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
 {
     uint8_t *b = buffer;
@@ -3749,6 +3865,10 @@ static int illegalInstruction(int opcode)
         } else if (r == LISA_CALL_COLOUR_ON) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourSwitch(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
+        } else if (r == LISA_CALL_SOUND) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)soundCall(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu,
+                                                          m68k_get_reg(NULL, M68K_REG_A0)));
+            return 1;
         } else if (r == LISA_CALL_COLOUR_PIXELS) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourPixels(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu,
                                                              m68k_get_reg(NULL, M68K_REG_A0)));
@@ -3900,6 +4020,7 @@ static void resetLine(struct LisaMachine *m)
     nativeForget(m);            /* a call set aside went with its program */
     lisaCardStop(m);            /* LisaTCP's clients went with the programs */
     colourReset(m);             /* and the colours they drew in */
+    soundReset(m);              /* and the sound they played */
     m->frame_owner = 0;         /* and so did the stack that had claimed the frames */
     if (m->cpu_compat & LISA_COMPAT_LOADER) {
         cpuCompatNow(m, m->cpu_compat & LISA_COMPAT_ALL);   /* the ROM and the boot loader again */

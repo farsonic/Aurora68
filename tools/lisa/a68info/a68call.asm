@@ -104,4 +104,22 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A1)
+;
+; 28 December 2026, for Aurora68 Sound (register 97, level 15; the owner asked for "a sound card for the Lisa so
+; we can play audio", "seen as an expansion card"):
+;
+;       FUNCTION A68Snd(blk: LONGINT; op: INTEGER): INTEGER; EXTERNAL;
+;
+; blk is the address of 64 bytes (lisa_board.h, LISA_SOUND_BLOCK) and op the operation (LISA_SOUND_*: status,
+; start, write, end, stop, pause, resume, volume); 1 done, 0 not. Register 97 written, A0 the block, D1 op. Only
+; after A68There gave 1, the level is 15 or more and register 97 names a slot.
+;
+        .FUNC   A68SND,3
+        MOVE.L  (SP)+,A1        ; where to return to
+        MOVE.W  (SP)+,D1        ; op
+        MOVE.L  (SP)+,A0        ; the block
+        MOVE.W  #$8061,D0
+        .WORD   $71A6
+        MOVE.W  D0,(SP)         ; the function's result
+        JMP     (A1)
         .END

@@ -6605,3 +6605,113 @@ tool's own data, and so never met it).
 The same day the main loop was changed once more: once the picture was drawn the tool waited in GetEvent while
 active, which the Mandelbrot never does; it now lets the others run when it has nothing to draw, as the Mandelbrot
 does. That was tried while the fourth fault was still unexplained and is not what cured it.
+
+## 95. A sound card for the Lisa, 28 December 2026
+
+The owner asked: "Can we create a sound card for the Lisa so we can play audio", then, before an answer, "Could
+adapt the one for the SE we have?" and "This would need to be seen as an expansion card".
+
+**The plan.** The SE already has a sound card that exists only in software (docs/09, Aurora68 Play and the Aurora68
+Sound extension): the Macintosh hands it MP3, FLAC, Ogg Vorbis or PCM a block at a time through a ring in the
+mailbox window, and core 1 of the Pi decodes it (minimp3, dr_flac, stb_vorbis), mixes it and plays it on HDMI or the
+headphone jack (`psmac_audio.c`). The Lisa's card is the same engine with a Lisa front: a card in one of the Lisa's
+three expansion slots, where Lisa OS looks for cards, and a call for programs to hand it their sound, since a
+program cannot reach the slots' addresses itself. Decoding on the Pi means the Lisa's 68000 does nothing but copy
+bytes, 8 KB at a time; a Lisa could not decode an MP3 in time, nor play anything better than its speaker's
+square waves.
+
+**How Lisa OS finds a card** (study only, from the source release: `EXISTS_CARD` and `GET_ID_FIELD` in the
+kernel's start-up). Slot n is at I/O offset n times $4000, logical $FC0000 upwards. A card is there when a read at
+the slot's byte 1 does not bus-error; its type is the word made of the bytes at 1 and 3, twelve bits of it. Lisa
+OS and Preferences number the slots 1 to 3, offset $0000 being slot 1 (checked by putting the card in each). The
+card's type is $0A68, its high four bits clear, so the boot ROM finds no boot code on it.
+
+**A fault found on the way.** Until now an empty slot read $FF and never bus-erred, so Lisa OS took every slot for
+a card of type $FFF: section 59's TattleTale reading "card ID 4095 in all three slots" was that, and "what a real
+Lisa's empty slot reads is to be checked before any change" is answered by Lisa OS's own test, which expects the
+bus error. Empty slots are now bus errors, read or written. The Office System then started as before, with the
+card in slot 1, 2 or 3 and with none. One thing became visible: the Office System's installer had recorded a "2
+Port Card" in slot 2 of the disk's configuration (slots 1 and 3 Nothing), which no slot had ever really answered
+for. With the slots empty, Preferences now says: "Preferences has been told that there is an expansion card in
+slot 2, but there is actually no card in this slot". Setting slot 2 to Nothing in Preferences' Connect Devices
+clears it. That is why the card's slot is 3 by default: slot 2 is where a Lisa 2's Office System records its
+parallel card. With the card in slot 3 Preferences says "There is a card in slot 3, but Preferences has not been
+informed that it is there...", and Connect Devices lists slot 3 as Nothing: Preferences knows only the cards it has
+drivers for. A configurable driver that names the card is a possible later step; the card works without one.
+
+**The board: level 15, `LISA_CALL_SOUND` (register 97).** Read, the register is the card's slot (0: no card). With
+`D0.W = $8061`, D1.W an operation and A0 a 64-byte block (`lisa_board.h` has the layout): STATUS, START (format,
+channels, rate, bits, byte order, length, volume, a title), WRITE (an address and a count; the card takes what it
+has room for, at most 8 KB, and writes back how many), END, STOP, PAUSE, RESUME and VOLUME. The board copies the
+bytes from the program's memory and hands them to the host; a reset stops a sound that is playing. `soundtest.c`
+(98 checks) runs a few 68000 instructions on Musashi as Lisa OS's card search and a program would: the level, the
+card's type in its slot and bus errors in the others, the stock Lisa, a stream written in parts against the host's
+room and the chunk's limit, its status, pause, volume, stop, bad blocks, bytes outside RAM, and the reset.
+
+**The hosts.** In the kernel (`psmac_lisa.c`) the card has a window of its own, carved from the kernel's memory at
+the start, laid out as the SE's mailbox has its sound and stream blocks (`psmb.h`), and core 1 starts the SE's
+sound code on it (`psmac_audio_start`). Only the board's call writes the window, on core 0; the commands go as the
+Macintosh's driver sends them (a command, then its sequence number, the Pi answering by copying the number). The
+ASC's registers in the Lisa mode are zeros, so that source of the mixer stays silent. `lisa.sound=1|2|3` puts the
+card in that slot (3 without it), `lisa.sound=off` leaves it out; `mac.audio=hdmi|jack|off` chooses the output as on
+the SE (HDMI by default; the card's `config.txt` already has `hdmi_drive=2`, HDMI with sound). In lisarun,
+`--sound 1|2|3` and `--sound-dump BASE`: each stream's bytes go to BASE.1, BASE.2 and on, and a line for every
+command to BASE.log.
+
+**On the PC: `tools/lisa/mksnd.py`.** A sound for the Lisa is a file of tool 78 (`A68S`, version 1): a header of
+512 bytes (format, channels, bits, byte order, rate, the bytes' count, the length in milliseconds, a title of 31
+characters), then the bytes the card is given. The tool reads WAV and AIFF (PCM, as it is) and MP3 (the ID3 tags
+taken off, the title from ID3's TIT2, the length from a Xing or Info frame's count, else from the bit rate), FLAC
+(rewritten as the stream marker, STREAMINFO alone and the frames, the title from its comments) and Ogg Vorbis (the
+whole file, the length from the last page's granule). An .m4a is refused with advice; the Pi has no AAC decoder.
+`mksnd.py sample OUT` makes a chime of our own (a bell's partials, 7.2 seconds, 22,050 Hz mono), which the build
+puts on the disk when the owner gives no sounds. Each format's body, made from one chime by ffmpeg and prepared by
+mksnd.py, decodes again with ffmpeg to the same 317,520 bytes, and the FLAC to the very same bytes.
+
+**The tool: Aurora68 Sound** (`tools/lisa/a68snd`, tool 78, 10.7 KB, 16.5 KB of globals). The sounds are the
+tool's files `{T78}snd1`, `{T78}snd2` and on; the window lists each with its length and kind, says which slot the
+card is in and where it plays, and under the list has a line (what plays, how far of how long, kilobits a second,
+the rate, mono or stereo, the volume) and a bar of how far, in blue where colour is on. A click on a sound plays it.
+The Sound menu: Play, Pause, Stop, Next Sound, Previous Sound, Louder, Softer (also P or Return, the space bar,
+the full stop, N, B, + and -). The tool reads a sound 8 KB at a time and hands each piece to the card, up to eight
+pieces a turn of its loop, and the card keeps up to two megabytes ahead on the Pi; between events it feeds the card
+and asks how it goes, five times a second while another tool is in front (as the Clock ticks there). When a sound
+has played to its end the next one starts, as a record goes on to the next track; after the last there is silence.
+Closing or setting aside the window, and the tool's end, stop the sound. On a Lisa without the card (a real Lisa,
+or Aurora68 before level 15) the tool lists its sounds and says why it cannot play them.
+
+**The build.** `build-lisa-os.sh --sounds DIR` (with `--home`, `DIR/sounds` when it is there): every MP3, FLAC,
+Ogg, WAV or AIFF file in it, in the order of their names, is prepared once (`OUT/sounds` keeps each with the
+checksum of the file it came from) and put on the disk after the pictures; `--sounds off` puts none on. A new tool
+changes the list of tools put on before the applications are copied (section 74), so the first build after this
+one copies the applications again.
+
+**What the tests found.**
+
+- The first build of the tool opened its window with "Just a moment, please..." and stayed so, as the Terminal did
+  in section 81, but its globals (16,516 bytes) and its one segment (10,752) were far inside those limits. Marks
+  (calls of the information register, printed by a copy of the board) showed `Initialize` reaching the first
+  sound's file and going no further. The function that checks a file's header ended
+  `GoodHead := ...; IF GoodHead THEN GoodHead := ...`: in Pascal the function's name read inside its body is a call
+  of itself, so it called itself until the stack ran out, and the process stopped where Pascal has no way to say
+  so. It now keeps its answer in a local. `pascheck.py` has a new check, `selfcall`: the name of a function without
+  parameters read inside its own body is an error. It finds the fault in a copy with it put back, and nothing in
+  the other tools.
+- In lisarun (the full build of section 92, 1920 by 720, the tool in place of tool 77's program for the run, and
+  five sounds: the chime, the chime as MP3, FLAC and Ogg Vorbis, and a stereo WAV tone), the five played one after
+  another, each to its end, and every byte the card was given matches its file's body. Without the card the window
+  says "No Aurora68 sound card: it is part of Aurora68's Lisa on a Raspberry Pi." and nothing is sent.
+- On the Pi's kernel in QEMU's Raspberry Pi 3, with no Lisa OS: a program of 244 bytes in the ProFile's first block
+  (tagged $AAAA, which the boot ROM starts) makes a 441 Hz tone, two seconds at 22,050 Hz, and hands it to the card
+  as the tool does. The first run had no output (the run from a container has no semihosting, so `mac.audiodump=`
+  could not open its file): the card took 45,056 bytes, the ring's size, and nothing more moved, because with no
+  output core 1 never looks at the stream, and each command waited out its 120 ms. So a sound is now refused when
+  the card has no output (`mac.audio=off`, or none found), and the tool says "The sound card did not take this
+  sound." with the window's line naming why. With `mac.semihost=1 mac.audiodump=FILE` the kernel logged "played to
+  the end, 2.0 s (44100 frames at 22050 Hz) ... 0 underruns", the card's state ENDED and no command waited; the
+  file holds 2.000 seconds of sound at 48 kHz, 440.5 Hz by its zero crossings.
+
+Not checked: a real Pi's HDMI and jack (QEMU has neither), the tool on the kernel (QEMU's Pi is too slow to start
+the Office System and open a tool in reasonable time), and a sound longer than the Pi's two-megabyte buffer on
+the kernel (on lisarun the card's room never runs out). Later, perhaps: the Lisa's own speaker (the VIA's shift
+register) into the same mixer, so that Lisa OS's beeps play on HDMI too.

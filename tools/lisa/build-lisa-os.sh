@@ -97,15 +97,20 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the network's settings
 #                   and state, docs/28-lisa.md), Aurora68 Terminal (telnet, ping and lookup; 16 December
 #                   2026) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net, term, share, colour, tree, dig and pic builds those (colour: Aurora68
+#                   A list of info, mand, clock, net, term, share, colour, tree, dig, pic and snd builds those (colour: Aurora68
 #                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026; tree: Christmas
 #                   Tree, all 256 colours and its lights by the palette, from 23 December 2026; dig: LisaDig, the
 #                   game of rarer answers, with its questions, from 24 December 2026; pic: Aurora68 Pictures, the
-#                   pictures of --pictures in 256 colours, from 28 December 2026)
+#                   pictures of --pictures in 256 colours, from 28 December 2026; snd: Aurora68 Sound, the sounds of
+#                   --sounds through the Pi's sound card, the same day)
 #   --pictures DIR  pictures for Aurora68 Pictures: each JPEG (baseline), PNG, PPM or PGM file in DIR, in the
 #                   order of their names, made into a Lisa picture by tools/lisa/mkpic.py and put on the disk as
 #                   {T77}pic1, {T77}pic2 and on (28 December 2026). With --home, DIR/pictures when it is there.
 #                   Without any, a picture of every colour mkpic.py draws itself. off puts none on
+#   --sounds DIR    sounds for Aurora68 Sound: each MP3, FLAC, Ogg Vorbis, WAV or AIFF file in DIR, in the order of
+#                   their names, prepared by tools/lisa/mksnd.py and put on the disk as {T78}snd1, {T78}snd2 and on
+#                   (28 December 2026). With --home, DIR/sounds when it is there. Without any, a chime of our own
+#                   that mksnd.py makes. off puts none on
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -163,7 +168,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen= pictures=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen= pictures= sounds=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -194,6 +199,7 @@ while [ $# -gt 0 ]; do
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
     --pictures) pictures=$2; shift 2 ;;
+    --sounds) sounds=$2; shift 2 ;;
     --native-net) nativenet=$2; shift 2 ;;
     --no-open-check) noopen=1; shift ;;
     --compiler) compiler=$2; shift 2 ;;
@@ -212,6 +218,7 @@ if [ -n "$home" ]; then
     [ -n "$office" ] || office=$home/office
     [ -n "$out" ] || out=$home/out
     [ -n "$pictures" ] || [ ! -d "$home/pictures" ] || pictures=$home/pictures
+    [ -n "$sounds" ] || [ ! -d "$home/sounds" ] || sounds=$home/sounds
     [ -n "$nativenet" ] || [ ! -f "$home/LisaTCP.n68" ] || nativenet=$home/LisaTCP.n68
     if [ -z "$software" ]; then
         software=$home/software
@@ -304,11 +311,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,term,share,colour,tree,dig,pic ;;
+on) owntool=info,mand,clock,net,term,share,colour,tree,dig,pic,snd ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|term|share|colour|tree|dig|pic) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree, dig and pic" ;; esac
+        case "$word" in info|mand|clock|net|term|share|colour|tree|dig|pic|snd) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree, dig, pic and snd" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -701,7 +708,7 @@ a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t/mkdig.py" "$t"/icons/* \
-        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t"/a68pic/* "$t/mkpic.py" "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t"/a68pic/* "$t/mkpic.py" "$t"/a68snd/* "$t/mksnd.py" "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -713,7 +720,7 @@ if [ "$owntool" != off ]; then
         if [ "$compiler" = lpcc ]; then
             # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
             wanted=
-            for tool in info mand clock net term share colour tree dig pic; do
+            for tool in info mand clock net term share colour tree dig pic snd; do
                 case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
             done
             # shellcheck disable=SC2086 # $wanted holds the tools' words
@@ -1066,6 +1073,46 @@ if [ -n "$picobj" ] && [ "$pictures" != off ]; then
         else
             mv "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42"
             echo "build-lisa-os: the pictures did not fit on the disk (a larger --disk holds more): none put on" >&2
+        fi
+    fi
+fi
+
+# ---- Aurora68 Sound's sounds (28 December 2026), as the pictures: each of --sounds' files prepared once
+#      (OUT/sounds keeps them, each beside a note of the file it was made from), or the chime lisa-lpcc.sh made
+sndobj=
+[ -z "$a68tools" ] || sndobj=$(awk -F '\t' '$1 == 78 {print $2}' "$a68tools")
+if [ -n "$sndobj" ] && [ "$sounds" != off ]; then
+    set --
+    n=0
+    if [ -n "$sounds" ]; then
+        mkdir -p "$out/sounds"
+        for f in "$sounds"/*; do
+            case $(echo "$f" | tr 'A-Z' 'a-z') in *.mp3|*.flac|*.ogg|*.oga|*.wav|*.aif|*.aiff|*.aifc) ;; *) continue ;; esac
+            n=$((n + 1))
+            made="$(cksum < "$f" | awk '{print $1}') $(cksum < "$t/mksnd.py" | awk '{print $1}')"
+            if [ ! -s "$out/sounds/snd$n.snd" ] || [ "$(cat "$out/sounds/snd$n.made" 2> /dev/null)" != "$made" ]; then
+                if ! $py "$t/mksnd.py" make "$f" "$out/sounds/snd$n.snd" > "$out/sounds/snd$n.log" 2>&1; then
+                    echo "build-lisa-os: $f could not be prepared: $(tail -1 "$out/sounds/snd$n.log")" >&2
+                    n=$((n - 1))
+                    continue
+                fi
+                echo "$made" > "$out/sounds/snd$n.made"
+            fi
+            set -- "$@" "{T78}snd$n=$out/sounds/snd$n.snd"
+        done
+    fi
+    if [ "$n" = 0 ] && [ -s "${sndobj%.obj}.snd1" ]; then
+        set -- "{T78}snd1=${sndobj%.obj}.snd1"
+        n=1
+    fi
+    if [ "$n" -gt 0 ]; then
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        if $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --put "$@" >> "$out/put.log" 2>&1; then
+            echo "build-lisa-os: $n sound(s) for Aurora68 Sound on the disk"
+            rm -f "$out/lisa-profile.step1.dc42"
+        else
+            mv "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42"
+            echo "build-lisa-os: the sounds did not fit on the disk (a larger --disk holds more): none put on" >&2
         fi
     fi
 fi

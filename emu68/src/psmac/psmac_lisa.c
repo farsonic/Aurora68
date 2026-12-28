@@ -51,6 +51,7 @@
 #include "../lisa/lisa_patch.h"
 #include "../lisa/lisacard.h"
 #include "../alice/alice_net.h"
+#include "psmb.h"
 
 #define KERNEL_ALIAS 0xffffff9000000000ull
 
@@ -1439,6 +1440,167 @@ static int hostZoneRule(struct LisaMachine *m, int set, char *name, char *rule)
     __atomic_store_n(&zone_seq, zone_seq + 1, __ATOMIC_RELEASE);
     kprintf("[LISA] clock: the Lisa chose the zone %s (%s)\n", lisa_zone_name, lisa_zone_rule);
     return __atomic_load_n(&ntp_seq, __ATOMIC_ACQUIRE) != 0 ? 2 : 1;
+}
+
+/* ---------------- the sound card (docs/28 section 95) ---------------- */
+
+/* 28 December 2026. The board's sound card (lisa_board.h, LISA_CALL_SOUND) is played by the SE's sound code
+ * (psmac_audio.c) on core 1: its stream channel, the block and byte ring Aurora68 Play fills on a Macintosh, here in
+ * a window of the kernel's own that only the board's call writes, on core 0. lisa.sound= is the card's slot (3 by
+ * default, as slot 2 is where a Lisa 2's Office System records its parallel card), or off; mac.audio= chooses the
+ * output (hdmi, the default, jack or off). */
+#define SOUND_WINDOW (PSMB_OFF_STRRING + PSMB_STR_SIZE)
+#define SOUND_WAIT_MS 120       // a command the Pi has not taken yet: at most a STOP's fade (psmac_audio.c, 50 ms)
+
+void psmac_audio_start(uint8_t *win);    // psmac_audio.c
+
+static volatile struct psmb_stream *sound_stream;
+static uint8_t *sound_ring;
+static uint8_t *sound_window;
+static uint32_t sound_streams, sound_bytes, sound_waits;
+
+static void soundCommand(uint32_t cmd)
+{
+    volatile struct psmb_stream *str = sound_stream;
+    uint64_t until = psmac_counter() + counterFrequency() * SOUND_WAIT_MS / 1000;
+
+    // one command at a time: the one before must have been carried out
+    while (str->done_seq != str->cmd_seq && psmac_counter() < until) {
+        __asm__ volatile("yield");
+    }
+    if (str->done_seq != str->cmd_seq) {
+        sound_waits++;
+    }
+    str->cmd = cmd;
+    __asm__ volatile("dmb ish" ::: "memory");
+    str->cmd_seq = str->cmd_seq + 1;
+}
+
+static int hostSound(struct LisaMachine *m, int op, struct LisaSound *s, const uint8_t *data, uint32_t n)
+{
+    volatile struct psmb_stream *str = sound_stream;
+    uint32_t head;
+    uint32_t room;
+    uint32_t k;
+
+    (void)m;
+    if (str == 0) {
+        return 0;
+    }
+    // with no output core 1 never looks at the stream: a sound would neither play nor end, so none is taken, and
+    // the commands are not waited for (docs/28 section 95, the QEMU run)
+    if (str->out_kind == PSMB_SND_OUT_NONE && op != LISA_SOUND_STATUS && op != LISA_SOUND_VOLUME) {
+        return op == LISA_SOUND_STOP;
+    }
+    switch (op) {
+    case LISA_SOUND_START:
+        soundCommand(PSMB_STR_C_STOP);
+        soundCommand(PSMB_STR_C_STOP);      // waits for the first: the ring is empty when it is done
+        str->format = s->format;
+        str->pcm_rate = s->rate;
+        str->pcm_channels = s->channels;
+        str->pcm_bits = s->bits;
+        str->pcm_flags = s->flags;
+        str->data_bytes = s->data_bytes;
+        str->volume = (uint32_t)s->vol_left << 16 | s->vol_right;
+        str->start_ms = 0;
+        str->eof = 0;
+        for (k = 0; k < sizeof(str->title) - 1 && s->title[k] != 0; k++) {
+            str->title[k] = s->title[k];
+        }
+        str->title[k] = 0;
+        __asm__ volatile("dmb ish" ::: "memory");
+        str->title_seq = str->title_seq + 1;
+        soundCommand(PSMB_STR_C_START);
+        sound_streams++;
+        return 1;
+    case LISA_SOUND_WRITE:
+        head = str->head;
+        room = PSMB_STR_SIZE - (head - str->tail);
+        if (n > room) {
+            n = room;
+        }
+        for (k = 0; k < n; k++) {
+            sound_ring[(head + k) % PSMB_STR_SIZE] = data[k];
+        }
+        __asm__ volatile("dmb ish" ::: "memory");
+        str->head = head + n;
+        s->taken = n;
+        sound_bytes += n;
+        return 1;
+    case LISA_SOUND_END:
+        __asm__ volatile("dmb ish" ::: "memory");
+        str->eof = 1;
+        return 1;
+    case LISA_SOUND_STOP:
+        soundCommand(PSMB_STR_C_STOP);
+        return 1;
+    case LISA_SOUND_PAUSE:
+        soundCommand(PSMB_STR_C_PAUSE);
+        return 1;
+    case LISA_SOUND_RESUME:
+        soundCommand(PSMB_STR_C_RESUME);
+        return 1;
+    case LISA_SOUND_VOLUME:
+        str->volume = (uint32_t)s->vol_left << 16 | s->vol_right;
+        return 1;
+    case LISA_SOUND_STATUS:
+        s->state = (uint16_t)str->state;
+        if (str->done_seq != str->cmd_seq && str->cmd == PSMB_STR_C_START) {
+            s->state = LISA_SOUND_S_PLAYING;    // taken, and about to start: not the stream before's end
+        }
+        s->error = (uint16_t)str->error;
+        s->pos_ms = str->pos_ms;
+        s->length_ms = str->length_ms;
+        s->s_rate = str->rate;
+        s->s_channels = (uint16_t)str->channels;
+        s->bitrate = (uint16_t)str->bitrate;
+        s->room = PSMB_STR_SIZE - (str->head - str->tail);
+        s->buffered = str->buffered + (str->head - str->tail);
+        s->out_kind = (uint16_t)str->out_kind;  // PSMB_SND_OUT_* has LISA_SOUND_OUT_*'s numbers
+        s->out_rate = str->out_rate;
+        s->underruns = str->underruns;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// core 0, before the Lisa starts: the card in its slot, and its window
+static void soundSetUp(struct LisaMachine *m)
+{
+    const char *option = psmac_option("lisa.sound");
+    int slot = 3;
+    uintptr_t window;
+
+    if (option != 0 && option[0] >= '1' && option[0] <= '3' && option[1] == 0) {
+        slot = option[0] - '0';
+    } else if (option != 0 && !optionIs("lisa.sound", "on")) {
+        kprintf("[LISA] lisa.sound=%s: no sound card\n", option);
+        return;
+    }
+    window = carve(SOUND_WINDOW);
+    if (window == 0) {
+        kprintf("[LISA] sound: no memory for the sound card\n");
+        return;
+    }
+    sound_window = (uint8_t *)(KERNEL_ALIAS + window);
+    sound_stream = (volatile struct psmb_stream *)(sound_window + PSMB_OFF_STREAM);
+    sound_ring = sound_window + PSMB_OFF_STRRING;
+    m->sound_slot = (uint8_t)slot;
+    m->sound = hostSound;
+    kprintf("[LISA] sound: the sound card (type $%04x) in slot %d\n", LISA_SOUND_ID, slot);
+}
+
+// core 1, before its loop: the output, as the SE's card starts it
+static void soundStart(void)
+{
+    if (sound_window != 0) {
+        psmac_audio_start(sound_window);
+        kprintf("[LISA] sound: the output is %s\n", sound_stream->out_kind == PSMB_SND_OUT_HDMI ? "HDMI"
+                : sound_stream->out_kind == PSMB_SND_OUT_JACK ? "the jack" : sound_stream->out_kind ==
+                PSMB_SND_OUT_FILE ? "a file" : "nothing (mac.audio=off, or no output found)");
+    }
 }
 
 /* Core 3: lisa-tz.txt when the Lisa has chosen a zone (hostZoneRule) */
@@ -3507,6 +3669,7 @@ void psmac_lisa_core1(void)
     while (!__atomic_load_n(&services_ready, __ATOMIC_ACQUIRE)) {
         __asm__ volatile("yield");
     }
+    soundStart();
     psmac_usb_start();
     psmac_boot_mark("core 1: USB started");
     psmac_usb_core1();
@@ -3547,6 +3710,12 @@ void psmac_lisa_core2(void)
             kprintf("[LISA] floppies: %u sectors of their images to the card%s\n", floppy_written_back,
                     floppy_failed ? " (the card refused some)" : "");
         }
+    }
+    if (sound_streams != 0) {
+        kprintf("[LISA] sound: %u streams, %u bytes | state %u, error %u, %u ms of %u, %u Hz, %u kbit/s, %u underruns, "
+                "%u commands waited for\n", sound_streams, sound_bytes, sound_stream->state, sound_stream->error,
+                sound_stream->pos_ms, sound_stream->length_ms, sound_stream->rate, sound_stream->bitrate,
+                sound_stream->underruns, sound_waits);
     }
     last_cycles = cycles;
     psmac_usb_report();
@@ -3703,6 +3872,7 @@ int psmac_lisa_boot(void *image, uint32_t size)
         cardNet(machine);
     }
     zoneLoad();
+    soundSetUp(machine);
     if (remoteWanted() || psmac_option("mac.remotefile") != 0) {
         /* room for a disk image that comes in through the remote control, until it is whole and judged */
         uintptr_t staging = carve(((profile_bytes + 511) & ~511u) + FLOPPY_BYTES);

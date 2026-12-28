@@ -305,7 +305,7 @@ int main(void)
     m->mmu.segment[0][1] = *s;
     m->mmu.segment[0][1].base = phys;
 
-    check("level 14", readRegister(m, LISA_CALL_VERSION_LEVEL), 14);
+    check("level 15", readRegister(m, LISA_CALL_VERSION_LEVEL), 15);
     check("not offered without a plane", readRegister(m, LISA_CALL_COLOUR_DRAW), 0);
     check("offered", lisaSetColour(m, buffer, LISA_COLOUR_BYTES), 1);
     check("the register: 1", readRegister(m, LISA_CALL_COLOUR_DRAW), 1);

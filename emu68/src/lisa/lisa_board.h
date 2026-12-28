@@ -39,6 +39,18 @@
  * drawing call of LisaGraf's, as the board found it. base: the logical address; phys: where that is in RAM;
  * row_bytes and the bounds as LisaGraf has them; screen: 1 when it is the screen, the bounds' top left being at
  * x0, y0 on it; stash: the pairs kept for it (colour_stash), or -1 */
+/* 28 December 2026, level 15: what the sound card's call carries both ways (lisa_board.c, soundCall; the block's
+ * layout is in LISA_SOUND_BLOCK's note below). From the Lisa: a stream's format and layout, its length, the volume
+ * and its title (a Pascal string). From the host: the state of what plays, and how many bytes a write took */
+struct LisaSound {
+    uint16_t format, channels, bits, flags;
+    uint32_t rate, data_bytes;
+    uint16_t vol_left, vol_right;
+    char title[32];
+    uint16_t state, error, s_channels, bitrate, out_kind;
+    uint32_t pos_ms, length_ms, s_rate, room, buffered, out_rate, underruns, taken;
+};
+
 struct LisaColourBits {
     uint32_t base, phys;
     int16_t row_bytes, top, left, bottom, right;
@@ -178,6 +190,14 @@ struct LisaMachine {
      * sets the clock itself; set 0: the host's zone
      * into name[32] and rule[48], 1 if it has one. 0: the call is not offered */
     int (*zone_rule)(struct LisaMachine *m, int set, char *name, char *rule);
+    /* level 15 (below, LISA_CALL_SOUND): the sound card. sound_slot is the slot it is in (1 to 3, 0 none: set by
+     * the host, which then has sound); sound carries out one LISA_SOUND_* operation with the card's state in s and,
+     * for LISA_SOUND_WRITE, n bytes at data, and returns 1 when done; snd_buf holds the bytes a write copies */
+    uint8_t sound_slot;
+    uint8_t sound_on;               /* a stream was started since the last reset or stop */
+    int (*sound)(struct LisaMachine *m, int op, struct LisaSound *s, const uint8_t *data, uint32_t n);
+    uint32_t sound_calls, sound_bytes;
+    uint8_t snd_buf[8192];          /* LISA_SOUND_CHUNK */
     /* level 8: the colour plane (below, lisaSetColour): a pair a pixel (level 9: two bytes, LISA_COLOUR_WIDE),
      * the screen's width a line; the screen's bits at the last scan; a count a line, raised when its pairs change.
      * on: in use since the last reset, scanned at each retrace; pair: what pixels that change are given; the
@@ -306,7 +326,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 14u
+#define LISA_CALL_LEVEL 15u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -486,6 +506,46 @@ struct LisaMachine {
  * copy and scaled as it scaled it; D1.W 0 forgets the bitmap. D0 comes back 1 when taken. Read, the register is 1
  * when the plane is offered. A reset forgets the bitmap. (docs/28 section 94) */
 #define LISA_PIXELS_BLOCK 16
+/* 28 December 2026, level 15: a sound card. The owner asked "Can we create a sound card for the Lisa so we can play
+ * audio", then "Could adapt the one for the SE we have?" and "This would need to be seen as an expansion card". The
+ * card sits in one of the Lisa's three slots (the host chooses which) and answers there as Lisa OS looks for cards:
+ * a read of the slot's first bytes is no bus error, and its odd bytes at +1 and +3 give the card's type, $0A68
+ * (LISA_SOUND_ID; the high four bits clear, so the boot ROM finds no boot code on it). An empty slot is a bus error,
+ * read or written, as on a Lisa, which is how Lisa OS tells there is no card (until level 15 empty slots read $FF,
+ * and Lisa OS saw a card of type $FFF in each of the three). Programs, which cannot reach
+ * the slots' addresses, play through this call: with D0.W = LISA_CALL_WRITE | LISA_CALL_SOUND, D1.W the operation
+ * and A0 a block of LISA_SOUND_BLOCK bytes in the program's memory, big-endian:
+ *   START: format at 8 (LISA_SOUND_MPEG, _PCM, _FLAC, _OGG), channels at 10, rate at 12 (a long), bits at 16,
+ *          flags at 18 (LISA_SOUND_LE, _UNSIGNED), the stream's length in bytes at 20 (a long, 0 not known), the
+ *          volume left and right at 24 and 26 (256 full), its title at 28 (a Pascal string in 32 bytes). Anything
+ *          playing stops; the bytes then follow by WRITE.
+ *   WRITE: the bytes' address at 0, how many at 4 (longs); the card takes what it has room for, at most
+ *          LISA_SOUND_CHUNK, and writes how many at 4.
+ *   END: the last byte has been written.  STOP: silence, everything forgotten.  PAUSE, RESUME.
+ *   VOLUME: left and right at 24 and 26.
+ *   STATUS: the card writes the block: state at 0 (LISA_SOUND_S_*), error at 2, the played time at 4 and the
+ *          length at 8 (milliseconds, longs; the length 0 while not known), the stream's rate at 12 (a long),
+ *          channels at 16, kilobits a second at 18, the bytes a WRITE would take now at 20, the bytes held and not
+ *          yet played at 24 (longs), the output at 28 (LISA_SOUND_OUT_*), its rate at 32 and the underruns at 36
+ *          (longs), the slot at 40.
+ * D0 comes back 1 when done, 0 when not (no card, a bad block). Read, the register is the card's slot, 0 none.
+ * The host decodes MPEG audio, FLAC and Ogg Vorbis, and plays PCM, on the Pi as the SE's sound card does. A reset
+ * stops the sound. (docs/28 section 95) */
+#define LISA_SOUND_BLOCK 64
+#define LISA_SOUND_CHUNK 8192u
+#define LISA_SOUND_ID 0x0a68u
+enum {
+    LISA_SOUND_STATUS = 1, LISA_SOUND_START = 2, LISA_SOUND_WRITE = 3, LISA_SOUND_END = 4, LISA_SOUND_STOP = 5,
+    LISA_SOUND_PAUSE = 6, LISA_SOUND_RESUME = 7, LISA_SOUND_VOLUME = 8
+};
+enum { LISA_SOUND_MPEG = 1, LISA_SOUND_PCM = 2, LISA_SOUND_FLAC = 3, LISA_SOUND_OGG = 4 };
+#define LISA_SOUND_LE 1u
+#define LISA_SOUND_UNSIGNED 2u
+enum {
+    LISA_SOUND_S_IDLE = 0, LISA_SOUND_S_PLAYING = 1, LISA_SOUND_S_PAUSED = 2, LISA_SOUND_S_ENDED = 3,
+    LISA_SOUND_S_ERROR = 4
+};
+enum { LISA_SOUND_OUT_NONE = 0, LISA_SOUND_OUT_HDMI = 1, LISA_SOUND_OUT_JACK = 2, LISA_SOUND_OUT_FILE = 3 };
 #define LISA_COLOUR_INK_MASK 0xffff00ffu
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
@@ -532,6 +592,8 @@ enum {
     LISA_CALL_ZONE_RULE = 31,       /* level 13: 1 if offered; written (A0 the block, D1 1 set or 0 get), 1 done */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
     LISA_CALL_COLOUR_PIXELS = 96,   /* level 14: 1 if offered; written (A0 the block, D1 1 set or 0 forget), 1 taken */
+    LISA_CALL_SOUND = 97,           /* level 15: the sound card's slot, 0 none; written (A0 the block, D1 the
+                                       operation, LISA_SOUND_*), 1 done */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
 #define LISA_HOST_UNKNOWN 0

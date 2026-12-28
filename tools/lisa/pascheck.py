@@ -17,10 +17,14 @@
 #   shadow      a local or parameter with the name of an outer routine (legal, but the routine cannot then be
 #               called inside); with --unit FILE the unit's interface counts as outer too
 #   comments    a { inside a comment, a } outside one, and BEGIN, CASE and RECORD against END
+#   selfcall    (28 December 2026) the name of a function without parameters read inside its own body: in Pascal
+#               that is a call of the function, not the value it has been given. Aurora68 Sound's first build
+#               wrote "GoodHead := ...; IF GoodHead THEN ...", which called GoodHead without end: the stack ran
+#               out and the tool never opened its window (docs/28-lisa.md section 95)
 #   guard       a condition with AND or OR that compares a name and also indexes with it: both sides are
 #               worked out, so the comparison does not protect the index. Lines under {$R-} are left out.
 #
-# The eight-character check is Riptide's tests/lisa/names8.py. Exit status 1 for any of the first three; the
+# The eight-character check is Riptide's tests/lisa/names8.py. Exit status 1 for any of the first four; the
 # guard check is a warning to read, and can be wrong. The build runs this before compiling (lisa-lpcc.sh,
 # lisa-a68tools.sh).
 #
@@ -191,6 +195,49 @@ def shadows(code, outer):
     return found
 
 
+def selfcalls(code):
+    found = []
+    toks = tokens(code)
+    for i, (t, no) in enumerate(toks):
+        if t.upper() != 'FUNCTION' or i + 2 >= len(toks):
+            continue
+        given = toks[i + 1][0]
+        name = given.upper()
+        j = i + 2
+        if toks[j][0] == '(':
+            continue                                # with parameters: a call needs them, so a read is no call
+        while j < len(toks) and toks[j][0] != ';':
+            j += 1
+        if j + 1 < len(toks) and toks[j + 1][0].upper() in ('FORWARD', 'EXTERNAL'):
+            continue
+        # the body: nested routines' blocks first, then its own; the scan ends with its own block's END
+        depth = 0
+        blocks = 0
+        nested = 0
+        k = j + 1
+        while k < len(toks):
+            u = toks[k][0].upper()
+            if u in ('PROCEDURE', 'FUNCTION') and depth == 0:
+                m = k + 2
+                while m < len(toks) and toks[m][0] != ';':
+                    m += 1
+                if not (m + 1 < len(toks) and toks[m + 1][0].upper() in ('FORWARD', 'EXTERNAL')):
+                    nested += 1
+            elif u in ('BEGIN', 'CASE', 'RECORD'):
+                depth += 1
+            elif u == 'END':
+                depth -= 1
+                if depth == 0:
+                    blocks += 1
+                    if blocks > nested:
+                        break
+            elif u == name and depth > 0 and (k + 1 >= len(toks) or toks[k + 1][0] != ':='):
+                found.append('line %d: %s is read inside its own body: that calls %s again' % (toks[k][1], given,
+                                                                                                given))
+            k += 1
+    return found
+
+
 def guards(text, code):
     found = []
     checked = True
@@ -245,7 +292,7 @@ def main(argv):
         outer = dict(extra)
         for k, v in outer_names(code).items():
             outer.setdefault(k, []).extend(v)
-        errors = comments(text) + duplicates(code) + shadows(code, outer)
+        errors = comments(text) + duplicates(code) + shadows(code, outer) + selfcalls(code)
         warnings = guards(text, code)
         for e in errors:
             print('%s: %s' % (path, e))

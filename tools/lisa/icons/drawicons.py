@@ -230,11 +230,29 @@ def pictures():
     return im
 
 
+def sound():
+    """28 December 2026, Aurora68 Sound: a loudspeaker, its cone in blue, three waves going out from it in orange
+    and red, and a note in purple above them"""
+    im, d = canvas()
+    d.rectangle([6, 12, 12, 20], fill=BLACK)                   # the magnet, then the cone
+    d.polygon([(12, 12), (22, 4), (22, 28), (12, 20)], fill=BLUE, outline=BLACK)
+    d.line([22, 4, 22, 28], fill=BLACK)
+    for k, ink in enumerate((ORANGE, RED, ORANGE)):            # the waves: arcs of ellipses, half again as tall
+        r = 5 + 5 * k
+        d.arc([22 - r, 16 - int(r * 1.5), 22 + r, 16 + int(r * 1.5)], -40, 40, fill=ink)
+        d.arc([23 - r, 16 - int(r * 1.5), 23 + r, 16 + int(r * 1.5)], -40, 40, fill=ink)
+    d.ellipse([40, 5, 43, 8], fill=PURPLE)                     # a note
+    d.line([43, 0, 43, 7], fill=PURPLE)
+    d.line([43, 0, 46, 2], fill=PURPLE)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
          ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
          ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree),
-         ('a68dig', 76, 'LisaDig', dig), ('a68pic', 77, 'Aurora68 Pictures', pictures))
+         ('a68dig', 76, 'LisaDig', dig), ('a68pic', 77, 'Aurora68 Pictures', pictures),
+         ('a68snd', 78, 'Aurora68 Sound', sound))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))

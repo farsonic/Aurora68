@@ -20,9 +20,11 @@
 #                  interface lisa-osbuild.sh --lpcc left (psyscall.obj), in place of --build
 #   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj,
 #                  a68tree.obj, a68dig.obj (and a68dig.bank, its questions), a68pic.obj (and a68pic.pic1, a picture
-#                  of every colour made by mkpic.py sample), and lpcc/ with
+#                  of every colour made by mkpic.py sample), a68snd.obj (and a68snd.snd1, a chime made by mksnd.py
+#                  sample), and lpcc/ with
 #                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
-#   the tools      all ten when none is named (pic, Aurora68 Pictures, tools/lisa/a68pic, from 28 December 2026;
+#   the tools      all eleven when none is named (snd, Aurora68 Sound, tools/lisa/a68snd, and pic, Aurora68
+#                  Pictures, tools/lisa/a68pic, both from 28 December 2026;
 #                  dig, LisaDig, tools/lisa/a68dig, from 24 December 2026; tree, Christmas Tree, tools/lisa/a68tree, from 23 December 2026;
 #                  term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
 #                  colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
@@ -49,7 +51,7 @@ while [ $# -gt 0 ]; do
     --libs) libs=$2; shift 2 ;;
     --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|mand|clock|net|term|share|colour|tree|dig|pic) tools="$tools $1"; shift ;;
+    info|mand|clock|net|term|share|colour|tree|dig|pic|snd) tools="$tools $1"; shift ;;
     *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
@@ -58,7 +60,7 @@ if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [
     sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info mand clock net term share colour tree dig pic"
+[ -n "$tools" ] || tools="info mand clock net term share colour tree dig pic snd"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -195,6 +197,7 @@ toolkey() {             # the tool's word: a checksum of all it is made from
     clock|net|term) files="$files $t/lisatcp/*" ;;
     dig) files="$files $t/a68dig/questions/* $t/mkdig.py" ;;
     pic) files="$files $t/mkpic.py" ;;
+    snd) files="$files $t/mksnd.py" ;;
     mand) n68=$(cd "$t/../.." && pwd)/sdk/native
           files="$files $n68/*.c $n68/*.h $n68/*.ld $n68/*.py $t/lisaarm.py" ;;
     esac
@@ -282,6 +285,7 @@ for tool in $stale; do
     tree)  source_file "$t/a68tree/a68tree.pas" TREE; compile TREE; link a68tree.obj TREE CALL ;;
     dig)   source_file "$t/a68dig/a68dig.pas" DIG; compile DIG; link a68dig.obj DIG CALL ;;
     pic)   source_file "$t/a68pic/a68pic.pas" PIC; compile PIC; link a68pic.obj PIC CALL ;;
+    snd)   source_file "$t/a68snd/a68snd.pas" SND; compile SND; link a68snd.obj SND CALL ;;
     esac
 done
 # each tool's icon beside its object (15 December 2026), and its line in tools.txt: the tool's number and its name
@@ -299,6 +303,7 @@ for tool in $tools; do
     tree) n=a68tree number=75 name='Christmas Tree' ;;
     dig) n=a68dig number=76 name='LisaDig' ;;
     pic) n=a68pic number=77 name='Aurora68 Pictures' ;;
+    snd) n=a68snd number=78 name='Aurora68 Sound' ;;
     *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
@@ -315,6 +320,11 @@ for tool in $tools; do
     # no pictures of the owner's are given (build-lisa-os.sh --pictures)
     if [ "$n" = a68pic ] && [ -e "$out/$n.obj" ] && { [ ! -s "$out/$n.pic1" ] || [ "$out/$n.obj" -nt "$out/$n.pic1" ]; }; then
         $py "$t/mkpic.py" sample "$out/$n.pic1" > /dev/null || { echo "lisa-lpcc: the sample picture was not made" >&2; exit 1; }
+    fi
+    # the same day: a chime of our own (tools/lisa/mksnd.py sample), put on the disk as {T78}snd1 when no sounds of
+    # the owner's are given (build-lisa-os.sh --sounds)
+    if [ "$n" = a68snd ] && [ -e "$out/$n.obj" ] && { [ ! -s "$out/$n.snd1" ] || [ "$out/$n.obj" -nt "$out/$n.snd1" ]; }; then
+        $py "$t/mksnd.py" sample "$out/$n.snd1" > /dev/null || { echo "lisa-lpcc: the sample sound was not made" >&2; exit 1; }
     fi
     printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
 done
