@@ -192,6 +192,7 @@ static uint8_t row_valid[VIEW_ROWS_MAX];
 static uint32_t colour_buffer[LISA_COLOUR_BYTES / 4];
 static uint32_t row_colour[VIEW_ROWS_MAX];
 static uint32_t panel_drawn = ~0u;
+static uint32_t scan_row;                   /* where the next look at the rows begins (docs/28 section 93) */
 static uint64_t next_frame;
 static uint32_t frames;
 
@@ -2479,6 +2480,7 @@ static void viewChange(uint32_t width, uint32_t height, int tall)
     memset(frame, 0, (size_t)frame_pitch * frame_h);
     arm_flush_cache((uintptr_t)frame, frame_pitch * frame_h);
     memset(row_valid, 0, sizeof(row_valid));
+    scan_row = 0;
     pointer_known = 0;              /* the remote's pointer starts from the corner of the new screen */
 }
 
@@ -2650,19 +2652,27 @@ static void displayService(void)
         }
         panel_drawn = sequence;
     }
-    for (uint32_t y = 0; y < view_h; y++) {
+    if (scan_row >= view_h) {
+        scan_row = 0;
+    }
+    // Round the rows from where the last turn stopped, so rows that change all the time (an animation) cannot
+    // keep the ones below them from being drawn; and draw from the copy compared, never from the screen the 68000
+    // is drawing in meanwhile on core 0, or a pointer drawn and rubbed out between the two stays on HDMI.
+    for (uint32_t n = 0; n < view_h; n++) {
+        uint32_t y = scan_row;
         const uint8_t *bits = screen + (size_t)y * view_bytes;
         uint8_t *kept = shown + (size_t)y * view_bytes;
         uint32_t colour = lisaColourRow(machine, y);      /* before the pairs (lisa_board.h) */
         const uint16_t *plane = lisaColourPlane(machine, (int)view_w, (int)view_h);
 
+        scan_row = y + 1 < view_h ? y + 1 : 0;
         if (row_valid[y] && row_colour[y] == colour && memcmp(bits, kept, view_bytes) == 0) {
             continue;
         }
         memcpy(kept, bits, view_bytes);
         row_valid[y] = 1;
         row_colour[y] = colour;
-        convertRow(bits, plane != 0 ? plane + (size_t)y * view_w : 0, y);
+        convertRow(kept, plane != 0 ? plane + (size_t)y * view_w : 0, y);
         if (psmac_counter() - now > frequency / 3000) {     /* a third of a millisecond, then USB's turn */
             next_frame = now;
             break;

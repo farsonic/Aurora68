@@ -81,4 +81,8 @@ $cc $flags -Wall -Wextra -Werror -o slicetest "$top/tools/lisa/slicetest.c" lisa
 # 15 December 2026: LisaTCP's native provider on the board's 68000 (Riptide's LisaTCP.n68, its tests)
 $cc $flags -Wall -Wextra -Werror -o n68run "$top/tools/lisa/n68run.c" lisa_board.o lisa_mmu.o \
     lisa_via.o lisa_cops.o lisa_date.o lisa_video.o lisa_fdc.o lisa_sony.o lisa_profile.o lisa_6504.o lisa_scc.o m68kcpu.o m68kops.o m68kdasm.o
+# 28 December 2026: the kernel's copy of the screen to HDMI (psmac_lisa.c's convertRow and displayService, cut out)
+awk '/^static void convertRow\(/{p=1} /^\/\* ---------------- the remote control/{p=0} p' \
+    "$top/emu68/src/psmac/psmac_lisa.c" > showloop.inc
+$cc $flags -Wall -Wextra -Werror -I. -o showtest "$top/tools/lisa/showtest.c"
 echo "lisarun: $out/lisarun"

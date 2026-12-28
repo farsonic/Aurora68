@@ -6480,3 +6480,32 @@ when the time is up.
 The diskette is not in this repository: the program is linked with the Workshop's libraries (as the SLIP floppy,
 section 56.3); it went to the owner with a READ-ME. Not tried: a real Lisa, a real 400 KB drive, the Workshop's
 build of the game.
+
+## 93. Windows and the pointer left behind on HDMI, 28 December 2026
+
+The owner sent a photograph of the Pi's 1920 by 1080 screen, with LisaDig, LisaDraw, Lagoon, the disk's window and the
+Christmas Tree open, and wrote: "Not getting proper screen refreshes on the Lisa / Getting some ghosting with the mouse
+cursor also". In the picture LisaDig's shaft runs on below its window, and the bottom edges and scroll boxes of
+windows that had been somewhere else are drawn across LisaDig and the desktop. Everything left over lies below the
+tree's window; above it the screen is as it should be.
+
+The Lisa draws its screen, its pointer included, in its own memory; core 3 copies it to the VideoCore's buffer
+(`displayService` in `psmac_lisa.c`, section 11.1) while core 0 runs the Lisa. Reading that loop found two faults,
+both there since 13 December:
+
+- **Every turn began at the top.** A turn copies changed rows for a third of a millisecond and then lets USB have the
+  core. The next turn began again at row 0. Rows that change at every turn, as the tree's lights and snow do, took
+  every turn, and the rows below them were not looked at again until the animation stopped: on the Lisa's own screen
+  of 364 rows that never happened, but a row of 1920 pixels costs some tens of microseconds on a Pi 3, so a turn holds
+  only a few. A turn now begins at the row after the last one it looked at, and goes round.
+- **A row was drawn from the screen, not from its copy.** The loop compared a row with its copy of what had been
+  drawn, took a new copy, and then drew the row from the Lisa's screen. What the 68000 drew between the two, a
+  pointer drawn and rubbed out a moment later, went to HDMI while the copy said it was not there, and the row was not
+  drawn again until something else in it changed. A row is now drawn from the copy, so HDMI shows what the next
+  comparison compares with.
+
+`tools/lisa/showtest.c`, on a PC, cuts the two functions out of `psmac_lisa.c` as they are (build.sh does it) and runs
+them with a clock that moves as rows are written and a "68000" that draws while they are: a piece of the pointer drawn
+and rubbed out between the two HDMI rows of one Lisa row, and an animation in rows 100 to 399 with a window put below
+it. The loop as it was fails both checks; the loop now passes all four. The kernel built (warnings as errors);
+colourtest, drawtest and desktest pass as before. Not yet tried on the Pi; the disk does not change.
