@@ -42,6 +42,8 @@
 #   lisaput.py IMAGE OUT --replace NAME=FILE  new contents for a file already there (in place when the length is
 #                                             the same; otherwise in new pages, the old ones freed; on a
 #                                             floppy image only when the length is the same)
+#   lisaput.py IMAGE OUT --put NAME=FILE      (28 December 2026, for Aurora68 Pictures' pictures, which come and
+#                                             go) as --replace for a file already there, as a new file otherwise
 #   ... --volume-name NAME                    the volume's name (up to 32 characters)
 #   ... --tool-label NAME=TITLE               after the files: the desktop's label on a tool's program file
 #                                             ({Tn}obj), which is where the Office System's desktop reads the
@@ -620,7 +622,8 @@ def main(argv):
         del rest[at:at + 2]
     if not rest:
         rest = ['--list', os.devnull]
-    replace = rest[0] == '--replace'
+    replace = rest[0] in ('--replace', '--put')
+    either = rest[0] == '--put'
     if replace:
         rest = rest[1:]
     if rest[0] == '--list' and len(rest) == 2:
@@ -635,7 +638,7 @@ def main(argv):
             name, path = item.split('=', 1)
             pairs.append((name, path))
     try:
-        if replace and lisafs.LisaVolume(argv[1]).tag_bytes == 12:
+        if replace and not either and lisafs.LisaVolume(argv[1]).tag_bytes == 12:
             for name, size, sfile in replace_on_floppy(argv[1], argv[2], pairs):
                 print('%-32s %8d bytes, file %d (replaced on the floppy)' % (name, size, sfile))
             return 0
@@ -643,8 +646,9 @@ def main(argv):
         for name, path in pairs:
             with open(path, 'rb') as f:
                 data = f.read()
-            sfile = vol.overwrite(name, data) if replace else vol.put(name, data)
-            print('%-32s %8d bytes, file %d%s' % (name, len(data), sfile, ' (replaced)' if replace else ''))
+            there = replace and (not either or any(f[0].lower() == name.lower() for f in vol.catalog()))
+            sfile = vol.overwrite(name, data) if there else vol.put(name, data)
+            print('%-32s %8d bytes, file %d%s' % (name, len(data), sfile, ' (replaced)' if there else ''))
         for name, title in labels:
             vol.set_tool_label(name, title)
             print('%-32s labelled "%s"' % (name, title))

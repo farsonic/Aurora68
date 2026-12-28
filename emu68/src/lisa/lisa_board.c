@@ -745,6 +745,8 @@ static uint16_t callRegister(struct LisaMachine *m, unsigned r)
         return !m->colour_offered ? 0 : m->colour_off ? 2 : 1;
     case LISA_CALL_COLOUR_DRAW:
         return m->colour_offered && !m->colour_off;
+    case LISA_CALL_COLOUR_PIXELS:
+        return m->colour_offered;
     case LISA_CALL_RAM_SPEED:
         return (uint16_t)m->ram16;
     case LISA_CALL_DISK_SPEED:
@@ -3060,6 +3062,44 @@ static void colourRgnMask(struct ColourRgn *r, int v, uint8_t *mask, uint8_t *tm
     }
 }
 
+// a picture's colours over a copy's srcRect, a byte a pixel from the program's memory (level 14), into colour_kept
+static int colourPixelPairs(struct LisaMachine *m, const struct LisaColourDraw *d)
+{
+    const int16_t *box = m->pix_box;
+    uint32_t across = (uint32_t)(box[3] - box[1]);
+    uint32_t i = 0;
+    uint8_t chunk[256];
+
+    for (int v = d->src_rect[0]; v < d->src_rect[2]; v++) {
+        int h = d->src_rect[1];
+
+        while (h < d->src_rect[3]) {
+            int a = h < box[1] ? box[1] : h;
+            int e = d->src_rect[3] > box[3] ? box[3] : d->src_rect[3];
+            int n;
+
+            if (v < box[0] || v >= box[2] || a >= e) {
+                for (; h < d->src_rect[3]; h++, i++) {
+                    m->colour_kept[i] = LISA_COLOUR_PLAIN;
+                }
+                break;
+            }
+            for (; h < a; h++, i++) {
+                m->colour_kept[i] = LISA_COLOUR_PLAIN;
+            }
+            n = e - a > (int)sizeof(chunk) ? (int)sizeof(chunk) : e - a;
+            if (!lisaGuestCopy(m, m->pix_bytes + (uint32_t)(v - box[0]) * across + (uint32_t)(a - box[1]), chunk,
+                               (uint32_t)n, 0)) {
+                return 0;
+            }
+            for (int k = 0; k < n; k++, h++, i++) {
+                m->colour_kept[i] = LISA_COLOUR_WIDE(chunk[k], chunk[k]);
+            }
+        }
+    }
+    return 1;
+}
+
 /* the pairs a copy's source has over its srcRect, into colour_kept (srcRect's width a line): 0 when too large */
 static int colourSourcePairs(struct LisaMachine *m, const struct LisaColourDraw *d)
 {
@@ -3070,6 +3110,9 @@ static int colourSourcePairs(struct LisaMachine *m, const struct LisaColourDraw 
 
     if (sw <= 0 || sh <= 0 || (uint32_t)sw * (uint32_t)sh > LISA_COLOUR_PIXELS) {
         return 0;
+    }
+    if (d->src_pix) {
+        return colourPixelPairs(m, d);
     }
     for (int v = d->src_rect[0]; v < d->src_rect[2]; v++) {
         for (int h = d->src_rect[1]; h < d->src_rect[3]; h++, i++) {
@@ -3364,7 +3407,8 @@ static int colourDrawBegin(struct LisaMachine *m, unsigned kind, uint32_t params
         d->rgn[1] = colourBe32(p + 4);
         d->rgn[2] = colourBe32(p);
         memcpy(d->clip, d->dst_rect, sizeof(d->clip));
-        d->src_pairs = d->mode < 8 && port_plain && (d->src.screen || d->src.stash >= 0);
+        d->src_pix = d->mode < 8 && m->pix_phys != 0xffffffffu && d->src.phys == m->pix_phys && !d->src.screen;
+        d->src_pairs = d->mode < 8 && ((port_plain && (d->src.screen || d->src.stash >= 0)) || d->src_pix);
     } else {
         if (!colourBitsRead(m, port + 2, &d->dst)) {
             return 0;
@@ -3474,6 +3518,7 @@ static int colourDraw(struct LisaMachine *m, uint32_t value, uint32_t params, ui
 static void colourReset(struct LisaMachine *m)
 {
     colourPaletteDefault(m);
+    m->pix_phys = 0xffffffffu;
     m->colour_exact = 0;
     m->colour_depth = 0;
     memset(m->colour_stash, 0, sizeof(m->colour_stash));
@@ -3486,6 +3531,36 @@ static void colourReset(struct LisaMachine *m)
         colourAllRows(m);
     }
     m->colour_screen = 0;
+}
+
+// level 14: the bitmap whose copies take their colours from a byte a pixel (lisa_board.h, LISA_CALL_COLOUR_PIXELS)
+static int colourPixels(struct LisaMachine *m, uint32_t value, uint32_t block)
+{
+    uint8_t b[LISA_PIXELS_BLOCK];
+    uint32_t phys = 0;
+
+    m->colour_calls++;
+    if (!m->colour_offered || value > 1) {
+        return 0;
+    }
+    if (value == 0) {
+        m->pix_phys = 0xffffffffu;
+        return 1;
+    }
+    if (!lisaGuestCopy(m, block & 0xffffffu, b, sizeof(b), 0)
+        || !lisaGuestSpan(m, colourBe32(b) & 0xffffffu, 1, 0, &phys)) {
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        m->pix_box[i] = (int16_t)colourBe16(b + 4 + 2 * i);
+    }
+    if (m->pix_box[2] <= m->pix_box[0] || m->pix_box[3] <= m->pix_box[1]) {
+        m->pix_phys = 0xffffffffu;
+        return 0;
+    }
+    m->pix_bytes = colourBe32(b + 12) & 0xffffffu;
+    m->pix_phys = phys;
+    return 1;
 }
 
 int lisaSetColour(struct LisaMachine *m, void *buffer, uint32_t bytes)
@@ -3674,6 +3749,10 @@ static int illegalInstruction(int opcode)
         } else if (r == LISA_CALL_COLOUR_ON) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)colourSwitch(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
+        } else if (r == LISA_CALL_COLOUR_PIXELS) {
+            m68k_set_reg(M68K_REG_D0, (uint32_t)colourPixels(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu,
+                                                             m68k_get_reg(NULL, M68K_REG_A0)));
+            return 1;
         } else if (r == LISA_CALL_ZONE_RULE) {
             m68k_set_reg(M68K_REG_D0, (uint32_t)zoneRuleCall(m, m68k_get_reg(NULL, M68K_REG_D1) & 0xffffu));
             return 1;
@@ -3708,6 +3787,7 @@ static void probeInstruction(void)
 int lisaInit(struct LisaMachine *m, uint8_t *ram, const uint8_t *rom, const uint8_t *io_rom, const uint8_t *vsrom)
 {
     memset(m, 0, sizeof(*m));
+    m->pix_phys = 0xffffffffu;
     m->speed16 = 16;
     m->speed_wanted = 16;
     m->host_busy = LISA_CALL_UNKNOWN;

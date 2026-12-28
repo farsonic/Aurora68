@@ -52,7 +52,7 @@ struct LisaColourBits {
 struct LisaColourDraw {
     uint32_t params, port;
     uint64_t at;
-    uint8_t kind, mode, snap, src_pairs;
+    uint8_t kind, mode, snap, src_pairs, src_pix;
     uint16_t pair;
     struct LisaColourBits src, dst;
     int16_t src_rect[4], dst_rect[4], clip[4];  /* top, left, bottom, right */
@@ -205,6 +205,11 @@ struct LisaMachine {
     uint32_t colour_calls;
     uint8_t colour_hidden;      /* level 10: the program has hidden the pointer (LISA_CALL_COLOUR_HIDDEN) */
     uint8_t colour_off;         /* level 11: colour switched off (LISA_CALL_COLOUR_ON) */
+    /* level 14 (LISA_CALL_COLOUR_PIXELS): the bitmap whose copies take a byte a pixel as their colours, where its
+     * first byte is in RAM (0xffffffff none), its bounds (top, left, bottom, right) and the bytes' address */
+    uint32_t pix_phys;
+    uint32_t pix_bytes;
+    int16_t pix_box[4];
     /* 15 December 2026, later: colours that black-and-white drawing covered or moved (lisa_board.c, colourKeep
      * and colourFollow). kept: the pair a pixel had; kept_on: 1 bit a pixel, kept holds one; kept_bits: the
      * pixel's bit then; moved: 1 bit a pixel, given its pair in this scan by colourFollow; src: 1 bit a pixel,
@@ -301,7 +306,7 @@ struct LisaMachine {
 #define LISA_PROBE_OPCODE 0xc140u
 #define LISA_PROBE_ASK 0x4136383fu      /* 'A68?' */
 #define LISA_PROBE_ANSWER 0x41363821u   /* 'A68!' */
-#define LISA_CALL_LEVEL 13u
+#define LISA_CALL_LEVEL 14u
 #define LISA_PACE_RAM 1u
 #define LISA_PACE_DISK 2u
 #define LISA_NATIVE_BLOCK 64
@@ -470,6 +475,17 @@ struct LisaMachine {
  * to the new zone itself (it has network time; the program must then leave the clock alone), else 0; D1.W 0: the host writes the zone it uses into the block (a zone from lisa.tz= alone
  * has an empty name), D0 1, or 0 if it has none. Read, the register is 1 when the call is offered. */
 #define LISA_ZONE_BLOCK 80
+/* 28 December 2026, level 14: a picture's own colours. The owner asked for "an app to show images" with "as many
+ * colours as we possibly can". A pixel of the plane is any of the 256; one call to give each its own would be a
+ * call a pixel. Instead a program keeps its picture as a bitmap off the screen (dithered black and white, what a
+ * Lisa without the plane shows) and, beside it, a byte a pixel: its colour. With D0.W = LISA_CALL_WRITE |
+ * LISA_CALL_COLOUR_PIXELS and D1.W 1, A0 is a block of LISA_PIXELS_BLOCK bytes in the program's memory: the
+ * bitmap's baseAddr (a long), its bounds (top, left, bottom, right, words) and the address of the bytes (a long;
+ * bottom - top rows of right - left bytes). From then on a CopyBits from that bitmap in a copy mode gives each
+ * pixel it covers the colour of its source pixel, as both colours of its pair, clipped as LisaGraf clipped the
+ * copy and scaled as it scaled it; D1.W 0 forgets the bitmap. D0 comes back 1 when taken. Read, the register is 1
+ * when the plane is offered. A reset forgets the bitmap. (docs/28 section 94) */
+#define LISA_PIXELS_BLOCK 16
 #define LISA_COLOUR_INK_MASK 0xffff00ffu
 #define LISA_COLOUR_CUBE 16
 #define LISA_COLOUR_GREYS 232
@@ -515,6 +531,7 @@ enum {
                                        A0 the routine's parameters, A1 thePort), 1 when the end is wanted */
     LISA_CALL_ZONE_RULE = 31,       /* level 13: 1 if offered; written (A0 the block, D1 1 set or 0 get), 1 done */
     LISA_CALL_NAME = 32,            /* the host's name, 32 registers */
+    LISA_CALL_COLOUR_PIXELS = 96,   /* level 14: 1 if offered; written (A0 the block, D1 1 set or 0 forget), 1 taken */
     LISA_CALL_VERSION = 64          /* the host's version, 32 registers */
 };
 #define LISA_HOST_UNKNOWN 0

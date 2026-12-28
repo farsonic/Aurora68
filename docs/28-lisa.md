@@ -6509,3 +6509,99 @@ them with a clock that moves as rows are written and a "68000" that draws while 
 and rubbed out between the two HDMI rows of one Lisa row, and an animation in rows 100 to 399 with a window put below
 it. The loop as it was fails both checks; the loop now passes all four. The kernel built (warnings as errors);
 colourtest, drawtest and desktest pass as before. Not yet tried on the Pi; the disk does not change.
+
+## 94. Aurora68 Pictures: a photograph in 256 colours, 28 December 2026
+
+With a photograph attached (a 1983 press picture of the Lisa), the owner wrote: "Create an app to show
+images. Let's use this attached image as an example and use as many colours as we possibly can".
+
+**How many.** The colour plane (sections 58 and 60) gives every pixel one colour of a palette of 256: 0 to 15 fixed (LisaGraf's
+eight and their neighbours), 16 to 255 a programs' palette (level 9). 256 at once is therefore the most a screen can
+show; a picture gets 240 colours chosen for it, beside the fixed sixteen it may also use, and the error that is left
+is spread over the neighbours (dithering), which to the eye gives many more shades. More than 256 at once would need a
+plane of another kind, sixteen bits a pixel of direct colour, which the board does not have; it is the next step if
+256 are not enough.
+
+**On the PC: `tools/lisa/mkpic.py`.** Python's standard library reads no pictures, so the tool brings its own readers:
+baseline JPEG (Huffman tables, any sampling, restart markers; progressive JPEGs are refused with a message), PNG (every
+colour type, eight and sixteen bits a sample, and the smaller depths of grey and palette pictures; an
+interlaced PNG is refused with a message) and PPM/PGM. Against Pillow on the owner's photograph the JPEG reader's pixels
+differ by 0.02 on average and 3 at most (of 255); 1400 by 955 pixels take 4.6 seconds. A Lisa's pixels are half again
+as tall as they are wide, so a picture gets two thirds of its rows; it is made no larger than 960 by 560 and never
+larger than it was. The 240 colours come from a median cut over the picture's colours and one round of k-means; the
+least used go last, to 232 to 255, the colours the Christmas Tree and Aurora68 Colours borrow while they run. Each
+pixel is then one of the 256 (Floyd and Steinberg's dither, a row left to right and the next right to left), and a
+black and white copy is made beside it with Bill Atkinson's dither, after a tone curve of 1.5: without the curve a
+face lost its features, the dither leaving light tones white (three curves compared on the photograph). The file
+(`A68P`, version 1) has a header of 1024 bytes (size, the bits' row length, the 240 colours as red, green, blue, a
+title), then the black and white rows, then a byte a pixel. The photograph makes 960 by 437, 255 colours, 473 KB.
+`mkpic.py sample OUT` draws a picture of every colour itself (hues across, shades down, a grey ramp; 560 by 280, to fit
+a Lisa's own screen), which the build puts on the disk when the owner gives no pictures: nothing copyrighted is in the repository or made by the build.
+
+**The board: level 14, `LISA_CALL_COLOUR_PIXELS` (register 96).** Painting a picture pixel by pixel through LisaGraf
+would be hundreds of thousands of calls. Instead a program names an off-screen bitmap and, beside it, a byte a pixel
+of colours (A0 the address of 16 bytes: the bitmap's baseAddr, its bounds, the bytes' address; D1 1 to name it, 0 to
+forget it). A copy from that bitmap in a copy mode (srcCopy and its kin) then gives each pixel it covers the pair
+(c, c) of its byte (a pair whose two colours are the same shows that colour whatever the bit, section 60), clipped
+and scaled exactly as LisaGraf clips and scales the bits, because the board follows the same copy it already follows
+for colour (section 69, LisaGraf's reports, and `colourSourcePairs`). The bitmap is matched by its physical address and may not be the screen;
+a reset forgets it. `drawtest` checks a copy clipped to a region (each pixel its colour, none outside the region), a
+copy at twice the size, the bitmap forgotten (plain again), and the reset.
+
+**The tool: Aurora68 Pictures** (`tools/lisa/a68pic`, tool 77, 8.7 KB). The pictures are the tool's files `{T77}pic1`,
+`{T77}pic2` and so on; the tool counts them at its start. It reads a band of rows at a time (up to 64 KB: the bits
+and the colours, from a data segment of its own, as the Mandelbrot keeps its counts), names the band to the board
+with `A68Pix` (in `a68call.asm`), and copies it to its window with one CopyBits, a band each time round its main loop
+when no event is waiting. A picture is shown at its own size, in the middle of the window (from its top left when the
+window is the smaller), and the build makes it no larger than the desktop can show. The Pictures menu: Next Picture,
+Previous Picture (also N, P and the space bar), Draw in Colour (K). The line above the picture gives its title, which of how many, its size and
+its colours. The palette is everyone's, so the picture's 240 colours are set while its window is the front one, and
+the palette a reset leaves (the cube and the greys) is put back when it is not, when it closes and when the tool is
+ended (LastWishes): as on a colour Macintosh, the front window has its colours and a picture behind it may be shown
+in the wrong ones until it is brought forward. A palette write only marks the rows for HDMI to be drawn again, so 240
+of them cost nothing to see. On a Lisa without the plane, with colour off (Aurora68's Draw in Colour) or on a real
+Lisa, the same copy shows the black and white copy.
+
+**The build.** `build-lisa-os.sh --pictures DIR` (with `--home`, `DIR/pictures` when it is there): every JPEG, PNG,
+PPM or PGM file in it, in the order of their names, is made into a picture once (`OUT/pictures` keeps each with the
+checksum of the file it came from) and put on the disk last of all, after the tools, so that a picture more or less
+makes nothing again that was made before; `lisaput.py --put` (new) replaces a file that is there and adds one that
+is not. A file that cannot be read is named and passed over; pictures that do not fit leave the disk as it was. Each
+picture takes about half a megabyte, so a 5 MB disk holds a few; `--pictures off` puts none on. Each is made to fit the
+window the desktop can give it (`--desktop`'s width less 60, its height less 90, at most 960 by 560: 660 by 274 on a
+Lisa's own 720 by 364), and a picture is made again when the desktop changes.
+
+**What the tests found** (lisarun, the full build of section 92 with the photograph and the sample on it, 1920 by 720).
+Four faults, in the order they showed:
+
+- On the first build, opening the tool brought "The Aurora68 Pictures tool is having technical difficulties
+  displaying" it, the desktop's word for a tool that stops with its window open (section 73). It drew the whole
+  picture in answer to the desktop's opening the window; it now draws between events, from its main loop, and only
+  while it is the active tool (`ImActive`), as the Mandelbrot draws its rows. That alone did not cure it (the third
+  and fourth faults below were the cause), but it is the right form and it was kept.
+- Colours below 128 came out wrong: the palette call wants the colour in the top byte of a long, and c times 2^24
+  overflows a LONGINT for c of 128 and up, so those are written as (c - 256) times 2^24; the first version used that
+  form for all of them, which overflows the other way below 128. Each now has the form for its half.
+- Still the tool failed whenever it fitted the picture to the window, and never at actual size. Taking the tool apart
+  a piece at a time (the caption alone, the bands without the board's call, without the copy) found the copy, and
+  colour switched off (`--colour none`, Apple's CopyBits untouched) changed nothing. A larger heap and a larger stack
+  changed nothing either.
+- Then Next Picture showed the second picture's caption and nothing more, and the tool answered no keys after it.
+  Marks drawn by a debugging copy at each step showed the copy beginning and never returning, and the last
+  instructions the 68000 ran were the Operating System's idle loop: the tool was not running away, its process had
+  stopped. The second picture drew when it was the first one opened, and stopped the tool when it was put in a larger
+  window, centred, 206 pixels in; at 198 it drew. LisaGraf's CopyBits shifts each row to the destination's place in
+  its word, and for some shifts it reads the word before the row. The first band's first row began at the first byte
+  of the band's data segment, so that word was outside the segment, and the process faulted where Pascal has no way
+  to say so. Fitting to the window, with its scaled copy, met the same edge. The bits now begin 64 bytes into the
+  segment and end 64 bytes before its end, and the second picture draws, centred, in colour; colour off shows the
+  black and white copy, and Previous Picture brings the photograph back.
+
+Fit in Window went with the third fault, before the fourth was understood; with the cause found it could come back,
+but a picture made for its desktop does not need it, and it is left out. The lesson for other tools: a bitmap handed
+to CopyBits should not begin at a data segment's first byte (the Mandelbrot copies from a global array, inside the
+tool's own data, and so never met it).
+
+The same day the main loop was changed once more: once the picture was drawn the tool waited in GetEvent while
+active, which the Mandelbrot never does; it now lets the others run when it has nothing to draw, as the Mandelbrot
+does. That was tried while the fourth fault was still unexplained and is not what cured it.

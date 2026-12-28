@@ -85,4 +85,23 @@
         .WORD   $71A6
         MOVE.W  D0,(SP)         ; the function's result
         JMP     (A1)
+;
+; 28 December 2026, for Aurora68 Pictures (register 96, level 14; the owner asked for "an app to show images"
+; with "as many colours as we possibly can"):
+;
+;       FUNCTION A68Pix(blk: LONGINT; doSet: INTEGER): INTEGER; EXTERNAL;
+;
+; blk is the address of 16 bytes (lisa_board.h, LISA_PIXELS_BLOCK): a bitmap's baseAddr, its bounds, and the
+; address of a byte a pixel, its colours; doSet 1 tells the board that copies from that bitmap take those colours,
+; 0 forgets it. 1 taken, 0 not. Register 96 written, A0 the block, D1 doSet. Only after A68There gave 1 and the
+; level is 14 or more.
+;
+        .FUNC   A68PIX,3
+        MOVE.L  (SP)+,A1        ; where to return to
+        MOVE.W  (SP)+,D1        ; doSet
+        MOVE.L  (SP)+,A0        ; the block
+        MOVE.W  #$8060,D0
+        .WORD   $71A6
+        MOVE.W  D0,(SP)         ; the function's result
+        JMP     (A1)
         .END

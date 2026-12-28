@@ -97,10 +97,15 @@
 #                   68000 against the Pi's ARM), Aurora68 Clock, Aurora68 Network (the network's settings
 #                   and state, docs/28-lisa.md), Aurora68 Terminal (telnet, ping and lookup; 16 December
 #                   2026) and Lagoon (network shares through the same card).
-#                   A list of info, mand, clock, net, term, share, colour, tree and dig builds those (colour: Aurora68
+#                   A list of info, mand, clock, net, term, share, colour, tree, dig and pic builds those (colour: Aurora68
 #                   Colours, LisaGraf's colours through the colour plane, from 15 December 2026; tree: Christmas
 #                   Tree, all 256 colours and its lights by the palette, from 23 December 2026; dig: LisaDig, the
-#                   game of rarer answers, with its questions, from 24 December 2026)
+#                   game of rarer answers, with its questions, from 24 December 2026; pic: Aurora68 Pictures, the
+#                   pictures of --pictures in 256 colours, from 28 December 2026)
+#   --pictures DIR  pictures for Aurora68 Pictures: each JPEG (baseline), PNG, PPM or PGM file in DIR, in the
+#                   order of their names, made into a Lisa picture by tools/lisa/mkpic.py and put on the disk as
+#                   {T77}pic1, {T77}pic2 and on (28 December 2026). With --home, DIR/pictures when it is there.
+#                   Without any, a picture of every colour mkpic.py draws itself. off puts none on
 #   --names, --switches, --edits, --speed   as tools/lisa/lisa-osbuild.sh has them
 #   --home DIR      one folder for everything, in place of the six options above: DIR/roms, DIR/src,
 #                   DIR/workshop, DIR/office, DIR/software and DIR/out, each made if it is not there; and
@@ -158,7 +163,7 @@
 # --fetch needs curl.
 set -e
 top=$(cd "$(dirname "$0")/../.." && pwd)
-roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen=
+roms= src= workshop= office= software= out= cpu=68000 ram=2 years=real owntool=on names=on switches=release edits= speed= check=0 fresh=0 fetch= home= osversion= disk=5 vsrom= bigdisk=0 desktop= nativenet= compiler=lpcc lpccdir= filer= noopen= pictures=
 usage() {
     sed -n '/^#   tools\/lisa\/build-lisa-os.sh/p' "$0" | sed 's/^# *//' >&2
     exit 2
@@ -188,6 +193,7 @@ while [ $# -gt 0 ]; do
     --fresh) fresh=1; shift ;;
     --fetch) fetch=$2; shift 2 ;;
     --home) home=$2; shift 2 ;;
+    --pictures) pictures=$2; shift 2 ;;
     --native-net) nativenet=$2; shift 2 ;;
     --no-open-check) noopen=1; shift ;;
     --compiler) compiler=$2; shift 2 ;;
@@ -205,6 +211,7 @@ if [ -n "$home" ]; then
     [ -n "$workshop" ] || workshop=$home/workshop
     [ -n "$office" ] || office=$home/office
     [ -n "$out" ] || out=$home/out
+    [ -n "$pictures" ] || [ ! -d "$home/pictures" ] || pictures=$home/pictures
     [ -n "$nativenet" ] || [ ! -f "$home/LisaTCP.n68" ] || nativenet=$home/LisaTCP.n68
     if [ -z "$software" ]; then
         software=$home/software
@@ -297,11 +304,11 @@ if [ -n "$osversion" ] && ! echo "$osversion" | grep -q -x -E '([1-9][0-9]?|[12]
     miss "--osversion is A.B.C: A from 1 to 327, B and C one digit each (the release is 13.3.1)"
 fi
 case "$owntool" in
-on) owntool=info,mand,clock,net,term,share,colour,tree,dig ;;
+on) owntool=info,mand,clock,net,term,share,colour,tree,dig,pic ;;
 off) ;;
 *)
     for word in $(echo "$owntool" | tr ',' ' '); do
-        case "$word" in info|mand|clock|net|term|share|colour|tree|dig) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree and dig" ;; esac
+        case "$word" in info|mand|clock|net|term|share|colour|tree|dig|pic) ;; *) miss "--tool is off, or a list of info, mand, clock, net, term, share, colour, tree, dig and pic" ;; esac
     done ;;
 esac
 case "$names" in on|off) ;; *) miss "--names is on or off" ;; esac
@@ -694,7 +701,7 @@ a68tools=
 if [ "$owntool" != off ]; then
     line="a68tools $compiler $owntool $(cksum < "$out/kernel/made.txt" | awk '{print $1}') $(stamp \
         "$t/lisa-a68tools.sh" "$t/lisa-lpcc.sh" "$t/lisaicon.py" "$t/mkzones.py" "$t/mkdig.py" "$t"/icons/* \
-        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t/lisatext.py" "$t/lisaarm.py" \
+        "$t"/a68info/* "$t"/a68mand/* "$t"/a68clock/* "$t"/a68net/* "$t"/a68term/* "$t"/lisatcp/* "$t"/a68share/* "$t"/a68color/* "$t"/a68tree/* "$t"/a68dig/*.pas "$t"/a68dig/questions/* "$t"/a68pic/* "$t/mkpic.py" "$t/lisatext.py" "$t/lisaarm.py" \
         "$top/sdk/native/a68arm.h" "$top/sdk/native/a68arm_rt.c" "$top/sdk/native/a68arm.ld" \
         "$top/sdk/native/mkblob.py") arm:$(sh "$t/lisa-a68tools.sh" --arm-check)"
     if done_already a68tools "$line" && [ -f "$out/a68tools/tools.txt" ]; then
@@ -706,7 +713,7 @@ if [ "$owntool" != off ]; then
         if [ "$compiler" = lpcc ]; then
             # the tools in the order lisa-a68tools.sh puts them in the desktop's list, whatever --tool's order
             wanted=
-            for tool in info mand clock net term share colour tree dig; do
+            for tool in info mand clock net term share colour tree dig pic; do
                 case ",$owntool," in *",$tool,"*) wanted="$wanted $tool" ;; esac
             done
             # shellcheck disable=SC2086 # $wanted holds the tools' words
@@ -1006,6 +1013,61 @@ if [ -n "$a68tools" ]; then
     $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --replace "$@" >> "$out/put.log"
     rm -f "$out/lisa-profile.step1.dc42"
     echo "build-lisa-os: Aurora68's tools on the disk are the ones just made"
+fi
+
+# ---- Aurora68 Pictures' pictures (28 December 2026), put on last of all, so that a picture more or less changes
+#      nothing that was made before: each of --pictures' files made into a Lisa picture once (OUT/pictures keeps
+#      them, each beside a note of the file it was made from), or the picture of every colour lisa-lpcc.sh made
+picobj=
+[ -z "$a68tools" ] || picobj=$(awk -F '\t' '$1 == 77 {print $2}' "$a68tools")
+if [ -n "$picobj" ] && [ "$pictures" != off ]; then
+    set --
+    n=0
+    # no larger than the desktop's window can show (the tool never makes a picture smaller or larger): the screen
+    # less the menu bar, the window's frame and title, the line above the picture and the margins; and at most
+    # 960 by 560, half a megabyte, which a Lisa reads in a few seconds
+    sw=720 sh=364
+    if [ -n "$desktop" ]; then
+        sw=${desktop%%x*}
+        sh=${desktop#*x}
+        sh=${sh%%,*}
+    fi
+    pw=$((sw - 60)) ph=$((sh - 90))
+    [ "$pw" -le 960 ] || pw=960
+    [ "$ph" -le 560 ] || ph=560
+    if [ -n "$pictures" ]; then
+        mkdir -p "$out/pictures"
+        for f in "$pictures"/*; do
+            case $(echo "$f" | tr 'A-Z' 'a-z') in *.jpg|*.jpeg|*.png|*.ppm|*.pgm) ;; *) continue ;; esac
+            n=$((n + 1))
+            made="$(cksum < "$f" | awk '{print $1}') $(cksum < "$t/mkpic.py" | awk '{print $1}') ${pw}x$ph"
+            if [ ! -s "$out/pictures/pic$n.pic" ] || [ "$(cat "$out/pictures/pic$n.made" 2> /dev/null)" != "$made" ]; then
+                title=$(basename "$f" | sed 's/\.[^.]*$//' | cut -c 1-31)
+                if ! $py "$t/mkpic.py" make "$f" "$out/pictures/pic$n.pic" --title "$title" --width "$pw" --height "$ph" \
+                        > "$out/pictures/pic$n.log" 2>&1; then
+                    echo "build-lisa-os: $f could not be made into a picture: $(tail -1 "$out/pictures/pic$n.log")" >&2
+                    n=$((n - 1))
+                    continue
+                fi
+                echo "$made" > "$out/pictures/pic$n.made"
+            fi
+            set -- "$@" "{T77}pic$n=$out/pictures/pic$n.pic"
+        done
+    fi
+    if [ "$n" = 0 ] && [ -s "${picobj%.obj}.pic1" ]; then
+        set -- "{T77}pic1=${picobj%.obj}.pic1"
+        n=1
+    fi
+    if [ "$n" -gt 0 ]; then
+        mv "$out/lisa-profile.dc42" "$out/lisa-profile.step1.dc42"
+        if $py "$t/lisaput.py" "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42" --put "$@" >> "$out/put.log" 2>&1; then
+            echo "build-lisa-os: $n picture(s) for Aurora68 Pictures on the disk"
+            rm -f "$out/lisa-profile.step1.dc42"
+        else
+            mv "$out/lisa-profile.step1.dc42" "$out/lisa-profile.dc42"
+            echo "build-lisa-os: the pictures did not fit on the disk (a larger --disk holds more): none put on" >&2
+        fi
+    fi
 fi
 
 # ---- --native-net: Riptide for the Lisa's own 68000, last, so that every way the disk was made above has it

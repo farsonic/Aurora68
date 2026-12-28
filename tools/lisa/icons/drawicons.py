@@ -213,11 +213,28 @@ def dig():
     return im
 
 
+def pictures():
+    """28 December 2026, Aurora68 Pictures: a picture in a frame, a blue sky, a yellow sun, green hills, a red roof"""
+    im, d = canvas()
+    d.rectangle([4, 2, 43, 29], outline=BLACK)
+    d.rectangle([5, 3, 42, 28], outline=BLACK)
+    for y in range(4, 28):                                     # the sky half-toned: grey on a Lisa without colour
+        for x in range(6 + y % 2, 42, 2):
+            d.point((x, y), fill=CYAN)
+    d.ellipse([31, 6, 37, 11], fill=WHITE, outline=ORANGE)
+    d.ellipse([32, 7, 36, 10], fill=YELLOW)
+    d.polygon([(6, 20), (14, 13), (22, 19), (29, 14), (41, 21), (41, 27), (6, 27)], fill=GREEN)
+    d.rectangle([12, 20, 19, 25], fill=WHITE, outline=BLACK)   # a house
+    d.polygon([(11, 20), (15, 16), (20, 20)], fill=RED)
+    d.rectangle([15, 22, 16, 25], fill=BROWN)
+    return im
+
+
 ICONS = (('a68info', 68, 'Aurora68: the processor', info), ('a68mand', 69, 'Aurora68 Mandelbrot', mandelbrot),
          ('a68clock', 70, 'Aurora68 Clock', clock), ('a68net', 71, 'Aurora68 Network', network),
          ('a68share', 72, 'Lagoon', lagoon), ('a68color', 73, 'Aurora68 Colours', colours),
          ('a68term', 74, 'Aurora68 Terminal', terminal), ('a68tree', 75, 'Christmas Tree', tree),
-         ('a68dig', 76, 'LisaDig', dig))
+         ('a68dig', 76, 'LisaDig', dig), ('a68pic', 77, 'Aurora68 Pictures', pictures))
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))

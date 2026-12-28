@@ -59,6 +59,9 @@ static void wrLong(uint32_t at, uint32_t v)
 #define REGIONS 0x5000u
 #define OFFSCREEN 0x8000u   /* a bitmap off the screen, 64 by 32 */
 #define FONT 0x9000u        /* another, never coloured */
+#define PICBITS 0xa000u     /* level 14: a picture's bitmap, 32 by 16, */
+#define PICBYTES 0xa100u    /* its byte a pixel */
+#define PIXBLOCK 0xa400u    /* and the block that names them */
 #define SCREEN 0x20000u     /* segment 1: the screen */
 #define LINE 90
 
@@ -96,6 +99,21 @@ static long drawCall(struct LisaMachine *m, unsigned kind, unsigned phase)
                               0x41f9, 0, PARAMS, 0x43f9, 0, PORT, 0x71a6 };
 
     return run(m, code, 11);
+}
+
+/* level 14: D1 1 (A0 the block) or 0 */
+static long pixelsCall(struct LisaMachine *m, unsigned value)
+{
+    const uint16_t code[] = { 0x303c, 0x8000 | LISA_CALL_COLOUR_PIXELS, 0x323c, (uint16_t)value,
+                              0x41f9, 0, PIXBLOCK, 0x71a6 };
+
+    return run(m, code, 8);
+}
+
+/* the picture's colour at (x, y) */
+static unsigned picColour(int x, int y)
+{
+    return (unsigned)(x * 7 + y * 16 + 20) & 0xffu;
 }
 
 static void bitmap(uint32_t at, uint32_t base, int row_bytes, int top, int left, int bottom, int right)
@@ -287,7 +305,7 @@ int main(void)
     m->mmu.segment[0][1] = *s;
     m->mmu.segment[0][1].base = phys;
 
-    check("level 13", readRegister(m, LISA_CALL_VERSION_LEVEL), 13);
+    check("level 14", readRegister(m, LISA_CALL_VERSION_LEVEL), 14);
     check("not offered without a plane", readRegister(m, LISA_CALL_COLOUR_DRAW), 0);
     check("offered", lisaSetColour(m, buffer, LISA_COLOUR_BYTES), 1);
     check("the register: 1", readRegister(m, LISA_CALL_COLOUR_DRAW), 1);
@@ -516,7 +534,61 @@ int main(void)
     check("followed again", drawCall(m, LISA_DRAW_RGNBLT, 1), 1);
     drawCall(m, LISA_DRAW_RGNBLT, 2);
 
+    /* level 14: a picture's colours, a byte a pixel beside its bitmap */
+    check("pixels offered", readRegister(m, LISA_CALL_COLOUR_PIXELS), 1);
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 32; x++) {
+            ram[PICBYTES + (uint32_t)(y * 32 + x)] = (uint8_t)picColour(x, y);
+        }
+    }
+    wrLong(PIXBLOCK, PICBITS);
+    rect(PIXBLOCK + 4, 0, 0, 16, 32);
+    wrLong(PIXBLOCK + 12, PICBYTES);
+    check("the picture named", pixelsCall(m, 1), 1);
+    port(33, 30, 0, 0);
+    bitmap(DSTBITS, SCREEN, LINE, 0, 0, 364, 720);
+    bitmap(SRCBITS, PICBITS, 4, 0, 0, 16, 32);
+    rect(SRCRECT, 0, 0, 16, 32);
+    rect(DSTRECT, 300, 500, 316, 532);
+    {
+        uint32_t h = region(2, 300, 500, 316, 520, 0, 0);
+        long wrong = 0;
+
+        rgnBlt(0, h, 0, 0);
+        check("a copy of it begun", drawCall(m, LISA_DRAW_RGNBLT, 1), 1);
+        check("ended", drawCall(m, LISA_DRAW_RGNBLT, 2), 1);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 20; x++) {
+                wrong += pairAt(m, 500 + x, 300 + y) != LISA_COLOUR_WIDE(picColour(x, y), picColour(x, y));
+            }
+        }
+        check("each pixel its own colour", wrong, 0);
+        check("none past the clip", notPair(m, 300, 520, 316, 532, LISA_COLOUR_PLAIN), 0);
+    }
+    rect(DSTRECT, 320, 500, 352, 564);
+    stretchBits(0, 0);
+    drawCall(m, LISA_DRAW_STRETCH, 1);
+    drawCall(m, LISA_DRAW_STRETCH, 2);
+    {
+        long wrong = 0;
+
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 64; x++) {
+                wrong += pairAt(m, 500 + x, 320 + y) != LISA_COLOUR_WIDE(picColour(x / 2, y / 2), picColour(x / 2, y / 2));
+            }
+        }
+        check("twice the size: each pixel its source's colour", wrong, 0);
+    }
+    check("forgotten", pixelsCall(m, 0), 1);
+    rect(DSTRECT, 330, 600, 346, 632);
+    rgnBlt(0, 0, 0, 0);
+    drawCall(m, LISA_DRAW_RGNBLT, 1);
+    drawCall(m, LISA_DRAW_RGNBLT, 2);
+    check("then a copy is black on white", notPair(m, 330, 600, 346, 632, LISA_COLOUR_PLAIN), 0);
+    check("named again", pixelsCall(m, 1), 1);
+
     lisaReset(m);
+    check("a reset forgets the picture", m->pix_phys, 0xffffffffL);
     check("a reset: not exact", m->colour_exact, 0);
     check("no stash", m->colour_stash[0].used, 0);
 

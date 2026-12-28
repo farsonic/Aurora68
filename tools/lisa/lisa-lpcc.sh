@@ -19,9 +19,11 @@
 #                  libraries from the folder tools/lisa/lisahost.py boot made of the owner's Workshop disks, and the
 #                  interface lisa-osbuild.sh --lpcc left (psyscall.obj), in place of --build
 #   --out DIR      a68info.obj, a68mand.obj, a68clock.obj, a68net.obj, a68term.obj, a68share.obj, a68color.obj,
-#                  a68tree.obj, a68dig.obj (and a68dig.bank, its questions), and lpcc/ with
+#                  a68tree.obj, a68dig.obj (and a68dig.bank, its questions), a68pic.obj (and a68pic.pic1, a picture
+#                  of every colour made by mkpic.py sample), and lpcc/ with
 #                  the work; tools.txt, a line for each as lisa-a68tools.sh writes it (number, object, name)
-#   the tools      all nine when none is named (dig, LisaDig, tools/lisa/a68dig, from 24 December 2026; tree, Christmas Tree, tools/lisa/a68tree, from 23 December 2026;
+#   the tools      all ten when none is named (pic, Aurora68 Pictures, tools/lisa/a68pic, from 28 December 2026;
+#                  dig, LisaDig, tools/lisa/a68dig, from 24 December 2026; tree, Christmas Tree, tools/lisa/a68tree, from 23 December 2026;
 #                  term, Aurora68 Terminal, tools/lisa/a68term, from 16 December 2026;
 #                  colour, Aurora68 Colours, tools/lisa/a68color, from 15 December
 #                  2026). The Mandelbrot's ARM half (a68mand/mandarm.c) is compiled with the AArch64 cross
@@ -47,7 +49,7 @@ while [ $# -gt 0 ]; do
     --libs) libs=$2; shift 2 ;;
     --psyscall) psyscall=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
-    info|mand|clock|net|term|share|colour|tree|dig) tools="$tools $1"; shift ;;
+    info|mand|clock|net|term|share|colour|tree|dig|pic) tools="$tools $1"; shift ;;
     *) sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
        exit 2 ;;
     esac
@@ -56,7 +58,7 @@ if [ -z "$lpcc" ] || [ -z "$out" ] || { [ -z "$build" ] && { [ -z "$libs" ] || [
     sed -n '/^#   lisa-lpcc.sh/,/^#  *\[net\]/p' "$0" | sed 's/^# *//' >&2
     exit 2
 fi
-[ -n "$tools" ] || tools="info mand clock net term share colour tree dig"
+[ -n "$tools" ] || tools="info mand clock net term share colour tree dig pic"
 for f in pascal/lpc.py assembler/assembler.py linker/lisalinker.py; do
     if [ ! -f "$lpcc/$f" ]; then
         echo "lisa-lpcc: $lpcc has no $f: --lpcc is a checkout of LisaPascalCrossCompiler" >&2
@@ -192,6 +194,7 @@ toolkey() {             # the tool's word: a checksum of all it is made from
     case $1 in
     clock|net|term) files="$files $t/lisatcp/*" ;;
     dig) files="$files $t/a68dig/questions/* $t/mkdig.py" ;;
+    pic) files="$files $t/mkpic.py" ;;
     mand) n68=$(cd "$t/../.." && pwd)/sdk/native
           files="$files $n68/*.c $n68/*.h $n68/*.ld $n68/*.py $t/lisaarm.py" ;;
     esac
@@ -278,6 +281,7 @@ for tool in $stale; do
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     tree)  source_file "$t/a68tree/a68tree.pas" TREE; compile TREE; link a68tree.obj TREE CALL ;;
     dig)   source_file "$t/a68dig/a68dig.pas" DIG; compile DIG; link a68dig.obj DIG CALL ;;
+    pic)   source_file "$t/a68pic/a68pic.pas" PIC; compile PIC; link a68pic.obj PIC CALL ;;
     esac
 done
 # each tool's icon beside its object (15 December 2026), and its line in tools.txt: the tool's number and its name
@@ -294,6 +298,7 @@ for tool in $tools; do
     colour) n=a68color number=73 name='Aurora68 Colours' ;;
     tree) n=a68tree number=75 name='Christmas Tree' ;;
     dig) n=a68dig number=76 name='LisaDig' ;;
+    pic) n=a68pic number=77 name='Aurora68 Pictures' ;;
     *) continue ;;
     esac
     [ ! -e "$out/$n.obj" ] || $py "$t/lisaicon.py" "$t/icons/$n.txt" "$out/$n.icon"
@@ -305,6 +310,11 @@ for tool in $tools; do
     if [ "$n" = a68dig ] && [ -e "$out/$n.obj" ]; then
         $py "$t/mkdig.py" build "$out/$n.bank" "$t"/a68dig/questions/*.txt > "$out/$n.bank.log" 2>&1 ||
             { cat "$out/$n.bank.log" >&2; echo "lisa-lpcc: LisaDig's questions were not packed" >&2; exit 1; }
+    fi
+    # 28 December 2026: a picture of every colour (tools/lisa/mkpic.py sample), put on the disk as {T77}pic1 when
+    # no pictures of the owner's are given (build-lisa-os.sh --pictures)
+    if [ "$n" = a68pic ] && [ -e "$out/$n.obj" ] && { [ ! -s "$out/$n.pic1" ] || [ "$out/$n.obj" -nt "$out/$n.pic1" ]; }; then
+        $py "$t/mkpic.py" sample "$out/$n.pic1" > /dev/null || { echo "lisa-lpcc: the sample picture was not made" >&2; exit 1; }
     fi
     printf '%s\t%s\t%s\n' "$number" "$out/$n.obj" "$name" >> "$out/tools.txt"
 done
