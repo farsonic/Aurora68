@@ -6763,9 +6763,10 @@ buffering's progress, then how much the card holds out of 30 seconds. The Radio 
 Station, Previous Station, Open Address..., Louder, Softer (also Return or P, the space bar, the full stop, N, B,
 + and -; a click on a station plays it). Open Address... takes a typed address on the status line, `http://`
 put in front when it is left out. The network is started when a station is first played and stopped with Stop,
-when the window is closed or put aside, and at the tool's end. Only one tool can have the network at a time (the
-provider's rule, section 67): while the Terminal or Lagoon has it, the radio says "another tool has the network:
-put it away first".
+when the window is closed or put aside, and at the tool's end. On the Pi the radio shares the network with the other LisaTCP tools (the
+kernel's card serves up to eight programs at once, section 54); it is refused, with "another tool has the
+network: put it away first", only while Lagoon has loaded the card for itself (section 67), or on a Lisa without
+the Pi, where the stack runs inside one program (Riptide's docs/LISATCP.md, section 11.1).
 
 **The build.** The radio is among the tools built by default (`--tool` has the word `radio`). `--stations FILE`
 (with `--home`, `DIR/stations.txt` when it is there) puts one's own list on the disk instead of Play's, after the
