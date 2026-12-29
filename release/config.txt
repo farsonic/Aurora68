@@ -64,8 +64,9 @@ gpu_mem=64
 
 [pi4]
 gpu_mem=64
-# The Pi 4's Gigabit Ethernet and WiFi are driven by the kernel (the Mac sees both cards). Its USB
-# ports (the VL805's xHCI) are not yet in the Macintosh build: Bluetooth keyboards and mice work.
+# The Pi 4's Gigabit Ethernet and WiFi are driven by the kernel (the Mac sees both cards), and its
+# USB-A ports (the VL805's xHCI) take a keyboard and mouse. Its SD card is read only unless
+# cmdline.txt says mac.card=rw (READ-ME-FIRST.txt, "One card for a Pi 3 and a Pi 4").
 # The same card boots a Pi 3 and a Pi 4: start4.elf, fixup4.dat and bcm2711-rpi-4-b.dtb beside the
 # Pi 3's files (get-firmware.sh fetches them all).
 

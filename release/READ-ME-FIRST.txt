@@ -596,9 +596,15 @@ Notes:
   - Bluetooth pairings belong to the Pi's Bluetooth chip as much as to the keyboard: one paired
     on the Pi 3 must be paired again on the Pi 4. pairings.txt keeps one key per device, so after
     moving the card back the Pi 3 may need the device paired once more too.
-  - The card writer (pairings.txt, and the Mac's changes written back into the disk image on the
-    card) works on a Pi 3 only so far: on a Pi 4 the kernel says "the Pi 4's card controller is not
-    supported yet: nothing saved" and writes nothing. The image keeps the Pi 3's last state.
+  - The Pi 4's SD card (new, untried on a real Pi 4): the kernel reads it as on a Pi 3, so the
+    declaration ROMs and disk images in the card's root are found, but writes nothing to it
+    (pairings.txt, pram.bin, aurora68.log, the Mac's changes to the disk image) unless
+    cmdline.txt says mac.card=rw. Try mac.card=rw on a spare card first. The log line is
+    "[CARD] EMMC2: ... MHz controller clock, the card at ... kHz on 4 data line(s)".
+  - The Pi 4's USB-A ports (new, untried on a real Pi 4): a USB keyboard and mouse, plugged in
+    before power-on or later. The log lines are "[USB] Pi 4: USB-A ports through the VL805",
+    "[FRF-XHCI] controller running, command ring OK" and "[FRF-XHCI] boot scan done: ...".
+    USB flash drives are still Pi 3 only.
   - A Pi 4 does not fit the classic PiStorm board in the SE: a Pi 4 means the bench (mac.board=solo)
     or a different adapter.
   - The wired port on a Pi 3B or 3B+ has only been tested in the project's emulator (with a
