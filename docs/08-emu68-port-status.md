@@ -9072,3 +9072,67 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      git:b0f32d2).* The tour in colour at 480 x 320: identical pictures on both processors in all seven views, 68k
      102-790 ms, ARM 14-186 ms. Not tested: thousands or millions (CopyBits maps the 64 colours exactly there, where
      at 256 it takes the nearest of the System's palette), the SE board's two screens, a real Pi.
+
+197. **Emu68 v26.0 reviewed, and its 68k fixes taken in (29 December 2026).** The owner, during the Pi 4 work: "also,
+   there is a new version of EMU68 we should investigate https://github.com/michalsc/Emu68/releases This adds
+   support for RP5"; then, 29 December: "I will test it, begin Emu68 review". (Item numbers 195 and 196 are the Pi 4
+   work on the branch `pi4`.)
+   - *What v26.0 is.* Upstream's first stable release since 1.0.7, tagged 27 December 2026 (commit 3428f78), the
+     end of the 1.1 alpha and beta that the fork's base came from: 232 commits after our base 61a61f7, 176 files,
+     +25,406/-18,441 lines. The version numbers are now calendar ones (26 = 2026). Its release notes name PiStorm16,
+     the Raspberry Pi 5 and CM5, the PowerPC core beside the 68k (the Amiga's WarpOS, not our `ppcsys`), a faster
+     68k JIT (translated code kept across cache flushes, exits chained block to block, a jump cache for indirect
+     calls), a 68k interpreter when the instruction cache is off, and options moved from cmdline.txt into device
+     tree overlays in config.txt.
+   - *What touches us.* 28 of the base's files carry our changes; upstream changed 17 of them: `CMakeLists.txt`,
+     `include/M68k.h config.h globals.h mmu.h`, `src/ExecutionLoop.c`, `M68k_LINE0/4/5/F.c`, `M68k_MOVE.c`,
+     `M68k_Translator.c`, `aarch64/start.c vectors.c`, `devicetree.c`, `raspi/start_rpi64.c support_rpi.c`. Each of
+     upstream's commits was tried alone against our tree: 89 apply, 143 do not, most of the latter only because
+     they follow an earlier upstream change. The large ones are the 14 December header split (`M68k.h` -791 lines
+     into `include/emu68/m68k/`, mapping attributes into `mmu.h`, barriers into `A64.h`, for "other host backends"),
+     the address-space allocator for the peripherals and a user-sized PCIe window (against our `start_map` 0x3f0 and
+     the PERIPH_HI twins of item 38), the block chaining in the translator (against our fault table behind the code,
+     `mac.mmu=full`, docs/23), and every log line now starting with a time stamp and the core (our `[PSMAC]` and
+     `[MAC]` lines, and the tools that read the log, would see the new prefix). Options: v26.0 drops
+     `fast_page_zero` (we already had it off under PSMAC), `checksum_rom`, `copy_rom`, `limit_2g`, `one_slot`,
+     `two_slot`; our own `mac.*` options are read from the bootargs by `psmac_bus.c` and stay where they are. Our
+     header copies in `include/emu68/ppc/` were upstream's already; its new ones there have other names.
+   - *Taken in now: 20 of upstream's fixes to the 68k and its FPU* (on the branch `emu68-fixes`), each applied as
+     upstream wrote it: 88842d2 and 0b8bc56 (an address error for code at an odd address), f5d47c2 (leaving the JIT
+     loop when T0/T1 change), dc8ff6d (the fused big-endian byte reversal), 390e5b6 (divide clears C), 1de1a68
+     (signed 32-bit divide overflow), 5e92eb7 and 3e3ef38 (the trace exception's frame, format 2 with the
+     instruction's address), d964036 (M68K_InitializeCache wrote through `__m68k_state` before it was set: the
+     "wrong memory address at every boot" of the release notes), bce8ade (isb after SCTLR.EE), aa721fa (FMOVECR's
+     large powers of ten are infinities), 5f6e14d (BKPT stacks its own address), 74f8250 (FTRAPcc decoded, not run
+     as FScc), a531248 (FBF.L, FBSF.W/L never branch), 9a0a032 (the `fsts_regoffset` encoding), 2ccdca3 (FMOD and
+     FREM), 0b86229 (DuffCopy of 0 bytes), 208053d (a faster aligned copy), d7e3777 (`tlsf_realloc_aligned`). The
+     MULU.L/MULS.L fix of issue 347 was in the base already (874c3a6).
+   - *Left out on purpose.* 3908386 (immediates sign-extended in MOVE when an EXT was fused): our `M68k_MOVE.c`
+     already sign-extends every 8- and 16-bit immediate, since December 7, and narrows it again by size afterwards,
+     so it covers that case. 422a50b (issue 381: a long block could write past its translation buffer) with 96ce7dd
+     and 0c7ae14: upstream now translates into a 256 KB scratch buffer, stops 16 KB before its end and copies the
+     code into a unit of the exact size; it is written on top of the chaining and gives 20 conflicts against our
+     translator, which still writes straight into a unit of 256 bytes an instruction and, past its end, only prints
+     "[EMIT] Need more space" and then "we have likely trashed memory!" and stops. Not seen in any of our runs; it
+     comes in with the whole merge.
+   - *The Pi 5.* Upstream's Pi 5 is a target of its own (`TARGET=bcm2712`: `src/bcm2712/` start, peripherals, HDMI,
+     fan, RP1 GPIO) and its PiStorm on it is the PiStorm32-lite through a new FPGA bitstream whose licence allows it
+     only in official Emu68 builds on genuine PiStorm32-lite hardware. The classic PiStorm that the SE uses is
+     refused on that target in its CMakeLists ("PiStorm Classic variant is only supported on raspi64 target"). So
+     for Aurora68 a Pi 5 is at most a Pi without a Mac (the solo board, the Lisa, the Power Macintosh on HDMI): its
+     start, memory map, interrupts (GIC at 64-bit addresses) and HDMI could come from upstream, but our card, USB
+     (xHCI behind RP1, not the VL805), Ethernet, WiFi and audio would each need new code, and the bus to a Mac would
+     need a classic PiStorm that works with an RP1, which does not exist.
+   - *Building v26.0 here.* Its toolchain file names GCC 15; with our GCC 13 file it builds
+     (`TARGET=raspi64 VARIANT=pistorm-classic`, 863,567 bytes compressed, no errors). We stay on 13 (CLAUDE.md,
+     "Toolchains").
+   - *Tested (QEMU, solo board, the psmac kernel with the 20 fixes, built clean with GCC 13).* `tools/jitrom.sh`
+     passed, `tools/jitrom.sh mac.jitcheck=1` passed (the stale block found and translated again), and the far exit
+     (`JITSRC=tools/jitrom/jitfar.s`) passed. Not tested: a boot of a Mac ROM (no Apple ROM in this environment),
+     the MAME testbed, A/UX, a real Pi.
+   - *What a full move would take.* The way in CLAUDE.md ("Updating the dependencies"): `emu68-psmac`,
+     `git replace --graft` onto 61a61f7, `git merge` v26.0, then by hand the 17 files above, with the header split
+     and the allocator first, the translator (our fault table and `psmac_check_pc` into the scratch-buffer design)
+     after, and our log readers taught the time stamp. A few days of work and a full test round (QEMU solo, MAME SE
+     and IIci, A/UX, the Lisa, the Power Macintosh, and the SE and Pi 4 on hardware), best done after the Pi 4 work
+     of items 195 and 196 is on `main`.
