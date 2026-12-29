@@ -54,7 +54,8 @@
  *                  (psmac_card_declroms), the only time this file runs anywhere but core 3.
  * FAT16 and FAT32, 512-byte sectors, the first FAT partition of an MBR card (or a card with no
  * partition table). Options: mac.card=off (do not touch the card), mac.card=ro (read only:
- * pairings are loaded, nothing is written).
+ * pairings are loaded, nothing is written), mac.card=rw (writes on a Pi 4, whose card is read only otherwise).
+ * A Pi 3 has the card on the sdhost controller below; a Pi 4, 400 or CM4 on EMMC2 (psmac_emmc2.c).
  *
  * Everything runs on core 3 (psmac_alice_core), in small steps: one sector per pass at most, the
  * card's programming time waited for between passes, so the Bluetooth UART beside it (no flow
@@ -70,6 +71,7 @@
 #include "psmac_hfsview.h"
 #include "psmac_recovery.h"
 #include "psmac_scsidev.h"
+#include "psmac_emmc2.h"
 
 extern const char *psmac_option(const char *key);
 extern int alice_pi_is_2711(void);
@@ -129,7 +131,24 @@ static struct {
     uint32_t rca, ccs, last_hsts;   /* the card's address; block addressing (SDHC/SDXC) */
     uint32_t errors, reads, writes;
     int ro;
+    int emmc2;                      /* a Pi 4, 400 or CM4: the card is on EMMC2 (psmac_emmc2.c), not on the sdhost */
+    int wide;                       /* EMMC2: four data lines */
 } sd;
+/* Read only with mac.card=ro, and on a Pi 4 unless mac.card=rw: EMMC2's writes have not been tried on a real card yet
+   (docs/08 item 195), so a Pi 4 card is only read until its owner asks for more */
+static int card_ro_wanted(void)
+{
+    const char *o = psmac_option("mac.card");
+    if (o && o[0] == 'r' && o[1] == 'o') return 1;
+    return alice_pi_is_2711() && !(o && o[0] == 'r' && o[1] == 'w');
+}
+static const char *card_ro_why(void)
+{
+    const char *o = psmac_option("mac.card");
+    return o && o[0] == 'r' && o[1] == 'o' ? "mac.card=ro" : "a Pi 4: mac.card=rw writes";
+}
+/* the card's address of a sector: its number on SDHC and SDXC, its byte offset on an older card */
+static inline uint32_t sd_addr(uint32_t lba) { return sd.ccs ? lba : lba * 512u; }
 
 static int sd_cmd(uint32_t idx, uint32_t arg, uint32_t flags, uint32_t *rsp)
 {
@@ -212,6 +231,15 @@ static int sd_init(void)
         udelay(1500000);
         return -1;
     }
+    sd.emmc2 = alice_pi_is_2711();
+    if (sd.emmc2) {
+        uint32_t rca = 0, ccs = 0;
+        int e = psmac_emmc2_init(&rca, &ccs, &sd.wide);
+        sd.last_hsts = psmac_emmc2_status();
+        if (e) return e;
+        sd.rca = rca; sd.ccs = ccs;
+        return 0;
+    }
     sd_pins();
     w(SDVDD, 0); w(SDCMD, 0); w(SDARG, 0); w(SDTOUT, 0xf00000u); w(SDCDIV, 0);
     w(SDHSTS, HSTS_CLEAR); w(SDHCFG, 0); w(SDHBCT, 0); w(SDHBLC, 0);
@@ -249,6 +277,7 @@ static int sd_init(void)
 /* the card's state from CMD13: 4 = transfer (idle), 7 = programming; -1 if it does not answer */
 static int sd_status(void)
 {
+    if (sd.emmc2) return psmac_emmc2_wait_ready(sd.rca) == 1 ? 4 : -1;
     uint32_t rsp;
     if (sd_cmd(13, sd.rca << 16, 0, &rsp)) return -1;
     return (int)((rsp >> 9) & 0xf);
@@ -261,6 +290,12 @@ static int fsm_wait(uint32_t us)
 static int sd_read(uint32_t lba, uint8_t *buf)
 {
     if (sd.state != 1) return -1;
+    if (sd.emmc2) {
+        int e = psmac_emmc2_read(sd_addr(lba), buf, 1);
+        if (e) { sd.last_hsts = psmac_emmc2_status(); sd.errors++; return e; }
+        sd.reads++;
+        return 0;
+    }
     w(SDHBCT, 512); w(SDHBLC, 1);
     if (sd_cmd(17, sd.ccs ? lba : lba * 512u, CMD_READ, 0)) return -2;
     uint32_t *p = (uint32_t *)buf;
@@ -280,6 +315,12 @@ static int sd_read_multi(uint32_t lba, uint8_t *buf, uint32_t n)
 {
     if (n == 1) return sd_read(lba, buf);
     if (sd.state != 1) return -1;
+    if (sd.emmc2) {
+        int e = psmac_emmc2_read(sd_addr(lba), buf, n);
+        if (e) { sd.last_hsts = psmac_emmc2_status(); sd.errors++; return e; }
+        sd.reads += n;
+        return 0;
+    }
     w(SDHBCT, 512); w(SDHBLC, n);
     if (sd_cmd(18, sd.ccs ? lba : lba * 512u, CMD_READ, 0)) return -2;
     uint32_t *p = (uint32_t *)buf;
@@ -303,6 +344,11 @@ static int sd_read_multi(uint32_t lba, uint8_t *buf, uint32_t n)
 static int sd_write_start(uint32_t lba, const uint8_t *buf)
 {
     if (sd.state != 1 || sd.ro) return -1;
+    if (sd.emmc2) {
+        int e = psmac_emmc2_write_start(sd_addr(lba), buf);
+        if (e) { sd.last_hsts = psmac_emmc2_status(); sd.errors++; }
+        return e;
+    }
     w(SDHBCT, 512); w(SDHBLC, 1);
     if (sd_cmd(24, sd.ccs ? lba : lba * 512u, CMD_WRITE, 0)) return -2;
     const uint32_t *p = (const uint32_t *)buf;
@@ -316,6 +362,12 @@ static int sd_write_start(uint32_t lba, const uint8_t *buf)
 /* 1 done, 0 still programming, < 0 failed */
 static int sd_write_poll(void)
 {
+    if (sd.emmc2) {
+        int k = psmac_emmc2_write_poll(sd.rca);
+        if (k < 0) { sd.last_hsts = psmac_emmc2_status(); sd.errors++; }
+        if (k == 1) sd.writes++;
+        return k;
+    }
     uint32_t f = EDM_FSM(r(SDEDM));
     if (f != FSM_DATA && f != FSM_IDENT) return 0;
     uint32_t h = r(SDHSTS);
@@ -1936,7 +1988,7 @@ static int image_take_card(const char *name, const struct cfile *f, const char *
     int h = nimg;
     __atomic_store_n(&nimg, nimg + 1, __ATOMIC_RELEASE);
     kprintf("[CARD] disk image %s, %u MB in %d piece%s: served from the card as the Mac asks (%s)%s\n", name, f->size >> 20, k, k == 1 ? "" : "s", why,
-            m->ok ? ", changes written back to it" : ", locked (mac.card=ro)");
+            m->ok ? ", changes written back to it" : ", locked (the card is read only)");
     psmac_boot_mark("card: disk image %s found (%u MB), served from the card", name, f->size >> 20);
     extern void psmac_image_add_card(const char *, int, uint32_t, int); extern int psmac_image_count(void), psmac_image_is_scsi(int);
     extern void psmac_mbox_add_card_disk(const char *, int, uint32_t, int);
@@ -1966,7 +2018,7 @@ static int scsi_serve(const char *name, const struct cfile *f, int writable)
     int h = nimg;
     __atomic_store_n(&nimg, nimg + 1, __ATOMIC_RELEASE);
     kprintf("[CARD] SCSI device's image %s, %u MB in %d piece%s: served from the card as the Mac asks%s\n", name, f->size >> 20, k, k == 1 ? "" : "s",
-            !writable ? ", read only" : m->ok ? ", changes written back to it" : ", locked (mac.card=ro)");
+            !writable ? ", read only" : m->ok ? ", changes written back to it" : ", locked (the card is read only)");
     return h;
 }
 /* AuroraPPC (psmac_ppc_storage.cpp, docs/ppc/05-kernel.md): a file of the card's root for the PowerPC machine, its
@@ -1979,7 +2031,7 @@ int psmac_card_ppc_file(const char *name, int writable, uint32_t *size, char *fo
     struct cfile f; struct find_ctx x; x.name = name; x.out = &f; x.lfn_ok = 0; x.pass = 0; x.found[0] = 0;
     if (name && name[0] == '*') { x.name = 0; x.pass = 3; name = 0; }   /* "*cd": the first CD image (.iso, .toast, .cdr) instead of the first disk image */
     if (psmac_card_early()) return -1;
-    { const char *o = psmac_option("mac.card"); sd.ro = o && o[0] == 'r' && o[1] == 'o'; }
+    sd.ro = card_ro_wanted();
     if (root_walk(find_sector, &x) != 1 || f.clus < 2 || f.size < 512) return -1;
     int h = scsi_serve(name ? name : x.found, &f, writable);
     if (h < 0) return -1;
@@ -2305,14 +2357,14 @@ static void card_start(void)
     { const char *o = psmac_option("mac.cardslow"); if (o) { uint32_t v = 0; while (*o >= '0' && *o <= '9') v = v * 10 + (uint32_t)(*o++ - '0'); card_slow_us = v; kprintf("[CARD] mac.cardslow=%u: %u us more per sector read (a slow card, for the testbed)\n", v, v); } }
     const char *o = psmac_option("mac.card");
     if (o && o[0] == 'o' && o[1] == 'f') { sd.state = -2; pair_state = -1; kprintf("[CARD] off (mac.card=off)\n"); return; }
-    if (alice_pi_is_2711()) { sd.state = -1; pair_state = -1; kprintf("[CARD] the Pi 4's card controller is not supported yet: nothing saved\n"); return; }
-    sd.ro = o && o[0] == 'r' && o[1] == 'o';
+    sd.ro = card_ro_wanted();
     int e = early_done ? early_init_rc : sd_init();
-    if (e) { sd.state = -1; pair_state = -1; kprintf("[CARD] the SD card does not answer on the sdhost controller (%d, status %x)\n", e, sd.last_hsts); return; }
+    if (e) { sd.state = -1; pair_state = -1; kprintf("[CARD] the SD card does not answer on the %s controller (%d, status %x)\n", alice_pi_is_2711() ? "EMMC2" : "sdhost", e, sd.last_hsts); return; }
     sd.state = 1;
     e = early_done ? early_mount_rc : fs_mount();
     if (e) { sd.state = -1; pair_state = -1; kprintf("[CARD] no FAT16/FAT32 partition found (%d)\n", e); return; }
-    kprintf("[CARD] %s card, FAT%d at sector %u, %u-byte clusters%s\n", sd.ccs ? "SDHC/SDXC" : "SDSC", fs.fat32 ? 32 : 16, fs.part, fs.spc * 512u, sd.ro ? ", read only (mac.card=ro)" : "");
+    kprintf("[CARD] %s card, FAT%d at sector %u, %u-byte clusters%s\n", sd.ccs ? "SDHC/SDXC" : "SDSC", fs.fat32 ? 32 : 16, fs.part, fs.spc * 512u, sd.ro ? ", read only" : "");
+    if (sd.ro) kprintf("[CARD] read only (%s)\n", card_ro_why());
     { extern int psmac_board_se, psmac_board_solo;
       const char *ls = psmac_option("mac.logsave");
       logsave_s = psmac_board_se && !psmac_board_solo ? 30 : 0;
@@ -2533,7 +2585,7 @@ int psmac_card_early(void)
     if (early_done) return early_init_rc || early_mount_rc ? -1 : 0;
     if (early_failed) return -1;
     const char *o = psmac_option("mac.card");
-    if ((o && o[0] == 'o' && o[1] == 'f') || alice_pi_is_2711()) return -1;   /* card_start says why */
+    if (o && o[0] == 'o' && o[1] == 'f') return -1;   /* card_start says why */
     uint64_t t0 = early_t0 = cnt();
     early_phase = 1;
     early_init_rc = sd_init();
@@ -2647,6 +2699,12 @@ static void rec_unlock(void) { card_lock_core3 = 0; spinlock_release(&card_lock)
 static int sd_write_multi(uint32_t lba, const uint8_t *buf, uint32_t n)
 {
     if (sd.state != 1 || sd.ro) return -1;
+    if (sd.emmc2) {
+        int e = psmac_emmc2_write_multi(sd_addr(lba), buf, n, sd.rca);
+        if (e) { sd.last_hsts = psmac_emmc2_status(); sd.errors++; return e; }
+        sd.writes += n;
+        return 0;
+    }
     w(SDHBCT, 512); w(SDHBLC, n);
     if (sd_cmd(25, sd.ccs ? lba : lba * 512u, CMD_WRITE, 0)) return -2;
     const uint32_t *p = (const uint32_t *)buf;
@@ -3053,7 +3111,7 @@ static int is_kernel(const char *n) { return name_eq(n, "kernel8.img"); }
 int psmac_card_rec_create(const char *name, const char *near, struct rec_wr *wr)
 {
     wr->open = 0;
-    if (psmac_card_rec_ready() != 1) { rerr(sd.ro ? "the card is read only (mac.card=ro)" : "no card"); return -1; }
+    if (psmac_card_rec_ready() != 1) { rerr(sd.ro ? "the card is read only (mac.card=ro, or a Pi 4 without mac.card=rw)" : "no card"); return -1; }
     if (!name_ok(name)) { rerr("not a name for a file in the card's root"); return -1; }
     struct rec_ent ne, old;
     rec_lock();

@@ -345,6 +345,7 @@ if (${VARIANT} IN_LIST SUPPORTED_VARIANTS)
                     src/psmac/psmac_buscheck.c
                     src/psmac/psmac_buscheck_core.c
                     src/psmac/psmac_card.c
+                    src/psmac/psmac_emmc2.c
                     src/psmac/psmac_boot.c
                     src/psmac/psmac_crash.c
                     src/psmac/psmac_power.c

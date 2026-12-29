@@ -8,6 +8,7 @@
 #                  shared core in play/core: its radio parser, station list, devices and every other part, on the host, on the real
 #                  music server's answers and, where qemu-m68k is installed, as a 68020 big-endian program; the card's codecs;
 #                  the kernel's FAT/exFAT reader and its HFS view: tools/fatfs_test.sh, tools/hfsview_test.sh;
+#                  the Pi 4's SD card driver against a simulated controller: tools/emmc2_test.sh;
 #                  Aurora68 Recovery's cmdline.txt word editor: tools/cmdline_test.sh; its options table, one-shot
 #                  debug start and report bundle's scrubbing, and the page's header: tools/diag_test.sh; its access point's DHCP server, DNS
 #                  answerer and the firmware's SoftAP sequence: tools/apnet_test.sh; the remote control's IPv4 on the shared
@@ -247,6 +248,7 @@ check: ../tools/mac/an_offsets.c ../tools/mac/check_offsets.py ../emu68/src/alic
 	sh ../tools/play_core_m68k.sh $(abspath $(B))
 	sh ../tools/codec_test.sh $(abspath $(B))
 	sh ../tools/fatfs_test.sh
+	sh ../tools/emmc2_test.sh $(abspath $(B))
 	sh ../tools/hfsview_test.sh
 	sh ../tools/cmdline_test.sh $(abspath $(B))
 	sh ../tools/memcost_test.sh $(abspath $(B))

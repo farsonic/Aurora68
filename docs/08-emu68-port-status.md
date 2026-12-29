@@ -9072,3 +9072,35 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      git:b0f32d2).* The tour in colour at 480 x 320: identical pictures on both processors in all seven views, 68k
      102-790 ms, ARM 14-186 ms. Not tested: thousands or millions (CopyBits maps the 64 colours exactly there, where
      at 256 it takes the nearest of the System's palette), the SE board's two screens, a real Pi.
+
+195. **The Pi 4's SD card (29 December 2026).** A user sent the owner a Pi 4 port of the SE work, built on 0.23,
+   and the owner asked: "I think we should take their ideas/work and merge it in to our code cleanly for Pi4." Until
+   now the kernel's card service (`psmac_card.c`: the card's first look before the 68k starts, the declaration ROMs
+   and disk images in the card's root, `aurora68.log`, pairings, PRAM) refused a Pi 4 at once with "the Pi 4's card
+   controller is not supported yet". A Pi 3 has its card on the sdhost controller; a Pi 4, 400 or CM4 has it on
+   EMMC2 (peripheral offset 0x340000), a standard SD host controller, while the Arasan at 0x300000 is the WiFi's.
+   - *The port's driver.* The submitter's overlay replaced eighteen of the kernel's files with copies of its own and
+     added about sixty headers (numbered names such as `emmc36.h`, `sd36.h`, `fat85.h`), and its build also changed
+     the version strings to those of 0.23. Its card driver was the part to take: polled, no DMA, 3.3 V, the
+     firmware's tags for the card's power (SET_POWER_STATE, device 0), the regulator (the expander's line 4 low:
+     3.3 V signalling, as Linux's device tree names it SD_IO_1V8) and the controller's clock (clock 12), a full
+     reset, and only a command timeout taken as a card older than CMD8. Taken in as `psmac_emmc2.c` (MPL-2.0, as the
+     submitter's file was), rewritten in Emu68's style with the calls `psmac_card.c` already makes of the sdhost:
+     one sector, a run (CMD18 with the controller's own CMD12), a write in two halves, a run written (CMD25), and
+     cards before SDHC with byte addresses (the port refused those). Added: four data lines when the card takes ACMD6.
+     Left out: its gates around writes (writes allowed only to `aurora68.log` and a validated volume), the
+     log's cross-link check and the read-only disk discovery, which belong to its own disk layout.
+   - *Read only on a Pi 4 until shown otherwise.* `psmac_card.c` picks the controller by the board
+     (`alice_pi_is_2711`) and the two refusals are gone. A Pi 4's card is read only unless `mac.card=rw`: the
+     driver has never written to a real card, and the card holds the owner's System images. `mac.card=ro` and
+     `mac.card=off` mean what they did on every board.
+   - *Tested.* There is no Pi 4 in QEMU 8.2 (9.0's `raspi4b` wires its card to the other controller), so
+     `tools/emmc2_test.sh` (in `make -C mac check`) runs the driver itself on the host against a simulated
+     controller and card: the card's states as the SD physical layer specification gives them, the controller's
+     registers checked at every command (the clock and the bus power on, 512-byte blocks, the count, the direction,
+     the multi-block bit with the auto CMD12), and five cards: SDHC (one sector, 8 and 64 at once, one and 16
+     written and read back, a run past the end refused and the next read fine), an SDSC card with byte addresses, a
+     version 1 card that does not answer CMD8, one that never powers up (given up after 1.5 s) and none. Two
+     deliberate faults (no auto CMD12, the four lines not set in the controller) each made it fail. On QEMU's
+     Pi 3 the sdhost path did what it did before: the first look before the 68k (49 ms), a declaration ROM taken
+     from the card's root, `aurora68.log` written, no errors. Not tested: a real Pi 4.
