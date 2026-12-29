@@ -328,7 +328,7 @@ if [ -n "$want_mand" ]; then
     compile MAND
     link MAND CALL MROW MARM
 fi
-if [ -n "$want_clock$want_net$want_term$want_radio" ]; then
+if [ -n "$want_clock$want_net$want_term$want_share$want_radio" ]; then
     # the LisaTCP unit (tools/lisa/lisatcp, Riptide's docs/LISATCP.md) and its exchange call; the network tool
     # uses it, and the clock for its time from the network (15 December 2026)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
@@ -357,7 +357,7 @@ fi
 if [ -n "$want_share" ]; then
     source_file "$t/a68share/a68share.pas" SHAR
     compile SHAR
-    link SHAR CALL
+    link SHAR CALL LTCP LTCA
 fi
 if [ -n "$want_colour" ]; then
     source_file "$t/a68color/a68color.pas" COLR

@@ -20,6 +20,13 @@
 { stops what the card is doing. Files written by Lisa OS's own calls, as these are, are seen by the      }
 { Workshop and by this tool, not as documents on the Office System's desktop.                          }
 {                                                                                                      }
+{ 28 December 2026: the owner asked "why can our TCP stack only support one tool at a time?" and then   }
+{ "Share Lagoon's card". This program loaded the card's program for itself, and while it did no other  }
+{ program had the network. Now the card that serves every LisaTCP program carries the file service      }
+{ too (Riptide's docs/LISATCP.md, section 16): this program is a LisaTCP client like the others, and    }
+{ its asks and says go by NetFiles. Only one program at a time has the file service; the network is     }
+{ everyone's.                                                                                          }
+{                                                                                                      }
 { Lisa Pascal reads the first eight characters of a name: every name here differs within them.         }
 { Built on the Workshop by tools/lisa/lisa-a68tools.sh. What a tool owes the desktop is as in          }
 { a68info.pas.                                                                                         }
@@ -30,7 +37,8 @@ USES UnitStd, UnitHz, Storage,
      {$U SysCall.Obj} SysCall,
      {$U OBJECT/PSYSCALL.OBJ} PSysCall,
      QuickDraw, FontMgr, Events, Folders, Menus, WmlStd, WmlCrs, WmlGrow, WmlSb, AlertMgr, PMDecl, PMM,
-     PrStdInfo, PrPublic, FilerComm, International;
+     PrStdInfo, PrPublic, FilerComm, International,
+     {$U A68/LTCP.OBJ} LisaTCP;
 
 CONST
   heapSize  = 4000;       { the menus' texts and the scroll bar live here }
@@ -43,24 +51,9 @@ CONST
   leftEdge  = 6;
   fieldMax  = 3;
 
-  regNative = 16;
-  regCard   = 19;
-
-  natMagic  = $4136384E;
-  opLoad    = 1;
-  opCall    = 2;
-  opFree    = 3;
-  opResume  = 4;
-  asks      = 1;
-  maxTurns  = 4;
-
-  cbMagic   = $4C4E4554;  { 'LNET' }
-  cbVerFile = 2;          { lisacard.h's LISACARD_VERSION_FILES }
-  cbFiles   = 15484;      { LISACARD_FILES_BYTES: the block and the file service's mailboxes }
-  fsMagic   = $4C46494C;  { 'LFIL' }
-  selRun    = 1;
-  romAddr   = -1500774400;  { $A68C0000 as a signed number: lisacard.h's LISACARD_ROM }
-  endNow    = 1;
+  maxTurns  = 4;          { exchanges in one go while an answer is waited for }
+  pollIdle  = 500;        { ms between exchanges while nothing is waited for: the service may say it is busy }
+  pollBusy  = 1000;       { ms between tries while another program has the file service }
   pieceMax  = 4096;
 
   { lisa_share.h }
@@ -80,51 +73,6 @@ TYPE
   FieldStr = STRING[63];
   ByteRun  = PACKED ARRAY [0..menuRoom] OF CHAR;
   RunPtr   = ^ByteRun;
-  NatBlock = RECORD
-               magic  : LONGINT;
-               op     : INTEGER;
-               status : INTEGER;
-               handle : LONGINT;
-               sel    : LONGINT;
-               arg    : ARRAY [0..5] OF LONGINT;
-               resHi  : LONGINT;
-               resLo  : LONGINT;
-               timeUs : LONGINT;
-               spare  : ARRAY [0..2] OF LONGINT;
-             END;
-  { the exchange block, lisacard.h's struct lisacard_block, and after it struct lisacard_files }
-  CardBlk  = RECORD
-               magic   : LONGINT;
-               version : INTEGER;
-               tFlags  : INTEGER;
-               cols    : INTEGER;
-               rows    : INTEGER;
-               inLen   : INTEGER;
-               hFlags  : INTEGER;
-               hwAddr  : PACKED ARRAY [0..5] OF CHAR;
-               rxLen   : INTEGER;
-               cFlags  : INTEGER;
-               outLen  : INTEGER;
-               txLen   : INTEGER;
-               unused  : INTEGER;
-               keysIn  : PACKED ARRAY [0..63] OF CHAR;
-               bytesOut: PACKED ARRAY [0..1023] OF CHAR;
-               framesIn: PACKED ARRAY [0..3071] OF CHAR;
-               framesTx: PACKED ARRAY [0..3071] OF CHAR;
-               fMagic  : LONGINT;
-               askSeq  : INTEGER;
-               askKind : INTEGER;
-               askArg  : LONGINT;
-               askLen  : INTEGER;
-               saySeq  : INTEGER;
-               sayKind : INTEGER;
-               sayAns  : INTEGER;
-               sayArg  : LONGINT;
-               sayLen  : INTEGER;
-               fSpare  : INTEGER;
-               askData : PACKED ARRAY [0..4095] OF CHAR;
-               sayData : PACKED ARRAY [0..4095] OF CHAR;
-             END;
   RowRec   = RECORD
                kind : INTEGER;
                name : FieldStr;
@@ -142,19 +90,19 @@ VAR
   fileMenu  : MenuInfo;
   lagMenu   : MenuInfo;
   menuUsed  : INTEGER;
-  nat       : NatBlock;
-  cb        : CardBlk;
-  there     : BOOLEAN;
-  cardOn    : BOOLEAN;
-  cardHand  : LONGINT;
-  breakNow  : BOOLEAN;
-  gotSay    : BOOLEAN;    { the card has said something: it has the file service }
+  cardOn    : BOOLEAN;    { NetStart has made this program a LisaTCP client, with the file service there }
+  gotSay    : BOOLEAN;    { the card has said something to this program }
+  fbox      : NetFBox;    { the ask going out and the say that came (NetFiles) }
+  fdata     : PACKED ARRAY [0..4095] OF CHAR;  { their bytes: an ask's until it has gone, then a say's }
+  session   : LONGINT;    { the file service's session this program has, 0 none yet }
+  lastPoll  : LONGINT;    { NetMillis at the last exchange }
+  busyOn    : BOOLEAN;    { another program has the file service: told in the status line }
 
   { the conversation with the card }
   nextSeq   : INTEGER;    { the number the next ask gets }
   waitSeq   : INTEGER;    { the ask an answer is waited for, 0 none }
   waitKind  : INTEGER;
-  lastSay   : INTEGER;
+  lastSay   : LONGINT;
   wantRows  : BOOLEAN;    { the rows from topRow are to be asked for when nothing is waited for }
   wantView  : BOOLEAN;    { the view again (a file was added to the open folder) }
 
@@ -213,9 +161,6 @@ VAR
   hsbV      : THSb;
   haveSb    : BOOLEAN;
 
-FUNCTION A68Call (reg, value: INTEGER): INTEGER; EXTERNAL;
-FUNCTION A68There: INTEGER; EXTERNAL;
-FUNCTION A68Nativ (block: LONGINT): INTEGER; EXTERNAL;
 
 PROCEDURE LastWishes (environPtr: P_env_blk; excepDataPtr: P_ex_data); FORWARD;
 PROCEDURE DrawAll; FORWARD;
@@ -326,18 +271,13 @@ END;
 
 { ---------------- the card ---------------- }
 
-FUNCTION Reg (r: INTEGER): INTEGER;
-BEGIN
-  IF there THEN Reg := A68Call (r, 0) ELSE Reg := 0;
-END;
-
 {$R-}
 { a string into the ask's data at at }
 PROCEDURE PutStr (VAR at: INTEGER; s: FieldStr);
 VAR i: INTEGER;
 BEGIN
-  cb.askData[at] := CHR (LENGTH (s));
-  FOR i := 1 TO LENGTH (s) DO cb.askData[at + i] := s[i];
+  fdata[at] := CHR (LENGTH (s));
+  FOR i := 1 TO LENGTH (s) DO fdata[at + i] := s[i];
   at := at + 1 + LENGTH (s);
 END;
 
@@ -345,22 +285,21 @@ END;
 PROCEDURE TakeStr (VAR at: INTEGER; VAR s: LineStr);
 VAR i, n: INTEGER;
 BEGIN
-  n := ORD (cb.sayData[at]);
+  n := ORD (fdata[at]);
   IF n > 100 THEN n := 100;
-  FOR i := 1 TO n DO s[i] := cb.sayData[at + i];
+  FOR i := 1 TO n DO s[i] := fdata[at + i];
   s[0] := CHR (n);
-  at := at + 1 + ORD (cb.sayData[at]);
+  at := at + 1 + ORD (fdata[at]);
 END;
 {$R+}
 
-{ an ask for the card: it is taken at the next turn; one at a time }
+{ an ask for the card: it goes with the next exchange; one at a time; its bytes are in fdata }
 PROCEDURE Ask (kind: INTEGER; arg: LONGINT; len: INTEGER);
 BEGIN
-  cb.fMagic := fsMagic;
-  cb.askKind := kind;
-  cb.askArg := arg;
-  cb.askLen := len;
-  cb.askSeq := nextSeq;
+  fbox.ask := kind;
+  fbox.askArg := arg;
+  fbox.askLen := len;
+  fbox.askSeq := nextSeq;
   waitSeq := nextSeq;
   waitKind := kind;
   IF nextSeq = 32767 THEN nextSeq := 1 ELSE nextSeq := nextSeq + 1;
@@ -384,47 +323,17 @@ BEGIN
     END
   ELSE
     BEGIN
-      cb.askData[0] := CHR (n);
+      fdata[0] := CHR (n);
       Ask (akRows, topRow, 1);
     END;
 END;
 
-{ the terminal's half of a turn: the file service's version, a break when asked for }
-PROCEDURE FillTurn;
-BEGIN
-  cb.magic := cbMagic;
-  cb.version := cbVerFile;
-  cb.tFlags := 0;
-  IF breakNow THEN cb.tFlags := 1;
-  breakNow := FALSE;
-  cb.cols := 80;
-  cb.rows := 24;
-  cb.inLen := 0;
-  cb.outLen := 0;
-  cb.cFlags := 0;
-  cb.fMagic := fsMagic;
-END;
-
+{ this program is no longer the network's client: the file service forgets its server (section 16) }
 PROCEDURE CardShut;
 VAR err: INTEGER;
 BEGIN
-  IF cardOn THEN
-    BEGIN
-      nat.magic := natMagic;
-      nat.op := opResume;
-      nat.handle := cardHand;
-      nat.arg[0] := endNow;
-      err := A68Nativ (ORD4 (@nat));
-      cardOn := FALSE;
-    END;
-  IF cardHand <> 0 THEN
-    BEGIN
-      nat.magic := natMagic;
-      nat.op := opFree;
-      nat.handle := cardHand;
-      err := A68Nativ (ORD4 (@nat));
-      cardHand := 0;
-    END;
+  IF cardOn THEN NetStop (err);
+  cardOn := FALSE;
 END;
 
 { ---------------- the Lisa's files ---------------- }
@@ -458,12 +367,12 @@ END;
 PROCEDURE TakeView;
 VAR at: INTEGER;
 BEGIN
-  level := ORD (cb.sayData[0]);
-  vFlags := ORD (cb.sayData[1]);
+  level := ORD (fdata[0]);
+  vFlags := ORD (fdata[1]);
   at := 2;
   TakeStr (at, title);
   TakeStr (at, status);
-  nRows := cb.sayArg;
+  nRows := fbox.sayArg;
   topRow := 0;
   rowsHave := 0;
   chosen := -1;
@@ -479,14 +388,14 @@ PROCEDURE TakeRows;
 VAR at, i, n: INTEGER;
     s: LineStr;
 BEGIN
-  IF cb.sayArg = topRow THEN
+  IF fbox.sayArg = topRow THEN
     BEGIN
-      n := ORD (cb.sayData[0]);
+      n := ORD (fdata[0]);
       IF n > visMax THEN n := visMax;
       at := 1;
       FOR i := 0 TO n - 1 DO
         BEGIN
-          rows[i].kind := ORD (cb.sayData[at]);
+          rows[i].kind := ORD (fdata[at]);
           at := at + 1;
           TakeStr (at, s);
           IF LENGTH (s) > 63 THEN s := COPY (s, 1, 63);
@@ -510,12 +419,12 @@ BEGIN
   IF stopCopy THEN err := -1
   ELSE
     BEGIN
-      WRITE_DATA (err, lisaRef, ORD4 (@cb.sayData), cb.sayLen, done, absolute, cb.sayArg);
+      WRITE_DATA (err, lisaRef, ORD4 (@fdata), fbox.sayLen, done, absolute, fbox.sayArg);
       IF err > 0 THEN LisaSays ('The Lisa could not write the file', err)
       ELSE
         BEGIN
           err := 0;
-          copied := cb.sayArg + cb.sayLen;
+          copied := fbox.sayArg + fbox.sayLen;
           s := 'Copying to the Lisa: ';
           AddNum (s, copied DIV 1024);
           s := CONCAT (s, ' KB so far. Apple-period stops it.');
@@ -531,28 +440,28 @@ VAR err: INTEGER;
     want, got: LONGINT;
     s: LineStr;
 BEGIN
-  want := ORD (cb.sayData[0]) * 256 + ORD (cb.sayData[1]);
+  want := ORD (fdata[0]) * 256 + ORD (fdata[1]);
   IF want > pieceMax THEN want := pieceMax;
-  IF want > lisaSize - cb.sayArg THEN want := lisaSize - cb.sayArg;
+  IF want > lisaSize - fbox.sayArg THEN want := lisaSize - fbox.sayArg;
   IF want < 0 THEN want := 0;
   err := 0;
   got := 0;
   IF stopCopy THEN err := -1
   ELSE IF want > 0 THEN
     BEGIN
-      READ_DATA (err, lisaRef, ORD4 (@cb.askData), want, got, absolute, cb.sayArg);
+      READ_DATA (err, lisaRef, ORD4 (@fdata), want, got, absolute, fbox.sayArg);
       IF err > 0 THEN LisaSays ('The Lisa could not read the file', err) ELSE err := 0;
     END;
   IF err <> 0 THEN Ask (akData, -1, 0)
   ELSE
     BEGIN
       s := 'Copying from the Lisa: ';
-      AddNum (s, (cb.sayArg + got) DIV 1024);
+      AddNum (s, (fbox.sayArg + got) DIV 1024);
       s := CONCAT (s, ' KB of ');
       AddNum (s, (lisaSize + 1023) DIV 1024);
       s := CONCAT (s, '. Apple-period stops it.');
       status := s;
-      Ask (akData, cb.sayArg, got);
+      Ask (akData, fbox.sayArg, got);
     END;
 END;
 
@@ -563,7 +472,7 @@ PROCEDURE TakeSay;
 VAR kind, at: INTEGER;
     s: LineStr;
 BEGIN
-  kind := cb.sayKind;
+  kind := fbox.say;
   IF NOT gotSay THEN
     BEGIN
       gotSay := TRUE;
@@ -575,7 +484,7 @@ BEGIN
       TakeStr (at, status);
       DrawAll;
     END
-  ELSE IF (cb.sayAns = waitSeq) AND (waitSeq <> 0) THEN
+  ELSE IF (fbox.sayAns = waitSeq) AND (waitSeq <> 0) THEN
     BEGIN
       waitSeq := 0;
       at := 0;
@@ -619,96 +528,144 @@ BEGIN
     END;
 END;
 
-{ the answer to a CALL or a RESUME }
-PROCEDURE AfterTurn (err: INTEGER);
+{ what a failed exchange means for the person }
+PROCEDURE NetSays (err: INTEGER);
 VAR s: LineStr;
 BEGIN
-  IF err = asks THEN
-    BEGIN
-      IF cb.saySeq <> lastSay THEN
-        BEGIN
-          lastSay := cb.saySeq;
-          TakeSay;
-        END
-      ELSE IF (NOT gotSay) AND (cb.outLen > 0) THEN
-        BEGIN
-          { a card's program without the file service answers on its screen instead }
-          cardOn := FALSE;
-          CardShut;
-          ShowNote ('The network card''s program has no file service: lisa-net.a68 must be built with Lagoon.');
-        END;
-    END
+  CardShut;
+  IF copying <> 0 THEN CopyEnds;
+  IF err = neNoProv THEN
+    s := 'No network: no card, and no LisaTCP.n68 for this Lisa.'
+  ELSE IF err = neBusy THEN
+    s := 'The network has all the programs it takes: put one away.'
+  ELSE IF err = neNoCap THEN
+    s := 'No file service: it needs the Pi''s card, built with Lagoon.'
+  ELSE IF err = neGone THEN
+    s := 'The network card stopped. Lagoon > Start Again starts afresh.'
   ELSE
     BEGIN
-      cardOn := FALSE;
-      IF copying <> 0 THEN CopyEnds;
-      s := 'The network card''s program has ended';
-      IF err <> 0 THEN
-        BEGIN
-          s := CONCAT (s, ' (');
-          AddNum (s, err);
-          s := CONCAT (s, ')');
-        END;
-      ShowNote (CONCAT (s, '. Lagoon > Start the Card Again starts it afresh.'));
+      s := 'The network stopped answering (';
+      AddNum (s, err);
+      s := CONCAT (s, '). Lagoon > Start Again.');
     END;
+  ShowNote (s);
+END;
+
+PROCEDURE CloseBand;
+FORWARD;
+
+{ another program had the file service meanwhile: it forgot this program's server, so this program starts again
+  at the servers }
+PROCEDURE NewSess;
+VAR err: INTEGER;
+BEGIN
+  IF copying <> 0 THEN
+    BEGIN
+      IF copying = akGet THEN
+        BEGIN
+          LisaClose;
+          KILL_OBJECT (err, lisaPath);
+        END;
+      CopyEnds;
+    END;
+  IF dialog <> dgNone THEN CloseBand;
+  session := fbox.session;
+  waitSeq := 0;
+  wantRows := FALSE;
+  wantView := FALSE;
+  status := 'Another program used the file service: back to the servers.';
+  Ask (akHello, visRows, 0);
+END;
+
+{ one exchange with the file service: the ask, if there is one, and the say that came }
+PROCEDURE CardOnce;
+VAR err: INTEGER;
+BEGIN
+  lastPoll := NetMillis;
+  NetFiles (err, fbox, ORD4 (@fdata));
+  IF err = 0 THEN
+    BEGIN
+      IF busyOn THEN
+        BEGIN
+          busyOn := FALSE;
+          status := '';
+          DrawAll;
+        END;
+      IF (session <> 0) AND (fbox.session <> session) THEN NewSess
+      ELSE
+        BEGIN
+          session := fbox.session;
+          IF fbox.saySeq <> lastSay THEN
+            BEGIN
+              lastSay := fbox.saySeq;
+              TakeSay;
+            END;
+        END;
+    END
+  ELSE IF err = neBusy THEN
+    BEGIN
+      IF NOT busyOn THEN
+        BEGIN
+          busyOn := TRUE;
+          status := 'Another program has the file service: Lagoon waits.';
+          DrawAll;
+        END;
+    END
+  ELSE IF err <> nwWait THEN NetSays (err);
 END;
 
 PROCEDURE CardOpen;
 VAR err: INTEGER;
-    s: LineStr;
+    st: NetStatus;
 BEGIN
   CardShut;
   gotSay := FALSE;
+  busyOn := FALSE;
   waitSeq := 0;
   lastSay := 0;
   nextSeq := 1;
+  session := 0;
+  fbox.askSeq := 0;
+  fbox.ask := 0;
+  fbox.askArg := 0;
+  fbox.askLen := 0;
+  fbox.stop := FALSE;
+  fbox.saySeq := 0;
+  fbox.session := 0;
   title := 'Lagoon';
   status := '';
   nRows := 0;
   rowsHave := 0;
-  IF NOT there THEN
-    ShowNote ('No network card: this Lisa is not Aurora68''s. The card is a program on a Raspberry Pi.')
-  ELSE IF Reg (regNative) <> 1 THEN
-    ShowNote ('No network card: this computer does not run programs on a Pi''s ARM.')
-  ELSE IF NOT ODD (Reg (regCard)) THEN
-    ShowNote ('No network card: its program, lisa-net.a68, is not on the Pi''s SD card.')
+  NetStart (err, 'Lagoon');
+  IF err <> 0 THEN NetSays (err)
   ELSE
     BEGIN
-      nat.magic := natMagic;
-      nat.op := opLoad;
-      nat.handle := 0;
-      nat.arg[0] := romAddr;
-      nat.arg[1] := 0;
-      err := A68Nativ (ORD4 (@nat));
+      cardOn := TRUE;
+      NetInfo (err, st);
       IF err <> 0 THEN
         BEGIN
-          s := 'The network card''s program could not be loaded (';
-          AddNum (s, err);
-          ShowNote (CONCAT (s, ').'));
+          CardShut;
+          NetSays (err);
+        END
+      ELSE IF NOT ODD (st.caps DIV ncFiles) THEN
+        BEGIN
+          CardShut;
+          NetSays (neNoCap);
         END
       ELSE
         BEGIN
-          cardHand := nat.handle;
-          status := 'Starting the network card...';
-          FillTurn;
-          cb.saySeq := 0;
+          status := 'Asking the network card...';
           Ask (akHello, visRows, 0);
-          nat.magic := natMagic;
-          nat.op := opCall;
-          nat.handle := cardHand;
-          nat.sel := selRun;
-          nat.arg[0] := ORD4 (@cb);
-          nat.arg[1] := cbFiles;
-          cardOn := TRUE;
-          AfterTurn (A68Nativ (ORD4 (@nat)));
+          CardOnce;
         END;
     END;
   DrawAll;
 END;
 
+{ the exchanges of one pass of the main loop: several while an answer is waited for, otherwise one now and then }
 PROCEDURE CardTurn;
 VAR rounds: INTEGER;
-    more: BOOLEAN;
+    gap: LONGINT;
 BEGIN
   IF Idle AND wantView THEN
     BEGIN
@@ -716,18 +673,18 @@ BEGIN
       Ask (akHello, visRows, 0);
     END;
   IF Idle AND wantRows THEN AskRows;
-  rounds := 0;
-  REPEAT
-    FillTurn;
-    nat.magic := natMagic;
-    nat.op := opResume;
-    nat.handle := cardHand;
-    nat.arg[0] := 0;
-    AfterTurn (A68Nativ (ORD4 (@nat)));
-    IF Idle AND wantRows THEN AskRows;
-    rounds := rounds + 1;
-    more := cardOn AND ((waitSeq <> 0) OR ODD (cb.cFlags) OR ODD (cb.hFlags DIV 4));
-  UNTIL (NOT more) OR (rounds >= maxTurns);
+  gap := pollIdle;
+  IF busyOn THEN gap := pollBusy;
+  IF (waitSeq <> 0) AND NOT busyOn THEN gap := 0;
+  IF NetMillis - lastPoll >= gap THEN
+    BEGIN
+      rounds := 0;
+      REPEAT
+        CardOnce;
+        IF Idle AND wantRows THEN AskRows;
+        rounds := rounds + 1;
+      UNTIL (NOT cardOn) OR (waitSeq = 0) OR busyOn OR (rounds >= maxTurns);
+    END;
 END;
 
 { ---------------- the window ---------------- }
@@ -1093,7 +1050,7 @@ BEGIN
                   copying := akGet;
                   copied := 0;
                   stopCopy := FALSE;
-                  cb.askData[0] := CHR (dMode);
+                  fdata[0] := CHR (dMode);
                   CloseBand;
                   Ask (akGet, dRow, 1);
                 END;
@@ -1122,7 +1079,7 @@ BEGIN
                   copied := 0;
                   stopCopy := FALSE;
                   at := 1;
-                  cb.askData[0] := CHR (dMode);
+                  fdata[0] := CHR (dMode);
                   PutStr (at, dText[2]);
                   CloseBand;
                   Ask (akPut, lisaSize, at);
@@ -1331,7 +1288,7 @@ BEGIN
   PutBytes (lagMenu, 'Disconnect', TRUE);                   { 9 }
   PutBytes (lagMenu, '-', TRUE);                            { 10 }
   PutKeyed (lagMenu, 'Stop', '.');                          { 11 }
-  PutBytes (lagMenu, 'Start the Card Again', TRUE);         { 12 }
+  PutBytes (lagMenu, 'Start Again', TRUE);                  { 12 }
   EndMenu (lagMenu);
   DisableItem (lagMenu, 3);
   DisableItem (lagMenu, 6);
@@ -1359,6 +1316,7 @@ BEGIN
     END;
   IF busy OR NOT ODD (vFlags DIV vfServer) THEN DisableItem (lagMenu, 9);
   IF cardOn AND gotSay AND (waitSeq = 0) AND (copying = 0) THEN DisableItem (lagMenu, 11);
+  IF busyOn THEN DisableItem (lagMenu, 11);
 END;
 
 PROCEDURE ShowMenus;
@@ -1397,7 +1355,7 @@ END;
 { Apple-period and Stop: the card's work stops, a copy gives up at its next piece }
 PROCEDURE StopNow;
 BEGIN
-  breakNow := TRUE;
+  fbox.stop := TRUE;
   IF copying <> 0 THEN stopCopy := TRUE;
   IF dialog <> dgNone THEN CloseBand;
 END;
@@ -1465,7 +1423,7 @@ BEGIN
           END;
         DrawAll;
         IF myWindow = activeFolder THEN ShowMenus;
-        IF NOT everOpen THEN
+        IF (NOT everOpen) OR (NOT cardOn) THEN
           BEGIN
             everOpen := TRUE;
             CardOpen;
@@ -1473,6 +1431,11 @@ BEGIN
       END;
     fcClose, fcSuspend:
       BEGIN
+        IF ext.theFlrOp = fcClose THEN
+          BEGIN
+            IF copying <> 0 THEN CopyEnds;
+            CardShut;               { put away: the network and the file service are left to the others }
+          END;
         TellFiler (err, docClosd, allOk, myWindow);
         myWindow := NIL;
       END;
@@ -1553,10 +1516,12 @@ BEGIN
   everOpen := FALSE;
   myWindow := NIL;
   cardOn := FALSE;
-  cardHand := 0;
-  there := A68There = 1;
-  breakNow := FALSE;
   gotSay := FALSE;
+  busyOn := FALSE;
+  session := 0;
+  lastPoll := 0;
+  fbox.askLen := 0;
+  fbox.stop := FALSE;
   waitSeq := 0;
   nextSeq := 1;
   lastSay := 0;

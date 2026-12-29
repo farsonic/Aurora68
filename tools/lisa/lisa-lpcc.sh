@@ -195,7 +195,7 @@ toolkey() {             # the tool's word: a checksum of all it is made from
     [ "$1" != colour ] || dir=color
     files="$t/a68$dir/* $t/a68info/a68call.asm $0 $t/pascheck.py $t/lisaicon.py $t/icons/* $t/mkzones.py"
     case $1 in
-    clock|net|term) files="$files $t/lisatcp/*" ;;
+    clock|net|term|share) files="$files $t/lisatcp/*" ;;
     radio) files="$files $t/lisatcp/* $t/mkstations.py $t/../../play/core/stations.c" ;;
     dig) files="$files $t/a68dig/questions/* $t/mkdig.py" ;;
     pic) files="$files $t/mkpic.py" ;;
@@ -226,7 +226,7 @@ done
 
 source_file "$t/a68info/a68call.asm" CALL
 assemble CALL
-case " $stale " in *" clock "*|*" net "*|*" term "*|*" radio "*)
+case " $stale " in *" clock "*|*" net "*|*" term "*|*" share "*|*" radio "*)
     source_file "$t/lisatcp/ltcpcall.asm" LTCA
     source_file "$t/lisatcp/lisatcp.pas" LTCP
     assemble LTCA
@@ -282,7 +282,7 @@ for tool in $stale; do
     net)   source_file "$t/a68net/a68net.pas" NET; compile NET; link a68net.obj NET CALL LTCP LTCA ;;
     term)  source_file "$t/a68term/zcrc.asm" ZCRC; source_file "$t/a68term/a68term.pas" TERM
            assemble ZCRC; compile TERM; link a68term.obj TERM CALL ZCRC LTCP LTCA ;;
-    share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL ;;
+    share) source_file "$t/a68share/a68share.pas" SHAR; compile SHAR; link a68share.obj SHAR CALL LTCP LTCA ;;
     colour) source_file "$t/a68color/a68color.pas" COLR; compile COLR; link a68color.obj COLR CALL ;;
     tree)  source_file "$t/a68tree/a68tree.pas" TREE; compile TREE; link a68tree.obj TREE CALL ;;
     dig)   source_file "$t/a68dig/a68dig.pas" DIG; compile DIG; link a68dig.obj DIG CALL ;;

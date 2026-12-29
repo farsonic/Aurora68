@@ -50,7 +50,7 @@ CONST
   { capabilities (NetStatus.caps) }
   ncIPv4 = 1;  ncIPv6 = 2;  ncTCP = 4;  ncUDP = 8;  ncDNS = 16;  ncByName = 32;
   ncEcho = 64; ncListen = 128; ncTLS = 256; ncWait = 512; ncLocal = 1024;
-  ncConfig = 2048;
+  ncConfig = 2048; ncFiles = 4096;
 
   { how the IPv4 address was set (NetStatus.how), and what NetConfig asks for }
   nhUnknown = 0; nhDHCP = 1; nhHand = 2; nhSerial = 3;
@@ -92,6 +92,20 @@ TYPE
                room     : LONGINT;               { bytes NetSend would take now }
                error    : INTEGER;               { why nsFailed, else 0 }
                peer     : NetAddr;
+             END;
+  { 28 December 2026: a file service the provider carries (NetFiles; Riptide's docs/LISATCP.md, section 16) }
+  NetFBox  = RECORD
+               askSeq   : INTEGER;               { the program's number for its ask: a new one is a new ask }
+               ask      : INTEGER;               { the service's own words (Lagoon's lisa_share.h) }
+               askArg   : LONGINT;
+               askLen   : INTEGER;               { the ask's bytes at data; 0 once they have gone }
+               stop     : BOOLEAN;               { stop what the service is doing }
+               saySeq   : LONGINT;               { the service's number for its last say, 0 none yet }
+               say      : INTEGER;
+               sayAns   : INTEGER;               { the askSeq it answers, 0 for one not asked for }
+               sayArg   : LONGINT;
+               sayLen   : INTEGER;               { the say's bytes now at data; 0 if they came before }
+               session  : LONGINT;               { a new number: the service was another program's meanwhile }
              END;
 
 { the library and its provider }
@@ -136,6 +150,11 @@ PROCEDURE NetPingRes(VAR err: INTEGER; q: INTEGER; VAR ms: LONGINT; VAR ttl: INT
 { optional: a secure connection on a connected TCP socket (section 12) }
 PROCEDURE NetSecure (VAR err: INTEGER; s: INTEGER; serverName: NetText; flags: LONGINT);
 
+{ the file service, for one program at a time (neBusy while another has it, neNoCap where there is none):
+  the ask in box goes to the service if it is new, and its latest say comes back, its bytes into data
+  (4096 bytes) when the program has not had them }
+PROCEDURE NetFiles  (VAR err: INTEGER; VAR box: NetFBox; data: LONGINT);
+
 { text, in the library alone }
 PROCEDURE NetParse  (VAR err: INTEGER; text: NetText; VAR a: NetAddr);
 PROCEDURE NetForm   (a: NetAddr; VAR text: NetShort);
@@ -159,6 +178,7 @@ CONST
   opRecvFr = 13; opShut   = 14; opClose  = 15; opState  = 16; opPoll   = 17; opSetOpt = 18;
   opGetOpt = 19; opLookup = 20; opFound  = 21; opPing   = 22; opPingRs = 23; opSecure = 24;
   opMyAddr = 26; opConfig = 27;
+  opFiles  = 64;          { 28 December 2026: outside section 8.1's list (section 16) }
   { 16 December 2026: the address by hand (Riptide's docs/LISATCP.md, section 11.3), as Aurora68 Network keeps it }
   ltAdFile = 'LisaTCP.addr';
   ltAdMag  = $4C414452;   { 'LADR' }
@@ -918,6 +938,42 @@ BEGIN
       more := (err = 0) AND (took = part) AND (done < count);
     END;
   IF (done > 0) AND (err = nwWait) THEN err := 0;
+END;
+
+{ 28 December 2026: the file service (section 16). The owner asked to "Share Lagoon's card": Lagoon's tool had
+  loaded the card for itself, and no other program had the network meanwhile. }
+PROCEDURE NetFiles (VAR err: INTEGER; VAR box: NetFBox; data: LONGINT);
+VAR n: LONGINT;
+BEGIN
+  LtBegin (opFiles, 0);
+  n := box.askLen;
+  IF (n < 0) OR (n > ltData) OR (n > ltSize) THEN n := 0;
+  ex.a[0] := box.askSeq;
+  ex.a[1] := box.ask;
+  ex.a[2] := box.askArg;
+  ex.a[3] := box.saySeq;
+  IF box.stop THEN ex.a[4] := 1;
+  IF n > 0 THEN LtcpMove (data, ORD4 (@ex.data), n);
+  ex.count := n;
+  err := LtAsk;
+  box.sayLen := 0;
+  IF err = 0 THEN
+    BEGIN
+      box.askLen := 0;
+      box.stop := FALSE;
+      IF ex.a[0] <> 0 THEN
+        BEGIN
+          box.saySeq := ex.a[0];
+          box.say := ex.a[1];
+          box.sayAns := ex.a[2];
+          box.sayArg := ex.a[3];
+          n := ex.count;
+          IF (n < 0) OR (n > ltData) THEN n := 0;
+          IF n > 0 THEN LtcpMove (ORD4 (@ex.data), data, n);
+          box.sayLen := n;
+        END;
+      box.session := ex.a[4];
+    END;
 END;
 
 { what has come, a data area at a time; nwWait or nwClosed only if nothing came }

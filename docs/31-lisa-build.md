@@ -207,7 +207,9 @@ by hand (`make -f Makefile.lisa native` makes the Lisa's own `LisaTCP.n68` from 
 For **Lagoon** (network shares: SMB, AFP, NFS) the card program is built with Lagoon's source as well:
 clone github.com/farsonic/Lagoon (branch `lisa-port`) and add `LAGOON=/path/to/Lagoon` to the same `make`.
 The Lagoon tool on the desktop then lists servers, connects to `smb://host/share` and copies files both ways
-(docs/28, section 51).
+(docs/28, section 51). Since 28 December 2026 it shares the card with the other network tools (docs/28, section
+97): build the card program again from Riptide's `lisa-port` after that date, or the new tool says the network
+has no file service.
 
 With a network the kernel also sets the Lisa's clock from a time server: `lisa.tz=+10` (or a rule with
 summer time) gives the time zone. Aurora68 Clock's Time Zone... chooses one on the Lisa by region and place, as

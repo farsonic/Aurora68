@@ -6764,8 +6764,8 @@ Station, Previous Station, Open Address..., Louder, Softer (also Return or P, th
 + and -; a click on a station plays it). Open Address... takes a typed address on the status line, `http://`
 put in front when it is left out. The network is started when a station is first played and stopped with Stop,
 when the window is closed or put aside, and at the tool's end. On the Pi the radio shares the network with the other LisaTCP tools (the
-kernel's card serves up to eight programs at once, section 54); it is refused, with "another tool has the
-network: put it away first", only while Lagoon has loaded the card for itself (section 67), or on a Lisa without
+kernel's card serves up to eight programs at once, section 53); it is refused, with "another tool has the
+network: put it away first", only while Lagoon has loaded the card for itself (section 67; since section 97 it no longer does), or on a Lisa without
 the Pi, where the stack runs inside one program (Riptide's docs/LISATCP.md, section 11.1).
 
 **The build.** The radio is among the tools built by default (`--tool` has the word `radio`). `--stations FILE`
@@ -6810,3 +6810,65 @@ station at 10.68.76.1, no name server):
 Not checked: station names (lisanet.py has no name server; `NetConnName` is the call the Terminal uses, which
 looks names up on the Pi), real stations on the internet, IPv6, and the kernel's side of a stream on a Pi (QEMU
 cannot start the Office System in reasonable time; the stream path is the Macintosh radio's own, section 95).
+
+## 97. Lagoon shares the card, 28 December 2026
+
+The owner asked: "why can our TCP stack only support one tool at a time?" The answer was that it does not: on the
+Pi the kernel's card serves up to eight LisaTCP programs at once (section 53), and the radio, the Terminal, the
+Clock and Aurora68 Network can all be on it. The one exception was Lagoon. Its tool loaded the card's program for
+itself through the native call, as a terminal with a file-service block (section 51), and while it was there the
+kernel's `cardHeld()` answered every other LisaTCP program with `LISA_LTCP_TAKEN`, which the unit turns into
+neBusy, "another tool has the network" (section 67). On a Lisa without the Pi the stack runs inside one program (section 54)
+and that limit stays until LisaTCP's shared service exists. Offered the change, the owner chose "Share Lagoon's
+card".
+
+**How.** The file service moved into LisaTCP, so that the card every program already shares carries it:
+
+- **Riptide** (`lisa-port`; its docs/LISATCP.md, section 16): an operation FILES (64) and a capability `ncFiles`.
+  The mailboxes that were in Lagoon's block are now the provider's own, filled from FILES exchanges. One program
+  at a time has the file service, the owner; any other gets neBusy for FILES and keeps its sockets. The owner goes
+  with BYE, when its program ends, or after ten seconds without a FILES when another asks; the provider then puts
+  an ask of its own into the service, GONE, which forgets the server. Each owner is a new session, a number in
+  every answer. The card's turns changed with it: every turn answers the LisaTCP exchange, wherever it is ended
+  from, so the other programs are answered while the file service waits for a server, and the card's main loop
+  on a LisaTCP block is Lagoon's `files_main()`.
+- **Lagoon** (`lisa-port`): GONE in `lisa_share.c`.
+- **Here:** `NetFiles` and `NetFBox` in the LisaTCP unit (`tools/lisa/lisatcp/lisatcp.pas`), and the Lagoon tool
+  (`a68share.pas`) as a LisaTCP client: NetStart, NetInfo for `ncFiles`, then its asks and says through NetFiles,
+  one shared buffer of 4 KB for both. It polls twice a second while nothing is waited for (the service may say it
+  is busy), at once while an answer is waited for, and once a second while another program has the service, with
+  "Another program has the file service: Lagoon waits." in its status line. A new session puts it back at the
+  servers ("Another program used the file service: back to the servers."). Putting its window away ends its
+  client; reopening starts a new one. "Start the Card Again" is now "Start Again". The object went from 18 KB to
+  23,552 bytes and its globals to 21,938 (the 15 KB block it kept is gone; the unit's exchange is 4 KB). The
+  kernel did not change: `cardHeld()` stays for a program that still loads the card itself.
+
+**What the owner needs:** the card program built again from Riptide's `lisa-port` with Lagoon (`make -f
+Makefile.lisa arm AURORA68=... LAGOON=...`, docs/31) and the image built again for the new tool. A card program
+built before this answers the new tool with "No file service: it needs the Pi's card, built with Lagoon."
+
+**Tests.**
+
+- Riptide's `make -f Makefile.lisa check`, with and without Lagoon. It had always tested `build/lisa`, whatever
+  `BUILD` said, so the card with Lagoon had never been tested by it; now it tests the card it built. The new FILES
+  checks: HELLO answered with VIEW; a second program refused the service but given a socket meanwhile; a say not
+  sent twice; after BYE the second program has it, with a new session, and its own HELLO is answered. Without
+  Lagoon: neNoCap. All passed with both builds; both ARM images built (588,524 bytes with Lagoon, 418,028 without).
+- Lagoon's `make test`: all passed, `t_lisa_share` 146 checks with GONE (Samba, Netatalk and NFS servers not
+  installed here, their tests skipped).
+- lisarun, the test disk of section 96 with the new Lagoon and the radio, the card with Lagoon as a process,
+  `lisanet.py --dhcp`, the radio's test station, and Lagoon's own SMB server (`lnsrv`) on 10.68.76.1 with a guest
+  share: Lagoon found no servers by itself (no discovery answered on the TAP), connected to
+  `smb://10.68.76.1/Pub` and listed it; the radio played while Lagoon was connected; `hello.txt` came to the Lisa
+  as `hello.TEXT` and `blob.bin` as itself, the same 20,000 bytes; `blob.bin` went back as `blob.bin2`, the same
+  bytes again; all the while the radio played 2,310,144 bytes, the same as the station sent. Without the card
+  the tool said "No network: no card, and no LisaTCP.n68 for this Lisa." (the first wording ran past the window,
+  as did four others, all shortened).
+- The first runs stopped at the script's time limit: while Lagoon's window is open the Lisa is never idle (it
+  polls between events, as before), so each of the script's waits for idleness ran its full five minutes; the
+  script waits fixed times now. Another run typed `\t` as text, which the tool rightly reported as "The Lisa has
+  no file blob.bin\t2"; the script's Tab is `key 78`.
+
+Not checked: a Pi, a real NAS, AFP and NFS from the Lisa, two programs asking for the file service on the Lisa
+itself (only one Lagoon tool can run; the handover was tested by Riptide's script), and the ten-second lease on a
+Lisa (tested only by reading the code).
