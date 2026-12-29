@@ -9144,3 +9144,42 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      `VL805 BAR0 = ...`, `VL805 firmware reload: done`, `controller running, command ring OK`, then a line per
      keyboard and mouse and `boot scan done`. Not done: USB flash drives on a Pi 4 (`psmac_usbdisk.c` is DWC2
      only) and the Pi 4's GENET Ethernet in the Mac build, which is Alice68's and untried here.
+
+198. **The solo board's first disk image without a driver of its own (29 December 2026).** The owner passed on a
+   second set of Pi 4 changes from the same user as item 195 ("some more Pi4 changes were just passed to me"): a
+   release, "CR86", of two kernels, a declaration ROM, a Bluetooth tools disk and notes, without source; its notes
+   point to the source on a public branch, which was read, not copied. Its one change since CR85: a System disk
+   with an Apple partition map but no driver partition, found on the card of a Pi 4 alone, had been offered as
+   SCSI ID 0, and the Mac showed the flashing floppy; CR86 reads the map and offers the HFS volume to PiDisk.
+   - *Ours had the same gap, on every Pi.* Since item 52 the solo board's first image is SCSI ID 0 and the rest are
+     PiDisk volumes. The ROM starts a SCSI disk only through a driver it loads from the disk's own driver
+     partition, so a bare HFS image, or a partitioned one made without a driver (by a disk tool on another
+     computer, or an emulator's), could not start the Mac there; the images we use carry Iomega's driver, so it
+     never showed. Item 52's `mac.disks=scsi` note ("for images whose own driver mounts them") took a driver for
+     granted.
+   - *The rule now* (`psmac_board_solo.c`, `first_is_scsi`): the first image is a PiDisk volume when it holds an
+     HFS volume and its driver descriptor names no driver (`sbDrvrCount` 0), or with `mac.boot=image` whatever it
+     names; SCSI ID 0 otherwise, as before: with a driver, with no HFS partition (A/UX, Linux), with a map that
+     cannot be read, with `mac.boot=scsi`, and with `mac.linux=` (Linux reads its disk over SCSI, docs/27). The
+     slot-9 card starts a PiDisk volume when ID 0 is empty, which `mac.boot=auto` already tries next. A line says
+     which and why: `[PSMAC:SOLO] disk image NAME: ... a PiDisk volume, not SCSI ID 0`, or `... SCSI ID 0 (its own
+     disk driver)`.
+   - *One reader of partition maps* (`psmac_apm.c`, new, in the guide's style): the three copies of the map walk in
+     `psmac_mbox.c` (host files, images in memory, images served from the card) and the solo board's choice go
+     through it, with a block reader each. From CR86's checks it takes: 512-byte blocks only, at most 256 entries,
+     a partition inside the disk and after the map, an HFS master directory block ('BD') in its block 2, and a
+     later partition with boot blocks ('LK') ahead of an earlier one without, so that a data partition before the
+     startup one no longer hides it. Before, PiDisk took the first Apple_HFS entry of the first 64 blocks unchecked.
+   - *Not taken.* CR86's other pieces are its own way of doing what ours does differently: its card discovery
+     (ours: item 195), its log lines, its option to save the log every ten seconds (ours: `mac.logsave=`), and its
+     Bluetooth set-up. Its kernel embeds Broadcom's Bluetooth firmware; ours never ships firmware (CLAUDE.md).
+   - *Tested.* `tools/apm_test.sh` (in `make -C mac check`): 16 images built in memory (bare HFS with and without
+     boot blocks, maps with and without a driver, a data partition before the startup one, two startup partitions,
+     a map without HFS, an empty HFS entry, a partition past the end and one over the map, 300 entries, a
+     descriptor without a map, 4096-byte blocks, a map shorter than its count, an image of two blocks) and 20,000
+     random maps, which all end within the read limit and never name a volume outside the disk. QEMU (Pi 3 model,
+     solo board, the JIT test's stand-in ROM, a FAT32 card holding a partitioned image without a driver and a bare
+     HFS image, kernel of the branch `pi4`): by default the first became PiDisk volume 0 at blocks 64-16447 ("boot
+     blocks") and the second volume 1; with `mac.boot=scsi` the first stayed SCSI ID 0; with `mac.imagemode=card`
+     (blocks read through the card's cache) as by default. Not tested: a System starting from such a volume (no
+     Apple ROM or System in this environment), a real Pi.

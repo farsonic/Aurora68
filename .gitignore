@@ -91,6 +91,7 @@ mac/build/cmdline_test
 mac/build/apnet_test
 mac/build/diag_test
 mac/build/emmc2_test
+mac/build/apm_test
 mac/build/adb_test
 mac/build/etalk_test
 mac/build/bt_test

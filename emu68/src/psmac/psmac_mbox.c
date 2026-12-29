@@ -13,6 +13,7 @@
 #include "psmb.h"
 #include "../alice/alice_psmac.h"
 #include "psmac_usbdisk.h"
+#include "psmac_apm.h"
 
 #define KERNEL_ALIAS 0xffffff9000000000ull
 
@@ -109,7 +110,8 @@ struct blkdev { int64_t fd; uint32_t blocks, first; int writable; int ram; uint8
 static struct blkdev bdev[PSMB_MAX_BLKDEV]; static int nbdev;
 static int nimg;                                   /* the disk images among them (not the USB sticks): the startup disk's business */
 static uint8_t sector_buf[64 * 1024] __attribute__((aligned(64)));   /* 64: a USB or view read may go straight in */
-static int apm_hfs(const uint8_t *d, uint32_t have, uint32_t blocks, uint32_t *start, uint32_t *count);
+static int apm_hfs(PsmacApmRead read, void *ctx, uint32_t blocks, uint32_t *start, uint32_t *count);
+static int apm_read_file(void *ctx, uint32_t block, uint8_t *out);
 
 /* the device table the Mac's driver reads (its VBL task too, since 20 November 2026: a USB stick
    comes and goes while the Mac runs). Size and name first, then the flags and the media count, which
@@ -143,36 +145,50 @@ static void blk_add_file(const char *path, int writable)
     nimg++;
     /* a partitioned image as its HFS partition, as the card's images are served (until 20 November
        the testbed served the whole file, map and all, which the File Manager cannot mount) */
-    uint32_t have = b->blocks < 64 ? b->blocks : 64, st, ct;
-    if (have && psmac_sh_seek(fd, 0) >= 0 && psmac_sh_read(fd, sector_buf, have * 512) && apm_hfs(sector_buf, have, b->blocks, &st, &ct)) { b->first = st; b->blocks = ct; }
+    uint32_t st, ct;
+    if (apm_hfs(apm_read_file, &fd, b->blocks, &st, &ct)) { b->first = st; b->blocks = ct; }
     nbdev++;
 }
 /* An image with an Apple partition map (a driver descriptor 'ER' in block 0, 'PM' entries from block
-   1) is served as its first Apple_HFS partition, which is what the File Manager mounts and where the
-   Start Manager looks for boot blocks; a bare HFS image as it is. PiDisk is one volume per device.
-   d holds the image's first blocks (have of them); returns 1 with the partition in *start, *count. */
-static int apm_hfs(const uint8_t *d, uint32_t have, uint32_t blocks, uint32_t *start, uint32_t *count)
+   1) is served as an Apple_HFS partition, which is what the File Manager mounts and where the Start
+   Manager looks for boot blocks: the first, or a later one with boot blocks ahead of a data partition
+   without them (psmac_apm.c, docs/08 item 198); a bare HFS image as it is. PiDisk is one volume per
+   device. Returns 1 with the partition in *start, *count. */
+static uint8_t apm_buf[512] __attribute__((aligned(16)));
+static int apm_hfs(PsmacApmRead read, void *ctx, uint32_t blocks, uint32_t *start, uint32_t *count)
 {
-    if (have < 3 || d[0] != 'E' || d[1] != 'R' || d[512] != 'P' || d[513] != 'M') return 0;
-    uint32_t n = (uint32_t)d[516] << 24 | d[517] << 16 | d[518] << 8 | d[519];
-    for (uint32_t i = 1; i <= n && i < have; i++) {
-        const uint8_t *e = d + 512 * i;
-        if (e[0] != 'P' || e[1] != 'M') break;
-        uint32_t st = (uint32_t)e[8] << 24 | e[9] << 16 | e[10] << 8 | e[11], ct = (uint32_t)e[12] << 24 | e[13] << 16 | e[14] << 8 | e[15];
-        const char *type = (const char *)e + 48, *want = "Apple_HFS";
-        int k = 0; while (want[k] && type[k] == want[k]) k++;
-        if (want[k] || !ct || st + ct > blocks) continue;
-        kprintf("[PSMAC:MBOX]   its Apple_HFS partition: blocks %u-%u\n", st, st + ct - 1);
-        *start = st; *count = ct;
-        return 1;
-    }
-    return 0;
+    struct PsmacApm a;
+    if (psmac_apm_scan(read, ctx, blocks, apm_buf, &a) != PSMAC_APM_HFS) return 0;
+    kprintf("[PSMAC:MBOX]   its Apple_HFS partition: blocks %u-%u%s\n", a.first, a.first + a.count - 1, a.boot ? ", boot blocks" : "");
+    *start = a.first; *count = a.count;
+    return 1;
+}
+static int apm_read_file(void *ctx, uint32_t block, uint8_t *out)
+{
+    int64_t fd = *(int64_t *)ctx;
+    return psmac_sh_seek(fd, (int64_t)block * 512) >= 0 && psmac_sh_read(fd, out, 512);
+}
+/* the readers psmac_board_solo.c uses too: an image in memory (perhaps still coming in from the card), and one
+   served from the card (ctx: its handle) */
+int psmac_apm_read_ram(void *ctx, uint32_t block, uint8_t *out)
+{
+    struct PsmacApmRam *r = ctx;
+    if (block >= r->blocks) return 0;
+    const uint8_t *p = r->data + (uint64_t)block * 512;
+    { extern int psmac_card_need(const void *, uint32_t); if (psmac_card_need(p, 512) < 0) return 0; }
+    for (int i = 0; i < 512; i++) out[i] = p[i];
+    return 1;
+}
+int psmac_apm_read_card(void *ctx, uint32_t block, uint8_t *out)
+{
+    extern int psmac_card_img_io(int, int, uint32_t, uint32_t, void *, int);
+    return psmac_card_img_io(*(int *)ctx, 0, block, 1, out, 1) == 1;
 }
 static void hfs_partition(uint8_t **data, uint32_t *blocks)
 {
-    uint32_t have = *blocks < 64 ? *blocks : 64, st, ct;
-    { extern int psmac_card_need(const void *, uint32_t); psmac_card_need(*data, have * 512u); }   /* an image still coming in from the card: its map first */
-    if (apm_hfs(*data, have, *blocks, &st, &ct)) { *data += (uint64_t)st * 512; *blocks = ct; }
+    struct PsmacApmRam r = { *data, *blocks };
+    uint32_t st, ct;
+    if (apm_hfs(psmac_apm_read_ram, &r, *blocks, &st, &ct)) { *data += (uint64_t)st * 512; *blocks = ct; }
 }
 static void blk_add_ram(const char *name, uint8_t *data, uint32_t blocks)
 {
@@ -200,8 +216,8 @@ void psmac_mbox_add_card_disk(const char *name, int handle, uint32_t blocks, int
     *b = (struct blkdev){ 0 };
     b->fd = -1; b->blocks = blocks; b->writable = writable; b->card = handle + 1;
     int k = 0; while (name[k] && k < 47) { b->name[k] = name[k]; k++; } b->name[k] = 0;
-    uint32_t have = blocks < 64 ? blocks : 64, st, ct;
-    if (have && psmac_card_img_io(handle, 0, 0, have, sector_buf, 1) == (int)have && apm_hfs(sector_buf, have, blocks, &st, &ct)) { b->first = st; b->blocks = ct; }
+    uint32_t st, ct;
+    if (apm_hfs(psmac_apm_read_card, &handle, blocks, &st, &ct)) { b->first = st; b->blocks = ct; }
     nbdev++; nimg++;
     blk_publish();
     kprintf("[PSMAC:MBOX] block%d: %s, %u blocks (%u MiB), served from the card%s\n", nbdev - 1, name, b->blocks, b->blocks / 2048, writable ? "" : ", locked");

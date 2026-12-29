@@ -34,6 +34,7 @@
 #include "psmb.h"
 #include "psmac_pram_default.h"
 #include "psmac_scsidev.h"
+#include "psmac_apm.h"
 #include "psmac_scc_clock.h"
 
 int psmac_board_solo;                       /* mac.board=solo */
@@ -564,6 +565,29 @@ static struct disk disks[7]; static int ndisk;
    An ID a virtual device holds (scsi.cd=, scsi.disk=, psmac_scsidev.c) is not given to an image: that
    image is a PiDisk volume instead. */
 static int disks_scsi = -1;
+/* The first image is SCSI ID 0 when the ROM can start it: with a disk driver of its own in its partition map. One
+   with an HFS volume and no driver (a bare HFS image, or a map without a driver partition) is a PiDisk volume
+   instead, which the slot-9 card starts; mac.boot=image asks that of any HFS image, mac.boot=scsi and
+   mac.linux (whose kernel reads its disk over SCSI) keep ID 0 (docs/08 item 198). */
+static int first_is_scsi(const char *name, PsmacApmRead read, void *ctx, uint32_t blocks)
+{
+    static uint8_t buf[512] __attribute__((aligned(16)));
+    const char *boot = psmac_option("mac.boot");
+    if ((boot && boot[0] == 's') || psmac_option("mac.linux")) return 1;
+    struct PsmacApm a;
+    int kind = psmac_apm_scan(read, ctx, blocks, buf, &a);
+    int hfs = kind == PSMAC_APM_FLAT || kind == PSMAC_APM_HFS;
+    if (hfs && (a.drivers == 0 || (boot && boot[0] == 'i'))) {
+        kprintf("[PSMAC:SOLO] disk image %s: %s%s, %s: a PiDisk volume, not SCSI ID 0\n", name,
+                kind == PSMAC_APM_FLAT ? "a bare HFS volume" : "an HFS partition", a.boot ? " with boot blocks" : "",
+                a.drivers ? "mac.boot=image" : "no disk driver on it");
+        return 0;
+    }
+    kprintf("[PSMAC:SOLO] disk image %s: SCSI ID 0 (%s)\n", name,
+            a.drivers ? "its own disk driver" : kind == PSMAC_APM_NO_HFS ? "no HFS partition" :
+            kind == PSMAC_APM_BAD ? "a partition map that could not be read" : "not an HFS volume");
+    return 1;
+}
 int psmac_image_is_scsi(int i) { return i >= 0 && i < ndisk && disks[i].scsi; }
 static void disk_publish(struct disk *d, int id)
 {
@@ -579,6 +603,10 @@ void psmac_image_add(const char *name, uint8_t *data, uint32_t len)
     int k = 0; while (name[k] && k < 47) { d->name[k] = name[k]; k++; } d->name[k] = 0;
     d->ram = data; d->fd = -1; d->card = 0; d->blocks = len / 512; d->writable = 1;
     d->scsi = !psmac_board_solo || disks_scsi || ndisk == 0;
+    if (psmac_board_solo && !disks_scsi && ndisk == 0) {
+        struct PsmacApmRam r = { data, d->blocks };
+        d->scsi = first_is_scsi(d->name, psmac_apm_read_ram, &r, d->blocks);
+    }
     if (psmac_board_solo) disk_publish(d, ndisk);
     __atomic_store_n(&ndisk, ndisk + 1, __ATOMIC_RELEASE);   /* complete before it is seen: a disk image on the card arrives from core 3 (psmac_card.c) */
 }
@@ -592,6 +620,7 @@ void psmac_image_add_card(const char *name, int handle, uint32_t len, int writab
     int k = 0; while (name[k] && k < 47) { d->name[k] = name[k]; k++; } d->name[k] = 0;
     d->ram = 0; d->fd = -1; d->card = handle + 1; d->blocks = len / 512; d->writable = writable;
     d->scsi = !psmac_board_solo || disks_scsi || ndisk == 0;
+    if (psmac_board_solo && !disks_scsi && ndisk == 0) d->scsi = first_is_scsi(d->name, psmac_apm_read_card, &handle, d->blocks);
     if (psmac_board_solo) disk_publish(d, ndisk);
     __atomic_store_n(&ndisk, ndisk + 1, __ATOMIC_RELEASE);
 }
