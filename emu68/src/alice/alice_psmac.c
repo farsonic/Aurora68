@@ -967,7 +967,7 @@ static void in_attach_poll(void)
     was = now_;
 }
 volatile uint8_t frf_usb_boot_ready, frf_usb_mouse_seen, frf_usb_mouse_buttons, frf_usb_failed;
-uintptr_t frf_dma_phys;                              /* xHCI DMA pool: not carved yet (USB is Pi 4 only) */
+uintptr_t frf_dma_phys;                              /* the Pi 4 xHCI DMA pool, carved by mmu.c (alice_psmac_xhci.c) */
 
 /* ---- testbed Ethernet: unit 1 served from the host frame files ------------------------------ */
 void psmac_netprobe_tx(int unit, const volatile uint8_t *f, uint32_t len, int stage);

@@ -9104,3 +9104,43 @@ WiFi first; docs/12 orders the bring-up and supersedes the hardware items below.
      deliberate faults (no auto CMD12, the four lines not set in the controller) each made it fail. On QEMU's
      Pi 3 the sdhost path did what it did before: the first look before the 68k (49 ms), a declaration ROM taken
      from the card's root, `aurora68.log` written, no errors. Not tested: a real Pi 4.
+
+196. **The Pi 4's USB-A ports, and a temperature not to believe (29 December 2026).** The second half of the Pi 4
+   work of item 195; the owner: "I have a real PI4 I can test on". On a Pi 4, 400 or CM4 the USB-A ports (and the
+   Pi 400's keyboard) are behind a VIA VL805 xHCI controller on the BCM2711's PCIe link, not on the DWC2 the Pi 3
+   uses, so until now a Pi 4 had no USB keyboard or mouse at all. Alice68's own driver for it, `xhci/frf_xhci.c`,
+   was already in the tree (copied with the other Alice68 modules) but in no build.
+   - *What the submitter did.* Their `x39.c` was that driver rewritten in place: a 2 MiB static array as the DMA
+     pool, mapped a second time uncached, every address the controller is given passed through a function to its
+     physical one, and core 1 running the driver with a queue to core 3 for the input. The design is the right one
+     and was taken; the file was not (it also carried a test mode, numbered diagnostics and a gate that ran it only
+     with the solo board in an SE on one board revision).
+   - *What was done instead.* Alice68's file stays as it is apart from five `#ifdef PSMAC` islands: the report
+     calls renamed to the queue's, the VL805's firmware notice (mailbox tag 0x30058) through the kernel's shared
+     `alice_mbox` (the file's own mailbox code wrote the registers at the Amiga's addresses and without the
+     mailbox's lock), the sound's turn while it waits on the controller, the Neptune pass-through left out (on the
+     Amiga it hands other devices to AmigaOS; here they are left alone and logged), and its own start and loop
+     left to the Mac build. Seven 64-bit addresses go through `XHCI_BUS()`, the pointer's low half, which on
+     Alice68 is the same value. `src/alice/alice_psmac_xhci.c` (GPL-2.0-only, as the file it includes) is the host.
+   - *The pool.* The kernel moves itself to the top of the Pi's memory (on a 4 GB Pi 4 near 4 GB), and the VL805
+     reaches only the low part through PCIe, so a static array or the kernel's heap will not do (the submitter's
+     check of the address below 1 GiB would have refused it on most boards). `mmu.c` carves 2 MiB off the top of
+     the first memory block below 1 GiB, on a BCM2711 only (`/scb` in the device tree, upstream's own test), in the
+     same loop where upstream sets aside its `cma` and `vc4-mem` regions, as Alice68 does it. The pool is mapped
+     uncached at 0xffffffe500000000 plus its physical address, so `(uint32_t)` of any pool pointer, which the
+     driver already writes into its rings and contexts, is the address the controller needs.
+   - *The cores.* `psmac_usb.c` keeps its three entry points: on a Pi 4 core 1's start brings PCIe and the
+     controller up (about half a second) and its loop gives the driver a turn before the sound and the video
+     decoder, and core 3's poll takes at most 32 queued reports a turn into `alice_psmac.c`'s input as USB. A
+     full queue (256 reports) is not half delivered: the keys are let go of and the rest dropped. Mouse wheels go
+     to `pt_mouse_extra` as Bluetooth's do. The heartbeat has a line every 30 s: keyboards, mice, reports given,
+     reports lost.
+   - *The temperature.* The submitter saw 380.8 C on the status page: AVS code 60 through the formula Linux uses
+     (410040 - 487 x code thousandths). The firmware's reading is now taken first, the AVS register's only without
+     one, and anything above 150 C is shown as not measured.
+   - *Tested.* The kernel builds without warnings; on QEMU's Pi 3 the DWC2, the card and the status page are as
+     before (no pool is carved without `/scb`). Nothing of this can run here: QEMU has no BCM2711 PCIe or VL805.
+     What a Pi 4 should log: `[USB] Pi 4: USB-A ports through the VL805, DMA pool ...`, `[FRF-XHCI] PCIe link up`,
+     `VL805 BAR0 = ...`, `VL805 firmware reload: done`, `controller running, command ring OK`, then a line per
+     keyboard and mouse and `boot scan done`. Not done: USB flash drives on a Pi 4 (`psmac_usbdisk.c` is DWC2
+     only) and the Pi 4's GENET Ethernet in the Mac build, which is Alice68's and untried here.

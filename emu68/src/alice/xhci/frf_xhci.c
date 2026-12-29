@@ -51,7 +51,19 @@ static void xlog(const char *fmt, ...)
 #define LE32(x) __builtin_bswap32((uint32_t)(x))
 #ifdef PSMAC
 #include "../alice_psmac.h"
+/* Aurora68: compiled only through ../alice_psmac_xhci.c. Core 1 runs this driver and core 3 the
+   Mac's input, so the reports go to that file's queue; it carves the pool and runs the loop */
+#define frf_native_usb_keyboard_boot_report psmac_xhci_key_report
+#define frf_native_usb_keyboard_force_release psmac_xhci_key_release
+#define aga_virtual_mouse_update psmac_xhci_mouse_update
+#define pt_mouse_extra psmac_xhci_wheel
+void psmac_xhci_wheel(int wheel, int pan, unsigned buttons);
+void psmac_xhci_wait_turn(void);
+int psmac_xhci_notify_reset(void);
 #endif
+/* the controller's address of pool memory: the low half of the pointer (the Mac build's
+   alias of the pool keeps the bus address there; on Alice68 the two are the same) */
+#define XHCI_BUS(a) ((uint64_t)(uint32_t)(uintptr_t)(a))
 
 extern uintptr_t frf_dma_phys;
 extern volatile uint8_t frf_usb_boot_ready;
@@ -257,6 +269,10 @@ static int pcie_enumerate(void)
 #define MBOX_WRITE  0xf200b8a0u
 static int vl805_reload(volatile uint32_t *req)
 {
+#ifdef PSMAC
+    (void)req;
+    return psmac_xhci_notify_reset();          /* through the kernel's shared mailbox call */
+#else
     req[0] = LE32(7 * 4); req[1] = 0; req[2] = LE32(0x00030058u);
     req[3] = LE32(4); req[4] = LE32(4); req[5] = LE32(0x00100000u); req[6] = 0;
     __asm__ volatile("dsb sy" ::: "memory");
@@ -273,6 +289,7 @@ static int vl805_reload(volatile uint32_t *req)
         if (now_ticks() - t > 2 * hz) return -3;
     }
     return (LE32(req[1]) == 0x80000000u) ? 0 : -4;
+#endif
 }
 
 /* ==== xHCI ====================================================================== */
@@ -380,7 +397,12 @@ static int wait_event(int want_type, uint32_t want_ptr, int slot, int dci, struc
     uint64_t end = now_ticks() + tick_hz() * ms / 1000u;
     struct evt e;
     while ((int64_t)(now_ticks() - end) < 0) {
-        if (!evt_get(&e)) { __asm__ volatile("yield"); continue; }
+        if (!evt_get(&e)) {
+#ifdef PSMAC
+            psmac_xhci_wait_turn();            /* the sound's turn while core 1 waits */
+#endif
+            __asm__ volatile("yield"); continue;
+        }
         int type = (int)((e.ctl >> 10) & 63u);
         if (type == want_type) {
             if (type == 33 && e.p0 == want_ptr) { *out = e; return (int)(e.st >> 24); }
@@ -432,7 +454,17 @@ static int ep_interval(int speed, int binterval)
     return binterval - 1;
 }
 
+#ifdef PSMAC
+/* no pass-through board on the Mac: a device that is not a keyboard or mouse is left alone */
+static void pt_attach(int slot, uint16_t vid, uint16_t pid, const char *where)
+{
+    xlog("[FRF-XHCI] %s: %04x:%04x (slot %d) is not a keyboard or mouse: left alone\n", where, vid, pid, slot);
+}
+static void pt_detach(int slot) { (void)slot; }
+static void pt_on_transfer(const struct evt *e) { (void)e; }
+#else
 #include "frf_xhci_pt.c"
+#endif
 
 /* ---- devices: root ports and the hub behind them --------------------------
    On a Pi 4 every USB 2 device - keyboards and mice included - sits behind
@@ -615,7 +647,7 @@ static int enumerate(int root, uint32_t route, int speed, int tt_slot, int tt_po
     ring_init(&d->ep0, area + 0x1400, NTRB_XFER);       /* after the input context (up to 33 x 64 bytes) */
     d->ctl = (volatile uint8_t *)(area + 0x2000);
     d->mps0 = speed == 4 ? 512 : speed == 2 ? 8 : 64;
-    ((volatile uint64_t *)(pool + P_DCBAA))[slot] = __builtin_bswap64((uint64_t)(uintptr_t)d->out);
+    ((volatile uint64_t *)(pool + P_DCBAA))[slot] = __builtin_bswap64(XHCI_BUS(d->out));
 
     /* Address Device: slot context + EP0 */
     ctx_clear(d->in, 0x800);
@@ -935,8 +967,8 @@ static int xhci_start(void)
     for (uint32_t i = 0; i < 0x40000u / 4; i++) ((volatile uint32_t *)pool)[i] = 0;
     if (nsp > 48) { xlog("[FRF-XHCI] FAIL: %d scratchpads is more than the pool holds\n", nsp); return -1; }
     volatile uint64_t *sp = (volatile uint64_t *)(pool + P_SPARR);
-    for (int i = 0; i < nsp; i++) sp[i] = __builtin_bswap64((uint64_t)(pool + P_SPPAGES + (uint32_t)i * 4096u));
-    ((volatile uint64_t *)(pool + P_DCBAA))[0] = nsp ? __builtin_bswap64((uint64_t)(pool + P_SPARR)) : 0;
+    for (int i = 0; i < nsp; i++) sp[i] = __builtin_bswap64(XHCI_BUS(pool + P_SPPAGES + (uint32_t)i * 4096u));
+    ((volatile uint64_t *)(pool + P_DCBAA))[0] = nsp ? __builtin_bswap64(XHCI_BUS(pool + P_SPARR)) : 0;
     ring_init(&cmd, pool + P_CMD, NTRB_CMD);
     evt = (volatile uint32_t *)(pool + P_EVT);
     evt_deq = 0; evt_ccs = 1;
@@ -945,11 +977,11 @@ static int xhci_start(void)
     __asm__ volatile("dsb sy" ::: "memory");
 
     wr32(op + 0x38, (uint32_t)max_slots);                                          /* CONFIG */
-    wr64(op + 0x30, (uint64_t)(pool + P_DCBAA));                                   /* DCBAAP */
-    wr64(op + 0x18, (uint64_t)(pool + P_CMD) | 1u);                                /* CRCR, RCS */
+    wr64(op + 0x30, XHCI_BUS(pool + P_DCBAA));                                   /* DCBAAP */
+    wr64(op + 0x18, XHCI_BUS(pool + P_CMD) | 1u);                                /* CRCR, RCS */
     wr32(rt + 0x28, 1);                                                            /* ERSTSZ */
-    wr64(rt + 0x38, (uint64_t)(pool + P_EVT));                                     /* ERDP */
-    wr64(rt + 0x30, (uint64_t)(pool + P_ERST));                                    /* ERSTBA */
+    wr64(rt + 0x38, XHCI_BUS(pool + P_EVT));                                     /* ERDP */
+    wr64(rt + 0x30, XHCI_BUS(pool + P_ERST));                                    /* ERSTBA */
     wr32(rt + 0x20, 0);                                                            /* IMAN: polled */
     wr32(op, rd32(op) | 1u);                                                       /* Run */
     for (int i = 0; i < 100 && (rd32(op + 4) & 1u); i++) mdelay(1);
@@ -966,6 +998,7 @@ static int xhci_start(void)
     return cc == 1 ? 0 : -1;
 }
 
+#ifndef PSMAC   /* the Mac build's start and loop are alice_psmac_xhci.c's */
 /* ---- entry from CPU1 -------------------------------------------------------- */
 int frf_xhci_wanted(void)
 {
@@ -1047,3 +1080,4 @@ dead:
     ready();
     for (;;) { alice_net_poll(); __asm__ volatile("yield"); }     /* CPU1 still runs the network */
 }
+#endif

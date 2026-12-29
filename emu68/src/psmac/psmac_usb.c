@@ -39,6 +39,10 @@
  * on core 1 and before core 3 is let back onto the bus, it looks at the hub's ports for sticks and
  * configures them, and between enumerations core 1 runs the sticks' work for the Mac.
  *
+ * A Pi 4, 400 or CM4 (since 29 December 2026) has its USB-A ports on a VL805 xHCI controller instead:
+ * src/alice/alice_psmac_xhci.c drives it, from the same three places (start and loop on core 1, poll
+ * on core 3), and the DWC2 is left alone (docs/08 item 196).
+ *
  * Kernel options: usb=off (leave the controller alone), usb=pio (Alice68's FIFO transport),
  * mac.usbdisk=off|on|all (psmac_usbdisk.c), usb.trace=1 (every failed transfer in full: the channel's
  * interrupt bits after the start split and after each complete split, HCTSIZ, HCCHAR, HCSPLT; and a
@@ -71,6 +75,12 @@
 #include "usb_hcint.h"
 
 const char *psmac_option(const char *key);
+extern int alice_pi_is_2711(void);
+void psmac_xhci_start(void);                   /* alice_psmac_xhci.c: the Pi 4's USB-A ports */
+int psmac_xhci_service(void);
+void psmac_xhci_poll(void);
+void psmac_xhci_report(void);
+static int on_xhci;                             /* a Pi 4: the VL805, not the DWC2 */
 int alice_mbox(uint32_t tag, uint32_t a, uint32_t b, uint32_t *out);
 void frf_native_usb_keyboard_force_release(void);
 int psmac_board_netchip_on_hub(void);
@@ -571,6 +581,11 @@ void psmac_usb_start(void)
         kprintf("[USB] off (usb=off)\n");
         return;
     }
+    if (alice_pi_is_2711()) {
+        on_xhci = 1;
+        psmac_xhci_start();
+        return;
+    }
     use_fifo = opt && !strncmp(opt, "pio", 3);
     opt = psmac_option("usb.trace");
     trace = opt && opt[0] >= '1' && opt[0] <= '9' ? opt[0] - '0' : 0;
@@ -640,7 +655,9 @@ void __attribute__((noreturn)) psmac_usb_core1(void)  /* core 1, after psmac_usb
     for (;;) {
         const char *why;
         while (!(why = __atomic_load_n(&enum_why, __ATOMIC_ACQUIRE))) {
-            if (psmac_usbdisk_core1())          /* a USB stick's work for the Mac (psmac_usbdisk.c) */
+            if (on_xhci && psmac_xhci_service())    /* the Pi 4's controller: events, plugs, hubs */
+                continue;
+            if (!on_xhci && psmac_usbdisk_core1())  /* a USB stick's work for the Mac (psmac_usbdisk.c) */
                 continue;
             int a = psmac_audio_poll();
 #if defined(PSMAC_PC) || defined(PSMAC_A2)
@@ -795,6 +812,10 @@ void psmac_usb_poll(void)
 {
     uint64_t t;
     const char *asked;
+    if (on_xhci) {
+        psmac_xhci_poll();                      /* the Pi 4's reports, queued by core 1 */
+        return;
+    }
     if (!__atomic_load_n(&usb_on, __ATOMIC_ACQUIRE))
         return;
     if ((asked = __atomic_exchange_n(&asked_why, (const char *)0, __ATOMIC_ACQ_REL))) {
@@ -830,6 +851,11 @@ void psmac_usb_report(void)
 {
     static unsigned beat;
     psmac_usbdisk_report();
+    if (on_xhci) {
+        if (!(beat++ % 6))
+            psmac_xhci_report();
+        return;
+    }
     if (!usb_on || beat++ % 6)
         return;
     kprintf("[USB]   %s, %u enumeration%s, kb %u (ok %u nak %u err %u), mouse %u (ok %u nak %u err %u), packets %u timeouts %u\n",

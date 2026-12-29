@@ -63,7 +63,7 @@ be. What differs from the Pi 4 the Alice68 modules were written for:
 | WiFi firmware files | `brcmfmac43430-sdio.bin`, `brcmfmac43430-sdio.txt` | `cyfmac43455-sdio-standard.bin` (or `brcmfmac43455-sdio.bin`), `brcmfmac43455-sdio.txt`, `.clm_blob` | from RPi-Distro/firmware-nonfree, as the README's curl lines |
 | Bluetooth | BCM43438 over UART, `BCM43430A1.hcd` | BCM4345C0 over UART, `BCM4345C0.hcd` | the module now looks for either file by name (`bt_pi.c`). The Pi 3 has one PL011; Bluetooth sits on it unless `dtoverlay=miniuart-bt`. The kernel's log and the Bluetooth module must agree on which UART is whose (open) |
 | Ethernet | LAN9514 over USB (100 Mbit) | LAN7515 over USB on the 3B+, none on the 3A+ | no GENET; the Alice68 GENET module does not apply. The WiFi is the network until a DWC2 USB stack exists |
-| USB host | DWC2 (OTG) | DWC2 | not the Pi 4's VL805 xHCI. Keyboards and mice use Alice68's native DWC2 HID host (docs/08 item 40; tested in QEMU; split transactions behind the LAN9514 still to be tested on the board). The SE's own ADB keyboard and mouse work regardless |
+| USB host | DWC2 (OTG) | DWC2 | not the Pi 4's VL805 xHCI (which Alice68's xHCI driver takes on a Pi 4 since 29 December 2026, docs/08 item 196). Keyboards and mice use Alice68's native DWC2 HID host (docs/08 item 40; tested in QEMU; split transactions behind the LAN9514 still to be tested on the board). The SE's own ADB keyboard and mouse work regardless |
 | Memory | 1 GB | 1 GB / 512 MB | the Macintosh gets its full 128 MB on all three (on 512 MB since 20 November: docs/08 item 60) |
 | Second screen | HDMI, VideoCore IV | same | as tested |
 

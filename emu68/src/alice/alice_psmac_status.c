@@ -83,6 +83,7 @@ static uint64_t t_prev, t_first, idle_prev, bus_prev, insn_prev;
 static uint32_t load1 = UNK, load2 = UNK, rate = UNK;
 static uint64_t native_prev;
 static uint32_t native_load, native_calls;   /* core 0 in the Mac's ARM code: hundredths of a percent, calls */
+#define TEMP_BELIEVED_MC 150000u     /* a Pi throttles at 85 C: anything above 150 C is a bad sample, not a reading */
 static uint32_t sim_temp, sim_arm, sim_bits;
 static const volatile struct alice68_status *page;     /* for the remote's /state (psmac_remote.c) */
 
@@ -201,13 +202,17 @@ void psmac_status_fill(volatile struct alice68_status *s)
         s->throttled = sim_bits;
         s->sensors_ms = s->uptime_ms;
     } else if (!sensors_off) {
-        if (s->temp_mc == UNK) s->temp_mc = fw[FW_TEMP].val;    /* a Pi 3: no AVS register, the mailbox's */
+        /* the firmware's reading first, the AVS register's (alice_status.c) only without one: a Pi 4's AVS once
+           read code 60, 380.8 C (docs/08 item 196). A Pi 3 has no AVS register, only the mailbox */
+        if (fw[FW_TEMP].val != UNK && fw[FW_TEMP].val <= TEMP_BELIEVED_MC) s->temp_mc = fw[FW_TEMP].val;
         s->temp_max_mc = fw[FW_TEMP_MAX].val;
         if (fw[FW_ARM].val != UNK) s->arm_hz = fw[FW_ARM].val;
         s->arm_measured_hz = fw[FW_ARM_MEAS].val;
         s->arm_max_hz = fw[FW_ARM_MAX].val;
         if (fw[FW_TEMP].val != UNK || fw[FW_ARM].val != UNK) s->sensors_ms = s->uptime_ms;
     }
+
+    if (s->temp_mc != UNK && s->temp_mc > TEMP_BELIEVED_MC) s->temp_mc = UNK;   /* not measured rather than wrong */
 
     /* the video decoder card (psmac_video.h's block, in its own slot) */
     const volatile struct a68v_block *v = psmac_videocard_block();

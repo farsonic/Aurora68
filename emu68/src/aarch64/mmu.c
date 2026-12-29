@@ -689,6 +689,18 @@ void mmu_init()
                 }
             }
 
+#ifdef PSMAC
+            // Aurora68: on a BCM2711 the VL805's 2 MiB DMA pool (src/alice/alice_psmac_xhci.c), taken off the top
+            // of the first block below 1 GiB, which the controller reaches through PCIe, as Alice68 does it
+            {
+                extern uintptr_t frf_dma_phys;
+                if (frf_dma_phys == 0 && dt_find_node("/scb") && addr + size <= 0x40000000 && size > (64u << 20)) {
+                    size -= 2u << 20;
+                    frf_dma_phys = addr + size;
+                    update_needed = 1;
+                }
+            }
+#endif
 #ifdef PISTORM_ANY_MODEL
             // Adjust base and size of the memory block
             if (addr < 0x01000000) {
